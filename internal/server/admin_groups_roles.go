@@ -42,8 +42,6 @@ type appRoleRef struct {
 type newGroupView struct {
 	Kind, Label, Domains, Org string
 	OrgText                   orgNameCopy
-	// Kinds is false with the app-roles model off, when only lists exist.
-	Kinds bool
 }
 
 // groupDisplayName is a group's label, or its name when it has none.
@@ -217,11 +215,7 @@ func (s *Server) handleAdminNewGroup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) renderNewGroup(w http.ResponseWriter, r *http.Request, status int, v *newGroupView, warning string) {
-	v.Kinds = s.rolesOn()
 	v.OrgText = orgNameText
-	if !v.Kinds {
-		v.Kind = store.GroupKindList
-	}
 	s.renderAdmin(w, r, status, "admin_group_new", adminData{Title: "New group", NewGroup: v, Warning: warning})
 }
 
@@ -259,7 +253,7 @@ func splitDomains(raw string) []string {
 func (s *Server) createGroupFromNewPage(w http.ResponseWriter, r *http.Request) {
 	v := &newGroupView{Kind: r.PostFormValue("kind"), Label: clampLabel(r.PostFormValue("label")), Domains: r.PostFormValue("domains"),
 		Org: clampOrg(r.PostFormValue("org"))}
-	if v.Kind != store.GroupKindDomain || !s.rolesOn() {
+	if v.Kind != store.GroupKindDomain {
 		v.Kind = store.GroupKindList
 	}
 	name := groupSlug(v.Label)

@@ -223,9 +223,6 @@ const msgSignInInstead = "If you have %s %s email address, you can sign in with 
 // organisation name each group is given, in the groups' order. A group with
 // no name is left out, and with no names there is no sentence.
 func (s *Server) signInSentence(ctx context.Context, c store.BreakGlassCode) string {
-	if !s.rolesOn() {
-		return ""
-	}
 	held := map[string]bool{}
 	for _, a := range s.roleData(ctx).assignments {
 		if a.Kind == store.AssignDomainGroup && (c.App == "" || a.App == c.App) {

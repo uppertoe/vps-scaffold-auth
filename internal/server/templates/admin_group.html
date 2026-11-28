@@ -8,7 +8,6 @@
 <h1{{if not .Label}} class="mono"{{end}}>{{.Display}}</h1>
 <p class="sub">{{if eq .Kind "domain"}}Domain group{{else if .Feed}}List, filled from a feed{{else}}List, kept by hand{{end}} · {{if .Label}}<code class="mono">{{.Name}}</code>{{else}}<a href="#label-{{.Name}}">{{$.GroupsText.NoName}}</a>{{end}}</p>
 
-{{if $.RolesOn}}
 <section class="fsec">
   <h2>Roles this group holds</h2>
   {{if .Roles}}<div class="roleset">{{range .Roles}}<a class="apptok" href="/admin/apps/{{.App}}">{{template "app_icon"}}<span>{{.Label}}</span></a>{{end}}</div>
@@ -20,7 +19,6 @@
   <h2>{{$.GroupsText.OtherUses}}</h2>
   <div class="roleset">{{range .Uses}}{{if .Href}}<a class="apptok" href="{{.Href}}">{{template "use_icon" .Icon}}<span>{{.Label}}</span></a>{{else}}<span class="apptok">{{template "use_icon" .Icon}}<span>{{.Label}}</span></span>{{end}}{{end}}</div>
 </section>
-{{end}}
 {{end}}
 
 {{if eq .Kind "domain"}}

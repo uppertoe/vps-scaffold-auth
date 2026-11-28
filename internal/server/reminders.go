@@ -33,12 +33,8 @@ const (
 )
 
 // StartReminders checks for roles about to end shortly after start and then
-// every reminderEvery, until ctx ends. It does nothing with the app-roles
-// model off.
+// every reminderEvery, until ctx ends.
 func (s *Server) StartReminders(ctx context.Context) {
-	if !s.rolesOn() {
-		return
-	}
 	go func() {
 		t := time.NewTimer(time.Minute)
 		defer t.Stop()

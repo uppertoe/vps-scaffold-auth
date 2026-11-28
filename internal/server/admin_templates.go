@@ -60,13 +60,11 @@ type adminData struct {
 	// PasskeyDeviceHeading heads the passkeys' Device column.
 	PasskeyDeviceHeading string
 	PasskeysRemoved      bool
-	// App roles: the Apps overview, one app's page, and whether the model is
-	// on (which shows the Apps menu item). Script is a page's inline script,
-	// allowed by its hash (see rolesScript).
-	RolesOn bool
-	Apps    *appsView
-	App     *appView
-	Script  template.JS
+	// App roles: the Apps overview and one app's page. Script is a page's
+	// inline script, allowed by its hash (see rolesScript).
+	Apps   *appsView
+	App    *appView
+	Script template.JS
 	// New group page.
 	NewGroup *newGroupView
 	// Invitations pages.
@@ -386,7 +384,6 @@ func (s *Server) renderAdmin(w http.ResponseWriter, r *http.Request, status int,
 			data.ReadersWaiting, data.ReadersTitle = len(apps), l.Name+l.After
 		}
 	}
-	data.RolesOn = s.rolesOn()
 	data.TOTPEnabled = s.cfg.TOTPEnabled
 	csp := s.csp
 	if data.Script != "" {
