@@ -62,8 +62,7 @@ type SessionStore interface {
 	DeleteExpiredSessions(ctx context.Context, now time.Time) error
 }
 
-func (s *SQLite) migrateSessions() error {
-	_, err := s.db.Exec(`
+const sessionSchema = `
 CREATE TABLE IF NOT EXISTS sessions (
 	id           INTEGER PRIMARY KEY AUTOINCREMENT,
 	hash         BLOB NOT NULL UNIQUE,
@@ -85,9 +84,7 @@ CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
 CREATE TABLE IF NOT EXISTS migrated_sessions (
 	hash  BLOB PRIMARY KEY,
 	until INTEGER NOT NULL
-);`)
-	return err
-}
+);`
 
 // ctxExecer is a database or a transaction.
 type ctxExecer interface {

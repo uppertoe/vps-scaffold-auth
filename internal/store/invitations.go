@@ -85,12 +85,6 @@ CREATE TABLE IF NOT EXISTS role_reminders (
 	PRIMARY KEY (app, role, ref, until)
 );`
 
-// migrateInvitations creates the invitation tables.
-func (s *SQLite) migrateInvitations() error {
-	_, err := s.db.Exec(invitationSchema)
-	return err
-}
-
 const invitationColumns = `id, email, app, role, until, message, token_hash, created_by, created_at, sent_at, expires_at, accepted_at, withdrawn_at, undelivered`
 
 func scanInvitation(sc interface{ Scan(...any) error }) (Invitation, error) {
