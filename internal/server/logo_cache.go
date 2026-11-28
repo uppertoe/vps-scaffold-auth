@@ -7,10 +7,10 @@ import (
 )
 
 // brandingCacheTTL bounds how often the public sign-in pages, /logo.img and
-// code emails read branding from the store. GetBranding loads every branding
-// image, and the store has one connection shared with /verify, so a flood of
-// anonymous logo, login-page or code requests must not reach the database on
-// every hit. Saving branding clears the cache at once, so the TTL only matters
+// code emails read branding from the store. A read loads the site logo and
+// the card designs, and the store has one connection shared with /verify, so
+// a flood of anonymous logo, login-page or code requests must not reach the
+// database on every hit. Saving branding clears the cache at once, so the TTL only matters
 // for changes made outside the admin UI.
 const brandingCacheTTL = 30 * time.Second
 
@@ -59,16 +59,12 @@ func (s *Server) publicBrandingAt(ctx context.Context, now time.Time) (brandingS
 	}
 	var snap brandingSnapshot
 	// Emails take their colours from the first card design, which is the
-	// department's; the old global colours only while there is none.
+	// department's. The store keeps at least one design.
 	if ds, err := s.store.ListCardDesigns(ctx); err == nil && len(ds) > 0 {
 		snap.headerColor, snap.accentColor = ds[0].Header, ds[0].Accent
-	} else if ok {
-		snap.headerColor, snap.accentColor = b.HeaderColor, b.AccentColor
 	}
-	if ok {
-		if len(b.Logo) > 0 {
-			snap.logo, snap.logoType, snap.logoVersion = b.Logo, b.LogoType, logoVersion(b.Logo)
-		}
+	if ok && len(b.Logo) > 0 {
+		snap.logo, snap.logoType, snap.logoVersion = b.Logo, b.LogoType, logoVersion(b.Logo)
 	}
 	c.snap, c.loaded, c.at = snap, true, now
 	return snap, nil

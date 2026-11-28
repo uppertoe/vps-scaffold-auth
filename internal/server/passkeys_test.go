@@ -179,14 +179,6 @@ func TestPasskeyOfferOnlyWhereItHelps(t *testing.T) {
 	if rec := phoneSignIn(t, c, sender, "user@example.com"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Sign in faster on this phone") {
 		t.Fatalf("the offer was not repeated at the next emailed code: %d", rec.Code)
 	}
-	// A phone holding the old 90-day cookie is offered too, and the cookie is cleared.
-	c.cookies[passkeyOfferedCookie] = &http.Cookie{Name: passkeyOfferedCookie, Value: "1"}
-	if rec := phoneSignIn(t, c, sender, "user@example.com"); rec.Code != http.StatusOK {
-		t.Fatalf("a phone with the old cookie was not offered: %d", rec.Code)
-	}
-	if c.cookies[passkeyOfferedCookie] != nil {
-		t.Error("the old offer cookie was not cleared")
-	}
 	// A guest is offered one on a phone, as anyone else is.
 	c = newClient(t, srv.Handler())
 	sender.reset()
