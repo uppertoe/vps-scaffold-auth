@@ -72,7 +72,11 @@ auth.{$DOMAIN} {
 # X-Auth-Role, and copies Remote-Roles, the roles the person holds in the app,
 # to the upstream. Args: app, role.
 (auth_gate_role) {
-	reverse_proxy auth:8080 {
+	# The gateway to ask is the one the route renderer names for this site
+	# (vars scaffold_gateway), so a server with a second gateway for another
+	# domain sends each site to its own. A site that names none gets no
+	# answer and admits nobody.
+	reverse_proxy {vars.scaffold_gateway} {
 		method GET
 		rewrite /verify
 		header_up X-Forwarded-Method {method}

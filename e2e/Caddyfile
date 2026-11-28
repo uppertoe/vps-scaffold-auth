@@ -14,34 +14,40 @@ import /etc/caddy/auth.caddy
 # group. Also sets an app cookie of its own, so the test can prove that the
 # gateway's renewed cookie is ADDED beside it, not swapped.
 app.{$DOMAIN} {
+	vars scaffold_gateway auth:8080
 	header +Set-Cookie "app_own=set-by-app; Path=/"
 	import role "e2e-app" "user" whoami:80
 }
 
 # The one app open to the public: its User role is given to guests.
 open.{$DOMAIN} {
+	vars scaffold_gateway auth:8080
 	import role "e2e-open" "user" whoami:80
 }
 
 # Members of a list.
 reports.{$DOMAIN} {
+	vars scaffold_gateway auth:8080
 	import role "e2e-reports" "user" whoami:80
 }
 
 # A role guard: the Manager role of the e2e app, which the test gives to one
 # person through the admin pages.
 roles.{$DOMAIN} {
+	vars scaffold_gateway auth:8080
 	import role "e2e" "manager" whoami:80
 }
 
 # A role guard for a role that nobody holds.
 editors.{$DOMAIN} {
+	vars scaffold_gateway auth:8080
 	import role "e2e" "editor" whoami:80
 }
 
 # The role gate for a site with no upstream: a static file_server, gated by
 # the Manager role. The Caddy image ships its own index page to serve.
 static.{$DOMAIN} {
+	vars scaffold_gateway auth:8080
 	import role_gate "e2e" "manager"
 	root * /usr/share/caddy
 	file_server
@@ -49,12 +55,14 @@ static.{$DOMAIN} {
 
 # The role gate for a site that only redirects, by the Manager role.
 go.{$DOMAIN} {
+	vars scaffold_gateway auth:8080
 	import role_redir "e2e" "manager" "https://example.org{uri}"
 }
 
 # A hand-rolled guard with a misspelt header: it names no app, so the
 # gateway refuses it. It must close, not open.
 broken.{$DOMAIN} {
+	vars scaffold_gateway auth:8080
 	route {
 		import strip_client_identity
 		reverse_proxy auth:8080 {
@@ -77,6 +85,7 @@ broken.{$DOMAIN} {
 # A wholly public app: no guard, but the session cookie and any forged
 # identity headers must still be removed.
 public.{$DOMAIN} {
+	vars scaffold_gateway auth:8080
 	reverse_proxy whoami:80 {
 		import strip_public
 	}
@@ -84,6 +93,7 @@ public.{$DOMAIN} {
 
 # Public and protected paths on one host.
 mixed.{$DOMAIN} {
+	vars scaffold_gateway auth:8080
 	@public path /webhooks/*
 	handle @public {
 		reverse_proxy whoami:80 {
@@ -93,4 +103,10 @@ mixed.{$DOMAIN} {
 	handle {
 		import role "e2e-app" "user" whoami:80
 	}
+}
+
+# A guarded site that names no gateway, as the server renderer would never
+# write it: the guard has nowhere to ask, so it must admit nobody.
+nogateway.{$DOMAIN} {
+	import role "e2e-app" "user" whoami:80
 }

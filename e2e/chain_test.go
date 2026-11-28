@@ -606,6 +606,15 @@ func TestChain(t *testing.T) {
 		appSees(t, alice.get("https://app."+domain+"/", nil))
 	})
 
+	t.Run("a guarded site that names no gateway admits nobody", func(t *testing.T) {
+		for name, b := range map[string]*browser{"signed in": alice, "nobody": newBrowser(t)} {
+			r := b.get("https://nogateway."+domain+"/", nil)
+			if r.status < 500 || strings.Contains(r.body, "Hostname:") {
+				t.Errorf("%s: %d, want a 5xx that never reaches the app", name, r.status)
+			}
+		}
+	})
+
 	t.Run("a forged rule header cannot widen a guard", func(t *testing.T) {
 		r := alice.get("https://reports."+domain+"/", map[string]string{"X-Auth-App": "e2e-app", "X-Auth-Role": "user"})
 		if !strings.HasPrefix(r.location(), authHost+"/denied?") {
