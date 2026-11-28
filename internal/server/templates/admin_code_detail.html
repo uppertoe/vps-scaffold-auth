@@ -45,7 +45,7 @@
 </div>
 {{if .Active}}
 <div class="dangerpanel" id="danger">
-  <h2>Replace or withdraw the card</h2>
+  <h2>{{if .OpensNothing}}Withdraw the card{{else}}Replace or withdraw the card{{end}}</h2>
   <div class="twocol">
     {{if not .OpensNothing}}<div>{{if eq .Confirm "replace"}}
       <div class="confirmbox"><p><b>Replace the card for {{.Label}}?</b> {{.ReplaceText}}</p><div class="acts"><form method="post" action="/admin/break/{{.ID}}/remint"><input type="hidden" name="csrf" value="{{$csrf}}"><button type="submit" class="danger">Replace the card</button></form><a class="btnlink quiet" href="/admin/break/{{.ID}}">Keep the card</a></div></div>

@@ -522,6 +522,9 @@ func TestCardThatOpensNothingIsNotReplaced(t *testing.T) {
 		if !strings.Contains(body, page+"?confirm=withdraw#danger") {
 			t.Errorf("%s does not offer Withdraw", page+q)
 		}
+		if !strings.Contains(body, "<h2>Withdraw the card</h2>") || strings.Contains(body, "Replace or withdraw") {
+			t.Errorf("%s does not head its panel 'Withdraw the card'", page+q)
+		}
 	}
 	sender.reset()
 	rec := c.postForm(page+"/remint", url.Values{"csrf": {csrfOf(t, c, page)}})
