@@ -162,9 +162,3 @@ func (c *Config) validate() error {
 	}
 	return nil
 }
-
-// RetiredSettings are the settings this release no longer reads. Staff are
-// the administrators in ADMIN_EMAILS and the addresses at the domains of the
-// domain groups that hold an app role, and guest sign-in is open on the hosts
-// of each app whose User role is held by guests. Remove after one release.
-var RetiredSettings = []string{"ALLOWED_EMAIL_DOMAINS", "OPEN_REGISTRATION_HOSTS"}

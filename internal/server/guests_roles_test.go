@@ -1,10 +1,8 @@
 package server
 
 import (
-	"bytes"
 	"context"
 	"fmt"
-	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -23,9 +21,9 @@ import (
 )
 
 // The guests release: a role held by guests opens guest sign-in on its app's
-// hosts, ALLOWED_EMAIL_DOMAINS and OPEN_REGISTRATION_HOSTS are retired, and
-// staff sessions from before the release carry over as guests' instead of
-// ending.
+// hosts, ALLOWED_EMAIL_DOMAINS and OPEN_REGISTRATION_HOSTS are no longer
+// read, and staff sessions from before the release carry over as guests'
+// instead of ending.
 
 // requestCodeAt asks for a code for addr with rd as the destination and
 // reports whether one was mailed.
@@ -162,30 +160,6 @@ func TestManifestNamingTheAuthHostIsRefused(t *testing.T) {
 	}
 	if _, err := New(cfg, st, newCaptureSender()); err != nil {
 		t.Fatalf("New with an ordinary manifest: %v", err)
-	}
-}
-
-// Item 3. A retired setting is reported once at start and otherwise
-// ignored: ALLOWED_EMAIL_DOMAINS=* makes no stranger staff, and
-// OPEN_REGISTRATION_HOSTS opens no host.
-func TestRetiredSettingsAreReportedAndIgnored(t *testing.T) {
-	var buf bytes.Buffer
-	log.SetOutput(&buf)
-	defer log.SetOutput(os.Stderr)
-	srv, sender := testServerWith(t, func(c *config.Config) {
-		c.RetiredSet = []string{"ALLOWED_EMAIL_DOMAINS", "OPEN_REGISTRATION_HOSTS"}
-	})
-	log.SetOutput(os.Stderr)
-	for _, k := range config.RetiredSettings {
-		if !strings.Contains(buf.String(), msgRetired[k]) {
-			t.Errorf("no start-up warning for %s in %q", k, buf.String())
-		}
-	}
-	if got := srv.knownRole(context.Background(), strangerAddr); got != authz.RoleDeny {
-		t.Errorf("a stranger is %q, want deny", got)
-	}
-	if requestCodeAt(t, srv, sender, newClient(t, srv.Handler()), strangerAddr, "https://apply.example.com/") {
-		t.Error("a code was sent to a stranger on a host no app gives guests")
 	}
 }
 

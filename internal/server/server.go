@@ -6,7 +6,6 @@ package server
 import (
 	"context"
 	"fmt"
-	"log"
 	"net/http"
 	"strings"
 	texttemplate "text/template"
@@ -151,7 +150,6 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 	if s.guestsReleasedAt, err = st.FirstRun(context.Background(), guestsFromRolesRelease, time.Now()); err != nil {
 		return nil, fmt.Errorf("recording the release: %w", err)
 	}
-	logRetiredSettings(cfg.RetiredSet)
 	s.logWhoSignsIn(context.Background())
 	s.logRefusedGroupsDeprecated(context.Background())
 	s.logDomainGroupReads(context.Background())
@@ -320,21 +318,6 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
-}
-
-// The start-up warnings for a retired setting that is still set. Remove them
-// after one release, with config.RetiredSettings.
-var msgRetired = map[string]string{
-	"ALLOWED_EMAIL_DOMAINS":   "warning: ALLOWED_EMAIL_DOMAINS is set, but the gateway no longer reads it. Staff are the administrators in ADMIN_EMAILS and the addresses at the domains of the domain groups that hold an app role. Remove the setting.",
-	"OPEN_REGISTRATION_HOSTS": "warning: OPEN_REGISTRATION_HOSTS is set, but the gateway no longer reads it. Guests can sign in on the hosts of each app whose User role is held by guests. Remove the setting.",
-}
-
-// logRetiredSettings warns, once at start, about each retired setting that
-// is still set. Neither is read, so the gateway starts as if it were absent.
-func logRetiredSettings(set []string) {
-	for _, k := range set {
-		log.Print(msgRetired[k])
-	}
 }
 
 // refuseAuthHostApps refuses a manifest that gives an app the auth host. The

@@ -309,8 +309,8 @@ for the annotated list. Key ones:
 The gateway refuses to start without `ADMIN_EMAILS` or `APP_ROLES_FILE`, and
 when the manifest cannot be read, declares no app, or gives an app the auth
 host. The manifest is read only at start.
-`ALLOWED_EMAIL_DOMAINS` and `OPEN_REGISTRATION_HOSTS` are no longer read: if
-either is still set, the gateway logs a warning at start and ignores it.
+The gateway no longer reads `ALLOWED_EMAIL_DOMAINS` or
+`OPEN_REGISTRATION_HOSTS`, and ignores either setting if it is still present.
 
 #### Who is staff
 

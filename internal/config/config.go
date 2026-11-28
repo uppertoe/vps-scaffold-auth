@@ -28,12 +28,6 @@ type Config struct {
 	AdminEmails     []string
 	DefaultRedirect string
 
-	// RetiredSet names the retired settings that are still set
-	// (ALLOWED_EMAIL_DOMAINS, OPEN_REGISTRATION_HOSTS). Neither is read: the
-	// gateway logs a warning for each at start and otherwise ignores it.
-	// Remove this after one release.
-	RetiredSet []string
-
 	// AllowApexRedirect permits the bare server domain as a post-login
 	// destination. Default off: on a subdomain-only deployment the apex
 	// commonly has no TLS certificate, and sending a freshly signed-in user
@@ -230,12 +224,6 @@ func Load() (*Config, error) {
 		BreakGlassRedirect:     getenv("BREAKGLASS_REDIRECT", ""),
 		BreakGlassWebhookURL:   getenv("BREAKGLASS_WEBHOOK_URL", ""),
 		BreakGlassNotifyEmails: splitLowerCSV(getenv("BREAKGLASS_NOTIFY_EMAILS", "")),
-	}
-
-	for _, k := range RetiredSettings {
-		if getenv(k, "") != "" {
-			c.RetiredSet = append(c.RetiredSet, k)
-		}
 	}
 
 	var err error

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -68,9 +69,6 @@ func TestLoadValid(t *testing.T) {
 	}
 	if c.CookieDomain != ".example.com" {
 		t.Errorf("CookieDomain default = %q, want .example.com", c.CookieDomain)
-	}
-	if len(c.RetiredSet) != 0 {
-		t.Errorf("RetiredSet = %v, want none", c.RetiredSet)
 	}
 	if c.OTPLength != 6 || c.SessionTTL == 0 {
 		t.Errorf("defaults not applied: OTPLength=%d SessionTTL=%v", c.OTPLength, c.SessionTTL)
@@ -253,23 +251,23 @@ func TestOTPEmailSubjectOverride(t *testing.T) {
 	}
 }
 
-// A retired setting left in place is reported and otherwise ignored: the
-// gateway starts, whatever its value, even one the old validation refused.
+// The settings retired with the guests release are unknown: the gateway
+// starts, whatever their value, even one the old validation refused, and the
+// configuration is the same as without them.
 func TestRetiredSettingsAreIgnored(t *testing.T) {
 	setValid(t)
+	want, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("ALLOWED_EMAIL_DOMAINS", "*")
 	t.Setenv("OPEN_REGISTRATION_HOSTS", "https://evil.com:443/x")
-	c, err := Load()
+	got, err := Load()
 	if err != nil {
 		t.Fatalf("Load with retired settings: %v", err)
 	}
-	if strings.Join(c.RetiredSet, ",") != "ALLOWED_EMAIL_DOMAINS,OPEN_REGISTRATION_HOSTS" {
-		t.Errorf("RetiredSet = %v", c.RetiredSet)
-	}
-	t.Setenv("ALLOWED_EMAIL_DOMAINS", "")
-	t.Setenv("OPEN_REGISTRATION_HOSTS", "")
-	if c, err = Load(); err != nil || len(c.RetiredSet) != 0 {
-		t.Errorf("empty retired settings: %v, %v; want none reported", c.RetiredSet, err)
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("the retired settings changed the configuration:\n got %+v\nwant %+v", got, want)
 	}
 }
 
