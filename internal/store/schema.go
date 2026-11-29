@@ -73,8 +73,17 @@ func (s *SQLite) openSchema() error {
 	if err := seedDesign(tx); err != nil {
 		return err
 	}
+	if beforeSchemaCommit != nil {
+		if err := beforeSchemaCommit(); err != nil {
+			return err
+		}
+	}
 	return tx.Commit()
 }
+
+// beforeSchemaCommit, when a test sets it, runs just before the schema's
+// transaction commits; an error stands for a crash at that point.
+var beforeSchemaCommit func() error
 
 // checkBaseline refuses a database that lacks a table or column of the
 // baseline. Only names are compared: a database made before the baseline has
