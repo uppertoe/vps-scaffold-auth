@@ -47,7 +47,7 @@ type adminData struct {
 	// Admin two-factor page.
 	TOTPEnabled bool
 	TOTPAdmins  []totpAdminView
-	NewTOTP     *newTOTPView // freshly minted secret, shown once
+	TOTPPage    *totpPageView
 	// Access-log page.
 	FilterEmail string
 	Access      *accessView
@@ -101,17 +101,14 @@ func (s *Server) tzloc() *time.Location {
 	return s.loc
 }
 
-// totpAdminView is one configured admin's enrolment status on the 2FA page.
+// totpAdminView is one configured admin's enrolment status on the 2FA page:
+// whether they have an authenticator, whether they are the administrator
+// viewing the page, and until when a setup code for them lasts.
 type totpAdminView struct {
-	Email    string
-	Enrolled bool
-}
-
-// newTOTPView carries a just-provisioned secret for one-time display.
-type newTOTPView struct {
-	Email string
-	URL   string
-	Key   string
+	Email     string
+	Enrolled  bool
+	Self      bool
+	CodeUntil string
 }
 
 type settingsView struct {
@@ -293,6 +290,9 @@ var adminActionLabels = map[string]string{
 	store.AdminActionGroupSync:            "Group synced from feed",
 	store.AdminActionTOTPGenerate:         "Two-factor secret issued",
 	store.AdminActionTOTPRemove:           "Two-factor removed",
+	store.AdminActionTOTPSetupCode:        "Authenticator setup code created",
+	store.AdminActionTOTPEnrol:            "Authenticator set up",
+	store.AdminActionTOTPReplace:          "Authenticator replaced",
 	store.AdminActionSessionsEnd:          "Signed out on every device",
 	store.AdminActionSessionEnd:           "Signed out one session",
 	store.AdminActionSessionsEndAll:       "Signed everyone out",

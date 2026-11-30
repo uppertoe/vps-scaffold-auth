@@ -61,7 +61,10 @@ const (
 const (
 	AuthEventVerify = "verify" // email OTP code verification attempt
 	AuthEventTOTP   = "totp"   // admin second-factor verification attempt
-	AuthEventLogin  = "login"  // a session was issued (login succeeded)
+	// AuthEventTOTPSetup is a setup code entered at the admin door by an
+	// administrator with no authenticator.
+	AuthEventTOTPSetup = "totp_setup"
+	AuthEventLogin     = "login" // a session was issued (login succeeded)
 	// Passkeys: a sign-in attempt, a passkey added, a passkey removed by its
 	// owner. An administrator's removal is an admin event instead.
 	AuthEventPasskey       = "passkey"
@@ -145,6 +148,16 @@ const (
 	// The gateway cleared an approval at start-up, because the readers file
 	// no longer lists the pair.
 	AdminActionMemberReaderClear = "member_reader_clear"
+	// Authenticators: a setup code created for an administrator (target the
+	// address, detail its expiry), an authenticator set up at the admin door
+	// (actor and target the administrator, detail where the code came from)
+	// and an administrator replacing or setting up their own (actor and
+	// target the administrator). Neither a code nor a secret is ever
+	// recorded. AdminActionTOTPGenerate names the rows of the retired flow,
+	// in which an administrator was shown another's secret.
+	AdminActionTOTPSetupCode = "totp_setup_code"
+	AdminActionTOTPEnrol     = "totp_enrol"
+	AdminActionTOTPReplace   = "totp_replace"
 )
 
 // GroupSyncState is the outcome of the last sync of a feed-filled group.

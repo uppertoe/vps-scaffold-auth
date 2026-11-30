@@ -76,6 +76,31 @@ type Store interface {
 	// absent). Used for admin-mediated 2FA reset/removal.
 	DeleteTOTPSecret(ctx context.Context, email string) error
 
+	// --- Authenticator setup (totp_setup.go) ---
+
+	// SaveTOTPSetupCode stores a setup code's hash for an address, replacing
+	// any earlier code for it.
+	SaveTOTPSetupCode(ctx context.Context, c TOTPSetupCode) error
+	// GetTOTPSetupCode returns an address's setup code, expired or not.
+	GetTOTPSetupCode(ctx context.Context, email string) (TOTPSetupCode, bool, error)
+	// SaveTOTPPending stores a session's new secret, waiting for its first
+	// code, replacing any earlier one for the session.
+	SaveTOTPPending(ctx context.Context, p TOTPPending, now time.Time) error
+	// GetTOTPPending returns a session's pending secret, expired or not.
+	GetTOTPPending(ctx context.Context, sessionID int64) (TOTPPending, bool, error)
+	// DeleteTOTPPending deletes a session's pending secret.
+	DeleteTOTPPending(ctx context.Context, sessionID int64) error
+	// TOTPSetupSpent reports whether the first-administrator code with this
+	// hash has been spent.
+	TOTPSetupSpent(ctx context.Context, codeHash string) (bool, error)
+	// SpendTOTPSetupCode records a first-administrator code's hash as spent.
+	SpendTOTPSetupCode(ctx context.Context, codeHash, email string, now time.Time) error
+	// AnyTOTPSecret reports whether any of the addresses has a secret.
+	AnyTOTPSecret(ctx context.Context, emails []string) (bool, error)
+	// ConfirmTOTPPending saves a confirmed pending secret, atomically with
+	// spending what allowed it (see SQLite.ConfirmTOTPPending).
+	ConfirmTOTPPending(ctx context.Context, p TOTPPending, admins []string, now time.Time) error
+
 	// --- DB-managed groups ---
 
 	// ListGroups returns all groups, ordered by name.

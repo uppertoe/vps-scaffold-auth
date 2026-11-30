@@ -35,6 +35,10 @@ var adminNotices = map[string]string{
 	"everyone-ended":  "Everyone except you has been signed out.",
 	// Your sessions (own_sessions.go), which also uses session-ended.
 	"own-others-ended": msgOwnOthersEnded,
+	// Admin 2FA (admin_totp.go).
+	"totp-saved":    msgTOTPNoticeSaved,
+	"totp-replaced": msgTOTPNoticeReplaced,
+	"totp-removed":  msgTOTPNoticeRemoved,
 }
 
 // adminWarnings are notices that report an action was NOT taken, shown in

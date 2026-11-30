@@ -306,3 +306,28 @@ func TestLoadBreakGlassRefusedGroups(t *testing.T) {
 		t.Errorf("empty list: %v, %v", c.BreakGlassRefusedGroups, err)
 	}
 }
+
+// TOTP_SETUP_CODE, when set, is checked as SESSION_SECRET is: long enough,
+// and not a repeated or typed run. Unset is accepted.
+func TestLoadChecksTheFirstAdministratorCode(t *testing.T) {
+	for _, tc := range []struct {
+		value string
+		ok    bool
+	}{
+		{"", true},
+		{"3f9a1c07be52d84e6a0b9c13f7e2d5a8", true},
+		{"3f9a1c07be52d84e6a0b9c13f7e2d5a", false},  // 31 characters
+		{"abababababababababababababababab", false}, // 32, two distinct
+		{"  3f9a1c07be52d84e6a0b9c13f7e2d5a8  ", true},
+	} {
+		setValid(t)
+		t.Setenv("TOTP_SETUP_CODE", tc.value)
+		c, err := Load()
+		if (err == nil) != tc.ok {
+			t.Errorf("TOTP_SETUP_CODE=%q: err=%v, want ok=%v", tc.value, err, tc.ok)
+		}
+		if err == nil && c.TOTPSetupCode != strings.TrimSpace(tc.value) {
+			t.Errorf("TOTP_SETUP_CODE=%q read as %q", tc.value, c.TOTPSetupCode)
+		}
+	}
+}

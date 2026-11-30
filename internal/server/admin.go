@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"fmt"
-	"log"
 	"net/http"
 	"net/url"
 	"sort"
@@ -15,7 +14,6 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/breakglass"
 	"github.com/uppertoe/vps-scaffold-auth/internal/otp"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
-	"github.com/uppertoe/vps-scaffold-auth/internal/totp"
 )
 
 // adminRoutes registers the admin subtree on its own mux. The whole tree is
@@ -78,100 +76,19 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /admin/branding/{which}/img", s.handleAdminBrandingImage)
 	mux.HandleFunc("GET /admin/settings", s.handleAdminSettings)
 	mux.HandleFunc("POST /admin/settings", s.handleAdminSaveSettings)
+	// Admin 2FA (admin_totp.go): setup codes, your own authenticator, and
+	// removing one.
 	mux.HandleFunc("GET /admin/totp", s.handleAdminTOTP)
-	mux.HandleFunc("POST /admin/totp/generate", s.handleAdminTOTPGenerate)
+	mux.HandleFunc("POST /admin/totp/code", s.handleAdminTOTPCode)
+	mux.HandleFunc("POST /admin/totp/own", s.handleAdminTOTPOwn)
+	mux.HandleFunc("POST /admin/totp/own/confirm", s.handleAdminTOTPOwnConfirm)
+	mux.HandleFunc("POST /admin/totp/own/cancel", s.handleAdminTOTPOwnCancel)
 	mux.HandleFunc("POST /admin/totp/remove", s.handleAdminTOTPRemove)
 	mux.HandleFunc("POST /admin/passkeys/remove", s.handleAdminRemovePasskeys)
 	mux.HandleFunc("GET /admin/sessions", s.handleAdminSessions)
 	mux.HandleFunc("POST /admin/sessions/end", s.handleAdminEndSessions)
 	mux.HandleFunc("POST /admin/sessions/end-one", s.handleAdminEndSession)
 	mux.HandleFunc("POST /admin/sessions/end-all", s.handleAdminEndAllSessions)
-}
-
-// --- Admin two-factor provisioning ---
-//
-// TOTP secrets are provisioned out-of-band, never self-enrolled at login (that
-// would let an inbox-only attacker bootstrap the second factor). An already
-// authenticated admin mints a secret here and conveys it to the target admin
-// over a trusted channel; the first admin is bootstrapped with the -totp-enroll
-// CLI. See startTOTP.
-
-// handleAdminTOTP lists the configured admins and their enrolment status.
-func (s *Server) handleAdminTOTP(w http.ResponseWriter, r *http.Request) {
-	s.renderAdmin(w, r, http.StatusOK, "admin_totp", adminData{
-		Title:       "Admin two-factor",
-		TOTPEnabled: s.cfg.TOTPEnabled,
-		TOTPAdmins:  s.totpAdminViews(r.Context()),
-	})
-}
-
-// handleAdminTOTPGenerate mints (or resets) a TOTP secret for a configured admin
-// and shows it exactly once on the returned page.
-func (s *Server) handleAdminTOTPGenerate(w http.ResponseWriter, r *http.Request) {
-	if !s.checkCSRF(w, r) {
-		return
-	}
-	emailAddr := normalizeEmail(r.PostFormValue("email"))
-	if !s.isAdminEmail(emailAddr) {
-		s.renderAdmin(w, r, http.StatusBadRequest, "admin_message", adminData{
-			Title:   "Unknown admin",
-			Message: "That address is not in the configured admin list (ADMIN_EMAILS), so a secret was not created.",
-		})
-		return
-	}
-	en, err := totp.Enroll(s.totpIssuer(), emailAddr)
-	if err != nil {
-		s.adminError(w, r)
-		return
-	}
-	_, replacing, err := s.store.GetTOTPSecret(r.Context(), emailAddr)
-	if err != nil {
-		s.adminError(w, r)
-		return
-	}
-	// A secret is replaced when the old authenticator is lost or may be in
-	// someone else's hands: every session it passed ends first, and the
-	// secret is replaced only once they have (revokeAnd).
-	set := func() error { return s.setTOTPSecret(r.Context(), emailAddr, en.Secret) }
-	var err2 error
-	if replacing {
-		err2 = s.revokeAnd(r.Context(), []string{emailAddr}, sessionsForKey(emailAddr), s.now(), set)
-	} else {
-		err2 = set()
-	}
-	if err2 != nil {
-		s.adminError(w, r)
-		return
-	}
-	s.auditAdmin(r, store.AdminActionTOTPGenerate, emailAddr, "")
-	// Render (not redirect) so the secret appears once and lands in no URL or
-	// history; refreshing the page drops it.
-	s.renderAdmin(w, r, http.StatusOK, "admin_totp", adminData{
-		Title:       "Admin two-factor",
-		TOTPEnabled: s.cfg.TOTPEnabled,
-		TOTPAdmins:  s.totpAdminViews(r.Context()),
-		NewTOTP:     &newTOTPView{Email: emailAddr, URL: en.URL, Key: en.Secret},
-	})
-}
-
-// handleAdminTOTPRemove deletes an admin's TOTP secret. With TOTP enabled, that
-// admin then cannot sign in until re-provisioned.
-func (s *Server) handleAdminTOTPRemove(w http.ResponseWriter, r *http.Request) {
-	if !s.checkCSRF(w, r) {
-		return
-	}
-	emailAddr := normalizeEmail(r.PostFormValue("email"))
-	// The authenticator may be lost or in someone else's hands: every
-	// session it passed ends first, and the secret is removed only once
-	// they have (revokeAnd).
-	if err := s.revokeAnd(r.Context(), []string{emailAddr}, sessionsForKey(emailAddr), s.now(), func() error {
-		return s.store.DeleteTOTPSecret(r.Context(), emailAddr)
-	}); err != nil {
-		s.adminError(w, r)
-		return
-	}
-	s.auditAdmin(r, store.AdminActionTOTPRemove, emailAddr, "")
-	http.Redirect(w, r, "/admin/totp", http.StatusFound)
 }
 
 // handleAdminEndSessions signs a person out on every device: every session
@@ -197,19 +114,6 @@ func (s *Server) handleAdminEndSessions(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	http.Redirect(w, r, "/admin/access?email="+url.QueryEscape(emailAddr)+"&sessions_ended=1", http.StatusFound)
-}
-
-// totpAdminViews reports each configured admin and whether a secret is stored.
-func (s *Server) totpAdminViews(ctx context.Context) []totpAdminView {
-	out := make([]totpAdminView, 0, len(s.cfg.AdminEmails))
-	for _, e := range s.cfg.AdminEmails {
-		_, ok, err := s.store.GetTOTPSecret(ctx, e)
-		if err != nil {
-			log.Printf("totp status for %s: %v", e, err)
-		}
-		out = append(out, totpAdminView{Email: e, Enrolled: ok})
-	}
-	return out
 }
 
 // isAdminEmail reports whether email is in the configured admin list. AdminEmails
@@ -323,18 +227,7 @@ func (s *Server) checkCSRF(w http.ResponseWriter, r *http.Request) bool {
 // Best-effort: a write failure is logged but does not undo the action that has
 // already happened. Call it AFTER the mutation succeeds.
 func (s *Server) auditAdmin(r *http.Request, action, target, detail string) {
-	actor := s.adminActor(r)
-	if err := s.store.RecordAdminEvent(r.Context(), store.AdminEvent{
-		Actor:     actor,
-		Action:    action,
-		Target:    target,
-		Detail:    detail,
-		ClientIP:  clientIP(r),
-		UserAgent: clampUserAgent(r.UserAgent()),
-		CreatedAt: s.now(),
-	}); err != nil {
-		log.Printf("record admin event %s (actor=%s target=%q): %v", action, actor, target, err)
-	}
+	s.recordAdminEvent(r, s.adminActor(r), action, target, detail)
 }
 
 // --- Home ---

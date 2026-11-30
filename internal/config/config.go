@@ -145,6 +145,10 @@ type Config struct {
 
 	TOTPEnabled bool
 	TOTPIssuer  string
+	// TOTPSetupCode is the first-administrator setup code (TOTP_SETUP_CODE),
+	// set by the owner. The gateway accepts it at the admin door only while
+	// no administrator has an authenticator, and only once.
+	TOTPSetupCode string
 
 	// PasskeysEnabled offers passkey sign-in on phones, and on a computer
 	// whose owner asks for one (PASSKEYS_ENABLED, off by default). It is the
@@ -218,6 +222,7 @@ func Load() (*Config, error) {
 		SMTPPassword:    getenv("SMTP_PASSWORD", ""),
 		ResendAPIKey:    getenv("RESEND_API_KEY", ""),
 		TOTPIssuer:      getenv("TOTP_ISSUER", ""),
+		TOTPSetupCode:   strings.TrimSpace(getenv("TOTP_SETUP_CODE", "")),
 		SQLitePath:      getenv("SQLITE_PATH", "/data/auth.db"),
 		ListenAddr:      getenv("LISTEN_ADDR", ":8080"),
 

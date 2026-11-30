@@ -20,7 +20,8 @@ export E2E_CA="$ROOT/e2e/.root.crt"
 # Fresh keys for every run; they never leave the test stack.
 E2E_SESSION_SECRET="$(openssl rand -hex 32)"
 E2E_DATA_KEY="$(openssl rand -hex 32)"
-export E2E_SESSION_SECRET E2E_DATA_KEY
+E2E_TOTP_SETUP_CODE="$(openssl rand -hex 16)"
+export E2E_SESSION_SECRET E2E_DATA_KEY E2E_TOTP_SETUP_CODE
 
 cleanup() {
   status=$?
