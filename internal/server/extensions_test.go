@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"runtime"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -252,12 +251,9 @@ func TestAppSettingsOverrideBreakGlassTTL(t *testing.T) {
 	}
 }
 
-func TestBrandingColorsPersistAndLogoServed(t *testing.T) {
+func TestBrandingLogoServed(t *testing.T) {
 	srv, sender := testServer(t)
 	ctx := context.Background()
-	if err := srv.store.SaveBrandingColors(ctx, "#111111", "#222222", "#333333", "#444444", "#555555"); err != nil {
-		t.Fatal(err)
-	}
 	if err := srv.store.SetBrandingImage(ctx, store.BrandingLogo, []byte{0x89, 'P', 'N', 'G', 1, 2}, "image/png"); err != nil {
 		t.Fatal(err)
 	}
@@ -294,23 +290,6 @@ func TestBrandingColorsPersistAndLogoServed(t *testing.T) {
 	}
 	if body := ac.get("/admin/settings", nil).Body.String(); !strings.Contains(body, "/admin/branding/logo/img") {
 		t.Error("the Settings page does not show the site logo")
-	}
-}
-
-func TestPerCodeBrandingPDFRenders(t *testing.T) {
-	srv, sender := testServer(t)
-	ctx := context.Background()
-	id, _ := srv.store.CreateBreakGlassCode(ctx, store.BreakGlassCode{
-		Label: "Cath Lab", App: "handbook", Role: store.RoleUser, TokenEnc: mustSeal(t, srv, "tok"), TokenHash: "h",
-	})
-	if err := srv.store.SaveCodeBrandingMeta(ctx, id, "Cardiology Emergency", "Cath lab access", "Scan me", "#7a1f2b", "#b5293a", "#fdb913", "#f26c52", "#82c341"); err != nil {
-		t.Fatal(err)
-	}
-	c := newClient(t, srv.Handler())
-	loginAs(t, c, sender, "admin@example.com", nil)
-	rec := c.get("/admin/break/"+strconv.FormatInt(id, 10)+"/pdf", nil)
-	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Body.String(), "%PDF") {
-		t.Fatalf("per-code PDF: status=%d prefix=%q", rec.Code, rec.Body.String()[:4])
 	}
 }
 

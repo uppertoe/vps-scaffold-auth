@@ -6,7 +6,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"time"
 )
 
@@ -144,71 +143,6 @@ func (s *SQLite) RecordBreakGlassEvent(ctx context.Context, e BreakGlassEvent) e
 		 VALUES (?, ?, ?, ?, ?, ?)`,
 		e.CodeID, e.Label, e.ClientIP, e.UserAgent, e.Outcome, time.Now().Unix())
 	return err
-}
-
-// GetCodeBranding returns a code's branding overrides (empty = inherit global).
-func (s *SQLite) GetCodeBranding(ctx context.Context, codeID int64) (Branding, error) {
-	var b Branding
-	err := s.db.QueryRowContext(ctx,
-		`SELECT ov_title, ov_body, ov_instructions, ov_header_color, ov_accent_color,
-		        ov_bar1_color, ov_bar2_color, ov_bar3_color, ov_logo, ov_logo_type, ov_glyph, ov_glyph_type
-		 FROM break_glass_codes WHERE id = ?`, codeID).
-		Scan(&b.Title, &b.Body, &b.Instructions, &b.HeaderColor, &b.AccentColor,
-			&b.Bar1Color, &b.Bar2Color, &b.Bar3Color, &b.Logo, &b.LogoType, &b.Glyph, &b.GlyphType)
-	if err == sql.ErrNoRows {
-		return Branding{}, nil
-	}
-	if err != nil {
-		return Branding{}, err
-	}
-	return b, nil
-}
-
-// SaveCodeBrandingMeta upserts a code's text + colour overrides.
-func (s *SQLite) SaveCodeBrandingMeta(ctx context.Context, codeID int64, title, body, instructions, header, accent, bar1, bar2, bar3 string) error {
-	_, err := s.db.ExecContext(ctx,
-		`UPDATE break_glass_codes SET
-			ov_title = ?, ov_body = ?, ov_instructions = ?,
-			ov_header_color = ?, ov_accent_color = ?, ov_bar1_color = ?, ov_bar2_color = ?, ov_bar3_color = ?,
-			updated_at = ?
-		 WHERE id = ?`,
-		title, body, instructions, header, accent, bar1, bar2, bar3, time.Now().Unix(), codeID)
-	return err
-}
-
-// SetCodeBrandingImage stores a code's override logo or glyph.
-func (s *SQLite) SetCodeBrandingImage(ctx context.Context, codeID int64, which BrandingImage, data []byte, mime string) error {
-	blobCol, typeCol := codeBrandingImageColumns(which)
-	if blobCol == "" {
-		return fmt.Errorf("store: unknown branding image %q", which)
-	}
-	_, err := s.db.ExecContext(ctx,
-		`UPDATE break_glass_codes SET `+blobCol+` = ?, `+typeCol+` = ?, updated_at = ? WHERE id = ?`,
-		data, mime, time.Now().Unix(), codeID)
-	return err
-}
-
-// ClearCodeBrandingImage removes a code's override logo or glyph.
-func (s *SQLite) ClearCodeBrandingImage(ctx context.Context, codeID int64, which BrandingImage) error {
-	blobCol, typeCol := codeBrandingImageColumns(which)
-	if blobCol == "" {
-		return fmt.Errorf("store: unknown branding image %q", which)
-	}
-	_, err := s.db.ExecContext(ctx,
-		`UPDATE break_glass_codes SET `+blobCol+` = NULL, `+typeCol+` = '', updated_at = ? WHERE id = ?`,
-		time.Now().Unix(), codeID)
-	return err
-}
-
-func codeBrandingImageColumns(which BrandingImage) (blobCol, typeCol string) {
-	switch which {
-	case BrandingLogo:
-		return "ov_logo", "ov_logo_type"
-	case BrandingGlyph:
-		return "ov_glyph", "ov_glyph_type"
-	default:
-		return "", ""
-	}
 }
 
 // ListBreakGlassEvents returns events, newest first. codeID 0 lists all codes.

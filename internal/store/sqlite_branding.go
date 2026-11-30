@@ -16,13 +16,8 @@ func (s *SQLite) GetBranding(ctx context.Context) (Branding, bool, error) {
 	var b Branding
 	var updated int64
 	err := s.db.QueryRowContext(ctx,
-		`SELECT title, body, instructions, logo, logo_type, glyph, glyph_type,
-		        pdf_logo, pdf_logo_type,
-		        header_color, accent_color, bar1_color, bar2_color, bar3_color, updated_at
-		 FROM pdf_branding WHERE id = 1`).
-		Scan(&b.Title, &b.Body, &b.Instructions, &b.Logo, &b.LogoType, &b.Glyph, &b.GlyphType,
-			&b.PDFLogo, &b.PDFLogoType,
-			&b.HeaderColor, &b.AccentColor, &b.Bar1Color, &b.Bar2Color, &b.Bar3Color, &updated)
+		`SELECT logo, logo_type, updated_at FROM pdf_branding WHERE id = 1`).
+		Scan(&b.Logo, &b.LogoType, &updated)
 	if err == sql.ErrNoRows {
 		return Branding{}, false, nil
 	}
@@ -31,19 +26,6 @@ func (s *SQLite) GetBranding(ctx context.Context) (Branding, bool, error) {
 	}
 	b.UpdatedAt = time.Unix(updated, 0)
 	return b, true, nil
-}
-
-// SaveBrandingColors upserts the palette colours, leaving text/images intact.
-func (s *SQLite) SaveBrandingColors(ctx context.Context, header, accent, bar1, bar2, bar3 string) error {
-	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO pdf_branding (id, header_color, accent_color, bar1_color, bar2_color, bar3_color, updated_at)
-		 VALUES (1, ?, ?, ?, ?, ?, ?)
-		 ON CONFLICT(id) DO UPDATE SET
-			header_color = excluded.header_color, accent_color = excluded.accent_color,
-			bar1_color = excluded.bar1_color, bar2_color = excluded.bar2_color,
-			bar3_color = excluded.bar3_color, updated_at = excluded.updated_at`,
-		header, accent, bar1, bar2, bar3, time.Now().Unix())
-	return err
 }
 
 // GetAppSettings returns the runtime settings row, if saved.
@@ -76,19 +58,7 @@ func (s *SQLite) SaveAppSettings(ctx context.Context, breakglassSecs int, notify
 	return err
 }
 
-// SaveBrandingText upserts the text fields, leaving any stored images intact.
-func (s *SQLite) SaveBrandingText(ctx context.Context, title, body, instructions string) error {
-	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO pdf_branding (id, title, body, instructions, updated_at)
-		 VALUES (1, ?, ?, ?, ?)
-		 ON CONFLICT(id) DO UPDATE SET
-			title = excluded.title, body = excluded.body,
-			instructions = excluded.instructions, updated_at = excluded.updated_at`,
-		title, body, instructions, time.Now().Unix())
-	return err
-}
-
-// SetBrandingImage stores or replaces the logo or glyph image.
+// SetBrandingImage stores or replaces the site logo.
 func (s *SQLite) SetBrandingImage(ctx context.Context, which BrandingImage, data []byte, mime string) error {
 	col, typeCol := brandingImageColumns(which)
 	if col == "" {
@@ -106,7 +76,7 @@ func (s *SQLite) SetBrandingImage(ctx context.Context, which BrandingImage, data
 	return err
 }
 
-// ClearBrandingImage removes the logo or glyph image.
+// ClearBrandingImage removes the site logo.
 func (s *SQLite) ClearBrandingImage(ctx context.Context, which BrandingImage) error {
 	col, typeCol := brandingImageColumns(which)
 	if col == "" {
@@ -124,10 +94,6 @@ func brandingImageColumns(which BrandingImage) (blobCol, typeCol string) {
 	switch which {
 	case BrandingLogo:
 		return "logo", "logo_type"
-	case BrandingGlyph:
-		return "glyph", "glyph_type"
-	case BrandingPDFLogo:
-		return "pdf_logo", "pdf_logo_type"
 	default:
 		return "", ""
 	}

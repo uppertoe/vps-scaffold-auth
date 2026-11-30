@@ -142,63 +142,20 @@ func TestBrandingRoundTrip(t *testing.T) {
 	if _, ok, err := s.GetBranding(ctx); ok || err != nil {
 		t.Fatalf("expected no branding initially, ok=%v err=%v", ok, err)
 	}
-
-	if err := s.SaveBrandingText(ctx, "Title", "Body", "Step 1\nStep 2"); err != nil {
-		t.Fatal(err)
-	}
 	if err := s.SetBrandingImage(ctx, BrandingLogo, []byte{1, 2, 3}, "image/png"); err != nil {
 		t.Fatal(err)
 	}
 	b, ok, err := s.GetBranding(ctx)
-	if err != nil || !ok || b.Title != "Title" || b.Instructions != "Step 1\nStep 2" {
+	if err != nil || !ok || string(b.Logo) != "\x01\x02\x03" || b.LogoType != "image/png" {
 		t.Fatalf("branding = %+v, ok=%v, err=%v", b, ok, err)
 	}
-	if string(b.Logo) != "\x01\x02\x03" || b.LogoType != "image/png" {
-		t.Errorf("logo not stored: %v %q", b.Logo, b.LogoType)
-	}
-
-	// Saving text again must not wipe the stored image.
-	if err := s.SaveBrandingText(ctx, "T2", "B2", "I2"); err != nil {
-		t.Fatal(err)
-	}
-	if b, _, _ := s.GetBranding(ctx); len(b.Logo) != 3 || b.Title != "T2" {
-		t.Errorf("text save clobbered image or title: %+v", b)
-	}
-
-	// Clearing the image leaves text intact.
 	if err := s.ClearBrandingImage(ctx, BrandingLogo); err != nil {
 		t.Fatal(err)
 	}
-	if b, _, _ := s.GetBranding(ctx); len(b.Logo) != 0 || b.Title != "T2" {
-		t.Errorf("clear image affected text or left logo: %+v", b)
+	if b, _, _ := s.GetBranding(ctx); len(b.Logo) != 0 {
+		t.Errorf("the logo was not cleared: %+v", b)
 	}
-}
-
-// TestBrandingSiteAndPDFLogosAreIndependent verifies the site logo and the
-// PDF-card logo are separate slots that don't clobber each other.
-func TestBrandingSiteAndPDFLogosAreIndependent(t *testing.T) {
-	s := newTestStore(t)
-	ctx := context.Background()
-
-	if err := s.SetBrandingImage(ctx, BrandingLogo, []byte("site"), "image/png"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.SetBrandingImage(ctx, BrandingPDFLogo, []byte("pdfwhite"), "image/png"); err != nil {
-		t.Fatal(err)
-	}
-	b, _, err := s.GetBranding(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(b.Logo) != "site" || string(b.PDFLogo) != "pdfwhite" {
-		t.Fatalf("logos crossed: site=%q pdf=%q", b.Logo, b.PDFLogo)
-	}
-
-	// Clearing the PDF logo must leave the site logo intact.
-	if err := s.ClearBrandingImage(ctx, BrandingPDFLogo); err != nil {
-		t.Fatal(err)
-	}
-	if b, _, _ := s.GetBranding(ctx); string(b.Logo) != "site" || len(b.PDFLogo) != 0 {
-		t.Errorf("clearing PDF logo affected the site logo: site=%q pdf=%q", b.Logo, b.PDFLogo)
+	if err := s.SetBrandingImage(ctx, BrandingImage("glyph"), []byte{1}, "image/png"); err == nil {
+		t.Error("an unknown image slot was accepted")
 	}
 }
