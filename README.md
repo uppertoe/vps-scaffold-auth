@@ -116,6 +116,13 @@ dashboard.{$DOMAIN} {
 }
 ```
 
+Each guarded site must also name the gateway its guard asks, with
+`vars scaffold_gateway auth:8080` at the top of the site block. A server repo's
+route renderer writes that line into every site, so an app snippet never
+carries it. A hand-written Caddyfile must write it itself, or every guarded site
+answers 502. The value must be a literal address, never one built from a
+request placeholder.
+
 The app reads identity from the `Remote-User` and `Remote-Email` request
 headers, and the roles the person holds in that app from `Remote-Roles`, and
 does its own per-feature authorization from them.

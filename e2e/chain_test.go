@@ -606,6 +606,22 @@ func TestChain(t *testing.T) {
 		appSees(t, alice.get("https://app."+domain+"/", nil))
 	})
 
+	t.Run("a guarded site that names no gateway admits nobody", func(t *testing.T) {
+		// Only a catalogue whose auth_gate_role reads vars scaffold_gateway
+		// can be tested this way; scripts/e2e.sh says which one is under test.
+		if os.Getenv("E2E_GATEWAY_VAR") == "" {
+			t.Skip("the catalogue under test names its gateway directly")
+		}
+		for _, host := range []string{"nogateway", "nogateway-gate", "nogateway-redir", "nogateway-hand"} {
+			for name, b := range map[string]*browser{"signed in": alice, "nobody": newBrowser(t)} {
+				r := b.get("https://"+host+"."+domain+"/", nil)
+				if r.status < 500 || strings.Contains(r.body, "Hostname:") || r.location() != "" {
+					t.Errorf("%s, %s: %d to %q, want a 5xx that never reaches the site", host, name, r.status, r.location())
+				}
+			}
+		}
+	})
+
 	t.Run("a forged rule header cannot widen a guard", func(t *testing.T) {
 		r := alice.get("https://reports."+domain+"/", map[string]string{"X-Auth-App": "e2e-app", "X-Auth-Role": "user"})
 		if !strings.HasPrefix(r.location(), authHost+"/denied?") {

@@ -61,6 +61,19 @@ if [ -n "${E2E_AUTH_CADDY:-}" ]; then
   done
 fi
 
+# The no-gateway cases test the guard catalogue that asks the gateway its
+# site names (vars scaffold_gateway). A server's copy that still names
+# auth:8080 directly passes every other case, and runs those as skipped, so
+# that bumping gateway_ref before changing the catalogue line keeps CI green
+# (UPGRADING's order).
+catalogue="${E2E_AUTH_CADDY:-$ROOT/deploy/auth.caddy}"
+if sed -n '/^(auth_gate_role) {/,/^}/p' "$catalogue" | grep -qF '{vars.scaffold_gateway}'; then
+  export E2E_GATEWAY_VAR=1
+else
+  export E2E_GATEWAY_VAR=
+  echo "e2e: the catalogue's auth_gate_role names its gateway directly; skipping the no-gateway cases"
+fi
+
 $E2E_COMPOSE down -v --remove-orphans >/dev/null 2>&1 || true
 $E2E_COMPOSE up -d --build --wait
 
