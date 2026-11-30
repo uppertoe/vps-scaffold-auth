@@ -105,8 +105,29 @@ mixed.{$DOMAIN} {
 	}
 }
 
-# A guarded site that names no gateway, as the server renderer would never
-# write it: the guard has nowhere to ask, so it must admit nobody.
+# Guarded sites that name no gateway, as the server renderer would never
+# write them: each guard has nowhere to ask, so it must admit nobody. One for
+# each guard form, and one hand-written guard built on auth_gate_role, as
+# Planka's and cms-auth's are.
 nogateway.{$DOMAIN} {
 	import role "e2e-app" "user" whoami:80
+}
+
+nogateway-gate.{$DOMAIN} {
+	import role_gate "e2e-app" "user"
+	respond "Hostname: reached the static site" 200
+}
+
+nogateway-redir.{$DOMAIN} {
+	import role_redir "e2e-app" "user" "https://example.org{uri}"
+}
+
+nogateway-hand.{$DOMAIN} {
+	route {
+		import strip_client_identity
+		import auth_gate_role "e2e-app" "user"
+		reverse_proxy whoami:80 {
+			import strip_auth_cookie
+		}
+	}
 }

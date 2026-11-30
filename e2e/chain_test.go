@@ -607,10 +607,17 @@ func TestChain(t *testing.T) {
 	})
 
 	t.Run("a guarded site that names no gateway admits nobody", func(t *testing.T) {
-		for name, b := range map[string]*browser{"signed in": alice, "nobody": newBrowser(t)} {
-			r := b.get("https://nogateway."+domain+"/", nil)
-			if r.status < 500 || strings.Contains(r.body, "Hostname:") {
-				t.Errorf("%s: %d, want a 5xx that never reaches the app", name, r.status)
+		// Only a catalogue whose auth_gate_role reads vars scaffold_gateway
+		// can be tested this way; scripts/e2e.sh says which one is under test.
+		if os.Getenv("E2E_GATEWAY_VAR") == "" {
+			t.Skip("the catalogue under test names its gateway directly")
+		}
+		for _, host := range []string{"nogateway", "nogateway-gate", "nogateway-redir", "nogateway-hand"} {
+			for name, b := range map[string]*browser{"signed in": alice, "nobody": newBrowser(t)} {
+				r := b.get("https://"+host+"."+domain+"/", nil)
+				if r.status < 500 || strings.Contains(r.body, "Hostname:") || r.location() != "" {
+					t.Errorf("%s, %s: %d to %q, want a 5xx that never reaches the site", host, name, r.status, r.location())
+				}
 			}
 		}
 	})

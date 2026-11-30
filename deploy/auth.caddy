@@ -46,6 +46,13 @@ auth.{$DOMAIN} {
 #   import role_redir "numbers" "user" "https://example.org"
 #                                                   -- the role form for a site that only redirects.
 #
+# Each guarded site must set the gateway to ask, as vars scaffold_gateway
+# HOST:PORT at the top of its block. A server repo's route renderer writes that
+# line into every site; a hand-written Caddyfile must write it itself, or
+# every guarded site there answers 502. Set it only to a literal address,
+# never to a value built from the request, which would let a client choose the
+# gateway.
+#
 # For a per-route entrance, put the import inside a handle block (the upstream
 # argument still rides on the import), e.g. an /admin door for the app's admin
 # role beside its user role on the same host -- see "Per-app access" in the
