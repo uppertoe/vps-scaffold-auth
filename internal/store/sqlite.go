@@ -16,9 +16,23 @@ type SQLite struct {
 	db *sql.DB
 }
 
-// OpenSQLite opens (creating if necessary) the database at path and applies the
-// schema.
+// OpenSQLite opens (creating if necessary) the database at path and checks
+// its schema (openSchema).
 func OpenSQLite(path string) (*SQLite, error) {
+	db, err := openDB(path)
+	if err != nil {
+		return nil, err
+	}
+	s := &SQLite{db: db}
+	if err := s.openSchema(); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return s, nil
+}
+
+// openDB opens the database file with the service's settings.
+func openDB(path string) (*sql.DB, error) {
 	dsn := fmt.Sprintf("file:%s?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)", path)
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
@@ -31,24 +45,10 @@ func OpenSQLite(path string) (*SQLite, error) {
 		db.Close()
 		return nil, err
 	}
-	s := &SQLite{db: db}
-	if err := s.migrate(); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err := s.migrateInvitations(); err != nil {
-		db.Close()
-		return nil, err
-	}
-	if err := s.migrateSessions(); err != nil {
-		db.Close()
-		return nil, err
-	}
-	return s, nil
+	return db, nil
 }
 
-func (s *SQLite) migrate() error {
-	const schema = `
+const coreSchema = `
 CREATE TABLE IF NOT EXISTS codes (
 	email      TEXT PRIMARY KEY,
 	code_hash  TEXT NOT NULL,
@@ -79,7 +79,11 @@ CREATE TABLE IF NOT EXISTS totp_failures (
 CREATE TABLE IF NOT EXISTS groups (
 	name       TEXT PRIMARY KEY,
 	label      TEXT NOT NULL DEFAULT '',
-	created_at INTEGER NOT NULL
+	created_at INTEGER NOT NULL,
+	kind       TEXT NOT NULL DEFAULT 'list',
+	-- A domain group's organisation name, such as RCH, which a withdrawn
+	-- card's page names. NULL for none.
+	org        TEXT
 );
 CREATE TABLE IF NOT EXISTS group_members (
 	group_name TEXT NOT NULL REFERENCES groups(name) ON DELETE CASCADE,
@@ -140,7 +144,10 @@ CREATE TABLE IF NOT EXISTS group_sync_state (
 	pending_remove_list TEXT NOT NULL DEFAULT '',
 	-- The member set an administrator last accepted (or the first small
 	-- fill), newline-separated: drift from it, however gradual, is held.
-	accepted_list TEXT NOT NULL DEFAULT ''
+	accepted_list TEXT NOT NULL DEFAULT '',
+	held_since    INTEGER NOT NULL DEFAULT 0,
+	kept_hash     TEXT NOT NULL DEFAULT '',
+	added_from    TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS break_glass_codes (
 	id           INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -164,7 +171,12 @@ CREATE TABLE IF NOT EXISTS break_glass_codes (
 	ov_logo         BLOB,
 	ov_logo_type    TEXT NOT NULL DEFAULT '',
 	ov_glyph        BLOB,
-	ov_glyph_type   TEXT NOT NULL DEFAULT ''
+	ov_glyph_type   TEXT NOT NULL DEFAULT '',
+	app             TEXT,
+	role            TEXT,
+	design_id       INTEGER,
+	pdf_at          INTEGER NOT NULL DEFAULT 0,
+	tested_at       INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_bg_codes_status ON break_glass_codes(status);
 CREATE TABLE IF NOT EXISTS break_glass_events (
@@ -281,98 +293,14 @@ CREATE TABLE IF NOT EXISTS passkeys (
 	label         TEXT NOT NULL DEFAULT '',
 	admin_grade   INTEGER NOT NULL DEFAULT 0,
 	created_at    INTEGER NOT NULL,
-	last_used_at  INTEGER NOT NULL DEFAULT 0
+	last_used_at  INTEGER NOT NULL DEFAULT 0,
+	-- Every passkey added before computers could hold one was added on a
+	-- phone, so the default is "phone".
+	device        TEXT NOT NULL DEFAULT 'phone',
+	attachment    TEXT NOT NULL DEFAULT '',
+	transports    TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_passkeys_email ON passkeys(email);`
-	if _, err := s.db.Exec(schema); err != nil {
-		return err
-	}
-	// Forward-compatible column adds for databases created by an earlier build.
-	if err := s.ensureColumns("pdf_branding", []column{
-		{"header_color", "TEXT NOT NULL DEFAULT ''"},
-		{"accent_color", "TEXT NOT NULL DEFAULT ''"},
-		{"bar1_color", "TEXT NOT NULL DEFAULT ''"},
-		{"bar2_color", "TEXT NOT NULL DEFAULT ''"},
-		{"bar3_color", "TEXT NOT NULL DEFAULT ''"},
-		{"pdf_logo", "BLOB"},
-		{"pdf_logo_type", "TEXT NOT NULL DEFAULT ''"},
-	}); err != nil {
-		return err
-	}
-	if err := s.ensureColumns("groups", []column{
-		{"kind", "TEXT NOT NULL DEFAULT 'list'"},
-		// A domain group's organisation name, such as RCH, which a
-		// withdrawn card's page names. NULL for none.
-		{"org", "TEXT"},
-	}); err != nil {
-		return err
-	}
-	if err := s.ensureColumns("group_sync_state", []column{
-		{"held_since", "INTEGER NOT NULL DEFAULT 0"},
-		{"kept_hash", "TEXT NOT NULL DEFAULT ''"},
-		{"added_from", "TEXT NOT NULL DEFAULT ''"},
-	}); err != nil {
-		return err
-	}
-	if err := s.ensureColumns("break_glass_codes", []column{
-		{"ov_title", "TEXT NOT NULL DEFAULT ''"},
-		{"ov_body", "TEXT NOT NULL DEFAULT ''"},
-		{"ov_instructions", "TEXT NOT NULL DEFAULT ''"},
-		{"ov_header_color", "TEXT NOT NULL DEFAULT ''"},
-		{"ov_accent_color", "TEXT NOT NULL DEFAULT ''"},
-		{"ov_bar1_color", "TEXT NOT NULL DEFAULT ''"},
-		{"ov_bar2_color", "TEXT NOT NULL DEFAULT ''"},
-		{"ov_bar3_color", "TEXT NOT NULL DEFAULT ''"},
-		{"ov_logo", "BLOB"},
-		{"ov_logo_type", "TEXT NOT NULL DEFAULT ''"},
-		{"ov_glyph", "BLOB"},
-		{"ov_glyph_type", "TEXT NOT NULL DEFAULT ''"},
-		{"app", "TEXT"},
-		{"role", "TEXT"},
-	}); err != nil {
-		return err
-	}
-	// Every passkey added before computers could hold one was added on a
-	// phone, so existing rows take "phone".
-	if err := s.ensureColumns("passkeys", []column{
-		{"device", "TEXT NOT NULL DEFAULT 'phone'"},
-		{"attachment", "TEXT NOT NULL DEFAULT ''"},
-		{"transports", "TEXT NOT NULL DEFAULT ''"},
-	}); err != nil {
-		return err
-	}
-	return s.migrateCardDesigns()
-}
-
-type column struct{ name, def string }
-
-// ensureColumns adds any missing columns to table (idempotent). Names and
-// definitions are code-controlled literals.
-func (s *SQLite) ensureColumns(table string, cols []column) error {
-	rows, err := s.db.Query(`SELECT name FROM pragma_table_info(?)`, table)
-	if err != nil {
-		return err
-	}
-	existing := map[string]bool{}
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
-			rows.Close()
-			return err
-		}
-		existing[name] = true
-	}
-	rows.Close()
-	for _, c := range cols {
-		if existing[c.name] {
-			continue
-		}
-		if _, err := s.db.Exec(`ALTER TABLE ` + table + ` ADD COLUMN ` + c.name + ` ` + c.def); err != nil {
-			return err
-		}
-	}
-	return nil
-}
 
 // EndSessionsBefore records that every session for key that began at or
 // before at has ended. key is a person's address, or "card:<id>" for the

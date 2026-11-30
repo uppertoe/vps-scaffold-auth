@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 	"time"
 )
@@ -18,66 +17,6 @@ func TestFreshDatabaseHasTheStandardDesign(t *testing.T) {
 	d := ds[0]
 	if d.Name != StandardDesignName || d.Size != "A6" || d.Header != "#003a5c" || !d.Stripe || d.LogoSource != DesignLogoSite || d.LogoMode != DesignLogoWhite || d.Steps != DefaultDesignSteps {
 		t.Errorf("standard design %+v", d)
-	}
-}
-
-// TestBrandingMigratesToDesigns opens a database made before designs: the
-// global branding becomes Department standard, every card is given it, and a
-// card whose overrides change its look gets a design named after it.
-func TestBrandingMigratesToDesigns(t *testing.T) {
-	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "old.db")
-	s, err := OpenSQLite(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Make the database look as an earlier build left it.
-	for _, q := range []string{
-		`DELETE FROM card_designs`,
-		`INSERT INTO pdf_branding (id, title, instructions, header_color, accent_color, bar1_color, bar2_color, bar3_color, pdf_logo, pdf_logo_type, updated_at)
-		 VALUES (1, 'Code blue', '1. Open the camera.' || char(10) || '2. Tap the link.', '#222222', '#008ccc', '', '', '', x'89504e47', 'image/png', 1)`,
-	} {
-		if _, err := s.db.Exec(q); err != nil {
-			t.Fatal(err)
-		}
-	}
-	plain, _ := s.CreateBreakGlassCode(ctx, BreakGlassCode{Label: "Theatre 2", TokenEnc: "e1", TokenHash: "h1"})
-	same, _ := s.CreateBreakGlassCode(ctx, BreakGlassCode{Label: "Theatre 3", TokenEnc: "e2", TokenHash: "h2"})
-	own, _ := s.CreateBreakGlassCode(ctx, BreakGlassCode{Label: "PICU bed 4", TokenEnc: "e3", TokenHash: "h3"})
-	if _, err := s.db.Exec(`UPDATE break_glass_codes SET ov_title = 'Code blue', ov_header_color = '#222222' WHERE id = ?`, same); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.db.Exec(`UPDATE break_glass_codes SET ov_header_color = '#9b1c1c' WHERE id = ?`, own); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.db.Exec(`UPDATE break_glass_codes SET design_id = NULL`); err != nil {
-		t.Fatal(err)
-	}
-	s.Close()
-
-	s, err = OpenSQLite(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
-	ds, err := s.ListCardDesigns(ctx)
-	if err != nil || len(ds) != 2 {
-		t.Fatalf("designs %+v, %v", ds, err)
-	}
-	std, picu := ds[0], ds[1]
-	if std.Name != StandardDesignName || std.Title != "Code blue" || std.Header != "#222222" || std.Accent != "#008ccc" ||
-		std.Steps != "Open the camera.\nTap the link." || std.Size != "A4" || std.LogoSource != DesignLogoOwn ||
-		std.LogoMode != DesignLogoAsIs || string(std.Logo) != "\x89PNG" || std.Bar1 != "#fdb913" {
-		t.Errorf("standard design %+v", std)
-	}
-	if picu.Name != "PICU bed 4" || picu.Header != "#9b1c1c" || picu.Title != "Code blue" {
-		t.Errorf("the card's own design %+v", picu)
-	}
-	for id, want := range map[int64]int64{plain: std.ID, same: std.ID, own: picu.ID} {
-		c, _, _ := s.GetBreakGlassCode(ctx, id)
-		if c.DesignID != want {
-			t.Errorf("card %s has design %d, want %d", c.Label, c.DesignID, want)
-		}
 	}
 }
 

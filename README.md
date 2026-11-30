@@ -68,6 +68,15 @@ and break-glass codes + their audit log) lives in a small **SQLite** file. No Po
 Reversible secrets in that file (break-glass tokens, TOTP seeds) are **encrypted
 at rest** with AES-256-GCM.
 
+The SQLite file records its schema version. The gateway creates a new file at
+version 1. A file made by an earlier release is accepted only if it holds every
+table and column of version 1, which every file opened by release
+`sha-eb8fe04` does. The gateway refuses to start on a file that lacks part of
+the schema or that a later release has written, and the refusal names the
+release to start first. The start log records `store: schema 1`. Version 1
+keeps every column that earlier releases read, so an earlier release still
+starts on the file.
+
 ## Using it in a server repo
 
 Want to try it standalone first? [`deploy/standalone/`](deploy/standalone/) is a

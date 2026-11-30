@@ -88,14 +88,4 @@ func TestPasskeyDeviceIsRecorded(t *testing.T) {
 	if p, _, _ := s.GetPasskey(ctx, old); p.Device != DevicePhone {
 		t.Fatalf("a passkey with no kind reads as %q", p.Device)
 	}
-	// A database from before the columns existed gains them, its rows as phones.
-	if _, err := s.db.Exec(`ALTER TABLE passkeys DROP COLUMN device`); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.migrate(); err != nil {
-		t.Fatal(err)
-	}
-	if p, _, _ := s.GetPasskey(ctx, pc); p.Device != DevicePhone {
-		t.Fatalf("an existing row after the migration reads as %q", p.Device)
-	}
 }
