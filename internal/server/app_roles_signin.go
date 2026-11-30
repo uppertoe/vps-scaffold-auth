@@ -295,11 +295,11 @@ func (s *Server) recordDeclaredApps(ctx context.Context) (map[string]bool, error
 // would then end. That is taken for a fault in the configuration (a snippet
 // renamed or dropped by mistake), so renewSessionWith keeps those sessions
 // and answers 503 until the app is declared again; each still ends at
-// SESSION_MAX_AGE. The admin pages show only declared apps, so the
-// assignment cannot be removed there meanwhile. A guests assignment for an
-// app already gone at the previous start counts for nothing, so taking
-// guests off a declared app on its admin page is a decision, and ends the
-// sessions as before. The fault lasts until the next start, which records
+// SESSION_MAX_AGE. The lost app's admin page (appFromPath) lists the
+// assignment; removing it there is a decision, and ends those sessions. A
+// guests assignment for an app already gone at the previous start counts for
+// nothing, so taking guests off a declared app on its admin page is a
+// decision, and ends the sessions as before. The fault lasts until the next start, which records
 // the manifest it starts with.
 func (s *Server) guestsStranded(ctx context.Context) bool {
 	if len(s.lostApps) == 0 {

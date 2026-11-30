@@ -6,7 +6,10 @@
 {{with .App}}
 {{$app := .Name}}
 <a class="back" href="/admin/apps">&larr; All apps</a>
-<div class="ptitle"><div><h1>{{.Label}}</h1><p class="mono">{{.Host}}</p></div></div>
+<div class="ptitle"><div><h1>{{.Label}}</h1>{{if .Host}}<p class="mono">{{.Host}}</p>{{end}}</div></div>
+{{if .Removed}}
+<p class="secnote wrap">{{.RemovedNote}}</p>
+{{else}}
 <dl class="meta">
   <div><dt>Roles</dt><dd>{{.RolesText}}</dd></div>
   <div><dt>Declared in</dt><dd class="mono" title="{{.Source}}">{{if .Source}}{{.Source}}{{else}}Not given{{end}}</dd></div>
@@ -80,9 +83,11 @@
   {{end}}
 </div>
 
+{{end}}
+
 {{if .Orphans}}
-<h2 class="sec">Roles no longer in the snippet</h2>
-<p class="secnote">{{.OrphanNote}}</p>
+<h2 class="sec" id="leftovers">{{.OrphanHead}}</h2>
+{{if .Removed}}{{with .OrphanStaffOnly}}<p class="secnote wrap">{{.}}</p>{{end}}{{else}}<p class="secnote wrap">{{.OrphanNote}}{{with .OrphanStaffOnly}} {{.}}{{end}}</p>{{end}}
 <div class="rlist tbl orphans">
   <div class="rrow colhead"><div>Role</div><div>Held by</div><div></div></div>
   {{range .Orphans}}
