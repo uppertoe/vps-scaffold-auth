@@ -44,10 +44,10 @@ func TestBrandingMigratesToDesigns(t *testing.T) {
 	plain, _ := s.CreateBreakGlassCode(ctx, BreakGlassCode{Label: "Theatre 2", TokenEnc: "e1", TokenHash: "h1"})
 	same, _ := s.CreateBreakGlassCode(ctx, BreakGlassCode{Label: "Theatre 3", TokenEnc: "e2", TokenHash: "h2"})
 	own, _ := s.CreateBreakGlassCode(ctx, BreakGlassCode{Label: "PICU bed 4", TokenEnc: "e3", TokenHash: "h3"})
-	if err := s.SaveCodeBrandingMeta(ctx, same, "Code blue", "", "", "#222222", "", "", "", ""); err != nil {
+	if _, err := s.db.Exec(`UPDATE break_glass_codes SET ov_title = 'Code blue', ov_header_color = '#222222' WHERE id = ?`, same); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SaveCodeBrandingMeta(ctx, own, "", "", "", "#9b1c1c", "", "", "", ""); err != nil {
+	if _, err := s.db.Exec(`UPDATE break_glass_codes SET ov_header_color = '#9b1c1c' WHERE id = ?`, own); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.db.Exec(`UPDATE break_glass_codes SET design_id = NULL`); err != nil {

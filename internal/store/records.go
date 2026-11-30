@@ -356,29 +356,14 @@ type AccessSummary struct {
 	Sites, Kinds []string
 }
 
-// Branding holds the admin-configurable content rendered on break-glass PDF
-// cards. Logo and Glyph are raw image bytes (PNG/JPEG/SVG) with their MIME type;
-// either may be empty.
+// Branding holds the site logo shown on the sign-in pages and in emails: raw
+// image bytes (PNG, JPEG or SVG) with their MIME type, empty when none is set.
+// The pdf_branding row's other columns are no longer read; card designs hold
+// what a card looks like.
 type Branding struct {
-	Title        string
-	Body         string
-	Instructions string
-	Logo         []byte
-	LogoType     string
-	Glyph        []byte
-	GlyphType    string
-	// PDFLogo is the default logo for break-glass PDF cards (typically a white
-	// variant for the dark card header). Falls back to Logo when empty. The plain
-	// Logo is the site logo shown on the sign-in pages.
-	PDFLogo     []byte
-	PDFLogoType string
-	// Colours are hex strings like "#003a5c"; empty means use the RCH default.
-	HeaderColor string
-	AccentColor string
-	Bar1Color   string
-	Bar2Color   string
-	Bar3Color   string
-	UpdatedAt   time.Time
+	Logo      []byte
+	LogoType  string
+	UpdatedAt time.Time
 }
 
 // AppSettings holds runtime-editable operational settings. Exists is false when
@@ -395,8 +380,4 @@ type AppSettings struct {
 // BrandingImage names which image slot a branding update targets.
 type BrandingImage string
 
-const (
-	BrandingLogo    BrandingImage = "logo"
-	BrandingGlyph   BrandingImage = "glyph"
-	BrandingPDFLogo BrandingImage = "pdflogo"
-)
+const BrandingLogo BrandingImage = "logo"

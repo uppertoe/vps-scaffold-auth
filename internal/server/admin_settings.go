@@ -280,7 +280,7 @@ func (s *Server) settingsError(w http.ResponseWriter, r *http.Request, msg strin
 	})
 }
 
-// handleAdminBrandingImage serves the stored logo or glyph for preview.
+// handleAdminBrandingImage serves the stored site logo for preview.
 func (s *Server) handleAdminBrandingImage(w http.ResponseWriter, r *http.Request) {
 	b, ok, err := s.store.GetBranding(r.Context())
 	if err != nil {
@@ -292,10 +292,6 @@ func (s *Server) handleAdminBrandingImage(w http.ResponseWriter, r *http.Request
 	switch r.PathValue("which") {
 	case "logo":
 		data, mime = b.Logo, b.LogoType
-	case "pdflogo":
-		data, mime = b.PDFLogo, b.PDFLogoType
-	case "glyph":
-		data, mime = b.Glyph, b.GlyphType
 	default:
 		http.NotFound(w, r)
 		return

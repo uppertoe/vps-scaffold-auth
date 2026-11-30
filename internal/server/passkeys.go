@@ -111,11 +111,6 @@ import (
 const (
 	passkeyChallengeTTL = 10 * time.Minute
 	passkeyFreshness    = 15 * time.Minute
-	// passkeyOfferedCookie once stopped the offer repeating for 90 days. The
-	// offer now follows every emailed-code sign-in on a phone, so that a
-	// person who chose "Not now" can still add a passkey later; a phone still
-	// holding the old cookie has it cleared.
-	passkeyOfferedCookie = "vps_auth_pk_offered"
 	// passkeyHereCookie names the passkeys this device holds, as the
 	// credential IDs it added or used here, newest first. Under TLS it carries
 	// the __Host- prefix (passkeyHereName).
@@ -394,12 +389,6 @@ func (s *Server) offerPasskey(w http.ResponseWriter, r *http.Request, email, rd 
 	if err != nil {
 		log.Printf("passkey offer for %s: %v", email, err)
 		return false
-	}
-	if _, err := r.Cookie(passkeyOfferedCookie); err == nil {
-		http.SetCookie(w, &http.Cookie{
-			Name: passkeyOfferedCookie, Value: "", Path: "/", MaxAge: -1,
-			Secure: !s.cfg.CookieInsecure, HttpOnly: true, SameSite: http.SameSiteLaxMode,
-		})
 	}
 	pp.Next = s.loginRedirect(rd)
 	s.render(w, http.StatusOK, "passkey_offer", pageData{Redirect: rd, Passkey: pp})
