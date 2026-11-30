@@ -205,7 +205,7 @@ func TestRevokingACardEndsItsSessions(t *testing.T) {
 }
 
 // Replacing or removing an administrator's authenticator ends every session
-// it passed; issuing a first secret ends nothing.
+// it passed; setting up a first one ends nothing.
 func TestReplacingAnAuthenticatorEndsSessions(t *testing.T) {
 	srv, sender := testServer(t)
 	admin, elsewhere := newClient(t, srv.Handler()), newClient(t, srv.Handler())
@@ -217,21 +217,37 @@ func TestReplacingAnAuthenticatorEndsSessions(t *testing.T) {
 		at := time.Now().Add(time.Duration(step) * time.Second)
 		srv.now = func() time.Time { return at }
 	}
-	tick()
-	if rec := admin.postForm("/admin/totp/generate", url.Values{"csrf": {adminCSRF(t, admin, "/admin/totp")}, "email": {"admin@example.com"}}); rec.Code != http.StatusOK {
-		t.Fatalf("first secret = %d", rec.Code)
+	// TOTP is off, so every session of the administrator holds the step.
+	setUp := func(c *client, at time.Time) {
+		t.Helper()
+		if rec := c.postForm("/admin/totp/own", url.Values{"csrf": {adminCSRF(t, c, "/admin/totp")}}); rec.Code != http.StatusSeeOther {
+			t.Fatalf("start = %d", rec.Code)
+		}
+		page := c.get("/admin/totp", nil).Body.String()
+		rec := c.postForm("/admin/totp/own/confirm", url.Values{"csrf": {extractCSRF(t, page)}, "code": {totpNow(t, pendingKey(t, page), at)}})
+		if rec.Code != http.StatusFound {
+			t.Fatalf("confirm = %d", rec.Code)
+		}
 	}
+	tick()
+	setUp(admin, srv.now())
 	if rec := verifyAny(t, srv, elsewhere); rec.Code != http.StatusOK {
-		t.Fatalf("a first secret ended a session: %d", rec.Code)
+		t.Fatalf("a first authenticator ended a session: %d", rec.Code)
 	}
 	tick()
-	if rec := admin.postForm("/admin/totp/generate", url.Values{"csrf": {adminCSRF(t, admin, "/admin/totp")}, "email": {"admin@example.com"}}); rec.Code != http.StatusOK {
-		t.Fatalf("replacing the secret = %d", rec.Code)
+	// With TOTP on, the other session passes the step with the first
+	// authenticator.
+	first, _ := storedSecret(t, srv, "admin@example.com")
+	srv.cfg.TOTPEnabled = true
+	if rec := stepUp(t, elsewhere, totpNow(t, first, time.Now().Add(-30*time.Second)), ""); rec.Code != http.StatusFound {
+		t.Fatalf("the other session's step = %d", rec.Code)
 	}
+	setUp(admin, time.Now())
 	if rec := verifyAny(t, srv, elsewhere); rec.Code != http.StatusFound {
 		t.Fatalf("replacing the secret left a session running: %d", rec.Code)
 	}
 	tick()
+	srv.cfg.TOTPEnabled = false
 	other := newClient(t, srv.Handler())
 	loginAs(t, other, sender, "admin@example.com", nil)
 	tick()
@@ -321,14 +337,11 @@ func TestAuditNamesAnAdminWhoEndsTheirOwnSessions(t *testing.T) {
 	srv, sender := testServer(t)
 	admin := newClient(t, srv.Handler())
 	loginAs(t, admin, sender, "admin@example.com", nil)
-	for i := 1; i <= 2; i++ {
-		at := time.Now().Add(time.Duration(i) * time.Second)
-		srv.now = func() time.Time { return at }
-		csrf := adminCSRF(t, admin, "/admin/totp")
-		admin.postForm("/admin/totp/generate", url.Values{"csrf": {csrf}, "email": {"admin@example.com"}})
-	}
+	provisionTOTP(t, srv, "admin@example.com")
+	csrf := adminCSRF(t, admin, "/admin/totp")
+	admin.postForm("/admin/totp/remove", url.Values{"csrf": {csrf}, "email": {"admin@example.com"}})
 	events, _ := srv.store.ListAdminEvents(context.Background(), 5, 0)
-	if len(events) == 0 || events[0].Action != store.AdminActionTOTPGenerate || events[0].Actor != "admin@example.com" {
+	if len(events) == 0 || events[0].Action != store.AdminActionTOTPRemove || events[0].Actor != "admin@example.com" {
 		t.Fatalf("latest audit row = %+v", events)
 	}
 }

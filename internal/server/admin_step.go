@@ -47,10 +47,12 @@ func (s *Server) adminDest(rd string) string {
 // stand in for it or with the authenticator code. Signing in never asks for
 // it, so the clinical sites open on the first factor alone.
 //
-// Secrets are provisioned by an administrator (the admin UI or the
-// -totp-enroll CLI), never self-enrolled here: letting a session bootstrap
-// its own second factor would let someone who controls only the email inbox
-// set up the factor that is meant to backstop a compromised inbox.
+// An administrator with no authenticator is asked here for a setup code that
+// another administrator created, or the first-administrator code, never for
+// anything the email sign-in alone could supply (totp_setup.go): letting a
+// session bootstrap its own second factor from the inbox would let someone
+// who controls only the inbox set up the factor that is meant to backstop a
+// compromised inbox.
 func (s *Server) handleStepUp(w http.ResponseWriter, r *http.Request) {
 	rd := authz.SafeRedirect(r.URL.Query().Get("rd"), s.cfg.Domain, "")
 	id, ok := s.readSession(r, s.now())
@@ -80,11 +82,7 @@ func (s *Server) renderStepUp(w http.ResponseWriter, r *http.Request, id *sessio
 		return
 	}
 	if !hasTOTP {
-		s.render(w, http.StatusForbidden, "message", pageData{
-			Title:    "Two-factor setup required",
-			Message:  "The admin pages need an authenticator app, which has not been set up for your account yet. Please ask another administrator to set it up for you.",
-			Redirect: rd,
-		})
+		s.renderSetup(w, r, id, rd, status, msg)
 		return
 	}
 	csrf, err := s.sessions.EnsureCSRF(w, r, csrfTTL, s.now())
@@ -170,13 +168,9 @@ func (s *Server) handleTOTP(w http.ResponseWriter, r *http.Request) {
 		s.renderStepUp(w, r, id, rd, status, msg)
 		return
 	}
-	// The session gains the admin tier under a new token (startSession
-	// replaces the old one), keeping its sign-in time and passkey.
-	// SID names the session being replaced: if it has been ended while the
-	// code was checked, no new session starts.
-	next := session.Identity{Email: id.Email, TOTP: true, Step: now.Unix(), PK: id.PK, Auth: id.Auth, SID: id.SID}
-	next.Groups = s.computeGroups(r.Context(), id.Email, authz.RoleAdmin)
-	if err := s.startSession(w, r, next, s.sessions.SessionTTL(id), now); errors.Is(err, errGrantGone) {
+	// The session gains the admin tier under a new token (grantAdminStep).
+	// If it has been ended while the code was checked, no new session starts.
+	if err := s.grantAdminStep(w, r, id, now); errors.Is(err, errGrantGone) {
 		s.sessions.ClearSession(w)
 		http.Redirect(w, r, s.loginURL(s.stepUpURL(rd)), http.StatusFound)
 		return

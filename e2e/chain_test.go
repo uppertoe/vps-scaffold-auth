@@ -216,6 +216,14 @@ func codeFor(t *testing.T, addr string, after int) (string, int) {
 	return "", 0
 }
 
+// codesTo counts the sign-in codes mailed to addr so far, the count codeFor
+// waits to pass. Other mail to the address, such as the notice that an
+// authenticator was set up, is not counted.
+func codesTo(t *testing.T, addr string) int {
+	re := regexp.MustCompile(`to=` + regexp.QuoteMeta(addr) + ` subject="\d+ is your sign-in code"`)
+	return len(re.FindAllString(compose(t, "logs", "--no-log-prefix", "auth"), -1))
+}
+
 func mailsTo(t *testing.T, addr string) int {
 	re := regexp.MustCompile(`to=` + regexp.QuoteMeta(addr) + ` subject=`)
 	return len(re.FindAllString(compose(t, "logs", "--no-log-prefix", "auth"), -1))
@@ -253,7 +261,7 @@ func (b *browser) requestCode(login reply, email string, remember bool) reply {
 // final redirect's reply (the hop that sets the session).
 func (b *browser) signIn(target, email string) reply {
 	b.t.Helper()
-	before := mailsTo(b.t, email)
+	before := codesTo(b.t, email)
 	codePage := b.requestCode(b.startAt(target), email, false)
 	if codePage.status != http.StatusOK {
 		b.t.Fatalf("request a code for %s: %d", email, codePage.status)
@@ -353,15 +361,17 @@ func TestChain(t *testing.T) {
 
 	boss := newBrowser(t) // an administrator at a domain no role is given to
 
-	t.Run("an administrator signs in like staff and takes the second step at the admin door", func(t *testing.T) {
-		out := compose(t, "exec", "-T", "auth", "/app", "-totp-enroll", "boss@admins.example")
-		m := regexp.MustCompile(`Setup key:\s+([A-Z2-7]+)`).FindStringSubmatch(out)
-		if m == nil {
-			t.Fatalf("no setup key in enrolment output")
-		}
-		secret := m[1]
+	var secret string // boss's authenticator, set up at the door
 
-		before := mailsTo(t, "boss@admins.example")
+	t.Run("the first administrator sets up an authenticator with TOTP_SETUP_CODE", func(t *testing.T) {
+		secret = setUpAtDoor(t, newBrowser(t), "boss@admins.example", os.Getenv("E2E_TOTP_SETUP_CODE"))
+	})
+
+	t.Run("an administrator signs in like staff and takes the second step at the admin door", func(t *testing.T) {
+		if secret == "" {
+			t.Skip("no authenticator was set up")
+		}
+		before := codesTo(t, "boss@admins.example")
 		codePage := boss.requestCode(boss.startAt("https://roles."+domain+"/"), "boss@admins.example", false)
 		code, _ := codeFor(t, "boss@admins.example", before)
 		form := hidden(codePage.body)
@@ -383,7 +393,8 @@ func TestChain(t *testing.T) {
 		if r := boss.submit("/totp", wrong); r.status != http.StatusUnauthorized {
 			t.Errorf("a wrong authenticator code: %d", r.status)
 		}
-		otpCode, err := totp.GenerateCode(secret, time.Now())
+		// Not the code the setup just used, which the replay guard refuses.
+		otpCode, err := totp.GenerateCode(secret, time.Now().Add(30*time.Second))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -400,6 +411,20 @@ func TestChain(t *testing.T) {
 		if r := boss.get(authHost+"/admin/", nil); r.status != http.StatusOK {
 			t.Fatalf("admin pages after the second step: %d", r.status)
 		}
+	})
+
+	t.Run("a second administrator sets up an authenticator with a setup code", func(t *testing.T) {
+		page := boss.get(authHost+"/admin/totp", nil)
+		form := url.Values{"csrf": {hidden(page.body).Get("csrf")}, "email": {"deputy@admins.example"}}
+		r := boss.do(http.MethodPost, authHost+"/admin/totp/code", form, map[string]string{"Origin": authHost, "Sec-Fetch-Site": "same-origin"})
+		m := regexp.MustCompile(`<p class="totp-code">([0-9A-Z-]+)</p>`).FindStringSubmatch(r.body)
+		if r.status != http.StatusOK || m == nil {
+			t.Fatalf("create a setup code: %d: %.300s", r.status, r.body)
+		}
+		if strings.Contains(r.body, "otpauth") || strings.Contains(r.body, "<svg") {
+			t.Fatal("the issuing administrator was shown a secret")
+		}
+		setUpAtDoor(t, newBrowser(t), "deputy@admins.example", m[1])
 	})
 
 	t.Run("the administrator gives the test apps' roles", func(t *testing.T) {
@@ -894,7 +919,7 @@ func TestChain(t *testing.T) {
 
 		// An email code on a phone ends on the offer, served through Caddy.
 		owner := newBrowser(t)
-		before := mailsTo(t, "carol@example.org")
+		before := codesTo(t, "carol@example.org")
 		codePage := owner.requestCode(owner.startAt(app), "carol@example.org", false)
 		code, _ := codeFor(t, "carol@example.org", before)
 		form := hidden(codePage.body)
@@ -1017,4 +1042,71 @@ func TestChain(t *testing.T) {
 		}
 		t.Fatal("45 requests with a new forwarded address each were never refused; the limit is keyed on a forgeable header")
 	})
+}
+
+// setUpAtDoor signs addr in by email, takes it to the admin door, enters the
+// setup code, reads the new secret's key from the door, enters a wrong first
+// code and then a right one, and returns the secret once the admin pages
+// open.
+func setUpAtDoor(t *testing.T, b *browser, addr, setupCode string) string {
+	t.Helper()
+	if setupCode == "" {
+		t.Fatal("no setup code")
+	}
+	before := codesTo(t, addr)
+	codePage := b.requestCode(b.startAt("https://roles."+domain+"/"), addr, false)
+	code, _ := codeFor(t, addr, before)
+	form := hidden(codePage.body)
+	form.Set("code", code)
+	if r := b.submit("/verify-code", form); r.status != http.StatusFound {
+		t.Fatalf("email code: %d", r.status)
+	}
+	r := b.get(authHost+"/admin/", nil)
+	if !strings.HasPrefix(r.location(), authHost+"/totp?rd=") {
+		t.Fatalf("admin pages without an authenticator: %d to %q, want the door", r.status, r.location())
+	}
+	door := r.location()
+	page := b.get(door, nil)
+	if page.status != http.StatusOK || !strings.Contains(page.body, `action="/totp/setup"`) {
+		t.Fatalf("the door without an authenticator: %d: %.300s", page.status, page.body)
+	}
+	wrong := hidden(page.body)
+	wrong.Set("code", "AAAA-AAAA-AAAA-AAAA")
+	if r := b.submit("/totp/setup", wrong); r.status != http.StatusUnauthorized {
+		t.Fatalf("a wrong setup code: %d", r.status)
+	}
+	page = b.get(door, nil)
+	right := hidden(page.body)
+	right.Set("code", setupCode)
+	if r := b.submit("/totp/setup", right); r.status != http.StatusSeeOther || strings.Contains(r.location(), setupCode) {
+		t.Fatalf("the setup code: %d to %q", r.status, r.location())
+	}
+	page = b.get(door, nil)
+	m := regexp.MustCompile(`<p class="setup-key">([A-Z2-7 ]+)</p>`).FindStringSubmatch(page.body)
+	if page.status != http.StatusOK || m == nil || !strings.Contains(page.body, "<svg") {
+		t.Fatalf("the door after the setup code: %d: %.300s", page.status, page.body)
+	}
+	secret := strings.ReplaceAll(m[1], " ", "")
+	if r := b.get(authHost+"/admin/", nil); r.status == http.StatusOK {
+		t.Fatal("the admin pages opened before the authenticator was saved")
+	}
+	bad := hidden(page.body)
+	bad.Set("code", "000000")
+	if r := b.submit("/totp/setup/confirm", bad); r.status != http.StatusUnauthorized {
+		t.Fatalf("a wrong first code: %d", r.status)
+	}
+	otpCode, err := totp.GenerateCode(secret, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	page = b.get(door, nil)
+	good := hidden(page.body)
+	good.Set("code", otpCode)
+	if r := b.submit("/totp/setup/confirm", good); r.status != http.StatusFound && r.status != http.StatusOK {
+		t.Fatalf("the right first code: %d: %.300s", r.status, r.body)
+	}
+	if r := b.get(authHost+"/admin/", nil); r.status != http.StatusOK {
+		t.Fatalf("admin pages after the authenticator was saved: %d", r.status)
+	}
+	return secret
 }

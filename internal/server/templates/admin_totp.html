@@ -1,51 +1,88 @@
 {{define "title"}}Admin two-factor{{end}}
+{{define "head"}}<style>
+  .totp-qr { width: 200px; height: 200px; border-radius: 8px; overflow: hidden; margin: 0 0 14px; }
+  .totp-qr svg { display: block; width: 100%; height: 100%; }
+  .totp-key { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 15px; letter-spacing: .04em; word-break: break-word;
+    background: var(--soft-bg, #f0f2f5); border-radius: 8px; padding: 10px 12px; margin: 0 0 14px; display: inline-block; }
+  .totp-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 26px; letter-spacing: .08em; font-weight: 600; margin: 4px 0 12px; word-break: break-word; }
+  .totp-confirm { max-width: 320px; }
+  .totp-confirm input { font-size: 20px; letter-spacing: .3em; text-align: center; }
+  .totp-row-actions form { margin: 0; }
+  .totp-row-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+</style>{{end}}
 {{define "content"}}
+{{with .TOTPPage}}
 <h1>Admin two-factor</h1>
-<p class="sub">
-  {{if .TOTPEnabled}}Admin sign-in requires a 6-digit authenticator code. Secrets are provisioned here, never self-enrolled at login.{{else}}TOTP is currently <strong>disabled</strong> (set <code class="mono">TOTP_ENABLED=true</code> to require it). You can still provision secrets in advance.{{end}}
-</p>
+<p class="sub">{{.Sub}}</p>
 
-{{if .NewTOTP}}
-<div class="panel">
-  <h2>New secret for {{.NewTOTP.Email}}</h2>
-  <p class="muted">Shown once. Hand it to this admin over a trusted channel — in person, not email — then they add it to their authenticator app. Refreshing this page hides it.</p>
-  <label>Setup key</label>
-  <p><code class="mono">{{.NewTOTP.Key}}</code></p>
-  <label>otpauth URL</label>
-  <p><code class="mono">{{.NewTOTP.URL}}</code></p>
+{{with .NewCode}}
+<div class="panel" role="status">
+  <h2>{{.Heading}}</h2>
+  <p class="totp-code">{{.Code}}</p>
+  <p>{{.Note}}</p>
+  <p class="muted" style="margin-bottom:0">{{.Once}}</p>
 </div>
 {{end}}
 
 <div class="panel">
-  <h2>Administrators</h2>
+  <h2>{{.OwnHeading}}</h2>
+  {{with .Pending}}
+  <h3 style="margin-top:0">{{.Title}}</h3>
+  <p>{{.Sub}}</p>
+  <div class="totp-qr">{{.QR}}</div>
+  <label>{{.KeyLabel}}</label>
+  <p class="totp-key">{{.Key}}</p>
+  <form class="totp-confirm" method="post" action="/admin/totp/own/confirm" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}">
+    <label for="code">{{.ConfirmLabel}}</label>
+    <input id="code" name="code" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" required placeholder="000000">
+    <button type="submit">{{.ConfirmButton}}</button>
+  </form>
+  <p class="muted">{{.Note}}</p>
+  <form method="post" action="/admin/totp/own/cancel">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}">
+    <button type="submit" class="ghost">{{.Cancel}}</button>
+  </form>
+  {{else}}
+  <p>{{.OwnText}}</p>
+  <form method="post" action="/admin/totp/own">
+    <input type="hidden" name="csrf" value="{{$.CSRF}}">
+    <button type="submit"{{if .OwnHas}} class="ghost"{{end}}>{{.OwnButton}}</button>
+  </form>
+  {{end}}
+</div>
+
+<div class="panel">
+  <h2>{{.AdminsHeading}}</h2>
   <div class="tablewrap"><table>
-    <thead><tr><th>Email</th><th>Two-factor</th><th></th></tr></thead>
+    <thead><tr><th>{{.ColAdmin}}</th><th>{{.ColAuth}}</th><th>{{.ColCode}}</th><th></th></tr></thead>
     <tbody>
-    {{range .TOTPAdmins}}
+    {{$p := .}}
+    {{range $.TOTPAdmins}}
       <tr>
         <td>{{.Email}}</td>
-        <td>{{if .Enrolled}}<span class="pill ok">Enrolled</span>{{else}}<span class="pill off">Not set up</span>{{end}}</td>
-        <td>
-          <form class="inline" method="post" action="/admin/totp/generate">
+        <td>{{if .Enrolled}}<span class="pill ok">{{$p.StatusSet}}</span>{{else}}<span class="pill off">{{$p.StatusNone}}</span>{{end}}</td>
+        <td>{{if .CodeUntil}}{{.CodeUntil}}{{else}}<span class="muted">{{$p.CodeNone}}</span>{{end}}</td>
+        <td class="totp-row-actions">
+          {{if and (not .Enrolled) (not .Self)}}
+          <form class="inline" method="post" action="/admin/totp/code">
             <input type="hidden" name="csrf" value="{{$.CSRF}}">
             <input type="hidden" name="email" value="{{.Email}}">
-            <button type="submit" class="ghost">{{if .Enrolled}}Reset{{else}}Generate{{end}}</button>
+            <button type="submit" class="ghost">{{$p.CreateCode}}</button>
           </form>
+          {{end}}
           {{if .Enrolled}}
           <form class="inline" method="post" action="/admin/totp/remove">
             <input type="hidden" name="csrf" value="{{$.CSRF}}">
             <input type="hidden" name="email" value="{{.Email}}">
-            <button type="submit" class="danger">Remove</button>
+            <button type="submit" class="danger">{{$p.Remove}}</button>
           </form>
           {{end}}
         </td>
       </tr>
-    {{else}}
-      <tr><td colspan="3" class="muted">No admin emails configured (ADMIN_EMAILS).</td></tr>
     {{end}}
     </tbody>
   </table></div>
 </div>
-
-<p class="muted">First admin / bootstrap: run <code class="mono">auth -totp-enroll you@example.com</code> on the server (same container and environment) to provision a secret without being signed in.</p>
+{{end}}
 {{end}}

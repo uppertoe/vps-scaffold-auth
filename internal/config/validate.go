@@ -78,6 +78,9 @@ func (c *Config) membersListen(required bool, logf func(string, ...any)) error {
 	return nil
 }
 
+// minTOTPSetupCode is the shortest TOTP_SETUP_CODE accepted.
+const minTOTPSetupCode = 32
+
 func (c *Config) validate() error {
 	if len(c.SessionSecret) < 32 {
 		return fmt.Errorf("SESSION_SECRET must be at least 32 bytes (got %d); generate one with: openssl rand -hex 32", len(c.SessionSecret))
@@ -90,6 +93,17 @@ func (c *Config) validate() error {
 	// far more) clears this easily; only degenerate/repeated strings fail.
 	if n := distinctBytes(c.SessionSecret); n < 10 {
 		return fmt.Errorf("SESSION_SECRET looks low-entropy (%d distinct bytes); generate one with: openssl rand -hex 32", n)
+	}
+	// The first-administrator setup code is checked as SESSION_SECRET is: it
+	// is typed once at the admin door, so 32 characters, of a spread no typed
+	// phrase or repeated run reaches.
+	if c.TOTPSetupCode != "" {
+		if n := len(c.TOTPSetupCode); n < minTOTPSetupCode {
+			return fmt.Errorf("TOTP_SETUP_CODE must be at least %d characters (got %d); generate one with: openssl rand -hex 16", minTOTPSetupCode, n)
+		}
+		if n := distinctBytes([]byte(c.TOTPSetupCode)); n < 10 {
+			return fmt.Errorf("TOTP_SETUP_CODE looks low-entropy (%d distinct characters); generate one with: openssl rand -hex 16", n)
+		}
 	}
 	if len(c.AdminEmails) == 0 {
 		return fmt.Errorf("ADMIN_EMAILS must be set")

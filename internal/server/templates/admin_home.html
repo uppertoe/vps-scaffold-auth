@@ -34,7 +34,7 @@
     {{if .AdminsWithoutTOTP}}
     <li>{{if eq (len .AdminsWithoutTOTP) 1}}This administrator has{{else}}These administrators have{{end}} not set up two-factor sign-in:
       {{range $i, $a := .AdminsWithoutTOTP}}{{if $i}}, {{end}}{{$a}}{{end}}.
-      Issue a secret on the <a href="/admin/totp">Admin 2FA page</a>.</li>
+      You can create a setup code on the <a href="/admin/totp">Admin 2FA page</a>.</li>
     {{end}}
   </ul>
   {{else}}

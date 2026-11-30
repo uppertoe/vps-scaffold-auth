@@ -314,6 +314,7 @@ for the annotated list. Key ones:
 | `COOKIE_DOMAIN` | Leading-dot domain for the shared session cookie |
 | `EMAIL_BACKEND` | `smtp` \| `resend` \| `log` (`log` is dev-only; refused unless `COOKIE_INSECURE=true`) |
 | `TOTP_ENABLED` | Optional admin TOTP (off by default) |
+| `TOTP_SETUP_CODE` | One-time code for the first administrator's authenticator (32+ characters, `openssl rand -hex 16`); accepted only while no administrator has one; see [Admin two-factor](#admin-two-factor-optional) |
 | `PASSKEYS_ENABLED` | Offer passkey sign-in on phones (off by default); see [Passkeys](#passkeys-optional) |
 | `DISPLAY_TIMEZONE` | IANA name for admin-UI timestamps (e.g. `Australia/Melbourne`); empty = UTC |
 | `MEMBER_READERS_FILE` | The scaffold-rendered list of the groups each app may read (`.generated/caddy/member-readers.tsv`, mounted read-only at `/etc/vps-auth/member-readers.tsv`); see [Group members for apps](#group-members-for-apps) |
@@ -410,31 +411,59 @@ drops `admin` at the next request.
 before TOTP was turned on carry no second step, so at their next request they
 lose the `admin` group (at `/verify` and the `/admin` UI) and keep their `user`
 access; the admin door restores it. The switch can't be bypassed by riding a
-pre-existing cookie. **Provision admins' secrets before you flip
-`TOTP_ENABLED`** (bootstrap the first one with the `-totp-enroll` CLI below):
-once it's on, an admin with no secret is locked out until one is issued.
+pre-existing cookie. **Set up the first administrator's authenticator before
+you rely on `TOTP_ENABLED`**: once it is on, an administrator with no
+authenticator reaches the admin pages only by setting one up at the door.
 
-**Secrets are admin-provisioned, never self-enrolled.** A login only proves
-control of the inbox — so letting a login *bootstrap* its own TOTP secret would
-hand the second factor to whoever controls the inbox, defeating the point. So
-secrets are issued out of band:
+**Authenticators are set up at the admin door, never from the inbox alone.**
+A login only proves control of the inbox, so the door never sets up a second
+factor on the strength of an email sign-in. It asks for a setup code that
+reached the administrator some other way, and no administrator ever sees
+another's secret:
 
-- **First admin / bootstrap.** Run the one-off CLI in the same container and
-  environment as the server (so it shares the at-rest encryption key):
-  ```bash
-  docker compose exec auth /app -totp-enroll you@example.com
-  ```
-  It prints the setup key + `otpauth://` URL once (treat as a secret); add it to
-  your authenticator app. `auth -totp-remove you@example.com` deletes a secret.
-- **Subsequent admins.** A signed-in admin provisions others from
-  **`/admin/totp`**: it lists the configured admins and their enrolment status,
-  mints (or resets) a secret — shown once, to be conveyed over a trusted channel
-  — and can remove one. An admin with no provisioned secret is **denied at
-  login** (with a "contact an administrator" page), not enrolled.
+- **Other administrators.** An administrator who holds the admin tier opens
+  **`/admin/totp`** (Admin 2FA) and creates a setup code for an address in
+  `ADMIN_EMAILS` that has no authenticator. The code is 16 characters, shown
+  once, works once and only for that address, and lasts 24 hours; only its
+  SHA-256 hash is stored, and a new code for the same address replaces the
+  old one. Give it to the person in person or by phone, never by email. They
+  sign in by email as usual; at the admin door they enter the code and are
+  shown their own QR code and setup key.
+- **The first administrator.** Set `TOTP_SETUP_CODE` in the gateway's sops
+  env (`openssl rand -hex 16`; at least 32 characters, checked like
+  `SESSION_SECRET`). The door accepts it from any address in `ADMIN_EMAILS`,
+  after an email sign-in, only while no address in `ADMIN_EMAILS` has an
+  authenticator, and only once: its hash is recorded as spent when the
+  authenticator it set up is saved, so the same value is refused even while
+  it is still set. The gateway logs a warning at start-up while it is set and
+  will not be accepted; remove it then.
+- **Confirm before saving.** The new secret is kept sealed on the server,
+  against that session only, for 15 minutes, and never in a cookie or an
+  address. It is saved only when the person enters a right code from it,
+  through the usual per-account cap and replay guard; that code is their
+  second step, so they go straight on to the admin pages. Saving it spends
+  the setup code in the same transaction. Until then the session holds no
+  admin tier.
+- **Replacing your own.** An administrator holding the admin tier (by
+  authenticator or admin passkey) can set up a new authenticator from Admin
+  2FA, with the same confirm-before-save. Once it is saved, every other
+  session of theirs that has passed the admin step ends (a session does not
+  record whether it passed by authenticator or passkey, so all of them do);
+  the current session carries on with the new code as its step, and sessions
+  that never passed the step are left alone, since they hold no admin tier.
+- **Removing one.** Remove on Admin 2FA deletes an administrator's
+  authenticator and ends every session of theirs; they then need a new setup
+  code.
 
-> Admins are mutually trusted: whoever provisions a secret sees it once, so they
-> could in principle act as that admin (the same model that lets any admin mint
-> break-glass credentials). Convey secrets in person, not by email.
+Every setup code, enrolment, replacement and removal is recorded in the admin
+audit and emailed to the other administrators, and the person whose
+authenticator was set up is emailed too. Setup codes are capped per address
+and per network like authenticator codes.
+
+For emergencies only, the CLI still works in the same container and
+environment as the server (so it shares the at-rest encryption key): `docker
+compose exec auth /app -totp-enroll you@example.com` prints a new secret once,
+and `-totp-remove you@example.com` deletes one. Nothing requires it.
 
 **Strongly recommended when using the admin UI** (below): the admin UI can mint
 instant-grant break-glass credentials, so the admin tier should carry a second
@@ -514,8 +543,9 @@ Admins (anyone in the `admin` group) get a web UI on the `auth.<domain>` host:
   revoked, or re-minted a break-glass code, changed groups/memberships, removed
   another admin's 2FA, or edited branding/settings — each attributed to the
   acting admin with a client IP and timestamp. Same retention as the access log.
-- **`/admin/totp`** — when `TOTP_ENABLED=true`, provision/reset/remove admins'
-  two-factor secrets (see [Admin two-factor](#admin-two-factor-optional)).
+- **`/admin/totp`** — when `TOTP_ENABLED=true`, create setup codes for other
+  administrators, set up or replace your own authenticator, and remove one
+  (see [Admin two-factor](#admin-two-factor-optional)).
 - **`/admin/break/designs`** — card designs: the colours, logo, title, steps
   and printed size of each design's break-glass cards. At least one design
   always exists. The first design is the department's, and the sign-in emails

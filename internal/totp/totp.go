@@ -3,6 +3,9 @@
 package totp
 
 import (
+	"encoding/base32"
+	"strings"
+
 	"github.com/pquerna/otp/totp"
 )
 
@@ -27,4 +30,19 @@ func Enroll(issuer, account string) (Enrollment, error) {
 // Validate reports whether code is currently valid for secret.
 func Validate(code, secret string) bool {
 	return totp.Validate(code, secret)
+}
+
+// KeyURL returns the otpauth:// URL for an existing base32 secret, so a
+// secret waiting to be confirmed can be shown again without being stored a
+// second time.
+func KeyURL(issuer, account, secret string) (string, error) {
+	raw, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(strings.ToUpper(secret))
+	if err != nil {
+		return "", err
+	}
+	key, err := totp.Generate(totp.GenerateOpts{Issuer: issuer, AccountName: account, Secret: raw})
+	if err != nil {
+		return "", err
+	}
+	return key.URL(), nil
 }

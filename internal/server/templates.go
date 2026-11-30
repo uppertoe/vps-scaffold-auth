@@ -97,6 +97,9 @@ type pageData struct {
 	OwnSessions *ownSessionsView
 	// SessionsLink, on the welcome page, links to Your sessions.
 	SessionsLink bool
+	// Setup is the admin door for an administrator with no authenticator
+	// (totp_setup.go).
+	Setup *setupPage
 }
 
 // passkeyPages are the pages that use /passkey.js when passkeys are on.
@@ -111,7 +114,7 @@ func loadTemplates() (pages, error) {
 		return nil, err
 	}
 	out := make(pages)
-	for _, name := range []string{"login", "code", "totp", "message", "denied", "welcome", "logout", "passkey_offer", "passkey_added", "passkeys", "passkey_confirm", "break_confirm", "own_sessions"} {
+	for _, name := range []string{"login", "code", "totp", "message", "denied", "welcome", "logout", "passkey_offer", "passkey_added", "passkeys", "passkey_confirm", "break_confirm", "own_sessions", "totp_setup"} {
 		t, err := base.Clone()
 		if err != nil {
 			return nil, err

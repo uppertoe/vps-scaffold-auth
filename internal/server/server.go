@@ -151,6 +151,7 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 		return nil, fmt.Errorf("recording the release: %w", err)
 	}
 	s.logWhoSignsIn(context.Background())
+	s.logFirstCode(context.Background())
 	s.logRefusedGroupsDeprecated(context.Background())
 	s.logDomainGroupReads(context.Background())
 	s.clearStaleReaderApprovals(context.Background())
@@ -191,6 +192,9 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /verify-code", s.handleVerifyCode)
 	mux.HandleFunc("GET /totp", s.handleStepUp)
 	mux.HandleFunc("POST /totp", s.handleTOTP)
+	// Setting up an authenticator at the admin door (totp_setup.go).
+	mux.HandleFunc("POST /totp/setup", s.handleTOTPSetup)
+	mux.HandleFunc("POST /totp/setup/confirm", s.handleTOTPSetupConfirm)
 	mux.HandleFunc("GET /logout", s.handleLogoutConfirm)
 	mux.HandleFunc("POST /logout", s.handleLogout)
 	mux.HandleFunc("GET /healthz", s.handleHealthz)

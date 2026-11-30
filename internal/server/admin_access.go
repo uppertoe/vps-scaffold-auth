@@ -311,6 +311,8 @@ func (s *Server) foldSignIns(events []store.AuthEvent) []signInView {
 			row.OK, row.Result, row.How = true, msgOwnAccessEndOne, msgOwnAccessHow
 		case ok && e.EventType == store.AuthEventSessionsEndOthers:
 			row.OK, row.Result, row.How = true, msgOwnAccessEndOther, msgOwnAccessHow
+		case ok && e.EventType == store.AuthEventTOTPSetup:
+			row.OK, row.Result, row.How = true, msgSetupAccessOK, msgSetupAccessHow
 		default:
 			row.Result, row.How = refusedLabel(e.EventType, e.Outcome), stepLabel(e.EventType)
 		}
@@ -343,11 +345,17 @@ func refusedLabel(step, outcome string) string {
 	case store.AuthOutcomePasskeyCounter:
 		return "Passkey refused as a possible copy"
 	case store.AuthOutcomeWrongCode:
+		if step == store.AuthEventTOTPSetup {
+			return msgSetupAccessWrong
+		}
 		if step == store.AuthEventTOTP {
 			return "Wrong authenticator code"
 		}
 		return "Wrong email code"
 	case store.AuthOutcomeLockedOut:
+		if step == store.AuthEventTOTPSetup {
+			return msgSetupAccessLocked
+		}
 		if step == store.AuthEventTOTP {
 			return "Too many wrong authenticator codes"
 		}
@@ -361,6 +369,8 @@ func stepLabel(step string) string {
 	switch step {
 	case store.AuthEventTOTP:
 		return "Authenticator"
+	case store.AuthEventTOTPSetup:
+		return msgSetupAccessHow
 	case store.AuthEventPasskey, store.AuthEventPasskeyAdd, store.AuthEventPasskeyRemove:
 		return "Passkey"
 	}

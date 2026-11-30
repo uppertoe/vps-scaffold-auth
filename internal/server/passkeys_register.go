@@ -14,7 +14,6 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/passkey"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
-	"github.com/uppertoe/vps-scaffold-auth/internal/totp"
 )
 
 // handlePasskeyConfirm asks an administrator for an authenticator code before
@@ -196,34 +195,23 @@ func (s *Server) passkeyNotAdded(w http.ResponseWriter, r *http.Request, email, 
 // limits as the sign-in step (handleTOTP): the per-IP limiter, the per-account
 // reservation, and the replay guard.
 func (s *Server) checkAdminCode(r *http.Request, email, code string, now time.Time) (string, int, bool) {
-	ip := clientIP(r)
-	if !s.wrongCodes.Allow(ip) {
+	stored := func() (string, bool) {
+		secret, ok, err := s.getTOTPSecret(r.Context(), email)
+		return secret, err == nil && ok
+	}
+	switch s.checkTOTPCode(r, email, code, stored, now) {
+	case codeOK:
+		return "", http.StatusOK, true
+	case codeBusy:
 		return "Too many attempts. Please wait and try again.", http.StatusTooManyRequests, false
-	}
-	n, err := s.store.ReserveTOTPAttempt(r.Context(), email, totpLockoutWindow, now)
-	if err != nil {
-		log.Printf("reserve totp attempt for %s: %v", email, err)
+	case codeUnavailable:
 		return "The code could not be checked just now. Please try again in a moment.", http.StatusServiceUnavailable, false
-	}
-	if n > s.cfg.OTPMaxAttempts {
-		s.recordAuth(r, email, store.AuthEventTOTP, store.AuthOutcomeLockedOut)
+	case codeLocked:
 		return "Too many incorrect codes. This account is temporarily locked; try again shortly.", http.StatusTooManyRequests, false
-	}
-	secret, ok, err := s.getTOTPSecret(r.Context(), email)
-	if err != nil || !ok || !totp.Validate(code, secret) {
-		s.recordAuth(r, email, store.AuthEventTOTP, store.AuthOutcomeWrongCode)
-		return "Incorrect code. Please try again.", http.StatusUnauthorized, false
-	}
-	if !s.totpReplay.use(email, code) {
-		s.recordAuth(r, email, store.AuthEventTOTP, store.AuthOutcomeReplayed)
+	case codeReused:
 		return "That code has already been used. Wait for your authenticator to show a new one.", http.StatusUnauthorized, false
 	}
-	s.wrongCodes.Refund(ip)
-	if err := s.store.ClearTOTPFailures(r.Context(), email); err != nil {
-		log.Printf("clear totp failures for %s: %v", email, err)
-	}
-	s.recordAuth(r, email, store.AuthEventTOTP, store.AuthOutcomeOK)
-	return "", http.StatusOK, true
+	return "Incorrect code. Please try again.", http.StatusUnauthorized, false
 }
 
 func parseRegistration(r *http.Request) (passkey.Registration, bool) {

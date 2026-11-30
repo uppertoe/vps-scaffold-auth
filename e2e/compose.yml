@@ -45,7 +45,9 @@ services:
     environment:
       - DOMAIN=e2e.test
       - AUTH_PUBLIC_URL=https://auth.e2e.test
-      - ADMIN_EMAILS=boss@admins.example
+      - ADMIN_EMAILS=boss@admins.example,deputy@admins.example
+      # The first administrator's setup code, fresh for every run.
+      - TOTP_SETUP_CODE=${E2E_TOTP_SETUP_CODE:?set by scripts/e2e.sh}
       - SESSION_SECRET=${E2E_SESSION_SECRET:?set by scripts/e2e.sh}
       - DATA_ENCRYPTION_KEY=${E2E_DATA_KEY:?set by scripts/e2e.sh}
       - EMAIL_BACKEND=log
