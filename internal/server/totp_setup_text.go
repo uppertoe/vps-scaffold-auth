@@ -122,8 +122,8 @@ const (
 // totpLockoutWindow, and in msgTOTPOwnNotFresh passkeyFreshness, in words.
 const (
 	msgTOTPOwnCurrentLabel  = "Code from your current authenticator"
-	msgTOTPOwnCurrentWrong  = "A new authenticator has not been started, because the code from your current authenticator did not match. Enter the code that the app shows now."
-	msgTOTPOwnCurrentReused = "A new authenticator has not been started, because that code has already been used. Wait for the app to show a new code, then enter it."
-	msgTOTPOwnCurrentLocked = "A new authenticator has not been started, because too many codes have been entered. Wait %s, then try again."
-	msgTOTPOwnNotFresh      = "A new authenticator has not been started, because you signed in more than %s ago, or with a passkey. Sign out, sign in again with an emailed code, then set up the authenticator straight away."
+	msgTOTPOwnCurrentWrong  = "Your authenticator has not been replaced, because the code from your current authenticator did not match. Enter the code that the app shows now."
+	msgTOTPOwnCurrentReused = "Your authenticator has not been replaced, because that code has already been used. Wait for the app to show a new code, then enter it."
+	msgTOTPOwnCurrentLocked = "Your authenticator has not been replaced, because too many codes have been entered. Wait %s, then try again."
+	msgTOTPOwnNotFresh      = "Your authenticator has not been set up, because you signed in more than %s ago, or with a passkey. Sign out, sign in again with an emailed code, then set up the authenticator straight away."
 )
