@@ -3,9 +3,12 @@ package server
 import (
 	"context"
 	"errors"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -396,5 +399,95 @@ func TestTOTPRefusesWhenAttemptCannotBeRecorded(t *testing.T) {
 	}
 	if !strings.Contains(rec.Body.String(), "try again in a moment") {
 		t.Errorf("refusal page lacks the retry message:\n%s", rec.Body.String())
+	}
+}
+
+// lockedBuffer collects log output that request goroutines may write while
+// the test reads it.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf strings.Builder
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+// An authenticator secret stored in clear is never used: the administrator
+// cannot pass the step, even with a right code, the refusal is logged, and
+// the stored value is left as it was rather than sealed in place.
+func TestUnsealedTOTPSecretFailsClosed(t *testing.T) {
+	srv, sender := testServer(t)
+	srv.cfg.TOTPEnabled = true
+	en, err := totp.Enroll("example.com", "admin@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	sealed, err := srv.secrets.Seal(en.Secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := srv.store.SetTOTPSecret(ctx, "admin@example.com", sealed); err != nil {
+		t.Fatal(err)
+	}
+	var logs lockedBuffer
+	log.SetOutput(&logs)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+
+	c := newClient(t, srv.Handler())
+	loginAs(t, c, sender, "admin@example.com", nil)
+	// The door is drawn while the secret is sealed; then the secret is put
+	// back in clear, as a database from before encryption held it.
+	page := c.get("/totp", nil)
+	if page.Code != http.StatusOK {
+		t.Fatalf("GET /totp = %d", page.Code)
+	}
+	if err := srv.store.SetTOTPSecret(ctx, "admin@example.com", en.Secret); err != nil {
+		t.Fatal(err)
+	}
+	rec := c.postForm("/totp", url.Values{"code": {totpNow(t, en.Secret, time.Now())}, "csrf": {extractCSRF(t, page.Body.String())}})
+	if rec.Code == http.StatusFound {
+		t.Fatalf("a right code against a secret in clear passed the step: %d", rec.Code)
+	}
+	if rec := c.get("/totp", nil); rec.Code != http.StatusInternalServerError {
+		t.Errorf("GET /totp with a secret in clear = %d, want 500", rec.Code)
+	}
+	if rec := c.get("/admin/break", nil); rec.Code == http.StatusOK {
+		t.Fatal("a secret in clear gave the admin tier")
+	}
+	if !strings.Contains(logs.String(), "totp secret for admin@example.com cannot be opened") {
+		t.Errorf("the refusal was not logged: %q", logs.String())
+	}
+	if stored, _, _ := srv.store.GetTOTPSecret(ctx, "admin@example.com"); stored != en.Secret {
+		t.Errorf("the stored value was changed to %q", stored)
+	}
+}
+
+// A card whose stored code is in clear draws no QR, as before.
+func TestUnsealedCardCodeDrawsNoQR(t *testing.T) {
+	srv, sender := testServer(t)
+	id, err := srv.store.CreateBreakGlassCode(context.Background(), store.BreakGlassCode{
+		Label: "Theatre 9", App: "handbook", Role: store.RoleUser, TokenEnc: "in-clear", TokenHash: "h9",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := newClient(t, srv.Handler())
+	loginAs(t, c, sender, "admin@example.com", nil)
+	sid := strconv.FormatInt(id, 10)
+	for _, f := range []string{"qr.png", "pdf", "card.svg"} {
+		rec := c.get("/admin/break/"+sid+"/"+f, nil)
+		if rec.Code == http.StatusOK {
+			t.Errorf("%s of a card with its code in clear = 200", f)
+		}
 	}
 }

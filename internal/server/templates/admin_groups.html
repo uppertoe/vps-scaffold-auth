@@ -2,7 +2,7 @@
 {{define "head"}}{{template "roles_css"}}{{template "groups_css"}}{{end}}
 {{define "content"}}
 {{template "role_icons"}}
-<div class="ptitle"><div><h1>Groups</h1><p>{{if .RolesOn}}A group is given roles in apps, on each app's page.{{else}}Group membership decides who can open the apps that require a group. Apps see the group name; the label is for administrators only.{{end}}</p></div><a class="btnlink" href="/admin/groups/new">New group</a></div>
+<div class="ptitle"><div><h1>Groups</h1><p>A group is given roles in apps, on each app's page.</p></div><a class="btnlink" href="/admin/groups/new">New group</a></div>
 <nav class="subtabs" aria-label="Groups"><a href="/admin/groups" aria-current="page">All groups</a><a href="/admin/groups/new">New group</a></nav>
 
 {{$attn := 0}}{{range .Groups}}{{with .Feed}}{{if and .Status (ne .Status "ok") (ne .Status "held")}}{{$attn = 1}}{{end}}{{end}}{{end}}
@@ -16,8 +16,6 @@
 
 {{$csrf := .CSRF}}
 {{$domains := 0}}{{range .Groups}}{{if eq .Kind "domain"}}{{$domains = 1}}{{end}}{{end}}
-{{$rolesOn := .RolesOn}}
-{{if or $rolesOn $domains}}
 <div class="panel">
   <h2>Domain groups</h2>
   <p class="muted">Everyone at these email domains belongs, and can sign in.</p>
@@ -42,7 +40,6 @@
   <p class="muted" style="margin:0">No domain groups yet.</p>
   {{end}}
 </div>
-{{end}}
 
 <div class="panel">
   <h2>Lists</h2>

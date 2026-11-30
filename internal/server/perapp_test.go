@@ -18,16 +18,13 @@ import (
 )
 
 // testGuardApp adds an app to the server's app-roles manifest, on the host
-// <name>.example.com with a user and an admin role, and turns the model on.
+// <name>.example.com with a user and an admin role.
 // Tests that only need "a guard that admits a signed-in person" use the
 // helpers below rather than writing a manifest of their own.
 func testGuardApp(t *testing.T, srv *Server, name string) {
 	t.Helper()
 	if srv.appRoles.Apps == nil {
 		srv.appRoles.Apps = map[string]*roles.App{}
-	}
-	if srv.cfg.AppRolesFile == "" {
-		srv.cfg.AppRolesFile = "test"
 	}
 	if _, ok := srv.appRoles.Apps[name]; ok {
 		return

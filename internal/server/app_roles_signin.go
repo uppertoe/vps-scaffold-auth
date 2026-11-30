@@ -84,9 +84,6 @@ func rankOf(rank map[string]int, d string) int {
 // since an invitation lets its address in only through its own code step,
 // which accepts it (and so gives the role) before the session is made.
 func (s *Server) mayHoldRoleNow(ctx context.Context, email string, invitations bool) bool {
-	if !s.rolesOn() {
-		return false
-	}
 	lists, err := s.store.GroupsForEmail(ctx, email)
 	if err != nil {
 		log.Printf("app roles: reading groups for sign-in: %v", err)
@@ -105,9 +102,6 @@ func (s *Server) mayHoldRoleNow(ctx context.Context, email string, invitations b
 // no store read and without invitations, for the check made on every request
 // (policyWithdrawn).
 func (s *Server) mayHoldRoleSnapshot(ctx context.Context, id *session.Identity) bool {
-	if !s.rolesOn() {
-		return false
-	}
 	st := s.roleData(ctx)
 	return roles.MaySignIn(id.Email, s.anyAddressListsOf(ctx, sessionLists(id)), st.assignments, s.roleEnv(st))
 }
@@ -147,7 +141,7 @@ func (s *Server) knownRole(ctx context.Context, email string) string {
 // role data that has never been read, so the caller can refuse for now
 // rather than treat a member of staff as a stranger.
 func (s *Server) knownRoleChecked(ctx context.Context, email string) (role string, ok bool) {
-	if role = s.policy.Role(email); role != authz.RoleDeny || !s.rolesOn() {
+	if role = s.policy.Role(email); role != authz.RoleDeny {
 		return role, true
 	}
 	email = strings.ToLower(strings.TrimSpace(email))
@@ -177,9 +171,6 @@ func (s *Server) known(ctx context.Context, email string) bool {
 // Sign-in and session checks then answer with renderUnavailable and leave
 // every session as it is.
 func (s *Server) rolesUnavailable(ctx context.Context) bool {
-	if !s.rolesOn() {
-		return false
-	}
 	_, ok := s.roleDataLoaded(ctx)
 	return !ok
 }
@@ -211,9 +202,6 @@ func (s *Server) staffDomains(ctx context.Context) []string {
 // in. It reads the role data once and then forgets it, so the first decision
 // reads it afresh.
 func (s *Server) logWhoSignsIn(ctx context.Context) {
-	if !s.rolesOn() {
-		return
-	}
 	defer s.forgetRoles()
 	st, ok := s.roleDataLoaded(ctx)
 	switch {
@@ -248,7 +236,7 @@ func (s *Server) guestsHold(st roleState, app string) bool {
 // held by guests, where a stranger who confirms an email address signs in as
 // a guest. While the role data has never been read, no host is.
 func (s *Server) openToGuests(ctx context.Context, host string) bool {
-	if host == "" || !s.rolesOn() {
+	if host == "" {
 		return false
 	}
 	st, ok := s.roleDataLoaded(ctx)
@@ -267,9 +255,6 @@ func (s *Server) openToGuests(ctx context.Context, host string) bool {
 // a guest session has somewhere to go. While it is false, every guest
 // session ends at its next request.
 func (s *Server) guestsAnywhere(ctx context.Context) bool {
-	if !s.rolesOn() {
-		return false
-	}
 	st, ok := s.roleDataLoaded(ctx)
 	if !ok {
 		return false

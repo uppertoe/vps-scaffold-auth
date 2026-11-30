@@ -75,11 +75,11 @@ type roleCache struct {
 // Docker makes when a bind mount's source is missing, or that declares no
 // app, is an error, and the gateway refuses to start: with no app, nobody
 // would be staff or a guest, and every session but an administrator's would
-// end at its next request. (config.Load refuses an empty setting; an empty
-// path here is a hand-built configuration and gives an empty manifest.)
+// end at its next request. An empty path is refused too, as config.Load
+// refuses an empty setting.
 func loadAppRoles(path, domain string) (roles.Manifest, error) {
 	if path == "" {
-		return roles.Manifest{}, nil
+		return roles.Manifest{}, fmt.Errorf("APP_ROLES_FILE must be set: staff, members and guests are decided by the app roles")
 	}
 	f, err := os.Open(path)
 	if err != nil {
@@ -92,9 +92,6 @@ func loadAppRoles(path, domain string) (roles.Manifest, error) {
 	}
 	return m, nil
 }
-
-// rolesOn reports whether the app-roles model is configured.
-func (s *Server) rolesOn() bool { return s.cfg.AppRolesFile != "" }
 
 // forgetRoles drops the cached role data, so the next decision reads it again.
 func (s *Server) forgetRoles() {
