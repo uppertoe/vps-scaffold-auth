@@ -170,8 +170,6 @@ type Config struct {
 	// lists named here are staff only as well, and the gateway logs at start
 	// that the setting is deprecated.
 	BreakGlassRefusedGroups []string
-	BreakGlassPDFHeader     string
-	BreakGlassPDFBody       string
 
 	// RateLimitPerEmail caps the codes sent to one address from one client IP,
 	// so a stranger elsewhere cannot spend the owner's own allowance.
@@ -232,8 +230,6 @@ func Load() (*Config, error) {
 		BreakGlassRedirect:     getenv("BREAKGLASS_REDIRECT", ""),
 		BreakGlassWebhookURL:   getenv("BREAKGLASS_WEBHOOK_URL", ""),
 		BreakGlassNotifyEmails: splitLowerCSV(getenv("BREAKGLASS_NOTIFY_EMAILS", "")),
-		BreakGlassPDFHeader:    getenv("BREAKGLASS_PDF_HEADER", "Emergency access"),
-		BreakGlassPDFBody:      getenv("BREAKGLASS_PDF_BODY", "Scan this code to gain temporary emergency access. Every use is logged and an administrator is notified."),
 	}
 
 	for _, k := range RetiredSettings {

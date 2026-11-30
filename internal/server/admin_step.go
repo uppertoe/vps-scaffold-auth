@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
-	"github.com/uppertoe/vps-scaffold-auth/internal/secretbox"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 )
 
@@ -248,21 +247,17 @@ func (s *Server) stepUpURL(rd string) string {
 	return s.cfg.PublicURL + "/totp?rd=" + url.QueryEscape(rd)
 }
 
-// getTOTPSecret reads and decrypts the stored TOTP secret. A legacy plaintext
-// value is returned as-is and transparently re-encrypted for next time.
+// getTOTPSecret reads and decrypts the stored TOTP secret. A stored value
+// that cannot be opened, including one held in clear, is an error, so the
+// administrator cannot pass the step until the secret is set again.
 func (s *Server) getTOTPSecret(ctx context.Context, emailAddr string) (string, bool, error) {
 	stored, ok, err := s.store.GetTOTPSecret(ctx, emailAddr)
 	if err != nil || !ok {
 		return "", ok, err
 	}
 	plain, err := s.secrets.Open(stored)
-	if err == secretbox.ErrLegacyPlaintext {
-		if reErr := s.setTOTPSecret(ctx, emailAddr, plain); reErr != nil {
-			log.Printf("totp re-encrypt for %s: %v", emailAddr, reErr)
-		}
-		return plain, true, nil
-	}
 	if err != nil {
+		log.Printf("totp secret for %s cannot be opened: %v", emailAddr, err)
 		return "", false, err
 	}
 	return plain, true, nil

@@ -196,19 +196,6 @@ type Store interface {
 	// RecordBreakGlassEvent appends an audit event. CreatedAt is set by the store.
 	RecordBreakGlassEvent(ctx context.Context, e BreakGlassEvent) error
 
-	// --- Per-code PDF branding overrides ---
-	// These reuse the Branding struct; an empty field means "inherit the global
-	// branding". Images are nil when not overridden.
-
-	// GetCodeBranding returns a code's per-code branding overrides.
-	GetCodeBranding(ctx context.Context, codeID int64) (Branding, error)
-	// SaveCodeBrandingMeta upserts a code's text + colour overrides (empty =
-	// inherit), leaving its override images untouched.
-	SaveCodeBrandingMeta(ctx context.Context, codeID int64, title, body, instructions, header, accent, bar1, bar2, bar3 string) error
-	// SetCodeBrandingImage stores a code's override logo or glyph.
-	SetCodeBrandingImage(ctx context.Context, codeID int64, which BrandingImage, data []byte, mime string) error
-	// ClearCodeBrandingImage removes a code's override logo or glyph.
-	ClearCodeBrandingImage(ctx context.Context, codeID int64, which BrandingImage) error
 	// ListBreakGlassEvents returns events for a code (0 = all codes), newest
 	// first, paginated.
 	ListBreakGlassEvents(ctx context.Context, codeID int64, limit, offset int) ([]BreakGlassEvent, error)
@@ -218,15 +205,9 @@ type Store interface {
 	// GetBranding returns the stored branding row. ok=false means none saved yet
 	// (caller falls back to defaults).
 	GetBranding(ctx context.Context) (b Branding, ok bool, err error)
-	// SaveBrandingText upserts the text fields, leaving images and colours
-	// untouched.
-	SaveBrandingText(ctx context.Context, title, body, instructions string) error
-	// SaveBrandingColors upserts the five palette colours (hex strings), leaving
-	// text and images untouched.
-	SaveBrandingColors(ctx context.Context, header, accent, bar1, bar2, bar3 string) error
-	// SetBrandingImage stores (or replaces) the logo or glyph image.
+	// SetBrandingImage stores (or replaces) the site logo.
 	SetBrandingImage(ctx context.Context, which BrandingImage, data []byte, mime string) error
-	// ClearBrandingImage removes the logo or glyph image.
+	// ClearBrandingImage removes the site logo.
 	ClearBrandingImage(ctx context.Context, which BrandingImage) error
 
 	// --- App settings (singleton) ---

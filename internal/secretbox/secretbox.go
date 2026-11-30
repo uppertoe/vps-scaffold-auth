@@ -20,18 +20,18 @@ import (
 	"io"
 )
 
-// version prefixes every ciphertext so the format can evolve and so legacy
-// (unencrypted) values are distinguishable on read.
+// version prefixes every ciphertext so the format can evolve. Open refuses a
+// value without it.
 const version = "v1:"
 
 // kdfInfo domain-separates the derived encryption key from the raw session
 // secret used for cookie signing.
 const kdfInfo = "vps-auth/data-encryption/v1"
 
-// ErrLegacyPlaintext is returned by Open when the value was not produced by
-// Seal (no version prefix). Callers treat it as a stored-in-clear legacy value
-// and transparently re-encrypt on next write.
-var ErrLegacyPlaintext = errors.New("secretbox: value is legacy plaintext")
+// ErrNotSealed is returned by Open for a value without the version prefix,
+// which Seal did not produce. Nothing is stored in clear, so such a value is
+// refused rather than used.
+var ErrNotSealed = errors.New("secretbox: value is not sealed")
 
 var b64 = base64.RawURLEncoding
 
@@ -84,12 +84,11 @@ func (b *Box) Seal(plaintext string) (string, error) {
 	return version + b64.EncodeToString(sealed), nil
 }
 
-// Open reverses Seal. A value without the version prefix yields
-// ErrLegacyPlaintext along with the value itself, so callers can use it and
-// re-encrypt lazily.
+// Open reverses Seal. A value without the version prefix yields ErrNotSealed
+// and no plaintext.
 func (b *Box) Open(token string) (string, error) {
 	if len(token) < len(version) || token[:len(version)] != version {
-		return token, ErrLegacyPlaintext
+		return "", ErrNotSealed
 	}
 	raw, err := b64.DecodeString(token[len(version):])
 	if err != nil {
