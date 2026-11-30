@@ -41,7 +41,9 @@ browser ──▶ Caddy (app.example.com)
    forwards to the app.
 
 `Remote-Roles` is a **comma-separated set** of the roles the person holds in
-that app (e.g. `user,admin`). The session carries the person's groups, which
+that app (e.g. `user,admin`), and only roles the app's snippet declares: an
+assignment left behind for a retired role is neither sent nor admits anyone,
+and stays listed on the app's admin page until it is removed. The session carries the person's groups, which
 decide the roles held through lists; they are computed at login and again when
 a session renews, and at a session's next request after any membership change,
 so a change (an addition or a removal) takes effect at the person's next

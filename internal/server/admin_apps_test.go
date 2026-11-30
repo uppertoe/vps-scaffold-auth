@@ -273,7 +273,7 @@ func TestAppPageListsPeopleGroupsPathsAndOrphans(t *testing.T) {
 		"User and Administrator", "One path, listed below",
 		"People given a role directly", "p@example.org", "By upperteam, ", "No end date",
 		"Groups and settings", "Anyone on the RCH network, without signing in",
-		msgOrphanRole, "editor",
+		msgLeftoverHeading, msgLeftoverNote, "editor",
 		"Nothing, open by design", "Read before signing in", "The Administrator role", "The User role, or any other",
 		`name="r.user" value="network:rch" checked data-held="1"`,
 		`href="#pick-admin"`, "Give this role",
