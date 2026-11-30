@@ -24,7 +24,6 @@ type newCardView struct {
 	Design      int64
 	PreviewURL  string
 	Caption     string
-	RolesOn     bool
 	ChooseFirst string
 }
 
@@ -62,7 +61,7 @@ func (s *Server) handleAdminBreakNew(w http.ResponseWriter, r *http.Request) {
 // missing after a refused create.
 func (s *Server) renderNewCard(w http.ResponseWriter, r *http.Request, status int, label, note, app, page, design, warning string) {
 	ctx := r.Context()
-	v := &newCardView{Label: trimField(label), Note: trimField(note), App: app, RolesOn: s.rolesOn(),
+	v := &newCardView{Label: trimField(label), Note: trimField(note), App: app,
 		ChooseFirst: msgCardChooseAppFirst}
 	designs, err := s.store.ListCardDesigns(ctx)
 	if err != nil {
@@ -81,40 +80,38 @@ func (s *Server) renderNewCard(w http.ResponseWriter, r *http.Request, status in
 	}
 	v.Design = chosen.ID
 	appLabel := ""
-	if v.RolesOn {
-		world, err := s.loadRolesWorld(ctx)
-		if err != nil {
-			s.adminError(w, r)
-			return
+	world, err := s.loadRolesWorld(ctx)
+	if err != nil {
+		s.adminError(w, r)
+		return
+	}
+	for _, a := range s.appRoles.Sorted() {
+		na := newCardApp{Name: a.Name, Label: a.Label, Token: tokenView{Icon: iconApp, Label: a.Label, Title: a.Label + ": User"},
+			PagesHint: fmt.Sprintf(msgCardPagesHint, a.Label)}
+		n := len(world.cardsFor(a.Name, roles.UserRole))
+		if n == 0 {
+			na.Cards = "No cards yet"
+		} else {
+			na.Cards = capFirst(countWords(n, "card", "cards")) + " already"
 		}
-		for _, a := range s.appRoles.Sorted() {
-			na := newCardApp{Name: a.Name, Label: a.Label, Token: tokenView{Icon: iconApp, Label: a.Label, Title: a.Label + ": User"},
-				PagesHint: fmt.Sprintf(msgCardPagesHint, a.Label)}
-			n := len(world.cardsFor(a.Name, roles.UserRole))
-			if n == 0 {
-				na.Cards = "No cards yet"
-			} else {
-				na.Cards = capFirst(countWords(n, "card", "cards")) + " already"
-			}
-			na.Reach = s.roleRow(world, a, roles.UserRole, false, nil, nil).Reach
-			host := ""
-			if len(a.Hosts) > 0 {
-				host = a.Hosts[0]
-			}
-			for i, p := range a.CardPages {
-				na.Pages = append(na.Pages, newCardPage{Path: p.Path, Label: p.Label, URL: host + p.Path,
-					Checked: (a.Name == app && p.Path == page) || (i == 0 && !(a.Name == app && hasPage(a, page)))})
-			}
-			if len(na.Pages) == 0 {
-				na.Disabled = true
-				na.Cards = msgCardNoPages
-			}
-			if a.Name == app && !na.Disabled {
-				na.Checked = true
-				appLabel = a.Label
-			}
-			v.Apps = append(v.Apps, na)
+		na.Reach = s.roleRow(world, a, roles.UserRole, false, nil, nil).Reach
+		host := ""
+		if len(a.Hosts) > 0 {
+			host = a.Hosts[0]
 		}
+		for i, p := range a.CardPages {
+			na.Pages = append(na.Pages, newCardPage{Path: p.Path, Label: p.Label, URL: host + p.Path,
+				Checked: (a.Name == app && p.Path == page) || (i == 0 && !(a.Name == app && hasPage(a, page)))})
+		}
+		if len(na.Pages) == 0 {
+			na.Disabled = true
+			na.Cards = msgCardNoPages
+		}
+		if a.Name == app && !na.Disabled {
+			na.Checked = true
+			appLabel = a.Label
+		}
+		v.Apps = append(v.Apps, na)
 	}
 	for _, d := range designs {
 		v.Designs = append(v.Designs, designChoice{ID: d.ID, Name: d.Name, Size: d.Size, Caption: d.Size + ", " + sizeText(d.Size),
@@ -182,10 +179,6 @@ func (s *Server) handleAdminBreakCreate(w http.ResponseWriter, r *http.Request) 
 	// "Show the preview", without a script, shows the form again.
 	if r.PostFormValue("preview") != "" {
 		s.renderNewCard(w, r, http.StatusOK, label, note, app, page, design, "")
-		return
-	}
-	if !s.rolesOn() {
-		refuse(msgCardNoApp)
 		return
 	}
 	if label == "" {

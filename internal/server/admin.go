@@ -407,14 +407,12 @@ func (s *Server) handleAdminHome(w http.ResponseWriter, r *http.Request) {
 	ov.Sites, ov.ReachIntro = s.routeAccess(), msgReachIntro
 	// The Apps, Invitations and Cards pages' attention lines, so the
 	// Overview lists everything that needs an administrator.
-	if s.rolesOn() {
-		world, err := s.loadRolesWorld(ctx)
-		if err != nil {
-			s.adminError(w, r)
-			return
-		}
-		ov.Lines = append(closedAppLines(world), s.invitationLines(world)...)
+	world, err := s.loadRolesWorld(ctx)
+	if err != nil {
+		s.adminError(w, r)
+		return
 	}
+	ov.Lines = append(closedAppLines(world), s.invitationLines(world)...)
 	stats, err := s.cardStats(ctx)
 	if err != nil {
 		s.adminError(w, r)
