@@ -759,7 +759,7 @@ func TestStolenTierCannotReplaceTheAuthenticator(t *testing.T) {
 	used := totpNow(t, old, time.Now()) // the step setupServer took
 	for name, code := range map[string]string{"no code": "", "a wrong code": "000000", "a used code": used} {
 		rec := startOwn(t, admin, code)
-		if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "has not been started") {
+		if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "has not been replaced") {
 			t.Errorf("%s = %d", name, rec.Code)
 		}
 	}
