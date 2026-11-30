@@ -412,7 +412,8 @@ func (s *Server) handleAdminHome(w http.ResponseWriter, r *http.Request) {
 		s.adminError(w, r)
 		return
 	}
-	ov.Lines = append(closedAppLines(world), s.invitationLines(world)...)
+	ov.Lines = append(closedAppLines(world), leftoverLines(world)...)
+	ov.Lines = append(ov.Lines, s.invitationLines(world)...)
 	stats, err := s.cardStats(ctx)
 	if err != nil {
 		s.adminError(w, r)

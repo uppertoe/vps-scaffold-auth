@@ -291,7 +291,22 @@ func (s *Server) heldRoles(r *http.Request, id *session.Identity, app string) []
 			sub.CardApp, sub.CardRole = c.App, c.Role
 		}
 	}
-	return roles.Held(app, sub, st.assignments, s.roleEnv(st))
+	return s.declaredOnly(app, roles.Held(app, sub, st.assignments, s.roleEnv(st)))
+}
+
+// declaredOnly is held without the roles the manifest no longer declares for
+// app. An assignment left behind for a retired role is kept in the store, and
+// still makes a list staff only (staffOnlyByRoles), but it neither admits a
+// request nor is sent to the app in Remote-Roles, so an app never acts on a
+// role the operator has retired.
+func (s *Server) declaredOnly(app string, held []string) []string {
+	out := held[:0:0]
+	for _, r := range held {
+		if s.appRoles.Has(app, r) {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // cardIssuedAsNow reports whether a break-glass session was issued as a scan
@@ -396,7 +411,7 @@ func (s *Server) verifyByNetwork(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	st := s.roleData(r.Context())
-	held := roles.Held(app, roles.Subject{Addr: clientAddr(r)}, st.assignments, s.roleEnv(st))
+	held := s.declaredOnly(app, roles.Held(app, roles.Subject{Addr: clientAddr(r)}, st.assignments, s.roleEnv(st)))
 	if !roles.Admits(held, role) {
 		return false
 	}

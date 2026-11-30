@@ -135,6 +135,8 @@
   .changes a.ghostlink { flex: none; font-size: 14px; font-weight: 600; }
   h2.sec { font-size: 16px; line-height: 24px; margin: 32px 0 4px; }
   p.secnote { font-size: 14px; color: var(--muted); margin: 0 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* A note of more than one sentence wraps rather than being cut short. */
+  p.secnote.wrap { white-space: normal; line-height: 20px; }
   .tbl .rrow > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; min-width: 0; }
   .tbl .rrow.colhead > div { font-size: 12px; padding-left: 0; }
   .tbl.paths .rrow { grid-template-columns: minmax(0, 1fr) 200px minmax(0, 1.4fr); }

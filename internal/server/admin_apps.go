@@ -29,11 +29,31 @@ const (
 	// msgGuestsSignIn follows msgGuestsOpen: giving guests a role opens guest
 	// sign-in on the app's hosts (openToGuests). %s is the hosts.
 	msgGuestsSignIn  = "Once this is saved, anyone who confirms an email address at %s will be signed in as a guest."
-	msgOrphanRole    = "This role is no longer in the snippet. Its assignments are kept until you remove them."
 	msgSaveNote      = "Saving these changes emails the other administrators, and each change is recorded in the admin log."
 	msgChangeSubject = "Access to %s has changed."
 	msgChangeBody    = "%s made these changes on %s:\n\n%s\nEach change is recorded in the admin log.\n"
 	msgCheckInvited  = "%s holds no role yet. An invitation to %s has not been accepted."
+)
+
+// The strings about assignments left behind for a role, or an app, the
+// manifest no longer declares. DRAFTS awaiting the owner's approval.
+const (
+	// msgLeftoverHeading heads the table of leftovers on an app's page.
+	msgLeftoverHeading = "Roles this app no longer declares"
+	msgLeftoverNote    = "The app's Caddy snippet no longer declares the roles listed here. The gateway neither admits anyone by a role listed here nor sends one to the app. Remove each assignment that is no longer needed."
+	// msgLeftoverStaffOnly follows msgLeftoverNote when a leftover gives a
+	// list a role other than User, which keeps the list staff only.
+	msgLeftoverStaffOnly = "A list given one of the roles listed here remains staff only until you remove its assignment."
+	// msgRemovedAppNote is the note on the page of an app that no Caddy
+	// snippet declares any longer.
+	msgRemovedAppNote = "No Caddy snippet declares this app any longer, so the gateway admits nobody to the app. If someone removed the snippet by mistake, restore the snippet instead of removing the assignments."
+	// msgLeftoverLine is the attention line for a declared app with
+	// leftovers, after a link to the app's page (its label).
+	msgLeftoverLine = " has role assignments for roles that its Caddy snippet no longer declares."
+	// msgRemovedAppBefore and msgRemovedAppAfter surround a link to a
+	// removed app's page (its name) in the attention line.
+	msgRemovedAppBefore = "No Caddy snippet declares the app "
+	msgRemovedAppAfter  = " any longer. The gateway keeps the app's role assignments until you remove them."
 )
 
 // appsView is the Apps overview.
@@ -100,6 +120,7 @@ func (s *Server) handleAdminApps(w http.ResponseWriter, r *http.Request) {
 		}
 		v.Apps = append(v.Apps, block)
 	}
+	v.Attention = append(v.Attention, leftoverLines(world)...)
 	v.Attention = append(v.Attention, s.invitationLines(world)...)
 	v.Key = s.key(world)
 	s.renderAdmin(w, r, http.StatusOK, "admin_apps", adminData{Title: "Apps", Apps: v, Script: rolesScript})
@@ -115,6 +136,41 @@ func closedAppLines(w *rolesWorld) []attentionLine {
 		}
 		out = append(out, attentionLine{Bad: true, Before: "Nobody holds the User role in ", Link: "/admin/apps/" + a.Name, Name: a.Label, After: ", so nobody can reach it."})
 	}
+	return out
+}
+
+// leftoverLines are the attention lines about assignments the manifest no
+// longer declares: one for each declared app with a leftover role, then one
+// for each app no snippet declares any longer, by name. The Apps page and the
+// Overview both show them.
+func leftoverLines(w *rolesWorld) []attentionLine {
+	var out []attentionLine
+	for _, a := range w.m.Sorted() {
+		for _, as := range w.assigned2(a.Name) {
+			if _, ok := a.Roles[as.Role]; !ok {
+				out = append(out, attentionLine{Link: "/admin/apps/" + a.Name, Name: a.Label, After: msgLeftoverLine})
+				break
+			}
+		}
+	}
+	for _, name := range w.removedApps() {
+		out = append(out, attentionLine{Before: msgRemovedAppBefore, Link: "/admin/apps/" + name, Name: name, After: msgRemovedAppAfter})
+	}
+	return out
+}
+
+// removedApps are the apps, by name and sorted, that some role assignment
+// names and the manifest does not declare.
+func (w *rolesWorld) removedApps() []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, as := range w.as {
+		if _, ok := w.m.Apps[as.App]; !ok && !seen[as.App] {
+			seen[as.App] = true
+			out = append(out, as.App)
+		}
+	}
+	sort.Strings(out)
 	return out
 }
 
@@ -293,8 +349,16 @@ type appView struct {
 	People            []personRow
 	Groups            []groupHereRow
 	Paths             []pathRow
-	Orphans           []orphanRow
-	OrphanNote        string
+	// Orphans are the assignments for roles the manifest no longer
+	// declares, headed by OrphanHead and OrphanNote; OrphanStaffOnly is set
+	// when one of them keeps a list staff only.
+	Orphans                []orphanRow
+	OrphanHead, OrphanNote string
+	OrphanStaffOnly        string
+	// Removed marks the page of an app no snippet declares any longer,
+	// which shows only its leftovers, under RemovedNote.
+	Removed     bool
+	RemovedNote string
 	// Ignored are assignments of a network or guests to a role other than
 	// User, which the gateway does not honour; IgnoredHead and IgnoredNote
 	// head their table.
@@ -366,15 +430,40 @@ func (s *Server) handleAdminApp(w http.ResponseWriter, r *http.Request) {
 	s.renderApp(w, r, http.StatusOK, a, nil, nil, "")
 }
 
-// appFromPath returns the manifest app the path names, or redirects to the
-// overview.
+// appFromPath returns the manifest app the path names. For an app the
+// manifest does not declare but a role assignment still names, it returns a
+// stand-in that declares no role, so the app's page lists every assignment
+// as a leftover that can be removed and gives nothing. Any other name
+// redirects to the overview.
 func (s *Server) appFromPath(w http.ResponseWriter, r *http.Request) (*roles.App, bool) {
-	a, ok := s.appRoles.Apps[r.PathValue("app")]
-	if !ok {
-		http.Redirect(w, r, "/admin/apps", http.StatusFound)
-		return nil, false
+	name := r.PathValue("app")
+	if a, ok := s.appRoles.Apps[name]; ok {
+		return a, true
 	}
-	return a, true
+	if name != "" {
+		as, err := s.store.ListRoleAssignments(r.Context(), name)
+		if err != nil {
+			s.adminError(w, r)
+			return nil, false
+		}
+		if len(as) > 0 {
+			return removedApp(name), true
+		}
+	}
+	http.Redirect(w, r, "/admin/apps", http.StatusFound)
+	return nil, false
+}
+
+// removedApp is the stand-in for an app the manifest no longer declares.
+func removedApp(name string) *roles.App {
+	return &roles.App{Name: name, Label: name, Roles: map[string]string{}}
+}
+
+// isRemoved reports whether a is the stand-in for an app the manifest no
+// longer declares.
+func (s *Server) isRemoved(a *roles.App) bool {
+	_, ok := s.appRoles.Apps[a.Name]
+	return !ok
 }
 
 func (s *Server) renderApp(w http.ResponseWriter, r *http.Request, status int, a *roles.App, p *pending, review *reviewView, warning string) {
@@ -401,8 +490,12 @@ func (s *Server) renderApp(w http.ResponseWriter, r *http.Request, status int, a
 }
 
 func (s *Server) appPage(w *rolesWorld, a *roles.App, p *pending) *appView {
-	v := &appView{Name: a.Name, Label: a.Label, Source: a.Source, OrphanNote: msgOrphanRole, Pending: p.any(),
+	v := &appView{Name: a.Name, Label: a.Label, Source: a.Source, Pending: p.any(),
+		OrphanHead: msgLeftoverHeading, OrphanNote: msgLeftoverNote,
 		IgnoredHead: msgIgnoredHeading, IgnoredNote: msgIgnoredNote}
+	if s.isRemoved(a) {
+		v.Removed, v.RemovedNote = true, msgRemovedAppNote
+	}
 	if len(a.Hosts) > 0 {
 		v.Host = a.Hosts[0]
 	}
@@ -436,6 +529,9 @@ func (s *Server) appPage(w *rolesWorld, a *roles.App, p *pending) *appView {
 				o.Token = s.holderToken(w, as.Kind, as.Ref)
 			}
 			v.Orphans = append(v.Orphans, o)
+			if as.Kind == store.AssignList && as.Role != roles.UserRole {
+				v.OrphanStaffOnly = msgLeftoverStaffOnly
+			}
 			continue
 		}
 		if as.Kind == store.AssignPerson {
