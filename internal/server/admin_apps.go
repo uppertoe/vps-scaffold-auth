@@ -40,20 +40,20 @@ const (
 const (
 	// msgLeftoverHeading heads the table of leftovers on an app's page.
 	msgLeftoverHeading = "Roles this app no longer declares"
-	msgLeftoverNote    = "The app's Caddy snippet no longer declares these roles, so the gateway neither admits anyone by them nor sends them to the app. Remove each assignment that is no longer needed."
+	msgLeftoverNote    = "The app's Caddy snippet no longer declares the roles listed here. The gateway neither admits anyone by a role listed here nor sends one to the app. Remove each assignment that is no longer needed."
 	// msgLeftoverStaffOnly follows msgLeftoverNote when a leftover gives a
 	// list a role other than User, which keeps the list staff only.
-	msgLeftoverStaffOnly = "A list given one of these roles remains staff only until its assignment is removed."
+	msgLeftoverStaffOnly = "A list given one of the roles listed here remains staff only until you remove its assignment."
 	// msgRemovedAppNote is the note on the page of an app that no Caddy
 	// snippet declares any longer.
-	msgRemovedAppNote = "No Caddy snippet declares this app any longer, so the gateway admits nobody to it. If the snippet was removed by mistake, restore the snippet rather than removing these assignments."
+	msgRemovedAppNote = "No Caddy snippet declares this app any longer, so the gateway admits nobody to the app. If someone removed the snippet by mistake, restore the snippet instead of removing the assignments."
 	// msgLeftoverLine is the attention line for a declared app with
 	// leftovers, after a link to the app's page (its label).
-	msgLeftoverLine = " still has role assignments for roles that its snippet no longer declares."
+	msgLeftoverLine = " has role assignments for roles that its Caddy snippet no longer declares."
 	// msgRemovedAppBefore and msgRemovedAppAfter surround a link to a
 	// removed app's page (its name) in the attention line.
 	msgRemovedAppBefore = "No Caddy snippet declares the app "
-	msgRemovedAppAfter  = " any longer, and its role assignments are kept until you remove them."
+	msgRemovedAppAfter  = " any longer. The gateway keeps the app's role assignments until you remove them."
 )
 
 // appsView is the Apps overview.
