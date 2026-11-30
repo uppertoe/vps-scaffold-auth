@@ -152,10 +152,6 @@ func (s *Server) handleAdminInviteCheck(w http.ResponseWriter, r *http.Request) 
 	if !s.checkCSRF(w, r) {
 		return
 	}
-	if !s.rolesOn() {
-		http.Redirect(w, r, "/admin/", http.StatusFound)
-		return
-	}
 	world, err := s.loadRolesWorld(r.Context())
 	if err != nil {
 		s.adminError(w, r)
@@ -188,10 +184,6 @@ func (s *Server) handleAdminInviteCheck(w http.ResponseWriter, r *http.Request) 
 // not delivered. The other administrators are emailed once.
 func (s *Server) handleAdminInviteSend(w http.ResponseWriter, r *http.Request) {
 	if !s.checkCSRF(w, r) {
-		return
-	}
-	if !s.rolesOn() {
-		http.Redirect(w, r, "/admin/", http.StatusFound)
 		return
 	}
 	world, err := s.loadRolesWorld(r.Context())
@@ -305,10 +297,6 @@ type inviteMail struct {
 // inviteFromPath reads the invitation the path names.
 func (s *Server) inviteFromPath(w http.ResponseWriter, r *http.Request) (store.Invitation, bool) {
 	if !s.checkCSRF(w, r) {
-		return store.Invitation{}, false
-	}
-	if !s.rolesOn() {
-		http.Redirect(w, r, "/admin/", http.StatusFound)
 		return store.Invitation{}, false
 	}
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)

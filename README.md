@@ -68,6 +68,15 @@ and break-glass codes + their audit log) lives in a small **SQLite** file. No Po
 Reversible secrets in that file (break-glass tokens, TOTP seeds) are **encrypted
 at rest** with AES-256-GCM.
 
+The SQLite file records its schema version. The gateway creates a new file at
+version 1. A file made by an earlier release is accepted only if it holds every
+table and column of version 1, which every file opened by release
+`sha-eb8fe04` does. The gateway refuses to start on a file that lacks part of
+the schema or that a later release has written, and the refusal names the
+release to start first. The start log records `store: schema 1`. Version 1
+keeps every column that earlier releases read, so an earlier release still
+starts on the file.
+
 ## Using it in a server repo
 
 Want to try it standalone first? [`deploy/standalone/`](deploy/standalone/) is a
@@ -501,13 +510,13 @@ Admins (anyone in the `admin` group) get a web UI on the `auth.<domain>` host:
 - **`/admin/totp`** — when `TOTP_ENABLED=true`, provision/reset/remove admins'
   two-factor secrets (see [Admin two-factor](#admin-two-factor-optional)).
 - **`/admin/break/designs`** — card designs: the colours, logo, title, steps
-  and printed size of the break-glass cards that use each design. There is
-  always at least one design; the first is the department's, and its colours
-  are used in the sign-in emails.
+  and printed size of each design's break-glass cards. At least one design
+  always exists. The first design is the department's, and the sign-in emails
+  use its colours.
 - **`/admin/settings`** — runtime operational settings that override the env
   defaults: the break-glass session duration, and the notification email list +
-  webhook URL. The **site logo**, shown on the sign-in pages (a colour logo
-  inverts to white in dark mode), is set here too.
+  webhook URL. The **site logo**, which the sign-in pages show, is also set
+  here. A colour logo is shown in white in dark mode.
 
 The UI is script-free (tight CSP, same as the login pages) and protects every
 state-changing action with a signed CSRF token.
@@ -540,8 +549,8 @@ still reach an app during a time-critical event (e.g. a code stroke).
   granted, immediately) and **re-minted** (issues a fresh token, invalidating
   every already-printed card for that location and ending its sessions).
 - Each code has a printable **PDF** (with the QR), downloadable from its detail
-  page, for lamination and placement. The card's look comes from its card
-  design (`/admin/break/designs`); logos with text should be PNG/JPEG (the SVG
+  page, for lamination and placement. Each card's look comes from its card
+  design (`/admin/break/designs`). Logos with text should be PNG/JPEG (the SVG
   rasteriser draws shapes, not fonts).
 
 > **Accepted risk:** a break-glass QR is a bearer secret left in the open. Anyone

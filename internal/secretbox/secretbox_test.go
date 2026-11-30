@@ -61,14 +61,17 @@ func TestOpenTampered(t *testing.T) {
 	}
 }
 
-func TestOpenLegacyPlaintext(t *testing.T) {
+// A value Seal did not produce is refused, and none of it is handed back.
+func TestOpenRefusesUnsealedValue(t *testing.T) {
 	b := newTestBox(t)
-	got, err := b.Open("JBSWY3DPEHPK3PXP") // no version prefix
-	if err != ErrLegacyPlaintext {
-		t.Fatalf("want ErrLegacyPlaintext, got %v", err)
-	}
-	if got != "JBSWY3DPEHPK3PXP" {
-		t.Errorf("legacy passthrough mismatch: %q", got)
+	for _, v := range []string{"JBSWY3DPEHPK3PXP", "", "v1", "V1:abc", "v2:" + strings.Repeat("A", 40)} {
+		got, err := b.Open(v)
+		if err != ErrNotSealed {
+			t.Errorf("Open(%q): want ErrNotSealed, got %v", v, err)
+		}
+		if got != "" {
+			t.Errorf("Open(%q) handed back %q", v, got)
+		}
 	}
 }
 

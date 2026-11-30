@@ -1,0 +1,199 @@
+package store
+
+import (
+	"database/sql"
+	"fmt"
+	"sort"
+	"strings"
+)
+
+// SchemaVersion is the PRAGMA user_version of a database at this release's
+// schema. Version 1 is the baseline: every table and column the releases up
+// to baselineRelease added, made in one step.
+const SchemaVersion = 1
+
+// baselineRelease names the last release that brought an older database up
+// to the baseline. A database without every table and column of the baseline
+// is refused, and the refusal names this release.
+const baselineRelease = "ghcr.io/uppertoe/vps-scaffold-auth:sha-eb8fe04"
+
+// baselineSchema makes every table and index of schema 1. Every statement is
+// IF NOT EXISTS. Columns no release reads any more (target_group, the ov_
+// columns, most of pdf_branding) are kept, so that an earlier release can
+// still be started on the database.
+const baselineSchema = coreSchema + cardDesignSchema + invitationSchema + sessionSchema
+
+// openSchema checks the database's schema version and brings a new database
+// to the baseline:
+//
+//   - version 0 with no tables: the baseline is made and the version set to
+//     1, in one transaction;
+//   - version 0 with tables, as every release before the baseline left its
+//     database: the version is set to 1 if every table and column of the
+//     baseline is present, and the database is refused otherwise;
+//   - version 1: the tables and columns are checked, and a database missing
+//     any is refused;
+//   - any other version, which a later release wrote: the database is
+//     refused.
+//
+// Each accepted database is given Department standard if it has no card
+// design.
+func (s *SQLite) openSchema() error {
+	var v int
+	if err := s.db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
+		return err
+	}
+	if v != 0 && v != SchemaVersion {
+		return fmt.Errorf("the database is at schema version %d, and this release knows only version %d. "+
+			"Start the release that wrote it, or a later one, on this database", v, SchemaVersion)
+	}
+	var tables int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`).Scan(&tables); err != nil {
+		return err
+	}
+	if v == SchemaVersion || tables > 0 {
+		if err := s.checkBaseline(); err != nil {
+			return err
+		}
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
+	if v == 0 {
+		// On a database at the baseline this adds nothing but a missing index.
+		if _, err := tx.Exec(baselineSchema); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, SchemaVersion)); err != nil {
+			return err
+		}
+	}
+	if err := seedDesign(tx); err != nil {
+		return err
+	}
+	if beforeSchemaCommit != nil {
+		if err := beforeSchemaCommit(); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// beforeSchemaCommit, when a test sets it, runs just before the schema's
+// transaction commits; an error stands for a crash at that point.
+var beforeSchemaCommit func() error
+
+// checkBaseline refuses a database that lacks a table or column of the
+// baseline. Only names are compared: a database made before the baseline has
+// each column with the definition its release gave it, and extra tables or
+// columns that no release reads are left alone.
+func (s *SQLite) checkBaseline() error {
+	want, err := baselineColumns()
+	if err != nil {
+		return err
+	}
+	var missing []string
+	for _, table := range sortedKeys(want) {
+		have, err := tableColumns(s.db, table)
+		if err != nil {
+			return err
+		}
+		if len(have) == 0 {
+			missing = append(missing, "table "+table)
+			continue
+		}
+		for _, col := range want[table] {
+			if !have[col] {
+				missing = append(missing, table+"."+col)
+			}
+		}
+	}
+	if len(missing) == 0 {
+		return nil
+	}
+	return fmt.Errorf("the database lacks %s, which schema version %d needs. "+
+		"Start %s on this database once to bring it up to date, then start this release",
+		strings.Join(missing, ", "), SchemaVersion, baselineRelease)
+}
+
+// baselineColumns makes the baseline in a scratch database in memory and
+// returns each table's columns, in order.
+func baselineColumns() (map[string][]string, error) {
+	mem, err := sql.Open("sqlite", "file::memory:?_pragma=foreign_keys(1)")
+	if err != nil {
+		return nil, err
+	}
+	defer mem.Close()
+	mem.SetMaxOpenConns(1)
+	if _, err := mem.Exec(baselineSchema); err != nil {
+		return nil, err
+	}
+	rows, err := mem.Query(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`)
+	if err != nil {
+		return nil, err
+	}
+	var tables []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		tables = append(tables, name)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	out := map[string][]string{}
+	for _, t := range tables {
+		cols, err := columnNames(mem, t)
+		if err != nil {
+			return nil, err
+		}
+		out[t] = cols
+	}
+	return out, nil
+}
+
+// tableColumns returns the set of a table's column names, empty when the
+// table does not exist.
+func tableColumns(db *sql.DB, table string) (map[string]bool, error) {
+	cols, err := columnNames(db, table)
+	if err != nil {
+		return nil, err
+	}
+	set := make(map[string]bool, len(cols))
+	for _, c := range cols {
+		set[c] = true
+	}
+	return set, nil
+}
+
+func columnNames(db *sql.DB, table string) ([]string, error) {
+	rows, err := db.Query(`SELECT name FROM pragma_table_info(?) ORDER BY cid`, table)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var cols []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		cols = append(cols, name)
+	}
+	return cols, rows.Err()
+}
+
+func sortedKeys(m map[string][]string) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}

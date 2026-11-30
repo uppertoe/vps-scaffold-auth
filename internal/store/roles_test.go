@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
@@ -187,44 +186,6 @@ func TestBreakGlassRole(t *testing.T) {
 	}
 	if c, _, _ := s.GetBreakGlassCode(ctx, id2); c.App != "handbook" || c.Role != RoleUser {
 		t.Errorf("created card = %+v", c)
-	}
-}
-
-// A database made by an earlier build gains the new columns and tables, and
-// its groups become lists.
-func TestRoleSchemaMigratesOldDatabase(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "old.db")
-	s, err := OpenSQLite(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx := context.Background()
-	mustGroups(t, s, "old")
-	// Strip the new pieces to imitate the earlier schema.
-	for _, q := range []string{
-		`DROP TABLE role_assignments`, `DROP TABLE group_domains`,
-		`ALTER TABLE groups DROP COLUMN kind`,
-		`ALTER TABLE break_glass_codes DROP COLUMN app`, `ALTER TABLE break_glass_codes DROP COLUMN role`,
-	} {
-		if _, err := s.db.Exec(q); err != nil {
-			t.Fatalf("%s: %v", q, err)
-		}
-	}
-	s.Close()
-	s, err = OpenSQLite(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Close()
-	groups, err := s.ListGroups(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(groups) != 1 || groups[0].Kind != GroupKindList {
-		t.Errorf("groups = %+v", groups)
-	}
-	if _, err := s.ListRoleAssignments(ctx, ""); err != nil {
-		t.Errorf("role_assignments missing after migrate: %v", err)
 	}
 }
 

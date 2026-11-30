@@ -1,0 +1,145 @@
+package store
+
+import (
+	"context"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+)
+
+// openAltered opens a new database at path, changes it with the statements
+// given, closes it and returns its path, so that a test can reopen it as an
+// earlier, damaged or later database.
+func openAltered(t *testing.T, stmts ...string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "auth.db")
+	s, err := OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range stmts {
+		if _, err := s.db.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	s.Close()
+	return path
+}
+
+func userVersion(t *testing.T, s *SQLite) int {
+	t.Helper()
+	var v int
+	if err := s.db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+// A new database is made at the baseline and marked with its version.
+func TestFreshDatabaseIsAtTheBaseline(t *testing.T) {
+	s := newTestStore(t)
+	if v := userVersion(t, s); v != SchemaVersion {
+		t.Fatalf("user_version = %d, want %d", v, SchemaVersion)
+	}
+	if err := s.checkBaseline(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A database an earlier release brought up to date is unmarked: it is marked
+// at the baseline, and keeps its rows.
+func TestCompleteUnmarkedDatabaseIsMarked(t *testing.T) {
+	path := openAltered(t,
+		`INSERT INTO groups (name, label, created_at, kind) VALUES ('old', '', 1, 'list')`,
+		`PRAGMA user_version = 0`)
+	s, err := OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if v := userVersion(t, s); v != SchemaVersion {
+		t.Fatalf("user_version = %d, want %d", v, SchemaVersion)
+	}
+	groups, err := s.ListGroups(context.Background())
+	if err != nil || len(groups) != 1 || groups[0].Name != "old" || groups[0].Kind != GroupKindList {
+		t.Fatalf("groups = %+v, %v", groups, err)
+	}
+}
+
+// A database that an earlier release has not brought up to date is refused,
+// whether it is unmarked or marked at the baseline, and the refusal names
+// what is missing and the release to start first. Nothing is changed.
+func TestDatabaseMissingPartOfTheBaselineIsRefused(t *testing.T) {
+	strip := []string{
+		`DROP TABLE role_assignments`,
+		`ALTER TABLE groups DROP COLUMN kind`,
+		`ALTER TABLE break_glass_codes DROP COLUMN design_id`,
+		`ALTER TABLE passkeys DROP COLUMN device`,
+	}
+	for _, version := range []int{0, SchemaVersion} {
+		path := openAltered(t, append(strip, `PRAGMA user_version = `+strconv.Itoa(version))...)
+		_, err := OpenSQLite(path)
+		if err == nil {
+			t.Fatalf("version %d: a database missing part of the baseline was opened", version)
+		}
+		for _, want := range []string{"table role_assignments", "groups.kind", "break_glass_codes.design_id", "passkeys.device", baselineRelease} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("version %d: the refusal does not name %q: %v", version, want, err)
+			}
+		}
+		s := rawOpen(t, path)
+		if v := userVersion(t, s); v != version {
+			t.Errorf("version %d: the refused database is now at %d", version, v)
+		}
+		var n int
+		if err := s.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name = 'role_assignments'`).Scan(&n); err != nil || n != 0 {
+			t.Errorf("version %d: the refused database was changed: %d, %v", version, n, err)
+		}
+		s.Close()
+	}
+}
+
+// A database a later release has written, or one with a version no release
+// writes, is refused.
+func TestDatabaseFromALaterReleaseIsRefused(t *testing.T) {
+	for _, version := range []int{SchemaVersion + 1, 7, -1} {
+		path := openAltered(t, `PRAGMA user_version = `+strconv.Itoa(version))
+		if _, err := OpenSQLite(path); err == nil || !strings.Contains(err.Error(), "schema version") {
+			t.Errorf("version %d: %v, want a refusal", version, err)
+		}
+	}
+}
+
+// A database with no card design is given Department standard, with the
+// values a new database has.
+func TestDatabaseWithoutADesignIsGivenTheStandard(t *testing.T) {
+	path := openAltered(t, `DELETE FROM card_designs`)
+	s, err := OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	ds, err := s.ListCardDesigns(context.Background())
+	if err != nil || len(ds) != 1 {
+		t.Fatalf("designs %+v, %v", ds, err)
+	}
+	got, want := ds[0], standardDesign()
+	if got.Name != want.Name || got.Header != want.Header || got.Accent != want.Accent || got.Stripe != want.Stripe ||
+		got.Bar1 != want.Bar1 || got.Bar2 != want.Bar2 || got.Bar3 != want.Bar3 || got.LogoSource != want.LogoSource ||
+		got.LogoMode != want.LogoMode || got.Title != want.Title || got.Steps != want.Steps || got.Size != want.Size {
+		t.Errorf("design %+v, want %+v", got, want)
+	}
+}
+
+// rawOpen opens a database without the schema check, to look at a refused one.
+func rawOpen(t *testing.T, path string) *SQLite {
+	t.Helper()
+	s := &SQLite{}
+	db, err := openDB(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.db = db
+	return s
+}

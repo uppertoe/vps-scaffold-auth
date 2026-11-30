@@ -67,10 +67,6 @@ type keyStep struct {
 }
 
 func (s *Server) handleAdminApps(w http.ResponseWriter, r *http.Request) {
-	if !s.rolesOn() {
-		http.Redirect(w, r, "/admin/", http.StatusFound)
-		return
-	}
 	world, err := s.loadRolesWorld(r.Context())
 	if err != nil {
 		s.adminError(w, r)
@@ -373,10 +369,6 @@ func (s *Server) handleAdminApp(w http.ResponseWriter, r *http.Request) {
 // appFromPath returns the manifest app the path names, or redirects to the
 // overview.
 func (s *Server) appFromPath(w http.ResponseWriter, r *http.Request) (*roles.App, bool) {
-	if !s.rolesOn() {
-		http.Redirect(w, r, "/admin/", http.StatusFound)
-		return nil, false
-	}
 	a, ok := s.appRoles.Apps[r.PathValue("app")]
 	if !ok {
 		http.Redirect(w, r, "/admin/apps", http.StatusFound)

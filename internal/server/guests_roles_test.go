@@ -178,8 +178,12 @@ func TestReleaseIsRecordedOnce(t *testing.T) {
 	if again, err := st.FirstRun(ctx, guestsFromRolesRelease, time.Unix(9_000, 0)); err != nil || again.Unix() != 1_000 {
 		t.Errorf("a later start = %v, %v; want the first time kept", again, err)
 	}
+	manifest := filepath.Join(t.TempDir(), "app-roles.tsv")
+	if err := os.WriteFile(manifest, []byte("a\tuser\tUser\ta.{$DOMAIN}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	cfg := &config.Config{PublicURL: "https://auth.example.com", Domain: "example.com", AdminEmails: []string{"admin@example.com"},
-		SessionSecret: []byte("0123456789abcdef0123456789abcdef"), SessionTTL: time.Hour}
+		SessionSecret: []byte("0123456789abcdef0123456789abcdef"), AppRolesFile: manifest, SessionTTL: time.Hour}
 	srv, err := New(cfg, st, newCaptureSender())
 	if err != nil {
 		t.Fatal(err)
@@ -414,7 +418,7 @@ func TestGuestPasskeys(t *testing.T) {
 
 // Must-fix 1. A manifest that cannot be read (a directory, as Docker makes
 // for a missing bind-mount source, or a missing file) or declares no app
-// stops start-up, rather than starting with nobody staff and every session
+// stops start-up, as does a configuration that names none, rather than starting with nobody staff and every session
 // ending at its next request.
 func TestManifestUnreadableOrEmptyRefusesStart(t *testing.T) {
 	dir := t.TempDir()
@@ -426,7 +430,7 @@ func TestManifestUnreadableOrEmptyRefusesStart(t *testing.T) {
 	if err := os.WriteFile(empty, []byte("# no apps\n\nbroken line\n@label\tx\tX\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for name, path := range map[string]string{"a directory": asDir, "a missing file": filepath.Join(dir, "missing.tsv"), "no app": empty} {
+	for name, path := range map[string]string{"a directory": asDir, "a missing file": filepath.Join(dir, "missing.tsv"), "no app": empty, "no setting": ""} {
 		st, err := store.OpenSQLite(filepath.Join(t.TempDir(), "auth.db"))
 		if err != nil {
 			t.Fatal(err)

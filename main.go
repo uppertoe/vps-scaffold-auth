@@ -79,6 +79,7 @@ func run() error {
 		return fmt.Errorf("store: %w", err)
 	}
 	defer st.Close()
+	log.Printf("store: schema %d", store.SchemaVersion)
 
 	sender, err := email.New(email.Config{
 		Backend:      cfg.EmailBackend,

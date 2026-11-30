@@ -145,10 +145,6 @@ func (s *Server) accessUntil(until time.Time) string {
 }
 
 func (s *Server) handleAdminInvites(w http.ResponseWriter, r *http.Request) {
-	if !s.rolesOn() {
-		http.Redirect(w, r, "/admin/", http.StatusFound)
-		return
-	}
 	world, err := s.loadRolesWorld(r.Context())
 	if err != nil {
 		s.adminError(w, r)
@@ -269,10 +265,6 @@ type checkRow struct {
 }
 
 func (s *Server) handleAdminNewInvite(w http.ResponseWriter, r *http.Request) {
-	if !s.rolesOn() {
-		http.Redirect(w, r, "/admin/", http.StatusFound)
-		return
-	}
 	f := inviteForm{Access: "until", Role: r.URL.Query().Get("role")}
 	if _, _, ok := s.inviteRole(f.Role); !ok {
 		f.Role = ""
@@ -283,10 +275,6 @@ func (s *Server) handleAdminNewInvite(w http.ResponseWriter, r *http.Request) {
 // handleAdminInviteEdit is "Change the list": the form again, as it was.
 func (s *Server) handleAdminInviteEdit(w http.ResponseWriter, r *http.Request) {
 	if !s.checkCSRF(w, r) {
-		return
-	}
-	if !s.rolesOn() {
-		http.Redirect(w, r, "/admin/", http.StatusFound)
 		return
 	}
 	s.renderInviteForm(w, r, http.StatusOK, inviteFormOf(r), nil, "")
