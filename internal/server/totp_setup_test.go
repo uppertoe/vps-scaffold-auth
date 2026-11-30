@@ -10,6 +10,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
 	"github.com/uppertoe/vps-scaffold-auth/internal/otp"
+	"github.com/uppertoe/vps-scaffold-auth/internal/ratelimit"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
@@ -476,7 +478,7 @@ func TestReplaceOwnAuthenticator(t *testing.T) {
 	loginAs(t, plain, sender, "admin@example.com", nil)
 	before := admin.cookies[session.SessionCookie].Value
 
-	if rec := admin.postForm("/admin/totp/own", url.Values{"csrf": {adminCSRF(t, admin, "/admin/totp")}}); rec.Code != http.StatusSeeOther {
+	if rec := startOwn(t, admin, totpNow(t, old, time.Now().Add(30*time.Second))); rec.Code != http.StatusSeeOther {
 		t.Fatalf("start = %d", rec.Code)
 	}
 	page := admin.get("/admin/totp", nil).Body.String()
@@ -533,7 +535,9 @@ func TestReplaceOwnAuthenticator(t *testing.T) {
 func TestCancelOwnAuthenticator(t *testing.T) {
 	srv, _, admin := setupServer(t, nil)
 	old, _ := storedSecret(t, srv, "admin@example.com")
-	admin.postForm("/admin/totp/own", url.Values{"csrf": {adminCSRF(t, admin, "/admin/totp")}})
+	if rec := startOwn(t, admin, totpNow(t, old, time.Now().Add(30*time.Second))); rec.Code != http.StatusSeeOther {
+		t.Fatalf("start = %d", rec.Code)
+	}
 	if !strings.Contains(admin.get("/admin/totp", nil).Body.String(), msgTOTPOwnKeep) {
 		t.Fatal("no way to keep the current authenticator")
 	}
@@ -646,21 +650,13 @@ func TestFirstAdministratorCodeStartUpLog(t *testing.T) {
 	if out := restart(); !strings.Contains(out, msgFirstCodeHasOne) {
 		t.Errorf("a secret: log = %s", out)
 	}
+	// Starting with an administrator's authenticator spent the code, so it
+	// is refused even once every authenticator is removed.
 	ctx := context.Background()
-	if err := srv.store.ConfirmTOTPPending(ctx, store.TOTPPending{}, nil, time.Now()); err == nil {
-		t.Fatal("an empty pending row was confirmed")
+	if spent, _ := srv.store.TOTPSetupSpent(ctx, otp.Hash(firstCodeForTest)); !spent {
+		t.Fatal("start-up with an authenticator set up did not spend the code")
 	}
-	// Spend the code as the door would.
 	if err := srv.store.DeleteTOTPSecret(ctx, "admin@example.com"); err != nil {
-		t.Fatal(err)
-	}
-	sealed, _ := srv.secrets.Seal("JBSWY3DPEHPK3PXP")
-	p := store.TOTPPending{SessionID: 99, Email: "admin@example.com", Secret: sealed, Source: store.TOTPSourceFirst,
-		CodeHash: otp.Hash(firstCodeForTest), ExpiresAt: time.Now().Add(time.Minute)}
-	if err := srv.store.SaveTOTPPending(ctx, p, time.Now()); err != nil {
-		t.Fatal(err)
-	}
-	if err := srv.store.ConfirmTOTPPending(ctx, p, srv.cfg.AdminEmails, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	if out := restart(); !strings.Contains(out, msgFirstCodeSpent) {
@@ -741,4 +737,164 @@ func TestIssuerNeverSeesASecret(t *testing.T) {
 func createSetupCodeBody(t *testing.T, admin *client, target string) string {
 	t.Helper()
 	return admin.postForm("/admin/totp/code", url.Values{"csrf": {adminCSRF(t, admin, "/admin/totp")}, "email": {target}}).Body.String()
+}
+
+// startOwn starts a new authenticator of one's own on Admin 2FA, with code
+// from the current authenticator ("" for none).
+func startOwn(t *testing.T, c *client, code string) *httptest.ResponseRecorder {
+	t.Helper()
+	form := url.Values{"csrf": {adminCSRF(t, c, "/admin/totp")}}
+	if code != "" {
+		form.Set("code", code)
+	}
+	return c.postForm("/admin/totp/own", form)
+}
+
+// A session holding the admin tier, perhaps stolen, cannot start a new
+// authenticator without a right code from the current one: none, a wrong
+// one, or one already used is refused, and no pending secret is made.
+func TestStolenTierCannotReplaceTheAuthenticator(t *testing.T) {
+	srv, _, admin := setupServer(t, nil)
+	old, _ := storedSecret(t, srv, "admin@example.com")
+	used := totpNow(t, old, time.Now()) // the step setupServer took
+	for name, code := range map[string]string{"no code": "", "a wrong code": "000000", "a used code": used} {
+		rec := startOwn(t, admin, code)
+		if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "has not been started") {
+			t.Errorf("%s = %d", name, rec.Code)
+		}
+	}
+	if _, ok, _ := srv.store.GetTOTPPending(context.Background(), sessionOf(t, srv, admin).SID); ok {
+		t.Fatal("a pending secret was made without the current code")
+	}
+	if strings.Contains(admin.get("/admin/totp", nil).Body.String(), "<svg") {
+		t.Fatal("a new secret was shown")
+	}
+	if got, _ := storedSecret(t, srv, "admin@example.com"); got != old {
+		t.Fatal("the secret changed")
+	}
+}
+
+// Without an authenticator, starting one of your own needs a sign-in by
+// emailed code within passkeyFreshness (and, with TOTP on, a current step),
+// as adding a passkey does.
+func TestOwnSetupWithoutAnAuthenticatorNeedsAFreshSignIn(t *testing.T) {
+	srv, sender := testServer(t) // TOTP off
+	c := newClient(t, srv.Handler())
+	loginAs(t, c, sender, "admin@example.com", nil)
+	later := time.Now().Add(passkeyFreshness + time.Minute)
+	srv.now = func() time.Time { return later }
+	rec := startOwn(t, c, "")
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "signed in more than 15 minutes ago") {
+		t.Fatalf("stale sign-in = %d", rec.Code)
+	}
+	if _, ok, _ := srv.store.GetTOTPPending(context.Background(), sessionOf(t, srv, c).SID); ok {
+		t.Fatal("a stale sign-in started a new authenticator")
+	}
+	srv.now = time.Now
+	fresh := newClient(t, srv.Handler())
+	loginAs(t, fresh, sender, "admin@example.com", nil)
+	if rec := startOwn(t, fresh, ""); rec.Code != http.StatusSeeOther {
+		t.Fatalf("fresh sign-in = %d", rec.Code)
+	}
+}
+
+// Once any administrator has an authenticator, saved by any route,
+// TOTP_SETUP_CODE is spent for good: refused at the door with no secret
+// shown, and still refused after every authenticator is removed.
+func TestFirstCodeSpentOnceAnyAuthenticatorIsSaved(t *testing.T) {
+	srv, sender, admin := setupServer(t, func(c *config.Config) {
+		c.TOTPSetupCode = firstCodeForTest
+		c.AdminEmails = append(c.AdminEmails, "carol@example.com")
+	})
+	ctx := context.Background()
+	boss := newClient(t, srv.Handler())
+	loginAs(t, boss, sender, "boss@example.com", nil)
+	// Door level: admin has an authenticator, so the code is refused.
+	if rec := enterSetupCode(t, boss, firstCodeForTest); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("first code with an authenticator set up = %d", rec.Code)
+	}
+	if page := boss.get("/totp", nil).Body.String(); strings.Contains(page, "<svg") || strings.Contains(page, `class="setup-key"`) {
+		t.Fatal("the door showed a secret")
+	}
+	// boss enrols with a setup code; saving it spends the first code.
+	code := createSetupCode(t, admin, "boss@example.com")
+	enterSetupCode(t, boss, code)
+	key := pendingKey(t, boss.get("/totp", nil).Body.String())
+	if rec := confirmAtDoor(t, boss, totpNow(t, key, time.Now())); rec.Code >= 400 {
+		t.Fatalf("confirm = %d", rec.Code)
+	}
+	if spent, _ := srv.store.TOTPSetupSpent(ctx, otp.Hash(firstCodeForTest)); !spent {
+		t.Fatal("saving an authenticator did not spend TOTP_SETUP_CODE")
+	}
+	for _, a := range srv.cfg.AdminEmails {
+		if err := srv.store.DeleteTOTPSecret(ctx, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	carol := newClient(t, srv.Handler())
+	loginAs(t, carol, sender, "carol@example.com", nil)
+	if rec := enterSetupCode(t, carol, firstCodeForTest); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("first code after every authenticator was removed = %d", rec.Code)
+	}
+}
+
+// The per-address cap on setup codes survives signing in again.
+func TestSetupCodeCapSurvivesNewSession(t *testing.T) {
+	srv, sender, _ := setupServer(t, nil)
+	srv.wrongCodes = ratelimit.New(10000, time.Minute)
+	for i := 0; i <= srv.cfg.OTPMaxAttempts; i++ {
+		c := newClient(t, srv.Handler())
+		loginAs(t, c, sender, "boss@example.com", nil)
+		rec := enterSetupCode(t, c, "AAAA-AAAA-AAAA-AAAA")
+		if i < srv.cfg.OTPMaxAttempts && rec.Code != http.StatusUnauthorized {
+			t.Fatalf("guess %d = %d", i, rec.Code)
+		}
+		if i == srv.cfg.OTPMaxAttempts && rec.Code != http.StatusTooManyRequests {
+			t.Fatalf("guess past the cap from a new session = %d", rec.Code)
+		}
+	}
+}
+
+// Many sessions of one address, each holding a pending secret from one
+// setup code, confirm at once: exactly one secret is saved, the winner's.
+func TestConcurrentConfirmsOfOneCodeSaveOne(t *testing.T) {
+	srv, sender, admin := setupServer(t, func(c *config.Config) { c.OTPMaxAttempts = 100 })
+	srv.wrongCodes = ratelimit.New(10000, time.Minute)
+	code := createSetupCode(t, admin, "boss@example.com")
+	const n = 8
+	cs, keys, forms := make([]*client, n), make([]string, n), make([]url.Values, n)
+	for i := range cs {
+		cs[i] = newClient(t, srv.Handler())
+		loginAs(t, cs[i], sender, "boss@example.com", nil)
+		if rec := enterSetupCode(t, cs[i], code); rec.Code != http.StatusSeeOther {
+			t.Fatalf("enter %d = %d", i, rec.Code)
+		}
+		page := cs[i].get("/totp", nil).Body.String()
+		keys[i] = pendingKey(t, page)
+		forms[i] = url.Values{"code": {totpNow(t, keys[i], time.Now())}, "csrf": {extractCSRF(t, page)}}
+	}
+	var wg sync.WaitGroup
+	start := make(chan struct{})
+	codes, locs := make([]int, n), make([]string, n)
+	for i := range cs {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			<-start
+			rec := cs[i].postForm("/totp/setup/confirm", forms[i])
+			codes[i], locs[i] = rec.Code, rec.Header().Get("Location")
+		}(i)
+	}
+	close(start)
+	wg.Wait()
+	ok, winner := 0, -1
+	for i, c := range codes {
+		if (c == http.StatusFound && !strings.Contains(locs[i], "/totp")) || c == http.StatusOK {
+			ok, winner = ok+1, i
+		}
+	}
+	stored, has := storedSecret(t, srv, "boss@example.com")
+	if ok != 1 || !has || stored != keys[winner] {
+		t.Fatalf("%d saved, has=%v, codes=%v", ok, has, codes)
+	}
 }

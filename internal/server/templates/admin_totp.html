@@ -45,8 +45,10 @@
   </form>
   {{else}}
   <p>{{.OwnText}}</p>
-  <form method="post" action="/admin/totp/own">
+  <form method="post" action="/admin/totp/own" autocomplete="off"{{if .OwnHas}} class="totp-confirm"{{end}}>
     <input type="hidden" name="csrf" value="{{$.CSRF}}">
+    {{if .OwnHas}}<label for="current">{{.OwnCodeLabel}}</label>
+    <input id="current" name="code" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" required placeholder="000000">{{end}}
     <button type="submit"{{if .OwnHas}} class="ghost"{{end}}>{{.OwnButton}}</button>
   </form>
   {{end}}

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/otp"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
@@ -27,6 +28,9 @@ type totpPageView struct {
 	OwnHas     bool
 	OwnText    string
 	OwnButton  string
+	// OwnCodeLabel labels the code from the current authenticator, asked
+	// for before a new one is started.
+	OwnCodeLabel string
 	// Pending is your new authenticator, waiting for its first code.
 	Pending *totpPendingView
 	// The administrators and their setup codes.
@@ -106,7 +110,7 @@ func (s *Server) totpPage(r *http.Request, id *session.Identity) (*totpPageView,
 	}
 	v.OwnText, v.OwnButton = msgTOTPOwnNone, msgTOTPOwnSetUp
 	if v.OwnHas {
-		v.OwnText, v.OwnButton = msgTOTPOwnHas, msgTOTPOwnReplace
+		v.OwnText, v.OwnButton, v.OwnCodeLabel = msgTOTPOwnHas, msgTOTPOwnReplace, msgTOTPOwnCurrentLabel
 	}
 	p, live, _, err := s.pendingFor(ctx, id, s.now(), store.TOTPSourceReplace)
 	if err != nil {
@@ -206,23 +210,69 @@ func (s *Server) handleAdminTOTPCode(w http.ResponseWriter, r *http.Request) {
 }
 
 // handleAdminTOTPOwn starts a new authenticator for the administrator
-// making the request, who holds the admin tier: a new secret, kept against
-// this session until its first code (handleAdminTOTPOwnConfirm).
+// making the request: a new secret, kept against this session until its
+// first code (handleAdminTOTPOwnConfirm).
+//
+// The admin tier alone is not enough, since it lasts adminStepMaxAge and a
+// stolen session holds it too; the person proves themselves again first:
+//
+//   - with an authenticator, a right code from it, through the per-account
+//     cap and the replay guard (checkTOTPCode), as adding a passkey asks;
+//   - without one (TOTP off, or after a Remove), the rule for adding a
+//     passkey with no further step (mayAddPasskeyNow): an emailed-code
+//     sign-in within passkeyFreshness and, with TOTP on, a current admin
+//     step. A session started with a passkey never qualifies, so one stolen
+//     passkey cannot set up an authenticator that outlives its removal.
+//
+// An admin passkey is not taken as fresh proof here: an administrator
+// whose phone is lost asks another for Remove and a setup code instead.
 func (s *Server) handleAdminTOTPOwn(w http.ResponseWriter, r *http.Request) {
 	if !s.checkCSRF(w, r) {
 		return
 	}
-	id, ok := s.readSession(r, s.now())
+	ctx, now := r.Context(), s.now()
+	id, ok := s.readSession(r, now)
 	if !ok || id.Email != s.adminActor(r) {
 		s.adminError(w, r)
 		return
 	}
-	if err := s.newPending(r.Context(), id, store.TOTPSourceReplace, "", s.now()); err != nil {
+	current, has, err := s.getTOTPSecret(ctx, id.Email)
+	if err != nil {
+		s.adminError(w, r)
+		return
+	}
+	if has {
+		code := strings.TrimSpace(r.PostFormValue("code"))
+		if c := s.checkTOTPCode(r, id.Email, code, func() (string, bool) { return current, true }, now); c != codeOK {
+			msg, status := ownStartMessage(c)
+			s.renderTOTPPage(w, r, status, msg, nil)
+			return
+		}
+	} else if !s.mayAddPasskeyNow(id, authz.RoleAdmin) {
+		s.renderTOTPPage(w, r, http.StatusForbidden, fmt.Sprintf(msgTOTPOwnNotFresh, renewWithin(passkeyFreshness)), nil)
+		return
+	}
+	if err := s.newPending(ctx, id, store.TOTPSourceReplace, "", now); err != nil {
 		log.Printf("new authenticator for %s: %v", id.Email, err)
 		s.adminError(w, r)
 		return
 	}
 	http.Redirect(w, r, "/admin/totp", http.StatusSeeOther)
+}
+
+// ownStartMessage words a refused code from the current authenticator.
+func ownStartMessage(c codeCheck) (string, int) {
+	switch c {
+	case codeBusy:
+		return msgSetupTooMany, http.StatusTooManyRequests
+	case codeUnavailable:
+		return msgSetupUnavailable, http.StatusServiceUnavailable
+	case codeLocked:
+		return fmt.Sprintf(msgTOTPOwnCurrentLocked, renewWithin(totpLockoutWindow)), http.StatusTooManyRequests
+	case codeReused:
+		return msgTOTPOwnCurrentReused, http.StatusUnauthorized
+	}
+	return msgTOTPOwnCurrentWrong, http.StatusUnauthorized
 }
 
 // handleAdminTOTPOwnCancel drops the new authenticator before it is saved.
@@ -303,6 +353,9 @@ func (s *Server) handleAdminTOTPOwnConfirm(w http.ResponseWriter, r *http.Reques
 		log.Printf("save authenticator for %s: %v", id.Email, err)
 		s.renderTOTPPage(w, r, http.StatusInternalServerError, msgSetupFailed, nil)
 		return
+	}
+	if _, err := s.spendFirstCode(ctx); err != nil {
+		log.Printf("spend TOTP_SETUP_CODE: %v", err)
 	}
 	if had {
 		s.auditAdmin(r, store.AdminActionTOTPReplace, id.Email, "")

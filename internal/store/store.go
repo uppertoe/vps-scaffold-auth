@@ -93,6 +93,8 @@ type Store interface {
 	// TOTPSetupSpent reports whether the first-administrator code with this
 	// hash has been spent.
 	TOTPSetupSpent(ctx context.Context, codeHash string) (bool, error)
+	// SpendTOTPSetupCode records a first-administrator code's hash as spent.
+	SpendTOTPSetupCode(ctx context.Context, codeHash, email string, now time.Time) error
 	// AnyTOTPSecret reports whether any of the addresses has a secret.
 	AnyTOTPSecret(ctx context.Context, emails []string) (bool, error)
 	// ConfirmTOTPPending saves a confirmed pending secret, atomically with

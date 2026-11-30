@@ -24,14 +24,14 @@ const (
 	msgSetupWrong         = "The setup code has not been accepted. A setup code works only for the address it was created for, and only for 24 hours."
 	msgSetupLocked        = "Too many setup codes have been entered for this account. Wait %s, then enter the code again."
 	msgSetupTooMany       = "Too many codes have been entered from this network. Wait a few minutes, then try again."
-	msgSetupUnavailable   = "The code could not be checked just now. Try again in a moment."
-	msgSetupPageExpired   = "This page had expired, so nothing has been saved. Enter the code again."
+	msgSetupUnavailable   = "The gateway could not check the code just now. Try again in a moment."
+	msgSetupPageExpired   = "The page had expired, so nothing has been saved. Enter the code again."
 	msgSetupConfirmWrong  = "Your authenticator has not been saved, because the code did not match. Enter the code that the app shows now."
 	msgSetupConfirmReused = "Your authenticator has not been saved, because that code has already been used. Wait for the app to show a new code, then enter it."
 	msgSetupConfirmLocked = "Your authenticator has not been saved, because too many codes have been entered. Wait %s, then try again."
 	msgSetupKeyExpired    = "Your authenticator has not been saved, because the setup key has expired. Enter the setup code again to start over."
 	msgSetupCodeGone      = "Your authenticator has not been saved, because the setup code has been used or replaced. Another administrator can create a new setup code for you."
-	msgSetupFailed        = "Your authenticator has not been saved, because the gateway could not save it. Try again in a moment."
+	msgSetupFailed        = "Your authenticator has not been saved, because the gateway could not save the authenticator. Try again in a moment."
 )
 
 // The Admin 2FA page. %s in msgTOTPCodeWaiting and msgTOTPNewCodeNote is a
@@ -59,7 +59,7 @@ const (
 	msgTOTPRemove         = "Remove"
 	msgTOTPNewCodeHeading = "Setup code for %s"
 	msgTOTPNewCodeNote    = "Give this code to %s in person or by phone, and never by email. The code works once, only for that address, until %s."
-	msgTOTPNewCodeOnce    = "This page shows the code only once."
+	msgTOTPNewCodeOnce    = "The gateway shows this code only once."
 	msgTOTPCodeNotAdmin   = "The setup code has not been created, because that address is not one of the administrators in ADMIN_EMAILS."
 	msgTOTPCodeHasOne     = "The setup code has not been created, because %s already has an authenticator. If the authenticator has been lost, remove it first."
 	msgTOTPCodeSelf       = "The setup code has not been created, because a setup code is for another administrator. To set up your own authenticator, use the button under Your authenticator."
@@ -115,4 +115,15 @@ const (
 	msgSetupAccessWrong  = "Wrong setup code"
 	msgSetupAccessLocked = "Too many wrong setup codes"
 	msgSetupAccessHow    = "Setup code"
+)
+
+// Starting a new authenticator of your own on Admin 2FA, which needs fresh
+// proof first (handleAdminTOTPOwn). %s in msgTOTPOwnCurrentLocked is
+// totpLockoutWindow, and in msgTOTPOwnNotFresh passkeyFreshness, in words.
+const (
+	msgTOTPOwnCurrentLabel  = "Code from your current authenticator"
+	msgTOTPOwnCurrentWrong  = "A new authenticator has not been started, because the code from your current authenticator did not match. Enter the code that the app shows now."
+	msgTOTPOwnCurrentReused = "A new authenticator has not been started, because that code has already been used. Wait for the app to show a new code, then enter it."
+	msgTOTPOwnCurrentLocked = "A new authenticator has not been started, because too many codes have been entered. Wait %s, then try again."
+	msgTOTPOwnNotFresh      = "A new authenticator has not been started, because you signed in more than %s ago, or with a passkey. Sign out, sign in again with an emailed code, then set up the authenticator straight away."
 )

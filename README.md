@@ -435,9 +435,10 @@ another's secret:
   env (`openssl rand -hex 16`; at least 32 characters, checked like
   `SESSION_SECRET`). The door accepts it from any address in `ADMIN_EMAILS`,
   after an email sign-in, only while no address in `ADMIN_EMAILS` has an
-  authenticator, and only once: its hash is recorded as spent when the
-  authenticator it set up is saved, so the same value is refused even while
-  it is still set. The gateway logs a warning at start-up while it is set and
+  authenticator, and only once: its hash is recorded as spent as soon as any
+  administrator has an authenticator (at start-up, and whenever one is
+  saved), so the same value is refused even while it is still set, and even
+  if every authenticator is later removed. The gateway logs a warning at start-up while it is set and
   will not be accepted; remove it then.
 - **Confirm before saving.** The new secret is kept sealed on the server,
   against that session only, for 15 minutes, and never in a cookie or an
@@ -446,9 +447,12 @@ another's secret:
   second step, so they go straight on to the admin pages. Saving it spends
   the setup code in the same transaction. Until then the session holds no
   admin tier.
-- **Replacing your own.** An administrator holding the admin tier (by
-  authenticator or admin passkey) can set up a new authenticator from Admin
-  2FA, with the same confirm-before-save. Once it is saved, every other
+- **Replacing your own.** An administrator holding the admin tier can set up
+  a new authenticator from Admin 2FA, with the same confirm-before-save. The
+  tier alone is not enough: with an authenticator, they first enter a code
+  from it; without one, they must have signed in by emailed code within the
+  last 15 minutes (and, with TOTP on, hold a current step), as for adding a
+  passkey. Once it is saved, every other
   session of theirs that has passed the admin step ends (a session does not
   record whether it passed by authenticator or passkey, so all of them do);
   the current session carries on with the new code as its step, and sessions

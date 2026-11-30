@@ -218,9 +218,9 @@ func TestReplacingAnAuthenticatorEndsSessions(t *testing.T) {
 		srv.now = func() time.Time { return at }
 	}
 	// TOTP is off, so every session of the administrator holds the step.
-	setUp := func(c *client, at time.Time) {
+	setUp := func(c *client, current string, at time.Time) {
 		t.Helper()
-		if rec := c.postForm("/admin/totp/own", url.Values{"csrf": {adminCSRF(t, c, "/admin/totp")}}); rec.Code != http.StatusSeeOther {
+		if rec := startOwn(t, c, current); rec.Code != http.StatusSeeOther {
 			t.Fatalf("start = %d", rec.Code)
 		}
 		page := c.get("/admin/totp", nil).Body.String()
@@ -230,7 +230,7 @@ func TestReplacingAnAuthenticatorEndsSessions(t *testing.T) {
 		}
 	}
 	tick()
-	setUp(admin, srv.now())
+	setUp(admin, "", srv.now())
 	if rec := verifyAny(t, srv, elsewhere); rec.Code != http.StatusOK {
 		t.Fatalf("a first authenticator ended a session: %d", rec.Code)
 	}
@@ -242,7 +242,7 @@ func TestReplacingAnAuthenticatorEndsSessions(t *testing.T) {
 	if rec := stepUp(t, elsewhere, totpNow(t, first, time.Now().Add(-30*time.Second)), ""); rec.Code != http.StatusFound {
 		t.Fatalf("the other session's step = %d", rec.Code)
 	}
-	setUp(admin, time.Now())
+	setUp(admin, totpNow(t, first, time.Now().Add(30*time.Second)), time.Now())
 	if rec := verifyAny(t, srv, elsewhere); rec.Code != http.StatusFound {
 		t.Fatalf("replacing the secret left a session running: %d", rec.Code)
 	}

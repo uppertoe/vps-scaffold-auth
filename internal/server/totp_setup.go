@@ -93,8 +93,23 @@ func (s *Server) firstCodeHonoured(ctx context.Context) (string, bool, error) {
 	return h, true, nil
 }
 
+// spendFirstCode records TOTP_SETUP_CODE as spent once any address in
+// ADMIN_EMAILS has an authenticator, however it was set up (another
+// administrator's setup code, the CLI, or the code itself), so that the
+// value can never become valid again after every authenticator is removed.
+// It runs at start-up and whenever an authenticator is saved, and reports
+// whether an administrator has an authenticator.
+func (s *Server) spendFirstCode(ctx context.Context) (bool, error) {
+	any, err := s.store.AnyTOTPSecret(ctx, s.cfg.AdminEmails)
+	if err != nil || !any || s.cfg.TOTPSetupCode == "" {
+		return any, err
+	}
+	return true, s.store.SpendTOTPSetupCode(ctx, otp.Hash(s.cfg.TOTPSetupCode), "", s.now())
+}
+
 // logFirstCode says at start-up whether TOTP_SETUP_CODE will be accepted,
-// and tells the owner to remove it once it will not be.
+// and tells the owner to remove it once it will not be. It spends the code
+// first if an administrator already has an authenticator (spendFirstCode).
 func (s *Server) logFirstCode(ctx context.Context) {
 	if s.cfg.TOTPSetupCode == "" {
 		return
@@ -104,7 +119,7 @@ func (s *Server) logFirstCode(ctx context.Context) {
 		log.Printf("TOTP_SETUP_CODE: %v", err)
 		return
 	}
-	any, err := s.store.AnyTOTPSecret(ctx, s.cfg.AdminEmails)
+	any, err := s.spendFirstCode(ctx)
 	if err != nil {
 		log.Printf("TOTP_SETUP_CODE: %v", err)
 		return
@@ -473,6 +488,9 @@ func (s *Server) handleTOTPSetupConfirm(w http.ResponseWriter, r *http.Request) 
 			s.renderSetup(w, r, id, rd, http.StatusInternalServerError, msgSetupFailed)
 		}
 		return
+	}
+	if _, err := s.spendFirstCode(ctx); err != nil {
+		log.Printf("spend TOTP_SETUP_CODE: %v", err)
 	}
 	detail, line := msgTOTPAuditFromFirst, fmt.Sprintf(msgTOTPEnrolLineFirst, id.Email)
 	if p.Source == store.TOTPSourceCode {

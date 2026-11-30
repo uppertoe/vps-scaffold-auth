@@ -157,6 +157,14 @@ func (s *SQLite) TOTPSetupSpent(ctx context.Context, codeHash string) (bool, err
 	return n > 0, err
 }
 
+// SpendTOTPSetupCode records a first-administrator code, by its hash, as
+// spent, if it is not already.
+func (s *SQLite) SpendTOTPSetupCode(ctx context.Context, codeHash, email string, now time.Time) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO totp_setup_spent (code_hash, email, spent_at) VALUES (?, ?, ?) ON CONFLICT(code_hash) DO NOTHING`,
+		codeHash, email, now.Unix())
+	return err
+}
+
 // AnyTOTPSecret reports whether any of the addresses has an authenticator
 // secret.
 func (s *SQLite) AnyTOTPSecret(ctx context.Context, emails []string) (bool, error) {
