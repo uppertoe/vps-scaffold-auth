@@ -30,6 +30,21 @@ const cardFormScript template.JS = `(function () {
   }
   f.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(update, 250); });
   f.addEventListener("change", update);
+  // A role hides the pages it does not reach; a hidden page stays chosen
+  // no longer, and the first page the role reaches is chosen instead.
+  f.addEventListener("change", function (e) {
+    var t = e.target;
+    if (!t.name || t.name.indexOf("role.") !== 0) return;
+    var app = t.name.slice(5);
+    var pages = f.querySelectorAll("input[name='page." + app + "']");
+    var on = null, first = null;
+    pages.forEach(function (p) {
+      var reach = p.closest("label").classList.contains("pg-" + t.value);
+      if (reach && !first) first = p;
+      if (p.checked && reach) on = p;
+    });
+    if (!on && first) first.checked = true;
+  });
 })();`
 
 const designScript template.JS = `(function () {

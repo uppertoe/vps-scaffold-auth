@@ -313,7 +313,7 @@ func (s *Server) handleAdminHome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sortCards(codes)
-	ov.Lines = append(ov.Lines, cardLines(codes, stats)...)
+	ov.Lines = append(ov.Lines, cardLines(codes, stats, s.opensNothing)...)
 	if apps := s.waitingReaders(ctx); len(apps) > 0 {
 		ov.Lines = append(ov.Lines, feedsWaitingLine(apps))
 	}

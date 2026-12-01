@@ -18,3 +18,14 @@ e2e-open	user	User	open.{$DOMAIN}
 e2e-reports	user	User	reports.{$DOMAIN}
 @label	e2e-reports	Reports
 @path	e2e-reports	*	user
+
+# A role kept for break-glass cards: a card with the Emergency role reaches
+# only /emergency/*, and staff given the User role reach it too.
+e2e-ward	user	User	ward.{$DOMAIN}
+e2e-ward	emergency	Emergency	ward.{$DOMAIN}
+@label	e2e-ward	Ward
+@card-role	e2e-ward	emergency
+@path	e2e-ward	/emergency/*	emergency
+@path	e2e-ward	*	user
+@card-page	e2e-ward	/emergency/start	Emergency start
+@card-page	e2e-ward	/home	Ward home

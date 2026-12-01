@@ -9,6 +9,8 @@ import (
 	"io"
 	"sort"
 	"strings"
+
+	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
 // The manifest (APP_ROLES_FILE) is plain text, one record per line, fields
@@ -33,6 +35,7 @@ import (
 //	@path<TAB>app<TAB>paths<TAB>role  paths that need role
 //	@open<TAB>app<TAB>paths<TAB>reason  paths open by design, and why
 //	@card-page<TAB>app<TAB>path<TAB>label  a page a break-glass card may open
+//	@card-role<TAB>app<TAB>role       role is for break-glass cards only
 //
 // paths is one or more space-separated patterns. A pattern is an exact path
 // ("/faq") or a prefix ending in "*" ("/admin/*"); a lone "*" stands for
@@ -40,10 +43,18 @@ import (
 // specific pattern decides a path, as Caddy's handle blocks do: an exact
 // match first, then the longest prefix, then "*".
 //
-// A card page must be an exact path that a "user" @path line decides,
-// because a card holds only its app's user role. A malformed line, a line for
-// an undeclared app or role, a pattern declared twice and a card page outside
-// the user role are each logged and skipped. A keyword the gateway does not
+// A card role is a role, declared by a role line of the app, that only a
+// break-glass card can hold: the gateway never gives it to a person, list,
+// domain group, network, guests or an invitation. It must not be "user". A
+// card holds either its app's user role or one of its card roles, and a
+// path guarded by a card role admits the card and anyone who holds one of
+// the app's ordinary roles (see Admits).
+//
+// A card page must be an exact path that a @path line decides, for the user
+// role or a card role, because those are the only roles a card can hold. A
+// malformed line, a line for an undeclared app or role, a pattern declared
+// twice, a card role naming "user" and a card page outside those roles are
+// each logged and skipped. A keyword the gateway does not
 // know is logged and skipped, so a newer scaffold can add one.
 const (
 	lineLabel    = "@label"
@@ -51,6 +62,7 @@ const (
 	linePath     = "@path"
 	lineOpen     = "@open"
 	lineCardPage = "@card-page"
+	lineCardRole = "@card-role"
 )
 
 // App is one app in the manifest.
@@ -65,6 +77,9 @@ type App struct {
 	Source    string     // the snippet file, from @source; "" when not given
 	Paths     []Path     // @path and @open lines, in file order
 	CardPages []CardPage // @card-page lines, in file order
+	// CardRoles are the roles only a break-glass card can hold, from
+	// @card-role lines; never the user role.
+	CardRoles map[string]bool
 }
 
 // Path is one @path or @open line: a set of patterns and what they need.
@@ -114,6 +129,30 @@ func (m Manifest) Has(app, role string) bool {
 	}
 	_, ok = a.Roles[role]
 	return ok
+}
+
+// CardRole reports whether role is one of the app's card roles. A nil app
+// has none.
+func (a *App) CardRole(role string) bool {
+	return a != nil && a.CardRoles[role]
+}
+
+// CardRole reports whether app declares role as a card role.
+func (m Manifest) CardRole(app, role string) bool {
+	return m.Apps[app].CardRole(role)
+}
+
+// Grants reports whether an assignment gives its role: Honoured, and not of
+// a card role, which only a card can hold. An assignment of a card role,
+// left behind from before the role became one, gives nothing.
+func (m Manifest) Grants(as store.RoleAssignment) bool {
+	return Honoured(as) && !m.CardRole(as.App, as.Role)
+}
+
+// Ordinary reports whether role is declared by app and is not a card role,
+// so that a person, group, network or guests can hold it.
+func (m Manifest) Ordinary(app, role string) bool {
+	return m.Has(app, role) && !m.CardRole(app, role)
 }
 
 // Sorted returns the apps ordered by label, then name.
@@ -287,7 +326,8 @@ func ParseManifest(r io.Reader, domain string, logf func(format string, args ...
 		}
 		a.RoleOrder = order
 	}
-	// Card pages are checked against the paths, so they are read last.
+	// Card pages are checked against the paths and the card roles, so they
+	// are read last.
 	var cards []keywordLine
 	for _, k := range keywords {
 		if k.f[0] == lineCardPage {
@@ -303,7 +343,7 @@ func ParseManifest(r io.Reader, domain string, logf func(format string, args ...
 }
 
 // keywordFields is how many fields each keyword line has.
-var keywordFields = map[string]int{lineLabel: 3, lineSource: 3, linePath: 4, lineOpen: 4, lineCardPage: 4}
+var keywordFields = map[string]int{lineLabel: 3, lineSource: 3, linePath: 4, lineOpen: 4, lineCardPage: 4, lineCardRole: 3}
 
 func parseKeyword(apps map[string]*App, k keywordLine, logf func(string, ...any)) {
 	want, known := keywordFields[k.f[0]]
@@ -377,8 +417,8 @@ func parseKeyword(apps map[string]*App, k keywordLine, logf func(string, ...any)
 			logf("app roles: line %d: a card page needs an exact path and a label", k.n)
 			return
 		}
-		if d, ok := a.Decide(path); !ok || d.Role != UserRole {
-			logf("app roles: line %d: card page %q is not under a path that needs the %q role in %s", k.n, path, UserRole, a.Name)
+		if d, ok := a.Decide(path); !ok || (d.Role != UserRole && !a.CardRole(d.Role)) {
+			logf("app roles: line %d: card page %q is not under a path that needs the %q role or a card role in %s", k.n, path, UserRole, a.Name)
 			return
 		}
 		for _, c := range a.CardPages {
@@ -388,6 +428,20 @@ func parseKeyword(apps map[string]*App, k keywordLine, logf func(string, ...any)
 			}
 		}
 		a.CardPages = append(a.CardPages, CardPage{Path: path, Label: label})
+	case lineCardRole:
+		role := f[2]
+		if _, ok := a.Roles[role]; !ok || role == UserRole {
+			logf("app roles: line %d: a card role must be a role %s declares, other than %q; %q is not", k.n, a.Name, UserRole, role)
+			return
+		}
+		if a.CardRoles[role] {
+			logf("app roles: line %d: card role %q declared twice", k.n, role)
+			return
+		}
+		if a.CardRoles == nil {
+			a.CardRoles = map[string]bool{}
+		}
+		a.CardRoles[role] = true
 	}
 }
 

@@ -2,7 +2,7 @@
 title: Break-glass cards
 summary: Emergency access by QR code, how each card is limited to one app, how its use is recorded and announced, and the risk accepted with it.
 weight: 5
-lastmod: 2026-11-28
+lastmod: 2026-12-01
 ---
 
 ## What a card is for
@@ -18,17 +18,63 @@ with no email and no second factor.
 The QR code is the only credential, and the card sits in the open. Anyone who
 photographs a card can use it. The department accepts this risk because the
 alternative is a clinician locked out during an emergency. The risk is limited
-by the controls on the rest of this page: each card opens one app as an
-ordinary user, its sessions are short, every use is recorded and announced,
-and a card can be withdrawn at once.
+by the controls on the rest of this page: each card opens one app, either as
+an ordinary user or with a narrower role that the app keeps for cards, its
+sessions are short, every use is recorded and announced, and a card can be
+withdrawn at once.
 
 ## What a card can reach
 
-A card opens one app's User role. Whoever scans it reaches every path that the
-User role opens in that app, and never an administrator's path or another
-app. Because the person carrying a card is not identified, a card can never
-hold any other role. Each scan lands on one of the pages that the app's
-snippet names for cards, chosen when the card is made.
+A card opens one app and holds one role in it. The administrator chooses the
+role when making the card, and the choice is the User role or one of the
+roles the app keeps for cards. Because the person carrying a card is not
+identified, a card can never hold a role that a person can be given, such as
+an administrator's. Each scan lands on one of the pages that the app's
+snippet names for cards, chosen when the card is made, and the gateway
+refuses a page that the card's role does not reach.
+
+A card that holds the User role reaches every path that the User role opens
+in that app, and never an administrator's path or another app. A card that
+holds a role kept for cards reaches only the paths guarded by that role.
+
+## Roles kept for cards
+
+An app may keep a role for cards, so that a card can open a few emergency
+pages without opening the whole app. The app's snippet declares the role as
+usual and marks it with `# scaffold-card-roles:`, which the scaffold writes
+into the manifest as a `@card-role` line. The User role can never be kept for
+cards, and the gateway ignores a `@card-role` line that names it or a role the
+app does not declare.
+
+The gateway decides each path by this ladder:
+
+| The path is guarded by | It admits |
+|---|---|
+| The User role | anyone who holds an ordinary role in the app, that is any role not kept for cards, and a card that holds the User role |
+| A role kept for cards | a card that holds that role, and anyone who holds an ordinary role in the app |
+| Any other role | only those who hold that role, as before |
+
+A role kept for cards therefore never stands in for any other role. A card
+that holds one is refused on the app's User paths, on its administrator's
+paths and on the paths of any other role kept for cards. Staff, named people,
+a network given the User role and a card that holds the User role all reach
+the paths of a role kept for cards, so those pages stay open to everyone who
+could already use the app. The app reads the card's role in `Remote-Roles`,
+which holds that one role, such as `emergency`.
+
+Only a card can hold a role kept for cards. The app's page in the admin
+pages offers no way to give it to a person, a list, a domain group, a network
+or guests, the invitation form does not offer it, and the gateway refuses a
+form that tries. If an app later keeps for cards a role that people already
+hold, those assignments give nothing, and the app's page lists them under
+"Roles now kept for cards", each with Remove. A list given such a role stays
+staff only until the assignment is removed.
+
+If the app's snippet stops keeping a role for cards, every card that holds the
+role opens nothing: the gateway refuses its scans and its sessions, and the
+cards list shows it under "Cards that open nothing". A change to the manifest
+can narrow a card in this way, but it can never give a card a role a person
+holds.
 
 A card can never grant the admin tier, because the admin pages refuse
 break-glass sessions outright. A card's label cannot pass for an email

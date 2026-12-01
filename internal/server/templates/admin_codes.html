@@ -8,7 +8,7 @@
 {{if .Empty}}<p class="muted">No card has been made yet. Use New card to make the first one.</p>{{end}}
 {{if .Apps}}
 <div class="rlist clist">
-  <div class="rrow colhead"><div></div><div>Location</div><div>Last used</div><div>In 30 days</div><div>Last tested</div><div>State</div></div>
+  <div class="rrow colhead"><div></div><div>Location</div><div>{{$.Cards.RoleHead}}</div><div>Last used</div><div>In 30 days</div><div>Last tested</div><div>State</div></div>
   {{range .Apps}}
   <div class="rrow app"><div class="name"><b>{{.Label}}</b><span class="host">{{.Host}}</span></div><a class="edit" href="/admin/break/new?app={{.Name}}">New card for {{.Label}}</a></div>
   {{range .Rows}}{{template "card_row" .}}{{end}}
@@ -18,8 +18,9 @@
 {{if .Legacy}}
 <h2 class="sec">{{.LegacyH}}</h2>
 {{if .LegacyN}}<p class="legacynote">{{.LegacyN}}</p>{{end}}
+{{if .RoleGoneN}}<p class="legacynote">{{.RoleGoneN}}</p>{{end}}
 <div class="rlist clist">
-  <div class="rrow colhead"><div></div><div>Location</div><div>Last used</div><div>In 30 days</div><div>Last tested</div><div>State</div></div>
+  <div class="rrow colhead"><div></div><div>Location</div><div>{{$.Cards.RoleHead}}</div><div>Last used</div><div>In 30 days</div><div>Last tested</div><div>State</div></div>
   {{range .Legacy}}{{template "card_row" .}}{{end}}
 </div>
 {{end}}

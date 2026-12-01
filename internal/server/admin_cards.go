@@ -51,6 +51,10 @@ type cardsView struct {
 	Empty     bool
 	LegacyH   string
 	LegacyN   string
+	// RoleGoneN is the note for a card whose role its app no longer keeps
+	// for cards, listed with the cards that open nothing.
+	RoleGoneN string
+	RoleHead  string
 }
 
 type cardAppGroup struct {
@@ -62,6 +66,7 @@ type cardRow struct {
 	ID       int64
 	Label    string
 	Note     string
+	Role     string // the role's label
 	LastUsed string
 	Uses     string
 	Tested   string
@@ -122,10 +127,10 @@ func (s *Server) handleAdminBreakList(w http.ResponseWriter, r *http.Request) {
 		s.adminError(w, r)
 		return
 	}
-	v := &cardsView{Empty: len(codes) == 0, LegacyH: msgLegacyHeading}
+	v := &cardsView{Empty: len(codes) == 0, LegacyH: msgLegacyHeading, RoleHead: msgCardRoleFact}
 	groups := map[string]*cardAppGroup{}
 	sortCards(codes)
-	v.Attention = cardLines(codes, stats)
+	v.Attention = cardLines(codes, stats, s.opensNothing)
 	for _, c := range codes {
 		st := stats[c.ID]
 		row := cardRow{ID: c.ID, Label: c.Label, Note: c.Note, Active: c.Status == store.BreakGlassActive, Uses: usesWord(st.uses30),
@@ -136,11 +141,22 @@ func (s *Server) handleAdminBreakList(w http.ResponseWriter, r *http.Request) {
 		if !c.TestedAt.IsZero() {
 			row.Tested = s.shortStamp(c.TestedAt)
 		}
-		// A card made for a group names no app and opens nothing. It is
-		// listed apart, with a note to withdraw it while it is active.
-		if c.App == "" {
-			if row.Active {
+		row.Role = c.Role
+		if a, ok := s.appRoles.Apps[c.App]; ok {
+			row.Role = roleLabel(a, c.Role)
+		}
+		// A card made for a group names no app and opens nothing, as does a
+		// card whose role its app no longer keeps for cards. Each is listed
+		// apart, with a note to withdraw it while it is active.
+		if s.opensNothing(c) {
+			if row.Active && c.App == "" {
 				v.LegacyN = msgLegacyNote
+			}
+			if row.Active && c.App != "" {
+				v.RoleGoneN = msgCardRoleGoneNote
+			}
+			if c.App == "" {
+				row.Role = ""
 			}
 			v.Legacy = append(v.Legacy, row)
 			continue
@@ -178,12 +194,12 @@ func sortCards(codes []store.BreakGlassCode) {
 
 // cardLines are the attention lines about cards, which the Cards page and
 // the Overview both show: each active card never tested, and each used
-// three times or more in 30 days. A card made for a group is left out, since
-// its scan is refused. codes are sorted as sortCards sorts them.
-func cardLines(codes []store.BreakGlassCode, stats map[int64]cardStats) []attentionLine {
+// three times or more in 30 days. A card that opens nothing (dead) is left
+// out, since its scan is refused. codes are sorted as sortCards sorts them.
+func cardLines(codes []store.BreakGlassCode, stats map[int64]cardStats, dead func(store.BreakGlassCode) bool) []attentionLine {
 	var out []attentionLine
 	for _, c := range codes {
-		if c.Status != store.BreakGlassActive || c.App == "" {
+		if c.Status != store.BreakGlassActive || dead(c) {
 			continue
 		}
 		link := "/admin/break/" + strconv.FormatInt(c.ID, 10)

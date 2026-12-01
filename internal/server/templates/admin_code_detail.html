@@ -28,7 +28,8 @@
   </div>
   <div>
     <dl class="cfacts">
-      <div><dt>Opens</dt><dd>{{if .AppLabel}}{{template "token" .AppToken}}<span class="muted">as a user</span>{{else}}<span>Nothing</span>{{end}}</dd></div>
+      <div><dt>Opens</dt><dd>{{if .AppLabel}}{{template "token" .AppToken}}{{if .AsUser}}<span class="muted">as a user</span>{{end}}{{else}}<span>Nothing</span>{{end}}</dd></div>
+      {{if .AppLabel}}<div><dt>{{.RoleHead}}</dt><dd><span>{{.RoleLabel}}</span>{{with .RoleNote}}<span class="muted"> · {{.}}</span>{{end}}</dd></div>{{end}}
       <div><dt>A scan opens</dt><dd><span>{{.PageLabel}}</span>{{if ne .PageLabel .PageURL}}<span class="muted mono">{{.PageURL}}</span>{{end}}</dd></div>
       <div><dt>Note for administrators</dt><dd>{{if .Note}}<span>{{.Note}}</span><span class="muted"> · not printed</span>{{else}}<span class="muted">No note</span>{{end}}</dd></div>
     </dl>

@@ -234,12 +234,14 @@ const rolesScript template.JS = `(function () {
   }
 
   // The widest access of each row, from the holders it will have once the
-  // changes are saved. Any role in an app admits its user paths, so the
-  // user row shows the widest of all.
+  // changes are saved. Any ordinary role in an app admits its user paths
+  // and the paths of a role kept for cards, so those rows show the widest
+  // of all; a row kept for cards holds only cards, which never widen
+  // another row.
   function reach() {
     var src = document.querySelector("[data-reaches]");
     if (!form || !src) return;
-    var rows = form.querySelectorAll(".rrow[data-role]"), levels = [], all = 0;
+    var rows = form.querySelectorAll(".rrow[data-role], .rrow[data-cardrole]"), levels = [], all = 0;
     rows.forEach(function (r, k) {
       var l = 0;
       r.querySelectorAll(".rwho .tok[data-level]").forEach(function (t) {
@@ -248,10 +250,11 @@ const rolesScript template.JS = `(function () {
         l = Math.max(l, +t.getAttribute("data-level"));
       });
       levels[k] = l;
-      all = Math.max(all, l);
+      if (!r.hasAttribute("data-cardrole")) all = Math.max(all, l);
     });
     rows.forEach(function (r, k) {
       var l = r.getAttribute("data-role") === "user" ? all : levels[k];
+      if (r.hasAttribute("data-cardrole")) l = Math.max(all, levels[k]);
       var from = src.querySelector("[data-level='" + l + "'] .reach"), cur = r.querySelector(".reach");
       if (from && cur) cur.replaceWith(from.cloneNode(true));
     });

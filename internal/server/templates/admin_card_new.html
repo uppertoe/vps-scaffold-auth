@@ -1,6 +1,7 @@
 {{define "title"}}{{.Title}}{{end}}
 {{define "head"}}{{template "roles_css"}}{{template "cards_css"}}{{with .NewCard}}<style>{{range .Apps}}
   #nc:has(input[name=app][value="{{.Name}}"]:checked) .pages[data-for="{{.Name}}"] { display: grid; }{{end}}
+{{.RoleCSS}}
   #nc:not(:has(input[name=app]:checked)) .nopage { display: block; }
   .nopage { display: none; }
 </style>{{end}}{{end}}
@@ -15,18 +16,23 @@
 <div class="cardlayout reverse">
   <div>
     <section class="fsec"><h2><span>1</span>Where the card will be kept</h2>
-      <input type="text" name="label" id="nc-label" value="{{.Label}}" placeholder="For example, PICU bed 7" maxlength="64" aria-label="Location">
+      <input type="text" name="label" id="nc-label" value="{{.Label}}" placeholder="For example, PICU bed 7" maxlength="100" aria-label="Location">
       <p class="hint">The location is printed on the card, so a person can tell one card from another.</p></section>
     <section class="fsec"><h2><span>2</span>App the card opens</h2>
       <p class="hint">The person carrying a card is not identified, so a card opens an app as an ordinary user and never as an administrator. The right-hand column shows each app's widest access today.</p>
       {{range .Apps}}<label class="choice"><input type="radio" name="app" value="{{.Name}}" data-label="{{.Label}}"{{if .Checked}} checked{{end}}{{if .Disabled}} disabled{{end}}><span class="r"></span><span class="cl">{{template "token" .Token}}<small>{{.Cards}}</small></span>{{template "reach" .Reach}}</label>
       {{else}}<p class="hint">The app-roles manifest names no app yet.</p>{{end}}
+      {{range .Apps}}{{$app := .}}{{if .Roles}}<div class="pages cardroles" data-for="{{.Name}}">
+        <h3 class="subhead">{{.RoleHeading}}</h3>
+        <p class="hint">{{.RoleHint}}</p>
+        {{range .Roles}}<label class="choice slim"><input type="radio" name="role.{{$app.Name}}" value="{{.Role}}"{{if .Checked}} checked{{end}}><span class="r"></span><span class="stack"><b>{{.Label}}</b><small>{{.Says}}</small></span></label>{{end}}
+      </div>{{end}}{{end}}
     </section>
     <section class="fsec"><h2><span>3</span>Page a scan opens</h2>
       <p class="hint nopage">{{$.NewCard.ChooseFirst}}</p>
       {{range .Apps}}{{$app := .}}<div class="pages" data-for="{{.Name}}">
         <p class="hint">{{.PagesHint}}</p>
-        {{range .Pages}}<label class="choice slim"><input type="radio" name="page.{{$app.Name}}" value="{{.Path}}"{{if .Checked}} checked{{end}}><span class="r"></span><span class="stack"><b>{{.Label}}</b><small class="mono">{{.URL}}</small></span></label>{{end}}
+        {{range .Pages}}<label class="choice slim pg{{range .Reach}} pg-{{.}}{{end}}"><input type="radio" name="page.{{$app.Name}}" value="{{.Path}}"{{if .Checked}} checked{{end}}><span class="r"></span><span class="stack"><b>{{.Label}}</b><small class="mono">{{.URL}}</small></span></label>{{end}}
       </div>{{end}}
     </section>
     <section class="fsec"><h2><span>4</span>Design</h2>

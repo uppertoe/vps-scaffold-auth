@@ -4,6 +4,7 @@ package server
 
 import (
 	"fmt"
+	"html/template"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -25,6 +26,10 @@ type newCardView struct {
 	PreviewURL  string
 	Caption     string
 	ChooseFirst string
+	// RoleCSS hides, for each role chosen, the pages it does not reach.
+	// App and role names are lower-case letters, digits, "-" and "_"
+	// (roles.ValidName), so they are safe in a selector.
+	RoleCSS template.CSS
 }
 
 type newCardApp struct {
@@ -36,11 +41,24 @@ type newCardApp struct {
 	PagesHint   string
 	Disabled    bool
 	Checked     bool
+	// Roles are the roles a card for the app may hold: User, then each card
+	// role. They are offered only when the app declares a card role.
+	Roles                 []newCardRole
+	RoleHeading, RoleHint string
+}
+
+// newCardRole is one role a new card may hold.
+type newCardRole struct {
+	Role, Label, Says string
+	Checked           bool
 }
 
 type newCardPage struct {
 	Path, Label, URL string
 	Checked          bool
+	// Reach are the roles, of those a card may hold, that reach the page,
+	// so the form can hide a page the chosen role does not reach.
+	Reach []string
 }
 
 type designChoice struct {
@@ -54,12 +72,37 @@ type designChoice struct {
 
 func (s *Server) handleAdminBreakNew(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	s.renderNewCard(w, r, http.StatusOK, q.Get("label"), q.Get("note"), q.Get("app"), q.Get("page."+q.Get("app")), q.Get("design"), "")
+	app := q.Get("app")
+	role := q.Get("role." + app)
+	if role == "" {
+		role = q.Get("role")
+	}
+	s.renderNewCard(w, r, http.StatusOK, q.Get("label"), q.Get("note"), app, role, q.Get("page."+app), q.Get("design"), "")
+}
+
+// cardRoles are the roles a card for a may hold: the user role, then each of
+// the app's card roles in the manifest's order.
+func cardRoles(a *roles.App) []string {
+	out := []string{roles.UserRole}
+	for _, r := range a.RoleOrder {
+		if a.CardRole(r) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// cardReaches reports whether a card holding role in a can open page: the
+// page must be one a @path line decides for a role that role satisfies
+// (roles.Admits), never an open path.
+func cardReaches(a *roles.App, role, page string) bool {
+	d, ok := a.Decide(page)
+	return ok && !d.Open() && roles.Admits(a, []string{role}, d.Role)
 }
 
 // renderNewCard draws the form with the values given; warning says what is
 // missing after a refused create.
-func (s *Server) renderNewCard(w http.ResponseWriter, r *http.Request, status int, label, note, app, page, design, warning string) {
+func (s *Server) renderNewCard(w http.ResponseWriter, r *http.Request, status int, label, note, app, role, page, design, warning string) {
 	ctx := r.Context()
 	v := &newCardView{Label: trimField(label), Note: trimField(note), App: app,
 		ChooseFirst: msgCardChooseAppFirst}
@@ -88,7 +131,10 @@ func (s *Server) renderNewCard(w http.ResponseWriter, r *http.Request, status in
 	for _, a := range s.appRoles.Sorted() {
 		na := newCardApp{Name: a.Name, Label: a.Label, Token: tokenView{Icon: iconApp, Label: a.Label, Title: a.Label + ": User"},
 			PagesHint: fmt.Sprintf(msgCardPagesHint, a.Label)}
-		n := len(world.cardsFor(a.Name, roles.UserRole))
+		n := 0
+		for _, cr := range cardRoles(a) {
+			n += len(world.cardsFor(a.Name, cr))
+		}
 		if n == 0 {
 			na.Cards = "No cards yet"
 		} else {
@@ -99,9 +145,38 @@ func (s *Server) renderNewCard(w http.ResponseWriter, r *http.Request, status in
 		if len(a.Hosts) > 0 {
 			host = a.Hosts[0]
 		}
-		for i, p := range a.CardPages {
-			na.Pages = append(na.Pages, newCardPage{Path: p.Path, Label: p.Label, URL: host + p.Path,
-				Checked: (a.Name == app && p.Path == page) || (i == 0 && !(a.Name == app && hasPage(a, page)))})
+		chosen := roles.UserRole
+		if a.Name == app && a.CardRole(role) {
+			chosen = role
+		}
+		if crs := cardRoles(a); len(crs) > 1 {
+			na.RoleHeading, na.RoleHint = msgCardRoleHeading, msgCardRoleHint
+			na.PagesHint = fmt.Sprintf(msgCardPagesHintRoles, a.Label)
+			for _, cr := range crs {
+				says := msgCardRoleUserSays
+				if cr != roles.UserRole {
+					says = fmt.Sprintf(msgCardRoleCardSays, a.Roles[cr])
+				}
+				na.Roles = append(na.Roles, newCardRole{Role: cr, Label: a.Roles[cr], Says: says, Checked: cr == chosen})
+			}
+		}
+		// The page checked is the one chosen, if the chosen role reaches it,
+		// or else the first page the role reaches.
+		keep := a.Name == app && hasPage(a, page) && cardReaches(a, chosen, page)
+		first := true
+		for _, p := range a.CardPages {
+			np := newCardPage{Path: p.Path, Label: p.Label, URL: host + p.Path}
+			for _, cr := range cardRoles(a) {
+				if cardReaches(a, cr, p.Path) {
+					np.Reach = append(np.Reach, cr)
+				}
+			}
+			if keep {
+				np.Checked = p.Path == page
+			} else if first && cardReaches(a, chosen, p.Path) {
+				np.Checked, first = true, false
+			}
+			na.Pages = append(na.Pages, np)
 		}
 		if len(na.Pages) == 0 {
 			na.Disabled = true
@@ -110,6 +185,9 @@ func (s *Server) renderNewCard(w http.ResponseWriter, r *http.Request, status in
 		if a.Name == app && !na.Disabled {
 			na.Checked = true
 			appLabel = a.Label
+		}
+		for _, cr := range na.Roles {
+			v.RoleCSS += template.CSS(fmt.Sprintf("  #nc:has(input[name=\"role.%s\"][value=\"%s\"]:checked) .pages[data-for=\"%s\"] label.pg:not(.pg-%s) { display: none; }\n", a.Name, cr.Role, a.Name, cr.Role))
 		}
 		v.Apps = append(v.Apps, na)
 	}
@@ -162,7 +240,8 @@ func (s *Server) handleAdminBreakPreview(w http.ResponseWriter, r *http.Request)
 }
 
 // handleAdminBreakCreate makes a card. A card opens one of an app's card
-// pages, as the app's user and nothing more. A form that names a group is
+// pages, holding the app's User role or one of its card roles, and nothing
+// more. A form that names a group is
 // refused, since a card can no longer be made for a group.
 func (s *Server) handleAdminBreakCreate(w http.ResponseWriter, r *http.Request) {
 	if !s.checkCSRF(w, r) {
@@ -172,13 +251,19 @@ func (s *Server) handleAdminBreakCreate(w http.ResponseWriter, r *http.Request) 
 	note := trimField(r.PostFormValue("note"))
 	app := r.PostFormValue("app")
 	page := r.PostFormValue("page." + app)
+	// A form for an app that declares no card role sends no role: the card
+	// then holds the User role, as every card did before card roles.
+	role := r.PostFormValue("role." + app)
+	if role == "" {
+		role = roles.UserRole
+	}
 	design := r.PostFormValue("design")
 	refuse := func(msg string) {
-		s.renderNewCard(w, r, http.StatusBadRequest, label, note, app, page, design, msg)
+		s.renderNewCard(w, r, http.StatusBadRequest, label, note, app, role, page, design, msg)
 	}
 	// "Show the preview", without a script, shows the form again.
 	if r.PostFormValue("preview") != "" {
-		s.renderNewCard(w, r, http.StatusOK, label, note, app, page, design, "")
+		s.renderNewCard(w, r, http.StatusOK, label, note, app, role, page, design, "")
 		return
 	}
 	if label == "" {
@@ -189,14 +274,29 @@ func (s *Server) handleAdminBreakCreate(w http.ResponseWriter, r *http.Request) 
 		refuse(msgCardBadLocation)
 		return
 	}
+	if len([]rune(label)) > maxCardLabel {
+		refuse(msgCardLocationTooLong)
+		return
+	}
 	a, ok := s.appRoles.Apps[app]
 	if !ok || !s.appRoles.Has(app, roles.UserRole) {
 		refuse(msgCardNoApp)
 		return
 	}
-	// A scan may open only a page the app's snippet offers to cards.
+	// A card holds the User role or one of the app's card roles, never a
+	// role a person can be given.
+	if role != roles.UserRole && !a.CardRole(role) {
+		refuse(msgCardNoRole)
+		return
+	}
+	// A scan may open only a page the app's snippet offers to cards, and
+	// only one that the card's role reaches.
 	if !hasPage(a, page) || len(a.Hosts) == 0 {
 		refuse(msgCardNoPage)
+		return
+	}
+	if !cardReaches(a, role, page) {
+		refuse(fmt.Sprintf(msgCardPageNeedsRole, a.Roles[role]))
 		return
 	}
 	designID, _ := strconv.ParseInt(design, 10, 64)
@@ -214,7 +314,7 @@ func (s *Server) handleAdminBreakCreate(w http.ResponseWriter, r *http.Request) 
 	}
 	redirect := "https://" + a.Hosts[0] + page
 	id, err := s.store.CreateBreakGlassCode(r.Context(), store.BreakGlassCode{
-		Label: label, Note: note, App: app, Role: store.RoleUser, TokenEnc: tokenEnc, TokenHash: tokenHash,
+		Label: label, Note: note, App: app, Role: role, TokenEnc: tokenEnc, TokenHash: tokenHash,
 		Redirect: redirect, DesignID: designID,
 	})
 	if err != nil {
@@ -222,7 +322,7 @@ func (s *Server) handleAdminBreakCreate(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	s.forgetRoles()
-	s.auditAdmin(r, store.AdminActionBreakCreate, label, "app="+app+" page="+page)
-	s.emailOtherAdmins(s.adminActor(r), fmt.Sprintf(msgCardCreatedSubj, a.Label), []string{label + " · opens " + a.Label + " · " + a.Hosts[0] + page})
+	s.auditAdmin(r, store.AdminActionBreakCreate, label, "app="+app+" role="+role+" page="+page)
+	s.emailOtherAdmins(s.adminActor(r), fmt.Sprintf(msgCardCreatedSubj, a.Label), []string{label + " · opens " + a.Label + " · " + a.Roles[role] + " · " + a.Hosts[0] + page})
 	s.redirectDone(w, r, "/admin/break/"+strconv.FormatInt(id, 10), "card-created", "")
 }

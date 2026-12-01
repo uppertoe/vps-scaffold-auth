@@ -299,6 +299,9 @@ func (s *Server) renderInviteForm(w http.ResponseWriter, r *http.Request, status
 	v := &newInviteView{Form: f, Check: check, Today: s.now().In(s.tzloc()).Format("2006-01-02")}
 	for _, a := range world.m.Sorted() {
 		for _, role := range a.RoleOrder {
+			if a.CardRole(role) {
+				continue
+			}
 			val := a.Name + ":" + role
 			says := "Can use the app"
 			if role != roles.UserRole {

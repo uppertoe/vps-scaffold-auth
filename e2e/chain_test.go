@@ -15,7 +15,9 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"database/sql"
 	"encoding/base64"
+	"encoding/hex"
 	"fmt"
 	"html"
 	"io"
@@ -25,6 +27,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -32,7 +35,10 @@ import (
 
 	"github.com/pquerna/otp/totp"
 
+	_ "modernc.org/sqlite"
+
 	"github.com/uppertoe/vps-scaffold-auth/internal/passkey/passkeytest"
+	"github.com/uppertoe/vps-scaffold-auth/internal/secretbox"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 )
 
@@ -274,6 +280,52 @@ func (b *browser) signIn(target, email string) reply {
 		b.t.Fatalf("enter the code for %s: %d: %.300s", email, r.status, r.body)
 	}
 	return r
+}
+
+// scan does what a person does with a card: opens its address, then presses
+// the button on the page.
+func (b *browser) scan(t *testing.T, token string) {
+	t.Helper()
+	page := b.get(authHost+"/break/"+token, nil)
+	if page.status != http.StatusOK {
+		t.Fatalf("open the card's address: %d", page.status)
+	}
+	if r := b.submit("/break", hidden(page.body)); r.status != http.StatusFound {
+		t.Fatalf("press the card's button: %d: %.300s", r.status, r.body)
+	}
+}
+
+// cardTokens reads each card's code, as its printed QR code carries it, from
+// a copy of the gateway's database, opened with the data key this run made.
+// Nothing in the gateway shows a card's code except its printed drawing.
+func cardTokens(t *testing.T, labels ...string) map[string]string {
+	t.Helper()
+	dir := t.TempDir()
+	compose(t, "cp", "auth:/data/.", dir)
+	db, err := sql.Open("sqlite", filepath.Join(dir, "auth.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	key, err := hex.DecodeString(os.Getenv("E2E_DATA_KEY"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	box, err := secretbox.NewFromConfig(nil, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]string{}
+	for _, l := range labels {
+		var enc string
+		if err := db.QueryRow(`SELECT token_enc FROM break_glass_codes WHERE label = ?`, l).Scan(&enc); err != nil {
+			t.Fatalf("read the card %s: %v", l, err)
+		}
+		if out[l], err = box.Open(enc); err != nil {
+			t.Fatalf("open the card %s: %v", l, err)
+		}
+	}
+	return out
 }
 
 // --- the chain ---
@@ -834,6 +886,90 @@ func TestChain(t *testing.T) {
 		// the client does not open the Editor guard.
 		if r := alice.get("https://editors."+domain+"/", map[string]string{"X-Auth-Role": "manager"}); !strings.HasPrefix(r.location(), authHost+"/denied?") {
 			t.Errorf("editor guard for a manager: %d to %q", r.status, r.location())
+		}
+	})
+
+	t.Run("a card that holds a role kept for cards reaches only that role's paths", func(t *testing.T) {
+		if secret == "" {
+			t.Skip("no authenticator was set up")
+		}
+		page := boss.get(authHost+"/admin/apps/e2e-ward", nil)
+		csrf := hidden(page.body).Get("csrf")
+		if csrf == "" {
+			t.Fatalf("no form token on the app's page (%d)", page.status)
+		}
+		post := func(path string, form url.Values) reply {
+			form.Set("csrf", csrf)
+			return boss.do(http.MethodPost, authHost+path, form, map[string]string{"Origin": authHost, "Sec-Fetch-Site": "same-origin"})
+		}
+		if r := post("/admin/apps/e2e-ward/save", url.Values{"c": {"give|user|domain_group|department|0"}}); r.status != http.StatusFound {
+			t.Fatalf("give staff the ward's User role: %d: %.300s", r.status, r.body)
+		}
+		// The page offers no way to give the role kept for cards, and a
+		// crafted form is refused at review and dropped at save.
+		if strings.Contains(page.body, `id="pick-emergency"`) || !strings.Contains(page.body, "For cards only") {
+			t.Error("the app's page offers the role kept for cards to people")
+		}
+		for name, form := range map[string]url.Values{
+			"a list":   {"roles": {"emergency"}, "r.emergency": {"list:reports"}},
+			"a person": {"pa.emergency": {"alice@example.org"}},
+		} {
+			if r := post("/admin/apps/e2e-ward/review", form); r.status != http.StatusBadRequest {
+				t.Errorf("give the role kept for cards to %s: review %d, want 400", name, r.status)
+			}
+		}
+		if r := post("/admin/apps/e2e-ward/save", url.Values{"c": {"give|emergency|person|alice@example.org|0"}}); r.status != http.StatusOK || !strings.Contains(r.body, "Nothing has been changed") {
+			t.Errorf("a crafted save of the role kept for cards: %d", r.status)
+		}
+
+		form := hidden(boss.get(authHost+"/admin/break/new?app=e2e-ward", nil).body)
+		design := regexp.MustCompile(`name="design" value="(\d+)"`).FindStringSubmatch(boss.get(authHost+"/admin/break/new", nil).body)
+		if design == nil {
+			t.Fatal("no design on the new-card form")
+		}
+		newCard := func(label, role, page string) reply {
+			return post("/admin/break", url.Values{"label": {label}, "app": {"e2e-ward"}, "role.e2e-ward": {role},
+				"page.e2e-ward": {page}, "design": {design[1]}, "csrf": {form.Get("csrf")}})
+		}
+		if r := newCard("E2E wrong page", "emergency", "/home"); r.status != http.StatusBadRequest {
+			t.Errorf("a card with the Emergency role landing on a User page: %d, want 400", r.status)
+		}
+		for label, rp := range map[string][2]string{"E2E resus bay": {"emergency", "/emergency/start"}, "E2E ward desk": {"user", "/home"}} {
+			if r := newCard(label, rp[0], rp[1]); r.status != http.StatusFound {
+				t.Fatalf("create the card %s: %d: %.300s", label, r.status, r.body)
+			}
+		}
+		tokens := cardTokens(t, "E2E resus bay", "E2E ward desk")
+		t.Logf("read %d card codes from the database copy", len(tokens))
+
+		card := newBrowser(t)
+		card.scan(t, tokens["E2E resus bay"])
+		h := appSees(t, card.get("https://ward."+domain+"/emergency/start", nil))
+		if got := h["Remote-Roles"]; len(got) != 1 || got[0] != "emergency" {
+			t.Errorf("the app saw Remote-Roles %q for the card, want exactly [emergency]", got)
+		}
+		for _, k := range []string{"Remote-User", "Remote-Email"} {
+			if got := h.Get(k); got != "breakglass:E2E resus bay" {
+				t.Errorf("the app saw %s %q for the card", k, got)
+			}
+		}
+		for _, target := range []string{"https://ward." + domain + "/home", "https://app." + domain + "/", "https://roles." + domain + "/"} {
+			if r := card.get(target, nil); !strings.HasPrefix(r.location(), authHost+"/denied?") {
+				t.Errorf("a card with the Emergency role at %s: %d to %q, want no access", target, r.status, r.location())
+			}
+		}
+
+		desk := newBrowser(t)
+		desk.scan(t, tokens["E2E ward desk"])
+		for _, target := range []string{"https://ward." + domain + "/home", "https://ward." + domain + "/emergency/start"} {
+			if got := appSees(t, desk.get(target, nil))["Remote-Roles"]; len(got) != 1 || got[0] != "user" {
+				t.Errorf("a card with the User role at %s: Remote-Roles %q, want [user]", target, got)
+			}
+		}
+
+		// Staff given the User role reach the path kept for cards as well.
+		if got := appSees(t, alice.get("https://ward."+domain+"/emergency/start", nil))["Remote-Roles"]; len(got) != 1 || got[0] != "user" {
+			t.Errorf("staff at the path kept for cards: Remote-Roles %q, want [user]", got)
 		}
 	})
 

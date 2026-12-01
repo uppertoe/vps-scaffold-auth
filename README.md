@@ -150,8 +150,8 @@ does its own per-feature authorization from them.
 
 #### Per-app access
 
-Any role in an app admits that app's ordinary paths, and a path may need one
-role in particular, with no hierarchy between roles. Put a guard inside a
+Any ordinary role in an app admits that app's User paths, and a path may need
+one role in particular, with no hierarchy between roles. Put a guard inside a
 `handle` block to give a path its own role:
 
 ```caddyfile
@@ -172,9 +172,40 @@ argument):
 
 | Snippet | Grants access to |
 |---|---|
-| `import role "<app>" "<role>" <up>` | a person who holds the role in the app; `user` is also admitted by any other role in the app |
+| `import role "<app>" "<role>" <up>` | a person who holds the role in the app; `user`, and a role kept for cards, are also admitted by any ordinary role in the app |
 | `import role_gate "<app>" "<role>"` | the same, for a site with no upstream, such as a static `file_server` |
 | `import role_redir "<app>" "<role>" "<url>"` | the same, for a site that only redirects |
+
+An app may also keep a role for break-glass cards, so that a card can open a
+few emergency pages without the rest of the app (see
+[Break-the-glass QR codes](#break-the-glass-qr-codes)):
+
+```caddyfile
+# scaffold-app: ward
+# scaffold-roles: emergency "Emergency"
+# scaffold-card-roles: emergency
+ward.{$DOMAIN} {
+    handle /emergency* {
+        import role "ward" "emergency" ward:8080
+    }
+    handle {
+        import role "ward" "user" ward:8080
+    }
+}
+```
+
+Only a card can hold a role kept for cards. Every other role is ordinary. The
+gateway decides each path by this ladder:
+
+| The path is guarded by | It admits |
+|---|---|
+| `user` | anyone who holds an ordinary role in the app, and a card that holds `user` |
+| a role kept for cards | a card that holds that role, and anyone who holds an ordinary role in the app |
+| any other role | only those who hold that role |
+
+A role kept for cards never stands in for another role, so a card that holds
+one reaches only the paths that role guards. Staff, named people and a network
+given `user` reach those paths as well.
 
 The app and role must be declared in the manifest, and the guard's host must be
 one of the app's hosts there; otherwise every request is refused. A guard that
@@ -570,13 +601,25 @@ For physical, emergency access — laminated QR cards left in known locations (a
 angiography lab, a resus bay) so that someone who **cannot otherwise log in** can
 still reach an app during a time-critical event (e.g. a code stroke).
 
-- Each code has a unique **label** (e.g. "Angiography Lab 1"), a note, and the
-  **app** it opens, with the page a scan lands on.
-- **A card opens one app's User role and nothing else.** A break-glass session
-  is *deny-by-default*: no domain group, list, network or guests assignment
-  admits it, so a card opens exactly the app it names, not the whole estate. A
-  holder who reaches another app gets the "no access" page (with a sign-in
-  link), and the card keeps working on its own app.
+- Each code has a unique **label** (e.g. "Angiography Lab 1", up to 100
+  characters), a note, the **app** it opens, the **role** it holds there, and
+  the page a scan lands on.
+- **A card holds one role in one app and nothing else.** The role is the
+  app's User role or one of the roles the app keeps for cards
+  (`# scaffold-card-roles:`, above); a card can never hold a role that a person
+  can be given. A card with the User role reaches every User path; a card with
+  a role kept for cards reaches only the paths that role guards. The gateway
+  refuses a landing page that the card's role does not reach. A break-glass
+  session is *deny-by-default*: no domain group, list, network or guests
+  assignment admits it, so a card opens exactly the app it names, not the
+  whole estate. Someone who carries a card to another app gets the "no access"
+  page (with a sign-in link), and the card keeps working on its own app. The
+  app sees `Remote-User` and `Remote-Email` as `breakglass:<label>` and
+  `Remote-Roles` as the card's one role.
+- **A role the app no longer keeps for cards.** If the app's snippet stops
+  keeping a card's role for cards, the card opens nothing: the gateway refuses
+  its scans and its sessions, and the cards list shows the card under "Cards
+  that open nothing" until an administrator withdraws it.
 - **Cards made before app roles named a group.** Such a card names no app,
   so the card opens nothing. The gateway refuses every scan of such a card,
   and the cards list shows the card under "Cards that open nothing" until an
@@ -818,9 +861,9 @@ as a second address.
   admin UI.
 - DB group names cannot be the reserved roles `admin`/`user`/`guest`, so no
   group can silently confer the admin tier or make a member of staff look like
-  a guest. A card holds only its app's User role (see
-  [Break-the-glass QR codes](#break-the-glass-qr-codes)), so emergency access
-  never confers an application's administrator role.
+  a guest. A card holds only its app's User role or a role the app keeps for
+  cards (see [Break-the-glass QR codes](#break-the-glass-qr-codes)), so
+  emergency access never confers an application's administrator role.
 
 ## Local development
 

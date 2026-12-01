@@ -18,7 +18,7 @@
 
 <form id="roles-form" method="post" action="/admin/apps/{{$app}}/review">
   <input type="hidden" name="csrf" value="{{$csrf}}">
-  {{range .Block.Rows}}<input type="hidden" name="roles" value="{{.Role}}">{{end}}
+  {{range .Block.Rows}}{{if .Editable}}<input type="hidden" name="roles" value="{{.Role}}">{{end}}{{end}}
   {{template "rolelist" .Blocks}}
   <div class="changes {{if .Pending}}some{{else}}none{{end}}">
     <span data-none{{if .PendingText}} hidden{{end}}>{{.ChangesNone}}</span>
@@ -96,6 +96,17 @@
 </div>
 {{end}}
 
+{{if .CardLeft}}
+<h2 class="sec" id="cardroles-left">{{.CardLeftHead}}</h2>
+<p class="secnote wrap">{{.CardLeftNote}}{{with .CardLeftStaffOnly}} {{.}}{{end}}</p>
+<div class="rlist tbl orphans">
+  <div class="rrow colhead"><div>Role</div><div>Held by</div><div></div></div>
+  {{range .CardLeft}}
+  <div class="rrow"><div>{{.Role}}</div><div data-label="Held by">{{if .Person}}{{.Person}}{{else}}{{template "token" .Token}}{{end}}</div><div><form method="post" action="/admin/apps/{{$app}}/review"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="take" value="{{.Value}}"><button type="submit" class="link">Remove</button></form></div></div>
+  {{end}}
+</div>
+{{end}}
+
 {{if .Ignored}}
 <h2 class="sec">{{.IgnoredHead}}</h2>
 <p class="secnote">{{.IgnoredNote}}</p>
@@ -113,7 +124,7 @@
 <div class="rlist tbl paths">
   <div class="rrow colhead"><div>Path</div><div>Needs</div><div>Reason it is open</div></div>
   {{range .Paths}}
-  <div class="rrow"><div title="{{.Patterns}}"><span class="pathcell">{{if .Open}}{{template "ico" "k-lock"}}{{end}}<span{{if .Mono}} class="mono"{{end}}>{{.Patterns}}</span></span></div><div data-label="Needs">{{.Needs}}</div><div data-label="Reason it is open" title="{{.Reason}}"{{if not .Open}} class="muted"{{end}}>{{.Reason}}</div></div>
+  <div class="rrow"><div title="{{.Patterns}}"><span class="pathcell">{{if .Open}}{{template "ico" "k-lock"}}{{end}}<span{{if .Mono}} class="mono"{{end}}>{{.Patterns}}</span></span></div><div data-label="Needs" title="{{.Needs}}">{{.Needs}}</div><div data-label="Reason it is open" title="{{.Reason}}"{{if not .Open}} class="muted"{{end}}>{{.Reason}}</div></div>
   {{end}}
 </div>
 {{end}}

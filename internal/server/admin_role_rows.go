@@ -31,6 +31,11 @@ type roleRowView struct {
 	PickID, AddText string
 	AddTitle        string
 	Picker          *pickerView
+	// CardsOnly marks a role the app keeps for cards, which nobody but a
+	// card can hold, so its row offers no picker; on the app page,
+	// NewCardHref and NewCardText link it to the new-card form instead.
+	CardsOnly                string
+	NewCardHref, NewCardText string
 }
 
 // pickerView offers the holders a role does not have yet.
@@ -141,6 +146,21 @@ func (s *Server) appBlock(w *rolesWorld, a *roles.App, editable bool, f *rowFocu
 }
 
 func (s *Server) roleRow(w *rolesWorld, a *roles.App, role string, editable bool, f *rowFocus, p *pending) roleRowView {
+	cardOnly := a.CardRole(role)
+	if cardOnly {
+		// Nobody but a card can hold a card role, so its row is never a
+		// toggle; the app page links it to the new-card form.
+		if editable && len(a.CardPages) > 0 {
+			ok := false
+			for _, cp := range a.CardPages {
+				ok = ok || cardReaches(a, role, cp.Path)
+			}
+			if ok {
+				return s.cardRoleRow(w, a, role, f, true)
+			}
+		}
+		return s.cardRoleRow(w, a, role, f, false)
+	}
 	row := roleRowView{Role: role, Label: a.Roles[role], Editable: editable}
 	row.Paths, row.PathsMono = pathsText(a, role)
 	type held struct {
@@ -259,11 +279,12 @@ func (s *Server) roleRow(w *rolesWorld, a *roles.App, role string, editable bool
 	row.Nobody = len(row.Tokens) == 0
 	row.NobodyText = msgNobodyHolds
 	if role == roles.UserRole {
-		// Any role in an app admits its user paths, so the user row's widest
-		// access is the widest of every role in the app, not only its own.
+		// Any ordinary role in an app admits its user paths, so the user
+		// row's widest access is the widest of every ordinary role in the
+		// app, not only its own. A card role does not admit them.
 		var others []string
 		for r := range a.Roles {
-			if r == roles.UserRole {
+			if r == roles.UserRole || a.CardRole(r) {
 				continue
 			}
 			if l := s.roleRow(w, a, r, false, nil, nil).Reach.level(); l > 0 {
@@ -302,6 +323,32 @@ func (s *Server) roleRow(w *rolesWorld, a *roles.App, role string, editable bool
 			row.AddText = msgGiveToken
 		}
 		row.Picker = s.picker(w, a, role, inRow, p)
+	}
+	return row
+}
+
+// cardRoleRow is the row of a role the app keeps for cards: the cards that
+// hold it, and a widest access that counts everyone who reaches its paths,
+// since any ordinary role admits them too (roles.Admits). link adds the
+// app page's link to the new-card form with the role chosen.
+func (s *Server) cardRoleRow(w *rolesWorld, a *roles.App, role string, f *rowFocus, link bool) roleRowView {
+	row := roleRowView{Role: role, Label: a.Roles[role], CardsOnly: msgCardRoleRow}
+	row.Paths, row.PathsMono = pathsText(a, role)
+	level := 0
+	if cards := w.cardsFor(a.Name, role); len(cards) > 0 {
+		row.Tokens = append(row.Tokens, tokenView{Icon: iconCard, Tone: "card", Label: capFirst(countWords(len(cards), "card", "cards")), Title: strings.Join(cards, ", "), Level: 1})
+		level = 1
+	}
+	row.Nobody = len(row.Tokens) == 0
+	row.NobodyText = msgCardRoleNoCards
+	level = max(level, s.roleRow(w, a, roles.UserRole, false, nil, nil).Reach.level())
+	row.Reach = s.reach(level)
+	if link {
+		row.NewCardHref = "/admin/break/new?app=" + url.QueryEscape(a.Name) + "&role=" + url.QueryEscape(role)
+		row.NewCardText = msgCardRoleNewCard
+	}
+	if f.active() {
+		row.Mark = "dim"
 	}
 	return row
 }
