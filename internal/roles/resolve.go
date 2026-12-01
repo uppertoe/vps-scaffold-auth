@@ -87,9 +87,12 @@ func Held(ap *App, s Subject, as []store.RoleAssignment, env Env) []string {
 		}
 		switch a.Kind {
 		case store.AssignNetwork:
-			// A break-glass session holds exactly its card's one role, so a
-			// card scanned inside a network gains nothing from it.
-			if !s.BreakGlass && inNetwork(s.Addr, env.Networks[a.Ref]) {
+			// A break-glass session holds exactly its card's one role in its
+			// own app, so a card scanned inside a network gains nothing there
+			// from the network. In any other app the card's session is no
+			// different from an anonymous visitor at the same address, and
+			// the network admits it as it would admit them.
+			if !(s.BreakGlass && s.CardApp == app) && inNetwork(s.Addr, env.Networks[a.Ref]) {
 				held[a.Role] = true
 			}
 		case store.AssignGuests:

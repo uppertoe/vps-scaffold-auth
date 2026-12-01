@@ -36,8 +36,9 @@ refuses a page that the card's role does not reach.
 A card that holds the User role reaches every path that the User role opens
 in that app, and never an administrator's path or another app. A card that
 holds a role kept for cards reaches only the paths guarded by that role. A
-card holds exactly its one role: a card scanned on a network that is given
-the User role gains nothing from the network.
+card holds exactly its one role in its own app: a card scanned on a network
+that is given the User role gains nothing there from the network. In another
+app, the network admits the card's browser as it admits any visitor there.
 
 ## Roles kept for cards
 

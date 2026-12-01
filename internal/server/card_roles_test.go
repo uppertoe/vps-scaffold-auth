@@ -687,3 +687,30 @@ func TestCardRoleAssignmentsWarnedAtStart(t *testing.T) {
 		t.Errorf("logs = %q, want none", logs)
 	}
 }
+
+// In another app, a card's session is answered as an anonymous visitor at
+// the same address would be: a network that the other app gives its User
+// role to admits it, with no identity, so that app never sees the card's
+// label; outside the network the card reaches nothing there.
+func TestCardInAnotherAppIsAnAnonymousVisitor(t *testing.T) {
+	srv, _, admin := cardRolesAdmin(t, "RCH=10.0.0.0/8")
+	srv.appRoles = roles.ParseManifest(strings.NewReader(testCardRoleManifest+"lab\tuser\tUser\tlab.{$DOMAIN}\n@path\tlab\t*\tuser\n"), "example.com", nil)
+	srv.forgetRoles()
+	mustAssign(t, srv, store.RoleAssignment{App: "lab", Role: "user", Kind: store.AssignNetwork, Ref: "rch"})
+	_, token := newWardCard(t, srv, admin, "Bed 16", "emergency", "/emergency/start")
+	c := newClient(t, srv.Handler()) // connects from 10.0.0.1, inside the network
+	c.scan(token)
+	rec := c.get("/verify", roleGuard("lab", ""))
+	if rec.Code != http.StatusOK || rec.Header().Get("Remote-Roles") != "user" {
+		t.Fatalf("card in another app inside the network = %d %q, want 200 and user", rec.Code, rec.Header().Get("Remote-Roles"))
+	}
+	for _, h := range []string{"Remote-User", "Remote-Email", "Remote-Groups"} {
+		if v, ok := rec.Header()[h]; !ok || len(v) != 1 || v[0] != "" {
+			t.Errorf("%s = %q, want present and empty", h, rec.Header().Values(h))
+		}
+	}
+	// Its own app is unchanged: the card still holds exactly its role there.
+	if rec := c.get("/verify", wardGuard("emergency")); rec.Code != http.StatusOK || rec.Header().Get("Remote-Email") != "breakglass:Bed 16" {
+		t.Errorf("card in its own app = %d %q", rec.Code, rec.Header().Get("Remote-Email"))
+	}
+}

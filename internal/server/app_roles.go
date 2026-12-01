@@ -292,6 +292,17 @@ func (s *Server) roleRequest(r *http.Request) (app, role string, ok bool) {
 	return app, role, true
 }
 
+// cardForGuard reports whether a break-glass session's card names the app the
+// guard asks about. An unknown or unreadable card names no app.
+func (s *Server) cardForGuard(r *http.Request, id *session.Identity) bool {
+	app, _, problem := s.roleRequestProblem(r)
+	if problem != "" {
+		return false
+	}
+	c, ok := s.roleData(r.Context()).cards[id.Card]
+	return ok && c.App == app
+}
+
 // roleRequestProblem is roleRequest's check without the log: the app and
 // role asked for, and why the request is refused, or "" when it is not. A
 // guard's host must be one of the app's hosts in the manifest, so a guard
