@@ -78,7 +78,8 @@ func TestEveryAdminPostRequiresCSRF(t *testing.T) {
 // a browser would from another host on the same site (the cookie domain's
 // sibling apps), with and without an Origin header. Every route must refuse:
 // the sign-in forms by the same-origin check, the break-glass activation by
-// its CSRF token. None may set a session cookie.
+// its CSRF token. None may set a session cookie. A sign-in form sends the
+// signed-in visitor on instead, still without acting, and mails no code.
 func TestEveryPublicPostRefusesASiblingHost(t *testing.T) {
 	// Passkeys on, so their routes are reached rather than answering 404.
 	srv, sender := testServerWith(t, func(c *config.Config) { c.PasskeysEnabled = true })
@@ -103,8 +104,19 @@ func TestEveryPublicPostRefusesASiblingHost(t *testing.T) {
 			c := newClient(t, srv.Handler())
 			loginAs(t, c, sender, "user@example.com", nil)
 			before := c.cookies[session.SessionCookie].Value
+			sender.reset()
 			rec := c.postWith(path, url.Values{"email": {"victim@example.com"}, "code": {"000000"}}, hdr)
-			if rec.Code != http.StatusForbidden {
+			// A sign-in form does not refuse a signed-in browser: it sends it
+			// on to the signed-in page without acting (requireSignInOrigin,
+			// the Back button after a sign-in). Every other route refuses.
+			if signInForms[path] {
+				if loc := rec.Header().Get("Location"); rec.Code != http.StatusSeeOther || !strings.HasPrefix(loc, "https://auth.example.com/") {
+					t.Errorf("POST %s with %v: status %d to %q, want 303 to the signed-in page", path, hdr, rec.Code, loc)
+				}
+				if !noEmailSent(sender) {
+					t.Errorf("POST %s with %v sent a code", path, hdr)
+				}
+			} else if rec.Code != http.StatusForbidden {
 				t.Errorf("POST %s with %v: status %d, want 403", path, hdr, rec.Code)
 			}
 			for _, ck := range rec.Result().Cookies() {
@@ -118,6 +130,9 @@ func TestEveryPublicPostRefusesASiblingHost(t *testing.T) {
 		}
 	}
 }
+
+// signInForms are the routes guarded by requireSignInOrigin.
+var signInForms = map[string]bool{"/request": true, "/verify-code": true, "/totp": true}
 
 // TestSecretsNeverReachTheLog runs a sign-in, a break-glass scan and the
 // admin pages with the process log captured, then requires that no code,

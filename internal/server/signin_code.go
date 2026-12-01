@@ -23,7 +23,7 @@ import (
 // permitted, it always responds with the enter-code page regardless of whether
 // the email is allowed.
 func (s *Server) handleRequest(w http.ResponseWriter, r *http.Request) {
-	if !s.requireSameOrigin(w, r) {
+	if !s.requireSignInOrigin(w, r, s.onwardFromSignIn(r)) {
 		return
 	}
 	now := s.now()
@@ -344,7 +344,7 @@ func (s *Server) recordAuth(r *http.Request, email, eventType, outcome string) {
 // handleVerifyCode checks the submitted OTP code and, on success, issues a
 // session (or starts the admin TOTP step).
 func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
-	if !s.requireSameOrigin(w, r) {
+	if !s.requireSignInOrigin(w, r, s.onwardFromSignIn(r)) {
 		return
 	}
 	now := s.now()

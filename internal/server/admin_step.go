@@ -144,7 +144,16 @@ func (s *Server) shouldOfferAdminPasskey(r *http.Request, email string) bool {
 // session the admin tier. The code is checked under the per-account cap and
 // the replay guard (checkAdminCode).
 func (s *Server) handleTOTP(w http.ResponseWriter, r *http.Request) {
-	if !s.requireSameOrigin(w, r) {
+	// A re-sent code form in a signed-in browser goes on to the admin pages
+	// when the session holds the admin tier, and otherwise to the admin door
+	// (GET), which asks for the second step as usual; nothing is skipped.
+	if !s.requireSignInOrigin(w, r, func(id *session.Identity) string {
+		rd := s.signInRD(r)
+		if s.adminTierHeld(id) {
+			return s.adminDest(rd)
+		}
+		return s.stepUpURL(rd)
+	}) {
 		return
 	}
 	now := s.now()
