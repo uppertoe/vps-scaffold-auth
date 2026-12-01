@@ -35,7 +35,9 @@ refuses a page that the card's role does not reach.
 
 A card that holds the User role reaches every path that the User role opens
 in that app, and never an administrator's path or another app. A card that
-holds a role kept for cards reaches only the paths guarded by that role.
+holds a role kept for cards reaches only the paths guarded by that role. A
+card holds exactly its one role: a card scanned on a network that is given
+the User role gains nothing from the network.
 
 ## Roles kept for cards
 
@@ -72,9 +74,11 @@ staff only until the assignment is removed.
 
 If the app's snippet stops keeping a role for cards, every card that holds the
 role opens nothing: the gateway refuses its scans and its sessions, and the
-cards list shows it under "Cards that open nothing". A change to the manifest
-can narrow a card in this way, but it can never give a card a role a person
-holds.
+cards list shows it under "Cards that open nothing". If an app instead starts keeping for cards a role that people already
+hold, the paths that role guards open to everyone with an ordinary role in the
+app, User cards included. The scaffold's lint refuses a card role that guards
+anything but card pages and the paths below them, and the gateway's start log
+names each card role, the paths it guards and any assignments it still has.
 
 A card can never grant the admin tier, because the admin pages refuse
 break-glass sessions outright. A card's label cannot pass for an email

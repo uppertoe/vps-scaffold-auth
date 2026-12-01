@@ -523,3 +523,167 @@ func TestCardRoleSignInHint(t *testing.T) {
 		t.Error("a card with the User role does not stop the User and Emergency paths declining other addresses")
 	}
 }
+
+// A card holds exactly its one role: an Emergency card scanned inside a
+// network given the User role gains nothing from the network.
+func TestCardRoleCardInsideANetwork(t *testing.T) {
+	srv, _, admin := cardRolesAdmin(t, "RCH=10.0.0.0/8")
+	mustAssign(t, srv, store.RoleAssignment{App: "ward", Role: "user", Kind: store.AssignNetwork, Ref: "rch"})
+	_, token := newWardCard(t, srv, admin, "Bed 14", "emergency", "/emergency/start")
+	c := newClient(t, srv.Handler()) // connects from 10.0.0.1, inside the network
+	c.scan(token)
+	rec := c.get("/verify", wardGuard("emergency"))
+	if rec.Code != http.StatusOK || rec.Header().Get("Remote-Roles") != "emergency" {
+		t.Errorf("Emergency card inside the network = %d %q, want 200 and exactly emergency", rec.Code, rec.Header().Get("Remote-Roles"))
+	}
+	wantDenied(t, "an Emergency card inside the network on a User path", c.get("/verify", wardGuard("")))
+	// A User card holds user once, as before.
+	_, desk := newWardCard(t, srv, admin, "Bed 15", "user", "/home")
+	d := newClient(t, srv.Handler())
+	d.scan(desk)
+	if rec := d.get("/verify", wardGuard("")); rec.Code != http.StatusOK || rec.Header().Get("Remote-Roles") != "user" {
+		t.Errorf("User card inside the network = %d %q", rec.Code, rec.Header().Get("Remote-Roles"))
+	}
+}
+
+// The start log names each card role and the paths it guards.
+func TestCardRolesLoggedAtLoad(t *testing.T) {
+	m := roles.ParseManifest(strings.NewReader(testCardRoleManifest+"ward\tquiet\tQuiet\tward.{$DOMAIN}\n@card-role\tward\tquiet\n"), "example.com", nil)
+	var logs []string
+	logCardRoles(m, func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) })
+	want := []string{
+		`app roles: ward card role "emergency" guards /emergency/*; any ordinary role of the app reaches these paths as well`,
+		`app roles: ward card role "drills" guards /drills/*; any ordinary role of the app reaches these paths as well`,
+		`app roles: ward card role "quiet" guards no path`,
+	}
+	if strings.Join(logs, "\n") != strings.Join(want, "\n") {
+		t.Errorf("logs:\n%s\nwant:\n%s", strings.Join(logs, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// swapToAdminCardRole restarts srv's manifest with Ward's Administrator role
+// kept for cards, as a snippet change and a restart would.
+func swapToAdminCardRole(srv *Server) {
+	srv.appRoles = roles.ParseManifest(strings.NewReader(testCardRoleManifest+"@card-role\tward\tadmin\n"), "example.com", nil)
+	srv.forgetRoles()
+}
+
+// An invitation begun before its role became a card role sends no code once
+// it has, and is not accepted by a code sent before the change; resending it
+// is refused.
+func TestInvitationToARoleThatBecomesACardRole(t *testing.T) {
+	srv, sender, admin := cardRolesAdmin(t, "")
+	ctx := context.Background()
+	form := url.Values{"csrf": {csrfOf(t, admin, "/admin/invitations/new")}, "addresses": {"k.lee@monash.org"}, "role": {"ward:admin"}, "access": {"perm"}}
+	if rec := admin.postForm("/admin/invitations", form); rec.Code != http.StatusFound {
+		t.Fatalf("send = %d: %s", rec.Code, html.UnescapeString(rec.Body.String()))
+	}
+	invs, _ := srv.store.ListInvitations(ctx)
+	if len(invs) != 1 {
+		t.Fatalf("invitations = %+v", invs)
+	}
+	// Give the invitation a link this test knows.
+	if err := srv.store.ResendInvitation(ctx, invs[0].ID, otp.Hash("tok-a"), time.Now(), time.Now().Add(inviteTTL), store.AdminEvent{Actor: "admin@example.com", Action: store.AdminActionInviteResend}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Begun before the change: the code is sent, then the role becomes a
+	// card role, then the code is entered.
+	p := newClient(t, srv.Handler())
+	sender.reset()
+	if rec := p.postForm("/invite/send", url.Values{"token": {"tok-a"}}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), msgInviteCodeTitle) {
+		t.Fatalf("send the code = %d", rec.Code)
+	}
+	code := sender.code()
+	swapToAdminCardRole(srv)
+	p.postForm("/verify-code", url.Values{"code": {code}})
+	if v, _, _ := srv.store.GetInvitation(ctx, invs[0].ID); !v.AcceptedAt.IsZero() {
+		t.Error("an invitation to a role now kept for cards was accepted")
+	}
+	if as, _ := srv.store.ListRoleAssignments(ctx, "ward"); len(as) != 1 {
+		t.Errorf("assignments = %+v, want only the staff group's", as)
+	}
+
+	// After the change, the link sends no code.
+	q := newClient(t, srv.Handler())
+	sender.reset()
+	if rec := q.postForm("/invite/send", url.Values{"token": {"tok-a"}}); rec.Code != http.StatusNotFound || sender.code() != "" {
+		t.Errorf("send the code after the change = %d, code sent %v", rec.Code, sender.code() != "")
+	}
+
+	// Resending is refused, and nothing is emailed.
+	sender.reset()
+	rec := admin.postForm("/admin/invitations/"+strconv.FormatInt(invs[0].ID, 10)+"/resend", url.Values{"csrf": {csrfOf(t, admin, "/admin/invitations/new")}})
+	if rec.Code != http.StatusFound {
+		t.Fatalf("resend = %d", rec.Code)
+	}
+	if page := html.UnescapeString(admin.get(rec.Header().Get("Location"), nil).Body.String()); !strings.Contains(page, msgInviteCardRole) {
+		t.Error("the resend refusal is not shown")
+	}
+	if v, _, _ := srv.store.GetInvitation(ctx, invs[0].ID); v.TokenHash != otp.Hash("tok-a") {
+		t.Error("the invitation was sent again")
+	}
+}
+
+// A role now kept for cards sends no reminder of its end, names no
+// organisation on a withdrawn card's page, and is no role in the address
+// check.
+func TestCardRoleLeftoverRemindersAndSentences(t *testing.T) {
+	srv, _, admin := cardRolesAdmin(t, "")
+	ctx := context.Background()
+	now := time.Now()
+	srv.now = func() time.Time { return now }
+	until := now.Add(5 * 24 * time.Hour)
+	mustAssign(t, srv, store.RoleAssignment{App: "ward", Role: "drills", Kind: store.AssignPerson, Ref: "p@monash.org", How: store.AssignedByAdmin, CreatedBy: "admin@example.com", Until: until})
+	srv.sendReminders(ctx)
+	if first, err := srv.store.MarkReminderSent(ctx, "ward", "drills", "p@monash.org", until, now); err != nil || !first {
+		t.Errorf("a reminder was recorded for a role kept for cards (%v)", err)
+	}
+
+	// Only a group given a card role holds anything in the card's app.
+	if err := srv.store.RemoveRoleAssignment(ctx, "ward", "user", store.AssignDomainGroup, "staff"); err != nil {
+		t.Fatal(err)
+	}
+	mustDomainGroup(t, srv, "monash", "monash.org")
+	if _, err := srv.store.SetGroupOrg(ctx, "monash", "Monash"); err != nil {
+		t.Fatal(err)
+	}
+	mustAssign(t, srv, store.RoleAssignment{App: "ward", Role: "drills", Kind: store.AssignDomainGroup, Ref: "monash"})
+	code, _ := newWardCard(t, srv, admin, "Bed 16", "emergency", "/emergency/start")
+	if got := srv.signInSentence(ctx, code); got != "" {
+		t.Errorf("sign-in sentence = %q, want none", got)
+	}
+
+	if body := html.UnescapeString(admin.get("/admin/apps?address=p%40monash.org", nil).Body.String()); !strings.Contains(body, "p@monash.org holds no role.") {
+		t.Error("the address check counts a role kept for cards")
+	}
+}
+
+// At start, the gateway warns about each card role that still has
+// assignments or open invitations, with their count.
+func TestCardRoleAssignmentsWarnedAtStart(t *testing.T) {
+	srv, _, _ := cardRolesAdmin(t, "")
+	ctx := context.Background()
+	if err := srv.store.CreateGroupOfKind(ctx, "exec", "Executive", store.GroupKindList); err != nil {
+		t.Fatal(err)
+	}
+	mustAssign(t, srv, store.RoleAssignment{App: "ward", Role: "emergency", Kind: store.AssignList, Ref: "exec"})
+	mustAssign(t, srv, store.RoleAssignment{App: "ward", Role: "emergency", Kind: store.AssignPerson, Ref: "p@monash.org", How: store.AssignedByAdmin})
+	mustAssign(t, srv, store.RoleAssignment{App: "ward", Role: "admin", Kind: store.AssignList, Ref: "exec"})
+	now := time.Now()
+	if _, err := srv.store.CreateInvitations(ctx, []store.Invitation{{Email: "k@monash.org", App: "ward", Role: "emergency", TokenHash: "h", CreatedBy: "admin@example.com", CreatedAt: now, SentAt: now, ExpiresAt: now.Add(inviteTTL)}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	var logs []string
+	srv.warnCardRoleAssignments(ctx, func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) })
+	if len(logs) != 1 || !strings.HasPrefix(logs[0], `WARNING: app roles: ward card role "emergency" still has 3 assignments or open invitations`) {
+		t.Errorf("logs = %q", logs)
+	}
+	// Nothing to warn about, nothing logged.
+	srv2, _, _ := cardRolesAdmin(t, "")
+	logs = nil
+	srv2.warnCardRoleAssignments(ctx, func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) })
+	if len(logs) != 0 {
+		t.Errorf("logs = %q, want none", logs)
+	}
+}

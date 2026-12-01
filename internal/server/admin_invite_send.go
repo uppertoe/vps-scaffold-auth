@@ -343,6 +343,12 @@ func (s *Server) handleAdminInviteResend(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
+	// An invitation to a role the app now keeps for cards gives nothing, so
+	// it is not sent again.
+	if s.appRoles.CardRole(v.App, v.Role) {
+		s.redirectDone(w, r, inviteBack(r), "invite-card-role", "")
+		return
+	}
 	token, err := breakglass.GenerateToken()
 	if err != nil {
 		s.adminError(w, r)

@@ -59,6 +59,7 @@ func init() {
 	adminNotices["invites-sent"] = "The invitations have been sent."
 	adminNotices["invite-resent"] = "The invitation has been sent again with a new link. The earlier link no longer works."
 	adminNotices["invite-withdrawn"] = "The invitation has been withdrawn. Its link no longer works."
+	adminWarnings["invite-card-role"] = msgInviteCardRole
 	adminWarnings["invite-closed"] = "Nothing has been changed, because the invitation has already been accepted or withdrawn."
 }
 

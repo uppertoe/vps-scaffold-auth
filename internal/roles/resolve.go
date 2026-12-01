@@ -54,13 +54,14 @@ func Honoured(a store.RoleAssignment) bool {
 // nothing.
 //
 // The rules:
-//   - a network assignment admits anyone inside the network, signed in or not,
-//     to the user role only, as a guests assignment does;
+//   - a network assignment admits anyone inside the network, signed in or not
+//     but never a break-glass session, to the user role only, as a guests
+//     assignment does;
 //   - a request with no session holds nothing else;
 //   - a break-glass session holds only the role its card names in the app its
 //     card names, and only when that role is the user role or one of the
-//     app's card roles; it holds nothing through groups, people, guests or
-//     domains;
+//     app's card roles; it holds nothing through networks, groups, people,
+//     guests or domains;
 //   - an assignment of a card role gives nothing, since only a card can hold
 //     one;
 //   - a domain rule never matches a guest or a break-glass session;
@@ -86,7 +87,9 @@ func Held(ap *App, s Subject, as []store.RoleAssignment, env Env) []string {
 		}
 		switch a.Kind {
 		case store.AssignNetwork:
-			if inNetwork(s.Addr, env.Networks[a.Ref]) {
+			// A break-glass session holds exactly its card's one role, so a
+			// card scanned inside a network gains nothing from it.
+			if !s.BreakGlass && inNetwork(s.Addr, env.Networks[a.Ref]) {
 				held[a.Role] = true
 			}
 		case store.AssignGuests:
