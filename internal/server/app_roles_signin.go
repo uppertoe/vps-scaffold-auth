@@ -40,18 +40,19 @@ func (s *Server) roleLoginHint(r *http.Request) string {
 		return "&rqr=1"
 	}
 	st := s.roleData(r.Context())
-	domains, only := roles.SignInDomains(app, role, st.assignments, s.roleEnv(st))
+	domains, only := roles.SignInDomains(s.appRoles.Apps[app], role, st.assignments, s.roleEnv(st))
 	domainsOnly := only
 	if only {
 		// A card or an open invitation for the role admits someone outside
 		// the domains too.
+		a := s.appRoles.Apps[app]
 		for _, c := range st.cards {
-			if c.App == app && c.Status == store.BreakGlassActive && (role == roles.UserRole || c.Role == role) {
+			if c.App == app && c.Status == store.BreakGlassActive && !s.opensNothing(c) && roles.Admits(a, []string{c.Role}, role) {
 				only = false
 			}
 		}
-		for _, rl := range s.appRoles.Apps[app].RoleOrder {
-			if (rl == role || role == roles.UserRole) && st.invitedRoles[roleKey(app, rl)] {
+		for _, rl := range a.RoleOrder {
+			if roles.Admits(a, []string{rl}, role) && st.invitedRoles[roleKey(app, rl)] {
 				only = false
 			}
 		}
@@ -95,7 +96,7 @@ func (s *Server) mayHoldRoleNow(ctx context.Context, email string, invitations b
 	}
 	set = s.anyAddressListsOf(ctx, set)
 	st := s.roleData(ctx)
-	return (invitations && st.invited[email]) || roles.MaySignIn(email, set, st.assignments, s.roleEnv(st))
+	return (invitations && st.invited[email]) || roles.MaySignIn(s.appRoles, email, set, st.assignments, s.roleEnv(st))
 }
 
 // mayHoldRoleSnapshot is mayHoldRoleNow from the session's own groups, with
@@ -103,7 +104,7 @@ func (s *Server) mayHoldRoleNow(ctx context.Context, email string, invitations b
 // (policyWithdrawn).
 func (s *Server) mayHoldRoleSnapshot(ctx context.Context, id *session.Identity) bool {
 	st := s.roleData(ctx)
-	return roles.MaySignIn(id.Email, s.anyAddressListsOf(ctx, sessionLists(id)), st.assignments, s.roleEnv(st))
+	return roles.MaySignIn(s.appRoles, id.Email, s.anyAddressListsOf(ctx, sessionLists(id)), st.assignments, s.roleEnv(st))
 }
 
 // anyAddressListsOf is lists without the staff-only ones, for an address that
@@ -228,8 +229,8 @@ func (s *Server) guestsHold(st roleState, app string) bool {
 	if !s.appRoles.Has(app, roles.UserRole) {
 		return false
 	}
-	held := roles.Held(app, roles.Subject{Session: true, Guest: true}, st.assignments, s.roleEnv(st))
-	return roles.Admits(held, roles.UserRole)
+	held := roles.Held(s.appRoles.Apps[app], roles.Subject{Session: true, Guest: true}, st.assignments, s.roleEnv(st))
+	return roles.Admits(s.appRoles.Apps[app], held, roles.UserRole)
 }
 
 // openToGuests reports whether host is a host of an app whose User role is

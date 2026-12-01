@@ -60,6 +60,7 @@
   .rrow.hit { box-shadow: inset 3px 0 0 var(--accent); }
   .rwho { display: flex; gap: 8px; align-items: center; overflow: hidden; min-width: 0; height: 28px; }
   .nobody { color: var(--off-fg); font-size: 14px; white-space: nowrap; }
+  .cardsonly { flex: none; font-size: 12px; font-weight: 600; color: var(--card-fg); white-space: nowrap; }
 
   .tok { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; max-width: 220px; flex: none; padding: 0 8px; border-radius: 6px; border: 1px solid var(--tag-line); background: var(--tag-bg); color: var(--tag-fg); font-size: 13px; font-weight: 400; white-space: nowrap; cursor: pointer; margin: 0; text-decoration: none; }
   a.tok:hover { text-decoration: none; border-color: var(--accent); }
@@ -139,7 +140,7 @@
   p.secnote.wrap { white-space: normal; line-height: 20px; }
   .tbl .rrow > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; min-width: 0; }
   .tbl .rrow.colhead > div { font-size: 12px; padding-left: 0; }
-  .tbl.paths .rrow { grid-template-columns: minmax(0, 1fr) 200px minmax(0, 1.4fr); }
+  .tbl.paths .rrow { grid-template-columns: minmax(0, 1fr) minmax(200px, 1.3fr) minmax(0, 1.1fr); }
   .tbl.people .rrow { grid-template-columns: minmax(0, 1.1fr) 120px minmax(0, 1.5fr) 132px 80px; }
   .tbl.ghere .rrow { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.6fr) 120px 96px; }
   .tbl.orphans .rrow { grid-template-columns: 160px minmax(0, 1fr) 80px; }
@@ -300,9 +301,9 @@
   {{range .}}
   {{if not .Editable}}<div class="rrow app"><div class="name"><b>{{.Label}}</b><span class="host">{{.Host}}</span>{{if .Open}}<span class="bydesign" title="{{.Open}}: {{.OpenTitle}}" tabindex="0">{{template "ico" "k-lock"}}<span class="bdt">{{.Open}}</span></span>{{end}}</div><a class="edit" href="/admin/apps/{{.Name}}">Edit</a></div>{{end}}
   {{range .Rows}}
-  <div class="rrow{{if .Mark}} {{.Mark}}{{end}}"{{if .Editable}} data-role="{{.Role}}"{{end}}>
+  <div class="rrow{{if .Mark}} {{.Mark}}{{end}}"{{if .Editable}} data-role="{{.Role}}"{{end}}{{if .CardsOnly}} data-cardrole{{end}}>
     <div class="rrole" title="{{.Label}}{{if .Paths}}: {{.Paths}}{{end}}"><b>{{.Label}}</b><span{{if .PathsMono}} class="p"{{end}}>{{.Paths}}</span></div>
-    <div class="rwho" data-fit>{{range .Tokens}}{{template "token" .}}{{end}}{{if .Tokens}}<button type="button" class="tok more" aria-expanded="false"{{if .More}} title="{{.MoreTitle}}"{{else}} hidden{{end}}>{{.More}}</button>{{end}}{{if and .Nobody (not .Editable)}}<span class="nobody">{{.NobodyText}}</span>{{end}}{{if .Editable}}<a class="tok add" href="#{{.PickID}}" title="{{.AddTitle}}">{{template "ico" "k-plus"}}<span class="l">{{.AddText}}</span></a>{{end}}</div>
+    <div class="rwho" data-fit>{{with .CardsOnly}}<span class="cardsonly">{{.}}</span>{{end}}{{range .Tokens}}{{template "token" .}}{{end}}{{if .Tokens}}<button type="button" class="tok more" aria-expanded="false"{{if .More}} title="{{.MoreTitle}}"{{else}} hidden{{end}}>{{.More}}</button>{{end}}{{if and .Nobody (not .Editable) (not .NewCardHref)}}<span class="nobody">{{.NobodyText}}</span>{{end}}{{if .NewCardHref}}<a class="tok add" href="{{.NewCardHref}}">{{template "ico" "k-plus"}}<span class="l">{{.NewCardText}}</span></a>{{end}}{{if .Editable}}<a class="tok add" href="#{{.PickID}}" title="{{.AddTitle}}">{{template "ico" "k-plus"}}<span class="l">{{.AddText}}</span></a>{{end}}</div>
     {{template "reach" .Reach}}
   </div>
   {{end}}

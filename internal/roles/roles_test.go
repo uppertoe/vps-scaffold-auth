@@ -84,7 +84,9 @@ func TestHeld(t *testing.T) {
 		{"card for another app", "enq", Subject{Session: true, BreakGlass: true, Email: "breakglass:Lab 1", CardApp: "nd", CardRole: "user"}, []string{}},
 		{"card naming a non-user role holds nothing", "enq", Subject{Session: true, BreakGlass: true, CardApp: "enq", CardRole: "admin"}, []string{}},
 		{"card ignores guests and lists", "enq", Subject{Session: true, BreakGlass: true, Lists: map[string]bool{"exec": true}}, []string{}},
-		{"card still admitted by a network", "nd", Subject{Session: true, BreakGlass: true, Addr: inside}, []string{"user"}},
+		{"card gains nothing from a network in its own app", "nd", Subject{Session: true, BreakGlass: true, CardApp: "nd", CardRole: "admin", Addr: inside}, []string{}},
+		{"card for another app is admitted by a network like any visitor", "nd", Subject{Session: true, BreakGlass: true, CardApp: "enq", CardRole: "user", Addr: inside}, []string{"user"}},
+		{"User card inside a network holds user once", "nd", Subject{Session: true, BreakGlass: true, CardApp: "nd", CardRole: "user", Addr: inside}, []string{"user"}},
 		{"guest holds a guests role", "enq", Subject{Session: true, Guest: true, Email: "x@gmail.com"}, []string{"user"}},
 		{"staff hold a guests role", "enq", Subject{Session: true, Email: "a@rch.org.au"}, []string{"user"}},
 		{"guest on a list", "enq", Subject{Session: true, Guest: true, Email: "x@gmail.com", Lists: map[string]bool{"exec": true}}, []string{"admin", "user"}},
@@ -93,7 +95,7 @@ func TestHeld(t *testing.T) {
 		{"no session holds no guests role", "enq", Subject{}, []string{}},
 	}
 	for _, c := range cases {
-		got := Held(c.app, c.s, as, env)
+		got := Held(&App{Name: c.app}, c.s, as, env)
 		if !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: Held = %v, want %v", c.name, got, c.want)
 		}
@@ -112,10 +114,14 @@ func TestAdmits(t *testing.T) {
 		{nil, "user", false},
 		{[]string{"editor"}, "admin", false},
 	}
+	a := &App{Name: "x"}
 	for _, c := range cases {
-		if got := Admits(c.held, c.role); got != c.want {
+		if got := Admits(a, c.held, c.role); got != c.want {
 			t.Errorf("Admits(%v, %q) = %v, want %v", c.held, c.role, got, c.want)
 		}
+	}
+	if Admits(nil, []string{"user"}, "user") {
+		t.Error("a nil app admits")
 	}
 }
 
@@ -143,7 +149,7 @@ func TestMaySignIn(t *testing.T) {
 		{"not-an-address", nil, false},
 	}
 	for _, c := range cases {
-		if got := MaySignIn(c.email, c.lists, as, env); got != c.want {
+		if got := MaySignIn(Manifest{}, c.email, c.lists, as, env); got != c.want {
 			t.Errorf("MaySignIn(%q) = %v, want %v", c.email, got, c.want)
 		}
 	}
@@ -160,14 +166,15 @@ func TestNetworkAndGuestsIgnoredOnOtherRoles(t *testing.T) {
 		{App: "enq", Role: "admin", Kind: store.AssignDomainGroup, Ref: "staff"},
 	}
 	inside := Subject{Addr: netip.MustParseAddr("10.40.1.1")}
-	if got := Held("enq", inside, as, env); len(got) != 0 {
+	enq := &App{Name: "enq"}
+	if got := Held(enq, inside, as, env); len(got) != 0 {
 		t.Errorf("a network on the admin role gave %v", got)
 	}
 	guest := Subject{Session: true, Guest: true, Email: "x@gmail.com"}
-	if got := Held("enq", guest, as, env); len(got) != 0 {
+	if got := Held(enq, guest, as, env); len(got) != 0 {
 		t.Errorf("guests on the admin role gave %v", got)
 	}
-	if ds, only := SignInDomains("enq", "admin", as, env); !only || len(ds) != 1 {
+	if ds, only := SignInDomains(enq, "admin", as, env); !only || len(ds) != 1 {
 		t.Errorf("SignInDomains = %v, %v; want the domain group alone", ds, only)
 	}
 }

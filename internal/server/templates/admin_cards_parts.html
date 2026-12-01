@@ -12,7 +12,7 @@
   .cardimg.off { filter: grayscale(1); opacity: .55; }
   .cardimg.mini { border-radius: 2px; box-shadow: 0 0 0 1px var(--border); }
 
-  .clist .rrow { grid-template-columns: 40px minmax(0, 1.6fr) 140px 100px 140px 104px; height: 72px; }
+  .clist .rrow { grid-template-columns: 40px minmax(0, 1.6fr) 120px 140px 100px 140px 104px; height: 72px; }
   .clist .rrow.colhead { height: 36px; }
   .clist .rrow.colhead > div { font-size: 12px; font-weight: 600; color: var(--muted); }
   .clist .none { color: var(--muted); }
@@ -86,6 +86,9 @@
   .choice .stack small { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .choice .stack small.mono { font-size: 12px; }
   .pages { display: none; gap: 8px; }
+  .pages.cardroles { margin-top: 16px; }
+  .pages.cardroles .choice, .pages.cardroles .stack, .pages.cardroles small { height: auto; white-space: normal; overflow: visible; text-overflow: clip; }
+  .subhead { margin: 0; font-size: 14px; font-weight: 600; }
   .rec { font-size: 11px; font-weight: 600; color: var(--ok-fg); background: var(--ok-bg); border: 1px solid var(--ok-line); border-radius: 999px; padding: 0 6px; line-height: 18px; flex: none; }
   .rec[hidden] { display: none; }
   .dgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
@@ -151,7 +154,7 @@
     /* Each card is a block: the thumbnail, the location and the state on the
        first line, then Last used, In 30 days and Last tested, labelled. */
     .clist .rrow { grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-rows: none; height: auto; min-height: 72px; padding: 10px 16px; row-gap: 2px; align-items: center; }
-    .clist .rrow > div:first-child { grid-row: 1 / span 4; align-self: start; }
+    .clist .rrow > div:first-child { grid-row: 1 / span 5; align-self: start; }
     .clist .rrow > div:last-child { grid-column: 3; grid-row: 1; }
     .clist .rrow > div[data-label] { grid-column: 2 / -1; display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; font-size: 13px; }
     .clist .rrow > div[data-label]::before { content: attr(data-label); color: var(--muted); font-size: 12px; font-weight: 600; }
@@ -185,6 +188,7 @@
 {{define "card_row"}}<div class="rrow{{if not .Active}} withdrawn{{end}}">
   <div><img class="cardimg mini" src="/admin/break/{{.ID}}/card.svg?thumb=1&amp;v={{.Version}}" alt="" width="40" height="56" loading="lazy"></div>
   <div class="loc"><b><a href="/admin/break/{{.ID}}">{{.Label}}</a></b><small>{{if .Note}}{{.Note}}{{else}}No note{{end}}</small></div>
+  <div data-label="Role">{{if .Role}}{{.Role}}{{else}}<span class="none">None</span>{{end}}</div>
   <div data-label="Last used">{{if .LastUsed}}{{.LastUsed}}{{else}}<span class="none">Never</span>{{end}}</div>
   <div data-label="In 30 days">{{if .Uses}}{{.Uses}}{{else}}<span class="none">None</span>{{end}}</div>
   <div data-label="Last tested">{{if .Tested}}{{.Tested}}{{else if .Active}}<span class="never">Never</span>{{else}}<span class="none">Never</span>{{end}}</div>

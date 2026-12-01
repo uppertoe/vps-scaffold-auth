@@ -59,6 +59,7 @@ func init() {
 	adminNotices["invites-sent"] = "The invitations have been sent."
 	adminNotices["invite-resent"] = "The invitation has been sent again with a new link. The earlier link no longer works."
 	adminNotices["invite-withdrawn"] = "The invitation has been withdrawn. Its link no longer works."
+	adminWarnings["invite-card-role"] = msgInviteCardRole
 	adminWarnings["invite-closed"] = "Nothing has been changed, because the invitation has already been accepted or withdrawn."
 }
 
@@ -299,6 +300,9 @@ func (s *Server) renderInviteForm(w http.ResponseWriter, r *http.Request, status
 	v := &newInviteView{Form: f, Check: check, Today: s.now().In(s.tzloc()).Format("2006-01-02")}
 	for _, a := range world.m.Sorted() {
 		for _, role := range a.RoleOrder {
+			if a.CardRole(role) {
+				continue
+			}
 			val := a.Name + ":" + role
 			says := "Can use the app"
 			if role != roles.UserRole {

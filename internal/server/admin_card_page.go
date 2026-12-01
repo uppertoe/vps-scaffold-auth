@@ -29,12 +29,18 @@ type cardPageView struct {
 	DesignID   int64
 	DesignName string
 	AppToken   tokenView
-	PageLabel  string
-	PageURL    string
-	Note       string
-	UsesLine   string
-	Events     []cardEventView
-	Confirm    string // "replace" or "withdraw" while asking
+	// RoleLabel is the role the card holds, and RoleNote says when it is a
+	// role kept for cards; RoleHead labels them.
+	RoleHead, RoleLabel, RoleNote string
+	// AsUser marks a card holding the User role, whose Opens line says
+	// "as a user".
+	AsUser    bool
+	PageLabel string
+	PageURL   string
+	Note      string
+	UsesLine  string
+	Events    []cardEventView
+	Confirm   string // "replace" or "withdraw" while asking
 	// OpensNothing marks a card that names no app (see opensNothing). Its
 	// page offers only Withdraw, since a replacement would open nothing too.
 	OpensNothing bool
@@ -145,8 +151,16 @@ func (s *Server) renderCardPage(w http.ResponseWriter, r *http.Request, c store.
 	if !v.Active {
 		v.Withdrawn = s.longDate(c.UpdatedAt) + ". Every later scan is refused."
 	}
+	v.RoleHead, v.RoleLabel = msgCardRoleFact, c.Role
+	if a, ok := s.appRoles.Apps[c.App]; ok {
+		v.RoleLabel = roleLabel(a, c.Role)
+		if a.CardRole(c.Role) {
+			v.RoleNote = msgCardRoleForCards
+		}
+	}
+	v.AsUser = c.Role == store.RoleUser
 	if c.App != "" {
-		v.AppToken = tokenView{Icon: iconApp, Label: v.AppLabel, Title: v.AppLabel + ": User"}
+		v.AppToken = tokenView{Icon: iconApp, Label: v.AppLabel, Title: v.AppLabel + ": " + v.RoleLabel}
 	}
 	v.PageURL = strings.TrimPrefix(strings.TrimPrefix(c.Redirect, "https://"), "http://")
 	v.PageLabel = v.PageURL
@@ -180,7 +194,7 @@ func (s *Server) renderCardPage(w http.ResponseWriter, r *http.Request, c store.
 	} else {
 		v.UsesLine = capFirst(countWords(uses, "use", "uses")) + " in the last 30 days"
 	}
-	v.OpensNothing = opensNothing(c)
+	v.OpensNothing = s.opensNothing(c)
 	if v.Active {
 		switch confirm {
 		case "replace":
@@ -261,7 +275,7 @@ func (s *Server) handleAdminBreakRemint(w http.ResponseWriter, r *http.Request) 
 	}
 	// A card that opens nothing is not offered a replacement either, which
 	// would open nothing too; a hand-made post gets the neutral page.
-	if opensNothing(c) {
+	if s.opensNothing(c) {
 		s.cardNotAvailable(w)
 		return
 	}

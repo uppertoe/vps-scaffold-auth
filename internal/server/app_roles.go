@@ -90,7 +90,68 @@ func loadAppRoles(path, domain string) (roles.Manifest, error) {
 	if len(m.Apps) == 0 {
 		return m, fmt.Errorf("APP_ROLES_FILE: %s declares no app (is it a directory, or empty?)", path)
 	}
+	logCardRoles(m, log.Printf)
 	return m, nil
+}
+
+// warnCardRoleAssignments warns at start about each card role that still
+// has assignments or open invitations: the sign that a role people held has
+// been made a card role. Such assignments give nothing, and the app's page
+// lists them for removal; the warning puts the change in the start log.
+func (s *Server) warnCardRoleAssignments(ctx context.Context, logf func(string, ...any)) {
+	as, err := s.store.ListRoleAssignments(ctx, "")
+	if err != nil {
+		logf("app roles: reading assignments for the card-role check: %v", err)
+		return
+	}
+	invites, err := s.store.ListInvitations(ctx)
+	if err != nil {
+		logf("app roles: reading invitations for the card-role check: %v", err)
+		return
+	}
+	n := map[string]int{}
+	for _, a := range as {
+		if s.appRoles.CardRole(a.App, a.Role) {
+			n[roleKey(a.App, a.Role)]++
+		}
+	}
+	now := s.now()
+	for _, v := range invites {
+		if v.Open(now) && s.appRoles.CardRole(v.App, v.Role) {
+			n[roleKey(v.App, v.Role)]++
+		}
+	}
+	for _, a := range s.appRoles.Sorted() {
+		for _, r := range a.RoleOrder {
+			if c := n[roleKey(a.Name, r)]; c > 0 {
+				logf("WARNING: app roles: %s card role %q still has %d %s or open %s for people, groups, networks or guests. They give nothing, since only a card can hold a card role, and the app's admin page lists them for removal. If the role was ordinary before, its paths are now open to every ordinary role of the app.",
+					a.Name, r, c, pluralWord(c, "assignment", "assignments"), pluralWord(c, "invitation", "invitations"))
+			}
+		}
+	}
+}
+
+// logCardRoles says at start which paths each card role guards. A path
+// guarded by a card role admits every ordinary role of its app too, so a role
+// that was ordinary and is now kept for cards opens its paths to every User
+// holder and User card; this line puts such a change in the start log.
+func logCardRoles(m roles.Manifest, logf func(string, ...any)) {
+	for _, a := range m.Sorted() {
+		for _, r := range a.RoleOrder {
+			if !a.CardRole(r) {
+				continue
+			}
+			var pats []string
+			for _, p := range a.PathsFor(r) {
+				pats = append(pats, p.Patterns...)
+			}
+			if len(pats) == 0 {
+				logf("app roles: %s card role %q guards no path", a.Name, r)
+				continue
+			}
+			logf("app roles: %s card role %q guards %s; any ordinary role of the app reaches these paths as well", a.Name, r, strings.Join(pats, " "))
+		}
+	}
 }
 
 // forgetRoles drops the cached role data, so the next decision reads it again.
@@ -141,13 +202,14 @@ func (s *Server) roleData(ctx context.Context) roleState {
 	}
 	invited, invitedRoles := map[string]bool{}, map[string]bool{}
 	for _, v := range invites {
-		if v.Open(now) {
+		// An invitation to a card role gives nothing, so it lets nobody in.
+		if v.Open(now) && !s.appRoles.CardRole(v.App, v.Role) {
 			invited[v.Email] = true
 			invitedRoles[roleKey(v.App, v.Role)] = true
 		}
 	}
 	st := roleState{assignments: as, domains: domains, cards: cards, invited: invited, invitedRoles: invitedRoles}
-	st.staff, st.staffOrder, st.domainRank = staffFromGroups(groups, domains, as, s.appRoles.Has)
+	st.staff, st.staffOrder, st.domainRank = staffFromGroups(groups, domains, as, s.appRoles.Ordinary)
 	st.staffOnly = staffOnlyByRoles(as)
 	s.roleCache.state = st
 	s.roleCache.at = now
@@ -167,9 +229,10 @@ func (s *Server) roleDataLoaded(ctx context.Context) (roleState, bool) {
 
 // staffFromGroups works out the staff domains: those of the domain groups
 // that hold at least one app role the manifest declares (declared reports
-// whether it does), ordered by their groups' creation, oldest first. An
-// assignment left behind for an app or role the manifest no longer declares
-// makes nobody staff. A domain-group assignment has no end date (the store
+// whether it does, and that it is not a card role, which a domain group
+// cannot hold), ordered by their groups' creation, oldest first. An
+// assignment left behind for an app or role the manifest no longer declares,
+// or for a role that has since become a card role, makes nobody staff. A domain-group assignment has no end date (the store
 // refuses one), so holding a role is simply having an assignment. rank
 // orders every domain group's domains the same way, whether or not the group
 // holds a role.
@@ -227,6 +290,17 @@ func (s *Server) roleRequest(r *http.Request) (app, role string, ok bool) {
 		return "", "", false
 	}
 	return app, role, true
+}
+
+// cardForGuard reports whether a break-glass session's card names the app the
+// guard asks about. An unknown or unreadable card names no app.
+func (s *Server) cardForGuard(r *http.Request, id *session.Identity) bool {
+	app, _, problem := s.roleRequestProblem(r)
+	if problem != "" {
+		return false
+	}
+	c, ok := s.roleData(r.Context()).cards[id.Card]
+	return ok && c.App == app
 }
 
 // roleRequestProblem is roleRequest's check without the log: the app and
@@ -291,7 +365,7 @@ func (s *Server) heldRoles(r *http.Request, id *session.Identity, app string) []
 			sub.CardApp, sub.CardRole = c.App, c.Role
 		}
 	}
-	return s.declaredOnly(app, roles.Held(app, sub, st.assignments, s.roleEnv(st)))
+	return s.declaredOnly(app, roles.Held(s.appRoles.Apps[app], sub, st.assignments, s.roleEnv(st)))
 }
 
 // declaredOnly is held without the roles the manifest no longer declares for
@@ -347,7 +421,7 @@ func (s *Server) verifyByRole(w http.ResponseWriter, r *http.Request, id *sessio
 		id.Groups = s.guestGroupsNow(r.Context(), id)
 	}
 	held := s.heldRoles(r, id, app)
-	if !roles.Admits(held, role) {
+	if !roles.Admits(s.appRoles.Apps[app], held, role) {
 		if renewed || (!personSession(id) && id.Kind != session.KindGuest) || s.groupRecheck.fresh(id.Email, id.Groups, now) {
 			s.redirectToDenied(w, r)
 			return
@@ -370,7 +444,7 @@ func (s *Server) verifyByRole(w http.ResponseWriter, r *http.Request, id *sessio
 		if !s.renewSessionWith(w, r, id, now, groups) {
 			return
 		}
-		if held = s.heldRoles(r, id, app); !roles.Admits(held, role) {
+		if held = s.heldRoles(r, id, app); !roles.Admits(s.appRoles.Apps[app], held, role) {
 			s.redirectToDenied(w, r)
 			return
 		}
@@ -411,8 +485,8 @@ func (s *Server) verifyByNetwork(w http.ResponseWriter, r *http.Request) bool {
 		return false
 	}
 	st := s.roleData(r.Context())
-	held := s.declaredOnly(app, roles.Held(app, roles.Subject{Addr: clientAddr(r)}, st.assignments, s.roleEnv(st)))
-	if !roles.Admits(held, role) {
+	held := s.declaredOnly(app, roles.Held(s.appRoles.Apps[app], roles.Subject{Addr: clientAddr(r)}, st.assignments, s.roleEnv(st)))
+	if !roles.Admits(s.appRoles.Apps[app], held, role) {
 		return false
 	}
 	// No identity: the app sees an empty Remote-User and the roles the
@@ -422,3 +496,6 @@ func (s *Server) verifyByNetwork(w http.ResponseWriter, r *http.Request) bool {
 	w.WriteHeader(http.StatusOK)
 	return true
 }
+
+// logPrintf is log.Printf, for the start checks that take a logger.
+func logPrintf(format string, args ...any) { log.Printf(format, args...) }

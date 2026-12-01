@@ -156,6 +156,13 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 			s.redirectToDenied(w, r)
 			return
 		}
+		// A break-glass card is the card's app's business only. In any other
+		// app its session is answered as an anonymous visitor at the same
+		// address would be: admitted only by a network the app gives a role
+		// to, and with no identity, so the app never sees the card's label.
+		if id.Kind == session.KindBreakGlass && !s.cardForGuard(r, id) && s.verifyByNetwork(w, r) {
+			return
+		}
 		s.verifyByRole(w, r, id, now, renewed)
 		return
 	}

@@ -91,6 +91,18 @@ public.{$DOMAIN} {
 	}
 }
 
+# A role kept for break-glass cards guards one path; the User role guards
+# the rest.
+ward.{$DOMAIN} {
+	vars scaffold_gateway auth:8080
+	handle /emergency/* {
+		import role "e2e-ward" "emergency" whoami:80
+	}
+	handle {
+		import role "e2e-ward" "user" whoami:80
+	}
+}
+
 # Public and protected paths on one host.
 mixed.{$DOMAIN} {
 	vars scaffold_gateway auth:8080

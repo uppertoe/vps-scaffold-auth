@@ -157,10 +157,11 @@ func (w *rolesWorld) groupLabel(name string) string {
 }
 
 // current reports whether an assignment gives its role now: a person's
-// assignment ends at its Until, and a network or guests holding a role
-// other than User give nothing (see roles.Honoured).
+// assignment ends at its Until, a network or guests holding a role other
+// than User give nothing (see roles.Honoured), and nor does an assignment of
+// a card role (see roles.Manifest.Grants).
 func (w *rolesWorld) current(a store.RoleAssignment) bool {
-	if !roles.Honoured(a) {
+	if !w.m.Grants(a) {
 		return false
 	}
 	return a.Kind != store.AssignPerson || a.Until.IsZero() || w.now.Before(a.Until)

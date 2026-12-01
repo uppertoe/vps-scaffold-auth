@@ -151,6 +151,7 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 		return nil, fmt.Errorf("recording the release: %w", err)
 	}
 	s.logWhoSignsIn(context.Background())
+	s.warnCardRoleAssignments(context.Background(), logPrintf)
 	s.logFirstCode(context.Background())
 	s.logRefusedGroupsDeprecated(context.Background())
 	s.logDomainGroupReads(context.Background())

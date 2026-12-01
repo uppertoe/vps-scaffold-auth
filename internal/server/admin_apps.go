@@ -152,6 +152,12 @@ func leftoverLines(w *rolesWorld) []attentionLine {
 				break
 			}
 		}
+		for _, as := range w.assigned2(a.Name) {
+			if a.CardRole(as.Role) {
+				out = append(out, attentionLine{Link: "/admin/apps/" + a.Name, Name: a.Label, After: msgCardRoleLeftLine})
+				break
+			}
+		}
 	}
 	for _, name := range w.removedApps() {
 		out = append(out, attentionLine{Before: msgRemovedAppBefore, Link: "/admin/apps/" + name, Name: name, After: msgRemovedAppAfter})
@@ -231,14 +237,14 @@ func (s *Server) checkAddress(ctx context.Context, w *rolesWorld, addr string) (
 		guests := false
 		for _, role := range a.RoleOrder {
 			for _, as := range w.assigned(a.Name, role) {
-				if !roles.Honoured(as) {
+				if !w.m.Grants(as) {
 					continue
 				}
 				if as.Kind == store.AssignGuests {
 					guests = true
 					continue
 				}
-				if as.Kind == store.AssignNetwork || len(roles.Held(a.Name, sub, []store.RoleAssignment{as}, env)) == 0 {
+				if as.Kind == store.AssignNetwork || len(roles.Held(a, sub, []store.RoleAssignment{as}, env)) == 0 {
 					continue
 				}
 				held[a.Name+":"+role] = true
@@ -263,7 +269,7 @@ func (s *Server) checkAddress(ctx context.Context, w *rolesWorld, addr string) (
 	}
 	var waiting []string
 	for _, v := range w.openInvites() {
-		if v.Email == addr && w.m.Has(v.App, v.Role) {
+		if v.Email == addr && w.m.Ordinary(v.App, v.Role) {
 			a := w.m.Apps[v.App]
 			waiting = append(waiting, a.Label+": "+roleLabel(a, v.Role))
 		}
@@ -283,7 +289,7 @@ func (s *Server) checkAddress(ctx context.Context, w *rolesWorld, addr string) (
 func (s *Server) holderFocus(w *rolesWorld, kind, ref string) string {
 	n, apps := 0, map[string]bool{}
 	for _, a := range w.as {
-		if a.Kind == kind && a.Ref == ref && w.m.Has(a.App, a.Role) && roles.Honoured(a) {
+		if a.Kind == kind && a.Ref == ref && w.m.Has(a.App, a.Role) && w.m.Grants(a) {
 			n++
 			apps[a.App] = true
 		}
@@ -355,6 +361,12 @@ type appView struct {
 	Orphans                []orphanRow
 	OrphanHead, OrphanNote string
 	OrphanStaffOnly        string
+	// CardLeft are the assignments of a role the app now keeps for cards,
+	// which give nothing, headed by CardLeftHead and CardLeftNote;
+	// CardLeftStaffOnly is set when one of them keeps a list staff only.
+	CardLeft                   []orphanRow
+	CardLeftHead, CardLeftNote string
+	CardLeftStaffOnly          string
 	// Removed marks the page of an app no snippet declares any longer,
 	// which shows only its leftovers, under RemovedNote.
 	Removed     bool
@@ -492,6 +504,7 @@ func (s *Server) renderApp(w http.ResponseWriter, r *http.Request, status int, a
 func (s *Server) appPage(w *rolesWorld, a *roles.App, p *pending) *appView {
 	v := &appView{Name: a.Name, Label: a.Label, Source: a.Source, Pending: p.any(),
 		OrphanHead: msgLeftoverHeading, OrphanNote: msgLeftoverNote,
+		CardLeftHead: msgCardRoleLeftHeading, CardLeftNote: msgCardRoleLeftNote,
 		IgnoredHead: msgIgnoredHeading, IgnoredNote: msgIgnoredNote}
 	if s.isRemoved(a) {
 		v.Removed, v.RemovedNote = true, msgRemovedAppNote
@@ -534,6 +547,21 @@ func (s *Server) appPage(w *rolesWorld, a *roles.App, p *pending) *appView {
 			}
 			continue
 		}
+		// An assignment of a role the app now keeps for cards gives
+		// nothing; it is listed apart, with its Remove.
+		if a.CardRole(as.Role) {
+			o := orphanRow{Role: roleLabel(a, as.Role), Value: as.Role + "|" + as.Kind + "|" + as.Ref}
+			if as.Kind == store.AssignPerson {
+				o.Person = as.Ref
+			} else {
+				o.Token = s.holderToken(w, as.Kind, as.Ref)
+			}
+			v.CardLeft = append(v.CardLeft, o)
+			if as.Kind == store.AssignList {
+				v.CardLeftStaffOnly = msgLeftoverStaffOnly
+			}
+			continue
+		}
 		if as.Kind == store.AssignPerson {
 			v.People = append(v.People, s.personRow(a, as))
 			continue
@@ -572,7 +600,7 @@ func (s *Server) appPage(w *rolesWorld, a *roles.App, p *pending) *appView {
 		}
 		others := map[string]bool{}
 		for _, as := range w.as {
-			if as.App != a.Name && as.Kind == kind && as.Ref == ref && w.m.Has(as.App, as.Role) {
+			if as.App != a.Name && as.Kind == kind && as.Ref == ref && w.m.Ordinary(as.App, as.Role) {
 				others[as.App] = true
 			}
 		}
@@ -596,7 +624,10 @@ func (s *Server) appPage(w *rolesWorld, a *roles.App, p *pending) *appView {
 			row.Needs, row.Reason = "Nothing, open by design", pth.Reason
 		} else {
 			row.Needs = "The " + a.Roles[pth.Role] + " role"
-			if pth.Role == roles.UserRole && len(a.Roles) > 1 {
+			switch {
+			case (pth.Role == roles.UserRole || a.CardRole(pth.Role)) && len(a.CardRoles) > 0:
+				row.Needs = fmt.Sprintf(msgNeedsWithCardRoles, a.Roles[pth.Role])
+			case pth.Role == roles.UserRole && len(a.Roles) > 1:
 				row.Needs += ", or any other"
 			}
 			row.Reason = "Not applicable"

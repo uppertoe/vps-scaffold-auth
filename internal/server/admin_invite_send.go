@@ -21,10 +21,11 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
-// inviteRole parses "app:role" against the manifest.
+// inviteRole parses "app:role" against the manifest. A role kept for cards
+// is refused, since only a card can hold one.
 func (s *Server) inviteRole(v string) (*roles.App, string, bool) {
 	app, role, ok := strings.Cut(v, ":")
-	if !ok || !s.appRoles.Has(app, role) {
+	if !ok || !s.appRoles.Ordinary(app, role) {
 		return nil, "", false
 	}
 	return s.appRoles.Apps[app], role, true
@@ -135,7 +136,7 @@ func (s *Server) holdsRole(w *rolesWorld, a *roles.App, role, email string) (via
 		if as.Kind == store.AssignNetwork || as.Kind == store.AssignGuests {
 			continue
 		}
-		if len(roles.Held(a.Name, sub, []store.RoleAssignment{as}, env)) == 0 {
+		if len(roles.Held(a, sub, []store.RoleAssignment{as}, env)) == 0 {
 			continue
 		}
 		if as.Kind == store.AssignPerson {
@@ -340,6 +341,12 @@ func authzSafeName(s string) bool {
 func (s *Server) handleAdminInviteResend(w http.ResponseWriter, r *http.Request) {
 	v, ok := s.inviteFromPath(w, r)
 	if !ok {
+		return
+	}
+	// An invitation to a role the app now keeps for cards gives nothing, so
+	// it is not sent again.
+	if s.appRoles.CardRole(v.App, v.Role) {
+		s.redirectDone(w, r, inviteBack(r), "invite-card-role", "")
 		return
 	}
 	token, err := breakglass.GenerateToken()

@@ -69,7 +69,9 @@ func (s *Server) sendReminders(ctx context.Context) {
 		if !ok {
 			continue
 		}
-		if _, declared := app.Roles[a.Role]; !declared {
+		// A role kept for cards gives a person nothing, so its end needs no
+		// reminder.
+		if _, declared := app.Roles[a.Role]; !declared || app.CardRole(a.Role) {
 			continue
 		}
 		first, err := s.store.MarkReminderSent(ctx, a.App, a.Role, a.Ref, a.Until, now)

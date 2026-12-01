@@ -179,6 +179,14 @@ func (s *Server) changesFromForm(r *http.Request, w *rolesWorld, a *roles.App) (
 		if _, ok := a.Roles[role]; !ok {
 			continue
 		}
+		// A role kept for cards is never a toggle on the page; a form that
+		// names one is refused, and its assignments are left alone.
+		if a.CardRole(role) {
+			if len(r.PostForm["r."+role]) > 0 {
+				refuse(fmt.Sprintf(msgCardRoleNotGiven, a.Roles[role]))
+			}
+			continue
+		}
 		want := map[string]bool{}
 		for _, v := range r.PostForm["r."+role] {
 			kind, ref, ok := parseHolderID(v)
@@ -216,6 +224,10 @@ func (s *Server) changesFromForm(r *http.Request, w *rolesWorld, a *roles.App) (
 	people := map[string]bool{} // role|address, so a person is added once
 	addPerson := func(role, raw, day string) {
 		if _, ok := a.Roles[role]; !ok {
+			return
+		}
+		if a.CardRole(role) {
+			refuse(fmt.Sprintf(msgCardRoleNotGiven, a.Roles[role]))
 			return
 		}
 		c, msg := s.personChange(a, role, raw, day)
@@ -378,15 +390,12 @@ func (s *Server) reviewWarnings(w *rolesWorld, a *roles.App, changes []roleChang
 		}
 		return n
 	}
+	// A role is closed when nothing that would admit its paths holds a
+	// role (roles.Admits): for the user role or a card role, any ordinary
+	// role in the app; for any other role, the role itself.
 	closed := func(n map[string]int, role string) bool {
-		if n[role] > 0 {
-			return false
-		}
-		if role != roles.UserRole {
-			return true
-		}
 		for _, r := range a.RoleOrder {
-			if n[r] > 0 {
+			if n[r] > 0 && roles.Admits(a, []string{r}, role) {
 				return false
 			}
 		}
@@ -442,7 +451,9 @@ func (s *Server) handleAdminAppSave(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		if c.Give {
-			if _, declared := a.Roles[c.A.Role]; !declared {
+			// Only a card can hold a card role, so a change that gives one
+			// is dropped here as well as on review.
+			if _, declared := a.Roles[c.A.Role]; !declared || a.CardRole(c.A.Role) {
 				continue
 			}
 			if c.A.Kind == store.AssignPerson {

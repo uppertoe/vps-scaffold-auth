@@ -225,7 +225,7 @@ const msgSignInInstead = "If you have %s %s email address, you can sign in with 
 func (s *Server) signInSentence(ctx context.Context, c store.BreakGlassCode) string {
 	held := map[string]bool{}
 	for _, a := range s.roleData(ctx).assignments {
-		if a.Kind == store.AssignDomainGroup && (c.App == "" || a.App == c.App) {
+		if a.Kind == store.AssignDomainGroup && (c.App == "" || a.App == c.App) && !s.appRoles.CardRole(a.App, a.Role) {
 			held[a.Ref] = true
 		}
 	}
