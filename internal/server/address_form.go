@@ -5,16 +5,23 @@
 // pages then suggest the personal address. Nothing is refused and no access
 // changes.
 //
-// The notice depends only on the typed address and the setting of the
-// address's domain, never on who is on a list or whether a code was sent,
-// and it is shown only at a staff domain, which the sign-in page already
-// names. It therefore tells nobody anything the sign-in page does not.
+// On the code page, the notice depends only on the typed address and the
+// setting of the address's domain, never on who is on a list, whether a code
+// was sent or whether the address is an administrator's, and it is shown
+// only at a staff domain, which the sign-in page already names. It therefore
+// tells nobody anything the sign-in page does not. Once signed in, an
+// administrator sees no notice (signedInAddressNotice).
+//
+// A passkey sign-in skips the code page, so an address that has the notice
+// stops briefly on it after a passkey, and is not offered a passkey after
+// an emailed code.
 
 package server
 
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 	"unicode"
 
@@ -150,11 +157,43 @@ func (s *Server) addressNotice(ctx context.Context, email, rd string) *addressNo
 	return &addressNoticeView{Lead: lead, Link: msgAddressNoticeLink, Href: s.loginURL(rd), Tail: msgAddressNoticeTail}
 }
 
-// welcomeAddressNotice is the signed-in page's notice for a session's
-// address. A card's session has no address.
-func (s *Server) welcomeAddressNotice(ctx context.Context, id *session.Identity, rd string) *addressNoticeView {
-	if id.Kind == session.KindBreakGlass {
+// signedInAddressNotice is the notice for a signed-in person, on the
+// signed-in page, the stop after a passkey sign-in and Your passkeys. It is
+// the code page's notice, except that an administrator (ADMIN_EMAILS) never
+// sees it, and a card's or a guest's session has none: a card has no
+// address, and a guest session is not staff, whose apps the notice is
+// about. The exemption is applied only here, after sign-in, where the person
+// already knows the address is an administrator's; the code page treats
+// every address alike, so that it never shows which addresses are
+// administrators'.
+func (s *Server) signedInAddressNotice(ctx context.Context, email, kind, rd string) *addressNoticeView {
+	if kind == session.KindBreakGlass || kind == session.KindGuest || s.isAdminEmail(strings.ToLower(email)) {
 		return nil
 	}
-	return s.addressNotice(ctx, id.Email, rd)
+	return s.addressNotice(ctx, email, rd)
+}
+
+// welcomeAddressNotice is the signed-in page's notice for a session.
+func (s *Server) welcomeAddressNotice(ctx context.Context, id *session.Identity, rd string) *addressNoticeView {
+	return s.signedInAddressNotice(ctx, id.Email, id.Kind, rd)
+}
+
+// renderAddressStop is the brief stop after a passkey sign-in for an address
+// that has the notice: the notice, and Continue to where the sign-in was
+// going. The session has already been started, so the page only informs. It
+// is drawn in the sign-in's own response, so it has no address of its own
+// and asks for nothing. The stop is reported false, and the caller goes
+// straight on, when the address has no notice, or when the destination is
+// the signed-in page, which carries the notice itself.
+func (s *Server) renderAddressStop(w http.ResponseWriter, r *http.Request, email, kind, rd string) bool {
+	dest := s.loginRedirect(rd)
+	if dest == s.cfg.PublicURL+"/welcome" {
+		return false
+	}
+	n := s.signedInAddressNotice(r.Context(), email, kind, rd)
+	if n == nil {
+		return false
+	}
+	s.render(w, http.StatusOK, "address_stop", pageData{Title: msgAddressStopTitle, LinkText: msgAddressStopContinue, Redirect: dest, AddressNotice: n})
+	return true
 }

@@ -1,0 +1,237 @@
+package server
+
+import (
+	"context"
+	"html"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	pqtotp "github.com/pquerna/otp/totp"
+
+	"github.com/uppertoe/vps-scaffold-auth/internal/config"
+	"github.com/uppertoe/vps-scaffold-auth/internal/passkey/passkeytest"
+	"github.com/uppertoe/vps-scaffold-auth/internal/session"
+)
+
+const appRD = "https://app.example.com/rota?week=2&x=%3Cy%3E"
+
+// addPasskeyFromPage signs addr in with an emailed code on a phone and adds
+// a passkey deliberately from Your passkeys, as anyone may whether or not
+// the offer was shown. It returns the response to the code.
+func addPasskeyFromPage(t *testing.T, srv *Server, sender *captureSender, addr string) (*passkeytest.Authenticator, *httptest.ResponseRecorder) {
+	t.Helper()
+	c := newClient(t, srv.Handler())
+	signedIn := phoneSignIn(t, c, sender, addr)
+	page := c.get("/passkeys", phone).Body.String()
+	a := passkeytest.New()
+	if rec := register(t, c, a, page, nil); rec.Code != http.StatusOK {
+		t.Fatalf("%s: register from Your passkeys: %d %s", addr, rec.Code, rec.Body.String())
+	}
+	return a, signedIn
+}
+
+// passkeySignIn signs in a fresh browser with a's passkey, carrying rd.
+func passkeySignIn(t *testing.T, srv *Server, a *passkeytest.Authenticator, rd string) (*client, *httptest.ResponseRecorder) {
+	t.Helper()
+	c := newClient(t, srv.Handler())
+	login := "/login"
+	if rd != "" {
+		login += "?rd=" + url.QueryEscape(rd)
+	}
+	page := c.get(login, phone).Body.String()
+	as := a.SignIn(pkRPID, pkOrigin, attr(t, page, "challenge"))
+	return c, c.postWith("/passkey/login", url.Values{
+		"id": {enc(as.CredentialID)}, "clientDataJSON": {enc(as.ClientDataJSON)}, "authenticatorData": {enc(as.AuthenticatorData)},
+		"signature": {enc(as.Signature)}, "userHandle": {enc(as.UserHandle)}, "rd": {rd},
+	}, phone)
+}
+
+func hasNotice(body string) bool {
+	return strings.Contains(html.UnescapeString(body), codeNotice("example.com"))
+}
+
+// An alias's passkey signs the person in and then stops on the notice, with
+// Continue to the validated destination. With no destination, or one that
+// is refused, the sign-in goes to the signed-in page, which has the notice
+// itself.
+func TestAliasPasskeyStopsOnTheNotice(t *testing.T) {
+	srv, sender := pkServer(t, nil)
+	setForm(t, srv, staffHarnessGroup, "first.last")
+	a, _ := addPasskeyFromPage(t, srv, sender, "upperteam@example.com")
+
+	c, rec := passkeySignIn(t, srv, a, appRD)
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK || !hasNotice(body) {
+		t.Fatalf("no stop: %d\n%s", rec.Code, body)
+	}
+	if !strings.Contains(body, "<title>"+msgAddressStopTitle) || !strings.Contains(body, "<h1>"+msgAddressStopTitle+"</h1>") {
+		t.Errorf("the stop lacks its title:\n%s", body)
+	}
+	if want := `<a class="btn" href="` + html.EscapeString(appRD) + `">` + msgAddressStopContinue; !strings.Contains(body, want) {
+		t.Errorf("Continue does not go to the destination; want %s in\n%s", want, body)
+	}
+	if want := html.EscapeString(srv.loginURL(appRD)); !strings.Contains(body, `href="`+want+`"`) {
+		t.Errorf("the notice's link does not return to the destination; want %s", want)
+	}
+	if strings.Contains(body, "passkey.js") || strings.Contains(body, "<form") {
+		t.Error("the stop runs a script or carries a form")
+	}
+	// The session is established before the stop, and is staff as without it.
+	if verifyAny(t, srv, c).Code != http.StatusOK {
+		t.Fatal("the session is not issued alongside the stop")
+	}
+	if id := readSession(t, srv, c); id.Email != "upperteam@example.com" || id.Kind != "" || id.PK == 0 {
+		t.Errorf("session = %+v", id)
+	}
+
+	for _, rd := range []string{"", "https://evil.example.net/", "https://example.com/", "javascript:alert(1)", "//evil.net/"} {
+		c, rec := passkeySignIn(t, srv, a, rd)
+		if rec.Code != http.StatusFound || rec.Header().Get("Location") != srv.cfg.PublicURL+"/welcome" {
+			t.Errorf("rd %q: %d to %q, want the signed-in page", rd, rec.Code, rec.Header().Get("Location"))
+			continue
+		}
+		if !hasNotice(c.get("/welcome", nil).Body.String()) {
+			t.Errorf("rd %q: the signed-in page lacks the notice", rd)
+		}
+	}
+}
+
+// A passkey for an address in the form, and an administrator's passkey for
+// an address that is not, go straight to the destination.
+func TestPasskeyStopOnlyForAnAliasThatIsNotAnAdministrator(t *testing.T) {
+	srv, sender := pkServer(t, nil)
+	setForm(t, srv, staffHarnessGroup, "first.last")
+	for _, addr := range []string{"first.last@example.com", "admin@example.com"} {
+		a, _ := addPasskeyFromPage(t, srv, sender, addr)
+		_, rec := passkeySignIn(t, srv, a, appRD)
+		if rec.Code != http.StatusFound || rec.Header().Get("Location") != appRD {
+			t.Errorf("%s: %d to %q, want straight to the destination", addr, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+}
+
+// After an emailed code on a phone, an alias is offered no passkey and goes
+// straight on; an address in the form and an administrator's alias are
+// offered one as before.
+func TestNoPasskeyOfferForAnAlias(t *testing.T) {
+	srv, sender := pkServer(t, nil)
+	setForm(t, srv, staffHarnessGroup, "first.last")
+	c := newClient(t, srv.Handler())
+	if rec := phoneSignIn(t, c, sender, "upperteam@example.com"); rec.Code != http.StatusFound || strings.Contains(rec.Body.String(), "Sign in faster") {
+		t.Errorf("alias: %d, want straight on with no offer", rec.Code)
+	}
+	for _, addr := range []string{"first.last@example.com", "admin@example.com"} {
+		c := newClient(t, srv.Handler())
+		if rec := phoneSignIn(t, c, sender, addr); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Sign in faster on this phone") {
+			t.Errorf("%s: %d, want the offer", addr, rec.Code)
+		}
+	}
+}
+
+// With the admin second step on, an administrator's alias is offered a
+// passkey at the admin door as before.
+func TestAdminDoorOfferUnchangedForAnAdministratorsAlias(t *testing.T) {
+	srv, sender := pkServer(t, func(c *config.Config) { c.TOTPEnabled = true })
+	setForm(t, srv, staffHarnessGroup, "first.last")
+	secret := provisionTOTP(t, srv, "admin@example.com")
+	start := time.Now()
+	srv.now = func() time.Time { return start }
+	c := newClient(t, srv.Handler())
+	if rec := phoneSignIn(t, c, sender, "admin@example.com"); rec.Code != http.StatusFound {
+		t.Fatalf("admin sign-in: %d", rec.Code)
+	}
+	door := c.get("/totp", phone).Body.String()
+	code, _ := pqtotp.GenerateCode(secret, start)
+	offer := c.postWith("/totp", url.Values{"code": {code}, "csrf": {extractCSRF(t, door)}}, phone)
+	if !strings.Contains(offer.Body.String(), "Sign in faster on this phone") {
+		t.Fatalf("no offer at the admin door: %d", offer.Code)
+	}
+}
+
+// Your passkeys shows the notice at the top for an alias, with a link to
+// sign in again and come back, and shows none for an address in the form or
+// an administrator's alias.
+func TestYourPasskeysShowsTheNotice(t *testing.T) {
+	srv, sender := pkServer(t, nil)
+	setForm(t, srv, staffHarnessGroup, "first.last")
+	for addr, want := range map[string]bool{
+		"upperteam@example.com":  true,
+		"first.last@example.com": false,
+		"admin@example.com":      false,
+	} {
+		c := newClient(t, srv.Handler())
+		phoneSignIn(t, c, sender, addr)
+		for _, hdr := range []map[string]string{phone, nil} {
+			body := c.get("/passkeys", hdr).Body.String()
+			if hasNotice(body) != want {
+				t.Errorf("%s: notice shown = %v, want %v", addr, !want, want)
+			}
+			if want {
+				if link := html.EscapeString(srv.loginURL(srv.passkeysURL())); !strings.Contains(body, `href="`+link+`"`) {
+					t.Errorf("%s: the notice's link is not %s", addr, link)
+				}
+				if strings.Index(body, `class="sub notice"`) > strings.Index(body, "passkey-register") && strings.Contains(body, "passkey-register") {
+					t.Errorf("%s: the notice is not at the top", addr)
+				}
+			}
+		}
+	}
+}
+
+// Once signed in, an administrator's alias sees no notice on the signed-in
+// page. The code page treats an administrator's address as it does any
+// other, so that it never shows which addresses are administrators'.
+func TestAdministratorExemptionOnlyAfterSignIn(t *testing.T) {
+	srv, sender := testServer(t)
+	setForm(t, srv, staffHarnessGroup, "first.last")
+
+	_, adminPage := requestPage(t, srv, "admin@example.com")
+	_, otherPage := requestPage(t, srv, "upperteam@example.com")
+	if !strings.Contains(adminPage, codeNotice("example.com")) {
+		t.Error("the code page treats an administrator's address differently")
+	}
+	if strings.Replace(adminPage, "admin@", "upperteam@", -1) != otherPage {
+		t.Errorf("the code pages differ beyond the address:\n%s\n---\n%s", adminPage, otherPage)
+	}
+	c := newClient(t, srv.Handler())
+	loginAs(t, c, sender, "admin@example.com", nil)
+	if body := c.get("/welcome", nil).Body.String(); strings.Contains(body, `class="sub notice"`) {
+		t.Errorf("the signed-in page shows an administrator the notice:\n%s", body)
+	}
+	c = newClient(t, srv.Handler())
+	loginAs(t, c, sender, "upperteam@example.com", nil)
+	if !hasNotice(c.get("/welcome", nil).Body.String()) {
+		t.Error("the signed-in page lacks the notice for an alias")
+	}
+}
+
+// A card's session has no address and a guest's is not staff, so neither
+// ever has the notice or the stop, even for an address that would have it.
+func TestNoNoticeOrStopForACardOrAGuest(t *testing.T) {
+	srv, _ := pkServer(t, nil)
+	setForm(t, srv, staffHarnessGroup, "first.last")
+	ctx := context.Background()
+	if srv.signedInAddressNotice(ctx, "upperteam@example.com", "", appRD) == nil {
+		t.Fatal("no notice for a staff alias")
+	}
+	for _, kind := range []string{session.KindBreakGlass, session.KindGuest} {
+		if n := srv.signedInAddressNotice(ctx, "upperteam@example.com", kind, appRD); n != nil {
+			t.Errorf("kind %q: notice %+v", kind, n)
+		}
+		rec := httptest.NewRecorder()
+		if srv.renderAddressStop(rec, httptest.NewRequest(http.MethodPost, "/passkey/login", nil), "upperteam@example.com", kind, appRD) {
+			t.Errorf("kind %q: the stop was shown", kind)
+		}
+		if rec.Body.Len() != 0 {
+			t.Errorf("kind %q: the stop wrote a page", kind)
+		}
+		id := &session.Identity{Email: "upperteam@example.com", Kind: kind}
+		if srv.welcomeAddressNotice(ctx, id, "") != nil {
+			t.Errorf("kind %q: the signed-in page has the notice", kind)
+		}
+	}
+}

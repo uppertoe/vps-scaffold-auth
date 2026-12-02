@@ -18,6 +18,13 @@ const (
 	msgAddressNoticeTail   = "for full access."
 )
 
+// The brief stop after a passkey sign-in for an address that has the notice:
+// the page's title and heading, and the link to the destination.
+const (
+	msgAddressStopTitle    = "Signed in"
+	msgAddressStopContinue = "Continue"
+)
+
 // The setting on a domain group's page, its notice, its audit label and the
 // email to the other administrators.
 const (
