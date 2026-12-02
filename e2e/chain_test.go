@@ -1026,6 +1026,35 @@ func TestChain(t *testing.T) {
 		}
 	})
 
+	t.Run("Back after signing in sends the browser on to the app without sending a code", func(t *testing.T) {
+		// iPhone Safari re-sends the sign-in POST with Origin: null (the
+		// history entry's empty referrer) and Sec-Fetch-Site: same-site
+		// (judged against the app being left).
+		back := map[string]string{"Origin": "null", "Sec-Fetch-Site": "same-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}
+		app := "https://app." + domain + "/back?x=1"
+		b := newBrowser(t)
+		b.signIn(app, "back.button@example.org")
+		before := codesTo(t, "back.button@example.org")
+		session := b.cookie("auth."+domain, cookieKey)
+		form := url.Values{"email": {"back.button@example.org"}, "rd": {app}}
+		for _, path := range []string{"/request", "/verify-code"} {
+			r := b.do(http.MethodPost, authHost+path, form, back)
+			if r.status != http.StatusSeeOther || r.location() != app {
+				t.Errorf("Back to POST %s: %d to %q, want 303 to %s", path, r.status, r.location(), app)
+			}
+		}
+		if codesTo(t, "back.button@example.org") != before {
+			t.Error("Back sent a code")
+		}
+		if session == "" || b.cookie("auth."+domain, cookieKey) != session {
+			t.Error("Back changed the session")
+		}
+		// Without a session the same request is still refused.
+		if r := newBrowser(t).do(http.MethodPost, authHost+"/request", form, back); r.status != http.StatusForbidden {
+			t.Errorf("Back without a session: %d, want 403", r.status)
+		}
+	})
+
 	t.Run("the gateway's check endpoint reveals nothing to a visitor on the public host", func(t *testing.T) {
 		r := newBrowser(t).get(authHost+"/verify", map[string]string{"X-Auth-App": "e2e-app", "X-Forwarded-Host": "app." + domain})
 		if r.header.Get("Remote-User") != "" || r.status == http.StatusOK {

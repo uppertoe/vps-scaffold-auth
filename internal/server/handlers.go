@@ -62,17 +62,78 @@ func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 // on a code page for the poster's address; /verify-code and /totp cannot
 // complete because the host-only SameSite=Lax state and pending cookies are
 // not sent on a cross-site POST in any browser that enforces SameSite.
+//
+// The sign-in forms themselves use requireSignInOrigin, which applies this
+// test but sends a browser that is already signed in on instead of refusing
+// it (the Back button after a sign-in).
 func (s *Server) requireSameOrigin(w http.ResponseWriter, r *http.Request) bool {
+	if s.sameOrigin(r) {
+		return true
+	}
+	s.refuseCrossOrigin(w)
+	return false
+}
+
+// sameOrigin is requireSameOrigin's test, without the refusal.
+func (s *Server) sameOrigin(r *http.Request) bool {
 	if origin := r.Header.Get("Origin"); origin != "" && origin != "null" && !strings.EqualFold(strings.TrimRight(origin, "/"), s.publicOrigin()) {
-		s.refuseCrossOrigin(w)
 		return false
 	}
 	switch r.Header.Get("Sec-Fetch-Site") {
 	case "", "same-origin", "none":
 		return true
 	}
+	return false
+}
+
+// requireSignInOrigin is requireSameOrigin for the sign-in forms (/request,
+// /verify-code, /totp), with one difference: a browser that already holds a
+// session is sent on to onward(session) with a 303 instead of being shown the
+// refusal. The form is never acted on either way.
+//
+// This is the Back button. Once a sign-in ends on an app, the entry before it
+// in the tab's history is the result of a sign-in POST, and going Back
+// re-sends that POST. WebKit builds the re-sent request's Origin from the
+// history entry's referrer, which the sign-in page's no-referrer policy left
+// empty, so it is "null"; and it computes Sec-Fetch-Site against the page
+// being left, the app, so it is "same-site". That is exactly the shape of a
+// sibling host's forged post, and was refused with "Please start from the
+// sign-in page" (iPhone Safari, RCH, December 2026). The two cannot be told
+// apart by their headers, so they are told apart by what is done: nothing
+// is posted, issued or changed, and a signed-in browser is only sent where
+// a signed-in browser could go anyway.
+//
+// A break-glass card's session is shown the refusal as before: a card never
+// signs in through these forms, so a re-sent form in its browser was not
+// its own sign-in.
+func (s *Server) requireSignInOrigin(w http.ResponseWriter, r *http.Request, onward func(*session.Identity) string) bool {
+	if s.sameOrigin(r) {
+		return true
+	}
+	if id, ok := s.readSession(r, s.now()); ok && id.Kind != session.KindBreakGlass {
+		http.Redirect(w, r, onward(id), http.StatusSeeOther)
+		return false
+	}
 	s.refuseCrossOrigin(w)
 	return false
+}
+
+// signInRD is the destination a sign-in form carried, from the posted field
+// or else the query, validated as handleLogin validates it ("" when unusable).
+// It is read only to send a signed-in browser on (requireSignInOrigin).
+func (s *Server) signInRD(r *http.Request) string {
+	rd := r.PostFormValue("rd")
+	if rd == "" {
+		rd = r.URL.Query().Get("rd")
+	}
+	return authz.SafeRedirect(rd, s.cfg.Domain, "")
+}
+
+// onwardFromSignIn is where a signed-in browser re-sending a sign-in form is
+// sent: the form's destination when the gateway serves it, else the
+// signed-in landing page (loginRedirect).
+func (s *Server) onwardFromSignIn(r *http.Request) func(*session.Identity) string {
+	return func(*session.Identity) string { return s.loginRedirect(s.signInRD(r)) }
 }
 
 // publicOrigin is scheme://host[:port] of AUTH_PUBLIC_URL, the only origin the
