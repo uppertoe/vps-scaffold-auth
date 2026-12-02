@@ -54,19 +54,34 @@ func hasNotice(body string) bool {
 	return strings.Contains(html.UnescapeString(body), codeNotice("example.com"))
 }
 
-// An alias's passkey signs the person in and then stops on the notice, with
-// Continue to the validated destination. With no destination, or one that
-// is refused, the sign-in goes to the signed-in page, which has the notice
-// itself.
+// An alias's passkey signs the person in and answers with a 303 to the stop,
+// a GET page with the notice and Continue to the validated destination.
+// Reloading the stop is safe. With no destination, or one that is refused,
+// the sign-in goes to the signed-in page, which has the notice itself.
 func TestAliasPasskeyStopsOnTheNotice(t *testing.T) {
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")
 	a, _ := addPasskeyFromPage(t, srv, sender, "upperteam@example.com")
 
 	c, rec := passkeySignIn(t, srv, a, appRD)
-	body := rec.Body.String()
-	if rec.Code != http.StatusOK || !hasNotice(body) {
-		t.Fatalf("no stop: %d\n%s", rec.Code, body)
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != srv.signedInURL(appRD) {
+		t.Fatalf("passkey sign-in: %d to %q, want 303 to the stop", rec.Code, rec.Header().Get("Location"))
+	}
+	if strings.Contains(rec.Body.String(), codeNotice("example.com")) {
+		t.Error("the passkey post's own response carries the stop")
+	}
+	// The session is established before the stop, and is staff as without it.
+	if verifyAny(t, srv, c).Code != http.StatusOK {
+		t.Fatal("the session is not issued alongside the redirect")
+	}
+	if id := readSession(t, srv, c); id.Email != "upperteam@example.com" || id.Kind != "" || id.PK == 0 {
+		t.Errorf("session = %+v", id)
+	}
+
+	stop := c.get(rec.Header().Get("Location"), phone)
+	body := stop.Body.String()
+	if stop.Code != http.StatusOK || !hasNotice(body) {
+		t.Fatalf("no stop: %d\n%s", stop.Code, body)
 	}
 	if !strings.Contains(body, "<title>"+msgAddressStopTitle) || !strings.Contains(body, "<h1>"+msgAddressStopTitle+"</h1>") {
 		t.Errorf("the stop lacks its title:\n%s", body)
@@ -80,12 +95,11 @@ func TestAliasPasskeyStopsOnTheNotice(t *testing.T) {
 	if strings.Contains(body, "passkey.js") || strings.Contains(body, "<form") {
 		t.Error("the stop runs a script or carries a form")
 	}
-	// The session is established before the stop, and is staff as without it.
-	if verifyAny(t, srv, c).Code != http.StatusOK {
-		t.Fatal("the session is not issued alongside the stop")
-	}
-	if id := readSession(t, srv, c); id.Email != "upperteam@example.com" || id.Kind != "" || id.PK == 0 {
-		t.Errorf("session = %+v", id)
+	// A reload (or Back from the app) draws the same page and changes nothing.
+	before := c.cookies[session.SessionCookie].Value
+	again := c.get(rec.Header().Get("Location"), phone)
+	if again.Code != http.StatusOK || again.Body.String() != body || len(again.Result().Cookies()) != 0 || c.cookies[session.SessionCookie].Value != before {
+		t.Errorf("reload: %d, same page %v, cookies %v", again.Code, again.Body.String() == body, again.Result().Cookies())
 	}
 
 	for _, rd := range []string{"", "https://evil.example.net/", "https://example.com/", "javascript:alert(1)", "//evil.net/"} {
@@ -97,6 +111,57 @@ func TestAliasPasskeyStopsOnTheNotice(t *testing.T) {
 		if !hasNotice(c.get("/welcome", nil).Body.String()) {
 			t.Errorf("rd %q: the signed-in page lacks the notice", rd)
 		}
+	}
+}
+
+// The stop validates its destination afresh: a refused rd goes to the
+// signed-in page and is never Continue's link.
+func TestSignedInStopValidatesTheDestination(t *testing.T) {
+	srv, sender := pkServer(t, nil)
+	setForm(t, srv, staffHarnessGroup, "first.last")
+	c := newClient(t, srv.Handler())
+	loginAs(t, c, sender, "upperteam@example.com", nil)
+	for _, rd := range []string{"", "https://evil.example.net/", "https://example.com/", "javascript:alert(1)", "//evil.net/", "https://app.example.com.evil.net/"} {
+		rec := c.get(signedInPath+"?rd="+url.QueryEscape(rd), nil)
+		if rec.Code != http.StatusFound || rec.Header().Get("Location") != srv.cfg.PublicURL+"/welcome" {
+			t.Errorf("rd %q: %d to %q, want the signed-in page", rd, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+}
+
+// Without a session the stop sends the browser to sign in, carrying the
+// destination. A session whose address has no notice (an address in the
+// form, an administrator's, a card's, or an alias after the form was
+// removed) goes straight to the destination.
+func TestSignedInStopWithoutANotice(t *testing.T) {
+	srv, sender := pkServer(t, nil)
+	setForm(t, srv, staffHarnessGroup, "first.last")
+	target := signedInPath + "?rd=" + url.QueryEscape(appRD)
+
+	rec := newClient(t, srv.Handler()).get(target, nil)
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != srv.loginURL(appRD) {
+		t.Errorf("no session: %d to %q, want the sign-in page", rec.Code, rec.Header().Get("Location"))
+	}
+	for _, addr := range []string{"first.last@example.com", "admin@example.com"} {
+		c := newClient(t, srv.Handler())
+		loginAs(t, c, sender, addr, nil)
+		if rec := c.get(target, nil); rec.Code != http.StatusFound || rec.Header().Get("Location") != appRD {
+			t.Errorf("%s: %d to %q, want straight on", addr, rec.Code, rec.Header().Get("Location"))
+		}
+	}
+	card := newClient(t, srv.Handler())
+	card.scan(mintCardAs(t, srv, "Ward", staffHarnessApp, "user"))
+	if rec := card.get(target, nil); rec.Code != http.StatusFound || rec.Header().Get("Location") != appRD {
+		t.Errorf("card: %d to %q, want straight on", rec.Code, rec.Header().Get("Location"))
+	}
+	c := newClient(t, srv.Handler())
+	loginAs(t, c, sender, "upperteam@example.com", nil)
+	if rec := c.get(target, nil); rec.Code != http.StatusOK {
+		t.Fatalf("alias: %d, want the stop", rec.Code)
+	}
+	setForm(t, srv, staffHarnessGroup, "")
+	if rec := c.get(target, nil); rec.Code != http.StatusFound || rec.Header().Get("Location") != appRD {
+		t.Errorf("after the form was removed: %d to %q, want straight on", rec.Code, rec.Header().Get("Location"))
 	}
 }
 
@@ -222,12 +287,8 @@ func TestNoNoticeOrStopForACardOrAGuest(t *testing.T) {
 		if n := srv.signedInAddressNotice(ctx, "upperteam@example.com", kind, appRD); n != nil {
 			t.Errorf("kind %q: notice %+v", kind, n)
 		}
-		rec := httptest.NewRecorder()
-		if srv.renderAddressStop(rec, httptest.NewRequest(http.MethodPost, "/passkey/login", nil), "upperteam@example.com", kind, appRD) {
-			t.Errorf("kind %q: the stop was shown", kind)
-		}
-		if rec.Body.Len() != 0 {
-			t.Errorf("kind %q: the stop wrote a page", kind)
+		if srv.addressStopAfterPasskey(ctx, "upperteam@example.com", kind, appRD) {
+			t.Errorf("kind %q: the stop was due", kind)
 		}
 		id := &session.Identity{Email: "upperteam@example.com", Kind: kind}
 		if srv.welcomeAddressNotice(ctx, id, "") != nil {

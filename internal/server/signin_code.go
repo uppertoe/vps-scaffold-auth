@@ -507,8 +507,10 @@ func (s *Server) completeLogin(w http.ResponseWriter, r *http.Request, emailAddr
 	s.sessions.ClearState(w)
 	s.sessions.ClearPending(w)
 	// After a passkey, an address that has the address-form notice stops
-	// briefly on the notice before going on (renderAddressStop).
-	if pk != 0 && s.renderAddressStop(w, r, emailAddr, kind, rd) {
+	// briefly on the notice before going on (handleSignedIn), by a redirect,
+	// so that Back from the app never re-sends the passkey post.
+	if pk != 0 && s.addressStopAfterPasskey(r.Context(), emailAddr, kind, rd) {
+		http.Redirect(w, r, s.signedInURL(rd), http.StatusSeeOther)
 		return
 	}
 	// On a phone, after an email code, offer to add a passkey before going on.
