@@ -5,16 +5,24 @@
 // pages then suggest the personal address. Nothing is refused and no access
 // changes.
 //
-// The notice depends only on the typed address and the setting of the
-// address's domain, never on who is on a list or whether a code was sent,
-// and it is shown only at a staff domain, which the sign-in page already
-// names. It therefore tells nobody anything the sign-in page does not.
+// On the code page, the notice depends only on the typed address and the
+// setting of the address's domain, never on who is on a list, whether a code
+// was sent or whether the address is an administrator's, and it is shown
+// only at a staff domain, which the sign-in page already names. It therefore
+// tells nobody anything the sign-in page does not. Once signed in, an
+// administrator sees no notice (signedInAddressNotice).
+//
+// A passkey sign-in skips the code page, so an address that has the notice
+// stops briefly on it after a passkey, and is not offered a passkey after
+// an emailed code.
 
 package server
 
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/url"
 	"strings"
 	"unicode"
 
@@ -150,11 +158,75 @@ func (s *Server) addressNotice(ctx context.Context, email, rd string) *addressNo
 	return &addressNoticeView{Lead: lead, Link: msgAddressNoticeLink, Href: s.loginURL(rd), Tail: msgAddressNoticeTail}
 }
 
-// welcomeAddressNotice is the signed-in page's notice for a session's
-// address. A card's session has no address.
-func (s *Server) welcomeAddressNotice(ctx context.Context, id *session.Identity, rd string) *addressNoticeView {
-	if id.Kind == session.KindBreakGlass {
+// signedInAddressNotice is the notice for a signed-in person, on the
+// signed-in page, the stop after a passkey sign-in and Your passkeys. It is
+// the code page's notice, except that an administrator (ADMIN_EMAILS) never
+// sees it, and a card's or a guest's session has none: a card has no
+// address, and a guest session is not staff, whose apps the notice is
+// about. The exemption is applied only here, after sign-in, where the person
+// already knows the address is an administrator's; the code page treats
+// every address alike, so that it never shows which addresses are
+// administrators'.
+func (s *Server) signedInAddressNotice(ctx context.Context, email, kind, rd string) *addressNoticeView {
+	if kind == session.KindBreakGlass || kind == session.KindGuest || s.isAdminEmail(strings.ToLower(email)) {
 		return nil
 	}
-	return s.addressNotice(ctx, id.Email, rd)
+	return s.addressNotice(ctx, email, rd)
+}
+
+// welcomeAddressNotice is the signed-in page's notice for a session.
+func (s *Server) welcomeAddressNotice(ctx context.Context, id *session.Identity, rd string) *addressNoticeView {
+	return s.signedInAddressNotice(ctx, id.Email, id.Kind, rd)
+}
+
+// signedInPath is the brief stop after a passkey sign-in for an address that
+// has the notice (handleSignedIn).
+const signedInPath = "/signed-in"
+
+// addressStopAfterPasskey reports whether a passkey sign-in to rd should go
+// by the stop rather than straight on: the address has the notice, and the
+// destination is not the signed-in page, which carries the notice itself.
+func (s *Server) addressStopAfterPasskey(ctx context.Context, email, kind, rd string) bool {
+	return s.loginRedirect(rd) != s.cfg.PublicURL+"/welcome" && s.signedInAddressNotice(ctx, email, kind, rd) != nil
+}
+
+// signedInURL is the stop's address, carrying the sign-in's destination.
+func (s *Server) signedInURL(rd string) string {
+	return s.cfg.PublicURL + signedInPath + "?rd=" + url.QueryEscape(rd)
+}
+
+// handleSignedIn is the brief stop after a passkey sign-in for an address
+// that has the notice: the notice, and Continue to where the sign-in was
+// going. The passkey sign-in answers with a redirect here (Post/Redirect/
+// Get), so that Back from the app, or a reload, lands on this page and never
+// re-sends the spent passkey post. The page only informs: it changes
+// nothing, and everything on it comes from the session and the validated
+// destination. Without a session it sends the browser to sign in. When the
+// session's address has no notice (an address in the form, an
+// administrator's, a card's or a guest's, or the form has changed since),
+// or the destination is the signed-in page, it goes straight on.
+//
+// Only a top-level navigation (Sec-Fetch-Mode: navigate, or no header, as
+// from an older browser) is answered with the stop. Any other request, such
+// as a sibling host's no-cors fetch, goes straight to the destination
+// without the session being read, so that the answer's shape never tells
+// another page whether the session is an alias's.
+func (s *Server) handleSignedIn(w http.ResponseWriter, r *http.Request) {
+	rd := authz.SafeRedirect(r.URL.Query().Get("rd"), s.cfg.Domain, "")
+	if mode := r.Header.Get("Sec-Fetch-Mode"); mode != "" && mode != "navigate" {
+		http.Redirect(w, r, s.loginRedirect(rd), http.StatusFound)
+		return
+	}
+	id, ok := s.readSession(r, s.now())
+	if !ok {
+		http.Redirect(w, r, s.loginURL(rd), http.StatusFound)
+		return
+	}
+	dest := s.loginRedirect(rd)
+	n := s.signedInAddressNotice(r.Context(), id.Email, id.Kind, rd)
+	if n == nil || dest == s.cfg.PublicURL+"/welcome" {
+		http.Redirect(w, r, dest, http.StatusFound)
+		return
+	}
+	s.render(w, http.StatusOK, "address_stop", pageData{Title: msgAddressStopTitle, LinkText: msgAddressStopContinue, Redirect: dest, AddressNotice: n})
 }

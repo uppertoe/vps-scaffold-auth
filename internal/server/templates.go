@@ -61,9 +61,10 @@ type pageData struct {
 	// address has no dot before the "@": an example firstname.lastname
 	// address at the same domain, shown with a hint to sign in with one.
 	NameAddressExample string
-	// AddressNotice, on the code page and the signed-in page, suggests the
-	// person's personal address when the address is not in the form its
-	// domain expects (address_form.go).
+	// AddressNotice, on the code page, the signed-in page, the stop after a
+	// passkey sign-in and Your passkeys, suggests the person's personal
+	// address when the address is not in the form its domain expects
+	// (address_form.go).
 	AddressNotice *addressNoticeView
 	// Invite is an invitation's page (invite_public.go).
 	Invite *invitePage
@@ -118,7 +119,7 @@ func loadTemplates() (pages, error) {
 		return nil, err
 	}
 	out := make(pages)
-	for _, name := range []string{"login", "code", "totp", "message", "denied", "welcome", "logout", "passkey_offer", "passkey_added", "passkeys", "passkey_confirm", "break_confirm", "own_sessions", "totp_setup"} {
+	for _, name := range []string{"login", "code", "totp", "message", "denied", "welcome", "logout", "passkey_offer", "passkey_added", "passkeys", "passkey_confirm", "break_confirm", "own_sessions", "totp_setup", "address_stop"} {
 		t, err := base.Clone()
 		if err != nil {
 			return nil, err

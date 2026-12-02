@@ -14,9 +14,11 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
-// handlePasskeyLogin signs a person in with a passkey.
+// handlePasskeyLogin signs a person in with a passkey. Like the other
+// sign-in forms, a re-sent post in a signed-in browser (Back from the app)
+// is sent on to its destination without acting (requireSignInOrigin).
 func (s *Server) handlePasskeyLogin(w http.ResponseWriter, r *http.Request) {
-	if s.passkeysOff(w, r) || !s.requireSameOrigin(w, r) {
+	if s.passkeysOff(w, r) || !s.requireSignInOrigin(w, r, s.onwardFromSignIn(r)) {
 		return
 	}
 	now := s.now()

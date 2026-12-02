@@ -195,3 +195,42 @@ func TestLogoutStillRefusesSignedInForeignPost(t *testing.T) {
 		t.Fatalf("/logout = %d, want 403", rec.Code)
 	}
 }
+
+// The passkey sign-in is a sign-in form too. After a passkey sign-in that
+// ends on an app (by the address-form stop or straight on), Back re-sends
+// the spent passkey post: a signed-in browser is sent on to the destination
+// with a 303, without acting. Without a session, or with a card's, the
+// refusal is shown as before.
+func TestBackToPasskeyForm(t *testing.T) {
+	srv, sender := pkServer(t, nil)
+	setForm(t, srv, staffHarnessGroup, "first.last")
+	a, _ := addPasskeyFromPage(t, srv, sender, "upperteam@example.com")
+	c, first := passkeySignIn(t, srv, a, appRD)
+	if first.Code != http.StatusSeeOther {
+		t.Fatalf("passkey sign-in: %d", first.Code)
+	}
+	// The spent post, as Back re-sends it: the same challenge's answer.
+	spent := url.Values{"id": {"AAAA"}, "clientDataJSON": {"AAAA"}, "authenticatorData": {"AAAA"}, "signature": {"AAAA"}, "userHandle": {"AAAA"}, "rd": {appRD}}
+	for _, p := range resentShapes {
+		before := c.cookies[session.SessionCookie].Value
+		sender.reset()
+		rec := c.postWith("/passkey/login", spent, p.headers)
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != appRD {
+			t.Errorf("%s: %d to %q, want 303 to %s", p.name, rec.Code, rec.Header().Get("Location"), appRD)
+		}
+		assertUntouched(t, rec, sender)
+		if c.cookies[session.SessionCookie].Value != before {
+			t.Errorf("%s: the session changed", p.name)
+		}
+	}
+
+	rec := newClient(t, srv.Handler()).postWith("/passkey/login", spent, backFromApp)
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "Please start from the sign-in page") {
+		t.Errorf("no session: %d, want the refusal page", rec.Code)
+	}
+	card := newClient(t, srv.Handler())
+	card.scan(mintCardAs(t, srv, "Ward", staffHarnessApp, "user"))
+	if rec := card.postWith("/passkey/login", spent, backFromApp); rec.Code != http.StatusForbidden {
+		t.Errorf("card session: %d, want the refusal page", rec.Code)
+	}
+}

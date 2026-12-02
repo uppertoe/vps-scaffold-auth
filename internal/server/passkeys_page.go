@@ -99,7 +99,10 @@ func (s *Server) renderPasskeys(w http.ResponseWriter, r *http.Request, id *sess
 	pp.RPID = s.relyingParty().ID
 	s.prunePasskeysHere(w, r, "")
 	pp.Gone = s.takePasskeyForget(w, r)
-	s.render(w, http.StatusOK, "passkeys", pageData{Passkey: pp, CSRF: csrf, Identity: id.Email})
+	// An address that has the address-form notice is offered no passkey after
+	// an emailed code, and the notice is shown here, above any it adds.
+	notice := s.signedInAddressNotice(r.Context(), id.Email, id.Kind, s.passkeysURL())
+	s.render(w, http.StatusOK, "passkeys", pageData{Passkey: pp, CSRF: csrf, Identity: id.Email, AddressNotice: notice})
 }
 
 // handlePasskeyRemove removes one of the signed-in person's passkeys.

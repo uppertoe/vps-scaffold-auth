@@ -1,6 +1,7 @@
 {{define "title"}}Your passkeys{{end}}
 {{define "content"}}
 <h1>Your passkeys</h1>
+{{with .AddressNotice}}<p class="sub notice">{{.Lead}} <a href="{{.Href}}"><strong>{{.Link}}</strong></a> {{.Tail}}</p>{{end}}
 {{with .Passkey}}
 {{if .Gone}}<div id="passkey-gone" hidden data-rpid="{{.RPID}}" data-gone="{{.Gone}}"></div>{{end}}
 {{if .Removed}}<div class="ok">The passkey has been removed.</div>{{end}}

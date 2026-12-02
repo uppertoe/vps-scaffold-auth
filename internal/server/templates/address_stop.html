@@ -1,0 +1,6 @@
+{{define "title"}}{{.Title}}{{end}}
+{{define "content"}}
+<h1>{{.Title}}</h1>
+{{with .AddressNotice}}<p class="sub notice">{{.Lead}} <a href="{{.Href}}"><strong>{{.Link}}</strong></a> {{.Tail}}</p>{{end}}
+<a class="btn" href="{{.Redirect}}">{{.LinkText}} &rarr;</a>
+{{end}}

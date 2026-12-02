@@ -506,10 +506,21 @@ func (s *Server) completeLogin(w http.ResponseWriter, r *http.Request, emailAddr
 	s.recordAuth(r, emailAddr, store.AuthEventLogin, store.AuthOutcomeOK)
 	s.sessions.ClearState(w)
 	s.sessions.ClearPending(w)
+	// After a passkey, an address that has the address-form notice stops
+	// briefly on the notice before going on (handleSignedIn), by a redirect,
+	// so that Back from the app never re-sends the passkey post.
+	if pk != 0 && s.addressStopAfterPasskey(r.Context(), emailAddr, kind, rd) {
+		http.Redirect(w, r, s.signedInURL(rd), http.StatusSeeOther)
+		return
+	}
 	// On a phone, after an email code, offer to add a passkey before going on.
 	// An administrator is offered one at the admin door instead, where the
-	// authenticator code makes it a passkey that can open the admin pages.
-	if !(role == authz.RoleAdmin && s.cfg.TOTPEnabled) && s.shouldOfferPasskey(r, role, pk) && s.offerPasskey(w, r, emailAddr, rd) {
+	// authenticator code makes it a passkey that can open the admin pages. An
+	// address that has the notice is offered none, so that the alias does not
+	// become the address the person signs in with; Your passkeys can still
+	// add one.
+	if !(role == authz.RoleAdmin && s.cfg.TOTPEnabled) && s.shouldOfferPasskey(r, role, pk) &&
+		s.signedInAddressNotice(r.Context(), emailAddr, kind, "") == nil && s.offerPasskey(w, r, emailAddr, rd) {
 		return
 	}
 	http.Redirect(w, r, s.loginRedirect(rd), http.StatusFound)

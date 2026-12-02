@@ -201,6 +201,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /healthz", s.handleHealthz)
 	mux.HandleFunc("GET /denied", s.handleDenied)
 	mux.HandleFunc("GET /welcome", s.handleWelcome)
+	mux.HandleFunc("GET "+signedInPath, s.handleSignedIn)
 	mux.HandleFunc("GET /break/{token}", s.handleBreakGlassScan)
 	mux.HandleFunc("POST /break", s.handleBreakGlass)
 	mux.HandleFunc("POST /break/activate", s.handleBreakGlassActivate)
