@@ -95,6 +95,8 @@ func TestEveryPublicPostRefusesASiblingHost(t *testing.T) {
 	shapes := []map[string]string{
 		{"Origin": "https://app.example.com", "Sec-Fetch-Site": "same-site"},
 		{"Sec-Fetch-Site": "same-site"},
+		// iOS Safari's re-post of a sign-in page on Back.
+		{"Origin": "null", "Sec-Fetch-Site": "same-site"},
 		{"Origin": "https://evil.example.net", "Sec-Fetch-Site": "cross-site"},
 	}
 	for _, path := range routes {
