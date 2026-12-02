@@ -24,7 +24,7 @@ const (
 	msgAddressFormLabel     = "Address form"
 	msgAddressFormNone      = "No check"
 	msgAddressFormFirstLast = "firstname.lastname"
-	msgAddressFormHint      = "The sign-in pages ask anyone at these domains with another form of address to sign in again with this form. Nobody is refused."
+	msgAddressFormHint      = "Addresses in another form are asked to sign in again with this form. Nobody is refused."
 	msgAddressFormButton    = "Save the form"
 	msgAddressFormSaved     = "The address form has been saved."
 	msgAddressFormAudit     = "Address form changed"
