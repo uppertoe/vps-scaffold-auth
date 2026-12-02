@@ -93,20 +93,26 @@ func matchFirstLast(local string) bool {
 type domainForm struct{ Key, Org string }
 
 // addressFormsByDomain gives each staff domain the form its domain groups
-// expect. When several domain groups have the domain, the oldest group with
-// a form set decides, form and organisation name both (the order of
-// domainGroupsOldestFirst, which is also the order the sign-in page names
-// the domains in); a group with No check never overrides another's form. A
-// domain group that holds no role makes no domain staff, so its form applies
-// only where another group's role makes its domain staff.
-func addressFormsByDomain(groups []store.Group, domains map[string][]string, staff map[string]bool) map[string]domainForm {
+// expect. Only a domain group that holds a role (held, as staffFromGroups
+// works it out) counts, for the form and the organisation name both: a group
+// that holds no role makes no domain staff, and its name and setting are not
+// shown on the sign-in pages (as card_scan.go names only a group that holds
+// a role). When several such groups have the domain, the oldest with a form
+// set decides (the order of domainGroupsOldestFirst, which is also the order
+// the sign-in page names the domains in); a group with No check never
+// overrides another's form. The deciding group's organisation name may be
+// empty, and the notice then names the domain alone.
+func addressFormsByDomain(groups []store.Group, domains map[string][]string, held map[string]bool) map[string]domainForm {
 	out := map[string]domainForm{}
 	for _, g := range domainGroupsOldestFirst(groups) {
+		if !held[g.Name] {
+			continue
+		}
 		if _, ok := lookupAddressForm(g.AddressForm); !ok {
 			continue
 		}
 		for _, d := range domains[g.Name] {
-			if _, set := out[d]; !set && staff[d] {
+			if _, set := out[d]; !set {
 				out[d] = domainForm{Key: g.AddressForm, Org: g.Org}
 			}
 		}

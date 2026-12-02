@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+	"unicode"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
@@ -417,11 +418,14 @@ func (s *Server) domainsChanged(r *http.Request, group string, lines []string) {
 	s.emailOtherAdmins(actor, fmt.Sprintf(msgDomainSubject, label), lines)
 }
 
-// clampOrg trims an organisation name, drops control characters and caps it
-// at 80 characters.
+// clampOrg trims an organisation name, drops control characters and Unicode
+// format characters (category Cf: the bidi overrides and isolates such as
+// U+202E, zero-width characters), and caps it at 80 characters. The name is
+// shown on the public sign-in pages, where a bidi override could reorder the
+// sentence around it.
 func clampOrg(org string) string {
 	org = strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f {
+		if r < 0x20 || r == 0x7f || unicode.IsControl(r) || unicode.Is(unicode.Cf, r) {
 			return -1
 		}
 		return r

@@ -403,11 +403,14 @@ with the same destination; signing in there replaces the session in that
 browser. The sign-in goes ahead as before, and the notice changes
 nobody's access. The notice depends only on the typed address and the
 setting of its domain, never on whether the address is on a list or was sent
-a code. A domain group that holds no role makes no domain staff, so its
-setting shows nothing unless another group's role makes the domain staff.
-When several domain groups have a domain, the oldest group with a form set
-decides, with its organisation name, and a group with No check never overrides another's form. Each change
-is recorded in the admin audit and emailed to the other administrators.
+a code. Only a domain group that holds a role counts: the form and the
+organisation name of a group that holds no role are never shown, even on a
+domain another group's role makes staff. When several domain groups that hold
+a role have a domain, the oldest with a form set decides, with its
+organisation name, and a group with No check never overrides another's form.
+Each change is recorded in the admin audit and emailed to the other
+administrators. An organisation name loses control characters and Unicode
+format characters, such as bidi overrides, when it is saved.
 
 **Upgrading from `ALLOWED_EMAIL_DOMAINS`.** A staff session that began before
 this release first ran on the server, and whose address is no longer staff and

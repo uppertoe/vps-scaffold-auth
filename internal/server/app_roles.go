@@ -215,7 +215,7 @@ func (s *Server) roleData(ctx context.Context) roleState {
 	st := roleState{assignments: as, domains: domains, cards: cards, invited: invited, invitedRoles: invitedRoles}
 	st.staff, st.staffOrder, st.domainRank = staffFromGroups(groups, domains, as, s.appRoles.Ordinary)
 	st.staffOnly = staffOnlyByRoles(as)
-	st.addressForms = addressFormsByDomain(groups, domains, st.staff)
+	st.addressForms = addressFormsByDomain(groups, domains, domainGroupsHolding(as, s.appRoles.Ordinary))
 	s.roleCache.state = st
 	s.roleCache.at = now
 	s.roleCache.ok = true
@@ -243,12 +243,7 @@ func (s *Server) roleDataLoaded(ctx context.Context) (roleState, bool) {
 // holds a role.
 func staffFromGroups(groups []store.Group, domains map[string][]string, as []store.RoleAssignment, declared func(app, role string) bool) (staff map[string]bool, order []string, rank map[string]int) {
 	dg := domainGroupsOldestFirst(groups)
-	held := map[string]bool{}
-	for _, a := range as {
-		if a.Kind == store.AssignDomainGroup && declared(a.App, a.Role) {
-			held[a.Ref] = true
-		}
-	}
+	held := domainGroupsHolding(as, declared)
 	staff, rank = map[string]bool{}, map[string]int{}
 	for _, g := range dg {
 		for _, d := range domains[g.Name] {
@@ -262,6 +257,19 @@ func staffFromGroups(groups []store.Group, domains map[string][]string, as []sto
 		}
 	}
 	return staff, order, rank
+}
+
+// domainGroupsHolding are the domain groups that hold at least one app role
+// the manifest declares (declared reports whether it does, and that it is
+// not a card role).
+func domainGroupsHolding(as []store.RoleAssignment, declared func(app, role string) bool) map[string]bool {
+	held := map[string]bool{}
+	for _, a := range as {
+		if a.Kind == store.AssignDomainGroup && declared(a.App, a.Role) {
+			held[a.Ref] = true
+		}
+	}
+	return held
 }
 
 // domainGroupsOldestFirst returns the domain groups in the order of their

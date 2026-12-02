@@ -27,6 +27,10 @@ func TestMatchFirstLast(t *testing.T) {
 		"upperteam":         false, // no dot
 		"john.smith2":       true,  // a number for a shared name
 		"john.smith12":      true,
+		"john.smith٢":       false, // digits other than ASCII
+		"john.smith２":       false,
+		"john.smith²":       false,
+		"john.smithⅡ":       false,
 		"john2.smith":       false, // digits only at the end
 		"john.2":            false, // no letters before the number
 		"john.smi2th":       false,
@@ -133,38 +137,89 @@ func TestAddressNoticeOnTheCodePage(t *testing.T) {
 }
 
 // A domain group that holds no role makes nobody staff, and the sign-in page
-// does not name its domains, so its form shows nothing either: the notice
-// would otherwise name a domain that is not public.
-func TestAddressNoticeNeedsAStaffDomain(t *testing.T) {
+// names neither its domains nor its organisation, so its form and its name
+// show nothing, even on a domain another group's role makes staff.
+func TestAddressNoticeNeedsAGroupThatHoldsARole(t *testing.T) {
 	srv, _ := testServer(t)
-	mustDomainGroup(t, srv, "dormant", "dormant.org")
-	setForm(t, srv, "dormant", "first.last")
-	if _, body := requestPage(t, srv, "upperteam@dormant.org"); strings.Contains(body, "dormant.org address") {
+	ctx := context.Background()
+	mustDomainGroup(t, srv, "aaa-dormant", "shared.org")
+	if ok, err := srv.store.SetGroupOrg(ctx, "aaa-dormant", "SecretOrg"); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	setForm(t, srv, "aaa-dormant", "first.last")
+	if _, body := requestPage(t, srv, "alias@shared.org"); strings.Contains(body, `class="sub notice"`) {
 		t.Error("a domain group with no role shows its form")
 	}
-	// Once another domain group with a role has the domain, the dormant
-	// group's form applies: the domain is staff and public.
-	mustDomainGroup(t, srv, "live", "dormant.org")
-	mustAssign(t, srv, store.RoleAssignment{App: staffHarnessApp, Role: "user", Kind: store.AssignDomainGroup, Ref: "live"})
+	// Another group's role makes the domain staff. The dormant group is
+	// older and has a form and a name, but neither is used.
+	mustDomainGroup(t, srv, "zzz-live", "shared.org")
+	mustAssign(t, srv, store.RoleAssignment{App: staffHarnessApp, Role: "user", Kind: store.AssignDomainGroup, Ref: "zzz-live"})
 	srv.forgetRoles()
-	if _, body := requestPage(t, srv, "upperteam@dormant.org"); !strings.Contains(body, codeNotice("dormant.org")) {
-		t.Error("the form of a group that shares a staff domain does not apply")
+	_, body := requestPage(t, srv, "alias@shared.org")
+	if strings.Contains(body, `class="sub notice"`) || strings.Contains(body, "SecretOrg") {
+		t.Errorf("the dormant group's form or name is used:\n%s", body)
+	}
+	// Once the group that holds the role sets a form, its own wording is
+	// used: it has no organisation name, so the domain alone.
+	setForm(t, srv, "zzz-live", "first.last")
+	_, body = requestPage(t, srv, "alias@shared.org")
+	if !strings.Contains(body, codeNotice("shared.org")) || strings.Contains(body, "SecretOrg") {
+		t.Errorf("the notice is not the live group's:\n%s", body)
 	}
 }
 
-// When several domain groups have the domain, a group with No check never
-// overrides another's form, so the form that is set applies.
+// Only a group that holds a role counts. Among those, the oldest with a form
+// decides the form and the organisation name; a group with No check never
+// overrides another's form, and a form this release does not know is none.
 func TestAddressFormPrecedence(t *testing.T) {
+	t0 := time.Unix(1000, 0)
 	groups := []store.Group{
-		{Name: "a-old", Kind: store.GroupKindDomain},
-		{Name: "b-new", Kind: store.GroupKindDomain, AddressForm: "first.last"},
-		{Name: "c-later", Kind: store.GroupKindDomain, AddressForm: "unknown-later-form"},
+		{Name: "a-nocheck", Kind: store.GroupKindDomain, Org: "NoCheck", CreatedAt: t0},
+		{Name: "z-oldest", Kind: store.GroupKindDomain, Org: "Oldest", AddressForm: "first.last", CreatedAt: t0.Add(time.Second)},
+		{Name: "b-newer", Kind: store.GroupKindDomain, Org: "Newer", AddressForm: "first.last", CreatedAt: t0.Add(2 * time.Second)},
+		{Name: "c-dormant", Kind: store.GroupKindDomain, Org: "Dormant", AddressForm: "first.last", CreatedAt: t0.Add(-time.Second)},
+		{Name: "d-later", Kind: store.GroupKindDomain, Org: "Later", AddressForm: "unknown-later-form", CreatedAt: t0},
 	}
-	domains := map[string][]string{"a-old": {"x.org"}, "b-new": {"x.org", "y.org"}, "c-later": {"z.org"}}
-	groups[1].Org = "RCH"
-	got := addressFormsByDomain(groups, domains, map[string]bool{"x.org": true, "z.org": true})
-	if len(got) != 1 || got["x.org"] != (domainForm{Key: "first.last", Org: "RCH"}) {
-		t.Errorf("forms = %v, want only x.org: first.last (y.org is not staff, and z.org's form is unknown)", got)
+	domains := map[string][]string{
+		"a-nocheck": {"x.org"}, "z-oldest": {"x.org"}, "b-newer": {"x.org", "y.org"},
+		"c-dormant": {"x.org", "w.org"}, "d-later": {"z.org"},
+	}
+	held := map[string]bool{"a-nocheck": true, "z-oldest": true, "b-newer": true, "d-later": true}
+	got := addressFormsByDomain(groups, domains, held)
+	want := map[string]domainForm{
+		"x.org": {Key: "first.last", Org: "Oldest"}, // older than b-newer, though later by name
+		"y.org": {Key: "first.last", Org: "Newer"},
+	}
+	if len(got) != len(want) || got["x.org"] != want["x.org"] || got["y.org"] != want["y.org"] {
+		t.Errorf("forms = %v, want %v (w.org's only group holds no role, z.org's form is unknown)", got, want)
+	}
+}
+
+// Two groups that both hold a role and both set a form, created in the same
+// second: the one first by name decides, and its organisation is named.
+func TestAddressFormPrecedenceThroughTheServer(t *testing.T) {
+	srv, _ := testServer(t)
+	ctx := context.Background()
+	for _, g := range []struct{ name, org string }{{"beta-staff", "Beta"}, {"alpha-staff", "Alpha"}} {
+		mustDomainGroup(t, srv, g.name, "both.org")
+		mustAssign(t, srv, store.RoleAssignment{App: staffHarnessApp, Role: "user", Kind: store.AssignDomainGroup, Ref: g.name})
+		if ok, err := srv.store.SetGroupOrg(ctx, g.name, g.org); err != nil || !ok {
+			t.Fatal(ok, err)
+		}
+		setForm(t, srv, g.name, "first.last")
+	}
+	gs, _ := srv.store.ListGroups(ctx)
+	created := map[string]time.Time{}
+	for _, g := range gs {
+		created[g.Name] = g.CreatedAt
+	}
+	want := "Alpha"
+	if created["beta-staff"].Before(created["alpha-staff"]) {
+		want = "Beta" // the clock ticked between the two: the older decides
+	}
+	_, body := requestPage(t, srv, "alias@both.org")
+	if !strings.Contains(body, "Some "+want+" apps need your firstname.lastname@both.org address.") {
+		t.Errorf("want %s named:\n%s", want, body)
 	}
 }
 
@@ -423,5 +478,77 @@ func TestAddressNoticeWordingAndLink(t *testing.T) {
 	// without signing out first.
 	if rec := c.get("/login?rd="+url.QueryEscape("https://app.example.com/"), nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `name="email"`) {
 		t.Errorf("the sign-in page for a signed-in browser: %d", rec.Code)
+	}
+}
+
+// The per-IP wrong-code limit redraws the code page with the notice.
+func TestAddressNoticeOnTheWrongCodeLimitPage(t *testing.T) {
+	srv, _ := testServer(t)
+	setForm(t, srv, staffHarnessGroup, "first.last")
+	c := newClient(t, srv.Handler())
+	c.postForm("/request", url.Values{"email": {"upperteam@example.com"}})
+	for i := 0; i < 500; i++ {
+		rec := c.postForm("/verify-code", url.Values{"code": {"000000"}})
+		switch rec.Code {
+		case http.StatusTooManyRequests:
+			body := html.UnescapeString(rec.Body.String())
+			if !strings.Contains(body, "Too many attempts. Please wait and try again.") || !strings.Contains(body, codeNotice("example.com")) {
+				t.Errorf("the limit page lacks the notice:\n%s", body)
+			}
+			return
+		case http.StatusUnauthorized:
+			if !strings.Contains(rec.Body.String(), `name="code"`) {
+				// The code's own cap ended the sign-in: ask again.
+				c.postForm("/request", url.Values{"email": {"upperteam@example.com"}})
+			}
+		default:
+			c.postForm("/request", url.Values{"email": {"upperteam@example.com"}})
+		}
+	}
+	t.Fatal("the per-IP wrong-code limit was never reached")
+}
+
+// Saving the form or the organisation name through the admin pages shows at
+// once on the code page, without waiting for the role data to be read again.
+func TestAddressFormSavesClearTheRoleData(t *testing.T) {
+	srv, _, c := appsAdmin(t)
+	mustDomainGroup(t, srv, "rch", "rch.org.au")
+	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignDomainGroup, Ref: "rch"})
+	srv.forgetRoles()
+	if _, body := requestPage(t, srv, "alias@rch.org.au"); strings.Contains(body, `class="sub notice"`) {
+		t.Fatal("a notice before any form is set")
+	} // the role data is now cached
+	tok := csrfOf(t, c, "/admin/groups/rch")
+
+	if rec := c.postForm("/admin/groups/rch/address-form", url.Values{"csrf": {tok}, "form": {"first.last"}}); rec.Code != http.StatusFound {
+		t.Fatalf("form save %d", rec.Code)
+	}
+	if _, body := requestPage(t, srv, "alias@rch.org.au"); !strings.Contains(body, codeNotice("rch.org.au")) {
+		t.Errorf("the saved form is not shown at once:\n%s", body)
+	}
+
+	if rec := c.postForm("/admin/groups/rch/org", url.Values{"csrf": {tok}, "org": {"<b>RCH</b>"}}); rec.Code != http.StatusFound {
+		t.Fatalf("org save %d", rec.Code)
+	}
+	rec := newClient(t, srv.Handler()).postForm("/request", url.Values{"email": {"alias@rch.org.au"}})
+	if raw := rec.Body.String(); !strings.Contains(raw, "Some &lt;b&gt;RCH&lt;/b&gt; apps need your") {
+		t.Errorf("the saved name is not shown at once, or not escaped:\n%s", raw)
+	}
+}
+
+// An organisation name loses control and format characters, such as a bidi
+// override, which could reorder the sentence it is shown in.
+func TestClampOrgDropsFormatCharacters(t *testing.T) {
+	for in, want := range map[string]string{
+		"RCH\u202e":                 "RCH",
+		"\u202eHCR":                 "HCR",
+		"R\u200bC\u2066H\u2069":     "RCH",
+		"R\u0085CH\tx":              "RCHx",
+		"  Royal Children\u2019s  ": "Royal Children\u2019s",
+		"\ufeffMonash Health":       "Monash Health",
+	} {
+		if got := clampOrg(in); got != want {
+			t.Errorf("clampOrg(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
