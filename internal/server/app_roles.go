@@ -56,6 +56,10 @@ type roleState struct {
 	// staffOnly are the lists that hold an app role other than User, which
 	// are staff only (staffOnlyLists).
 	staffOnly map[string]bool
+	// addressForms are the staff domains whose domain groups expect an
+	// address form, with the form and its group's organisation name
+	// (addressFormsByDomain).
+	addressForms map[string]domainForm
 }
 
 func roleKey(app, role string) string { return app + "\x00" + role }
@@ -211,6 +215,7 @@ func (s *Server) roleData(ctx context.Context) roleState {
 	st := roleState{assignments: as, domains: domains, cards: cards, invited: invited, invitedRoles: invitedRoles}
 	st.staff, st.staffOrder, st.domainRank = staffFromGroups(groups, domains, as, s.appRoles.Ordinary)
 	st.staffOnly = staffOnlyByRoles(as)
+	st.addressForms = addressFormsByDomain(groups, domains, st.staff)
 	s.roleCache.state = st
 	s.roleCache.at = now
 	s.roleCache.ok = true
@@ -237,18 +242,7 @@ func (s *Server) roleDataLoaded(ctx context.Context) (roleState, bool) {
 // orders every domain group's domains the same way, whether or not the group
 // holds a role.
 func staffFromGroups(groups []store.Group, domains map[string][]string, as []store.RoleAssignment, declared func(app, role string) bool) (staff map[string]bool, order []string, rank map[string]int) {
-	var dg []store.Group
-	for _, g := range groups {
-		if g.Kind == store.GroupKindDomain {
-			dg = append(dg, g)
-		}
-	}
-	sort.SliceStable(dg, func(i, j int) bool {
-		if !dg[i].CreatedAt.Equal(dg[j].CreatedAt) {
-			return dg[i].CreatedAt.Before(dg[j].CreatedAt)
-		}
-		return dg[i].Name < dg[j].Name
-	})
+	dg := domainGroupsOldestFirst(groups)
 	held := map[string]bool{}
 	for _, a := range as {
 		if a.Kind == store.AssignDomainGroup && declared(a.App, a.Role) {
@@ -268,6 +262,24 @@ func staffFromGroups(groups []store.Group, domains map[string][]string, as []sto
 		}
 	}
 	return staff, order, rank
+}
+
+// domainGroupsOldestFirst returns the domain groups in the order of their
+// creation, oldest first, and by name within the same second.
+func domainGroupsOldestFirst(groups []store.Group) []store.Group {
+	var dg []store.Group
+	for _, g := range groups {
+		if g.Kind == store.GroupKindDomain {
+			dg = append(dg, g)
+		}
+	}
+	sort.SliceStable(dg, func(i, j int) bool {
+		if !dg[i].CreatedAt.Equal(dg[j].CreatedAt) {
+			return dg[i].CreatedAt.Before(dg[j].CreatedAt)
+		}
+		return dg[i].Name < dg[j].Name
+	})
+	return dg
 }
 
 // roleEnv is the decision environment for the current role data.

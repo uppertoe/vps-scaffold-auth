@@ -77,7 +77,9 @@ table and column of version 1, which every file opened by release
 the schema or that a later release has written, and the refusal names the
 release to start first. The start log records `store: schema 1`. Version 1
 keeps every column that earlier releases read, so an earlier release still
-starts on the file.
+starts on the file. A column added since version 1, such as a
+domain group's expected address form, is added at start without a new version,
+so the release before it still starts on the file and ignores the column.
 
 ## Using it in a server repo
 
@@ -378,6 +380,33 @@ makes them members if they still hold a role. If the gateway has not been able
 to read its domain groups since it started, it answers sign-in and session
 checks with a 503 and ends no session until it can. At start, the gateway logs
 who can sign in and where guests may.
+
+#### Address form
+
+A domain group can say what form its people's personal addresses take. The
+setting is on the group's page, under **Address form**, and offers **No
+check**, the default, and **firstname.lastname**: two or more name parts separated
+by dots, where a part is letters and may hold a hyphen or an apostrophe, as in
+`mary-jane.o'brien`. The forms are a fixed list, so an administrator never
+writes a pattern; a new form is one entry in `internal/server/address_form.go`.
+
+Lists such as a department's rosters hold people by their personal address. A
+person who signs in with an alias at the same domain, such as
+`upperteam@rch.org.au`, is staff but on none of their lists, so they hold
+fewer roles. When an address at a staff domain is not in the form its domain
+group expects, the code page (in each state it is shown in) and the signed-in
+page say "Some RCH apps need your firstname.lastname@rch.org.au address. Sign
+in again with that address for full access.", naming the group's organisation
+name, or the domain alone when it has none. The link opens the sign-in page
+with the same destination; signing in there replaces the session in that
+browser. The sign-in goes ahead as before, and the notice changes
+nobody's access. The notice depends only on the typed address and the
+setting of its domain, never on whether the address is on a list or was sent
+a code. A domain group that holds no role makes no domain staff, so its
+setting shows nothing unless another group's role makes the domain staff.
+When several domain groups have a domain, the oldest group with a form set
+decides, with its organisation name, and a group with No check never overrides another's form. Each change
+is recorded in the admin audit and emailed to the other administrators.
 
 **Upgrading from `ALLOWED_EMAIL_DOMAINS`.** A staff session that began before
 this release first ran on the server, and whose address is no longer staff and

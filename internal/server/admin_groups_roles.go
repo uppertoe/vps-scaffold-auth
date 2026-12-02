@@ -61,10 +61,12 @@ func (s *Server) fillGroupRoles(r *http.Request, view []groupView) error {
 	}
 	kinds := map[string]string{}
 	orgs := map[string]string{}
+	forms := map[string]string{}
 	labels := map[string]string{}
 	for _, g := range groups {
 		kinds[g.Name] = g.Kind
 		orgs[g.Name] = g.Org
+		forms[g.Name] = g.AddressForm
 		labels[g.Name] = g.Label
 	}
 	refs := func(names []string) []groupRef {
@@ -95,6 +97,7 @@ func (s *Server) fillGroupRoles(r *http.Request, view []groupView) error {
 		}
 		g.Domains = domains[g.Name]
 		g.Org, g.OrgText = orgs[g.Name], orgNameText
+		g.AddressForm, g.AddressFormText = forms[g.Name], addressFormText()
 		g.Display = groupDisplayName(*g)
 		g.IncludeRefs, g.IncludedInRefs, g.OptionRefs = refs(g.Includes), refs(g.IncludedIn), refs(g.IncludeOptions)
 		apps := map[string]bool{}
@@ -447,8 +450,63 @@ func (s *Server) handleAdminGroupOrg(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	// The address form's notice names the organisation (address_form.go).
+	s.forgetRoles()
 	s.auditAdmin(r, store.AdminActionGroupOrg, group, org)
 	s.redirectDone(w, r, "/admin/groups", "org-saved", group)
+}
+
+// handleAdminGroupAddressForm sets a domain group's expected address form,
+// one of addressForms or none. The form changes nobody's access, but it
+// changes what the sign-in pages tell people at the group's domains, so the
+// change is audited and the other administrators are emailed.
+func (s *Server) handleAdminGroupAddressForm(w http.ResponseWriter, r *http.Request) {
+	if !s.checkCSRF(w, r) {
+		return
+	}
+	group := normalizeGroupName(r.PathValue("name"))
+	form := r.PostFormValue("form")
+	if _, ok := lookupAddressForm(form); !ok && form != "" {
+		http.Error(w, "unknown address form", http.StatusBadRequest)
+		return
+	}
+	groups, err := s.store.ListGroups(r.Context())
+	if err != nil {
+		s.adminError(w, r)
+		return
+	}
+	var g *store.Group
+	for i := range groups {
+		if groups[i].Name == group && groups[i].Kind == store.GroupKindDomain {
+			g = &groups[i]
+		}
+	}
+	if g == nil {
+		http.NotFound(w, r)
+		return
+	}
+	if g.AddressForm == form {
+		s.redirectDone(w, r, "/admin/groups", "address-form-saved", group)
+		return
+	}
+	found, err := s.store.SetGroupAddressForm(r.Context(), group, form)
+	if err != nil {
+		s.adminError(w, r)
+		return
+	}
+	if !found {
+		http.NotFound(w, r)
+		return
+	}
+	s.forgetRoles()
+	s.auditAdmin(r, store.AdminActionGroupAddressForm, group, form)
+	label := g.Label
+	if label == "" {
+		label = g.Name
+	}
+	s.emailOtherAdmins(s.adminActor(r), fmt.Sprintf(msgAddressFormSubject, label),
+		[]string{fmt.Sprintf(msgAddressFormLine, addressFormLabel(form))})
+	s.redirectDone(w, r, "/admin/groups", "address-form-saved", group)
 }
 
 // --- Groups: every use of a group ---

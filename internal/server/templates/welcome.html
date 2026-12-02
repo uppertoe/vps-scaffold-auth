@@ -2,6 +2,7 @@
 {{define "content"}}
 <h1>You're signed in</h1>
 <p class="sub">{{if .Identity}}Signed in as <strong>{{.Identity}}</strong>.{{else}}You're signed in.{{end}}</p>
+{{with .AddressNotice}}<p class="sub notice">{{.Lead}} <a href="{{.Href}}"><strong>{{.Link}}</strong></a> {{.Tail}}</p>{{end}}
 {{if .Redirect}}<a class="btn" href="{{.Redirect}}">Continue &rarr;</a>{{end}}
 {{if .Passkey}}<div class="links"><a href="{{.Passkey.Next}}">Your passkeys</a></div>{{end}}
 {{if .SessionsLink}}<div class="links"><a href="/sessions">Your sessions</a></div>{{end}}
