@@ -205,8 +205,18 @@ func (s *Server) signedInURL(rd string) string {
 // session's address has no notice (an address in the form, an
 // administrator's, a card's or a guest's, or the form has changed since),
 // or the destination is the signed-in page, it goes straight on.
+//
+// Only a top-level navigation (Sec-Fetch-Mode: navigate, or no header, as
+// from an older browser) is answered with the stop. Any other request, such
+// as a sibling host's no-cors fetch, goes straight to the destination
+// without the session being read, so that the answer's shape never tells
+// another page whether the session is an alias's.
 func (s *Server) handleSignedIn(w http.ResponseWriter, r *http.Request) {
 	rd := authz.SafeRedirect(r.URL.Query().Get("rd"), s.cfg.Domain, "")
+	if mode := r.Header.Get("Sec-Fetch-Mode"); mode != "" && mode != "navigate" {
+		http.Redirect(w, r, s.loginRedirect(rd), http.StatusFound)
+		return
+	}
 	id, ok := s.readSession(r, s.now())
 	if !ok {
 		http.Redirect(w, r, s.loginURL(rd), http.StatusFound)

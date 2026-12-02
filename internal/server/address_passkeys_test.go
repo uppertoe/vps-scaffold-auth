@@ -254,8 +254,14 @@ func TestAdministratorExemptionOnlyAfterSignIn(t *testing.T) {
 	srv, sender := testServer(t)
 	setForm(t, srv, staffHarnessGroup, "first.last")
 
+	// Each request sends a code on a detached goroutine; wait for it and
+	// drop it, so that it cannot land after loginAs resets the sender.
 	_, adminPage := requestPage(t, srv, "admin@example.com")
+	sender.code()
+	sender.reset()
 	_, otherPage := requestPage(t, srv, "upperteam@example.com")
+	sender.code()
+	sender.reset()
 	if !strings.Contains(adminPage, codeNotice("example.com")) {
 		t.Error("the code page treats an administrator's address differently")
 	}
@@ -293,6 +299,57 @@ func TestNoNoticeOrStopForACardOrAGuest(t *testing.T) {
 		id := &session.Identity{Email: "upperteam@example.com", Kind: kind}
 		if srv.welcomeAddressNotice(ctx, id, "") != nil {
 			t.Errorf("kind %q: the signed-in page has the notice", kind)
+		}
+	}
+}
+
+// The stop answers only a top-level navigation. Any other fetch mode (a
+// sibling host's no-cors fetch) gets the same redirect to the destination
+// whoever is signed in, so the answer tells another page nothing.
+func TestSignedInStopOnlyForANavigation(t *testing.T) {
+	srv, sender := pkServer(t, nil)
+	setForm(t, srv, staffHarnessGroup, "first.last")
+	target := signedInPath + "?rd=" + url.QueryEscape(appRD)
+	alias := newClient(t, srv.Handler())
+	loginAs(t, alias, sender, "upperteam@example.com", nil)
+	match := newClient(t, srv.Handler())
+	loginAs(t, match, sender, "first.last@example.com", nil)
+
+	for _, mode := range []string{"", "navigate"} {
+		hdr := map[string]string{}
+		if mode != "" {
+			hdr["Sec-Fetch-Mode"] = mode
+		}
+		if rec := alias.get(target, hdr); rec.Code != http.StatusOK || !hasNotice(rec.Body.String()) {
+			t.Errorf("mode %q: alias %d, want the stop", mode, rec.Code)
+		}
+	}
+	for _, mode := range []string{"no-cors", "cors", "same-origin", "websocket"} {
+		hdr := map[string]string{"Sec-Fetch-Mode": mode, "Sec-Fetch-Site": "same-site"}
+		a, m := alias.get(target, hdr), match.get(target, hdr)
+		for who, rec := range map[string]*httptest.ResponseRecorder{"alias": a, "match": m} {
+			if rec.Code != http.StatusFound || rec.Header().Get("Location") != appRD {
+				t.Errorf("mode %q, %s: %d to %q, want straight on", mode, who, rec.Code, rec.Header().Get("Location"))
+			}
+		}
+		if a.Body.String() != m.Body.String() {
+			t.Errorf("mode %q: the alias's and the match's answers differ", mode)
+		}
+	}
+}
+
+// An alias's emailed-code sign-in to an app goes straight there: the stop is
+// only for a passkey sign-in, which skips the code page and its notice.
+func TestAliasEmailedCodeGoesStraightToTheApp(t *testing.T) {
+	srv, sender := pkServer(t, nil)
+	setForm(t, srv, staffHarnessGroup, "first.last")
+	for _, hdr := range []map[string]string{nil, phone} {
+		c := newClient(t, srv.Handler())
+		sender.reset()
+		c.postWith("/request", url.Values{"email": {"upperteam@example.com"}, "rd": {appRD}}, hdr)
+		rec := c.postWith("/verify-code", url.Values{"code": {sender.code()}, "rd": {appRD}}, hdr)
+		if rec.Code != http.StatusFound || rec.Header().Get("Location") != appRD {
+			t.Errorf("UA %v: %d to %q, want straight to the app", hdr, rec.Code, rec.Header().Get("Location"))
 		}
 	}
 }
