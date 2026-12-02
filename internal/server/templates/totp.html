@@ -14,7 +14,7 @@
   <input type="hidden" name="signature">
   <input type="hidden" name="userHandle">
 </form>
-<div id="passkey-button-wrap" hidden><button type="button" id="passkey-button">{{template "pk-key-icon" 18}} Use your passkey</button></div>
+<div class="pk-primary" id="passkey-button-wrap" hidden><button type="button" id="passkey-button">{{template "pk-key-icon" 18}} Use your passkey</button></div>
 {{end}}
 <form method="post" action="/totp" autocomplete="off">
   <input type="hidden" name="rd" value="{{.Redirect}}">
