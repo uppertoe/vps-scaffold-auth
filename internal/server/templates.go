@@ -61,6 +61,10 @@ type pageData struct {
 	// address has no dot before the "@": an example firstname.lastname
 	// address at the same domain, shown with a hint to sign in with one.
 	NameAddressExample string
+	// AddressNotice, on the code page and the signed-in page, suggests the
+	// person's personal address when the address is not in the form its
+	// domain expects (address_form.go).
+	AddressNotice *addressNoticeView
 	// Invite is an invitation's page (invite_public.go).
 	Invite *invitePage
 	// IsAdmin surfaces an Admin link on the signed-in /welcome landing for a

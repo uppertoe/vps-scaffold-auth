@@ -223,6 +223,9 @@ func (s *Server) handleWelcome(w http.ResponseWriter, r *http.Request) {
 	if target, ok := s.servedTarget(s.cfg.DefaultRedirect); ok {
 		data.Redirect = target // rendered as a "Continue" link
 	}
+	if !data.BreakGlass {
+		data.AddressNotice = s.welcomeAddressNotice(r.Context(), id, data.Redirect)
+	}
 	s.render(w, http.StatusOK, "welcome", data)
 }
 

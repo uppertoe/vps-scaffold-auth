@@ -74,6 +74,10 @@ func (s *SQLite) openSchema() error {
 	if _, err := tx.Exec(totpSetupSchema); err != nil {
 		return err
 	}
+	// Columns added after the baseline, added at every open when missing.
+	if err := addLaterColumns(tx); err != nil {
+		return err
+	}
 	if err := seedDesign(tx); err != nil {
 		return err
 	}
@@ -83,6 +87,40 @@ func (s *SQLite) openSchema() error {
 		}
 	}
 	return tx.Commit()
+}
+
+// laterColumns are the columns added after the baseline. Like
+// totpSetupSchema, each is added at every open when it is missing, so a
+// database at schema version 1 gains it without a new version, and a release
+// from before it, started on the same database, ignores it (checkBaseline
+// compares only the baseline's names, and no query reads a table with *).
+// Rolling back by pin therefore still works. A version 2 would not: every
+// release since the baseline refuses a database at any version but 0 and 1.
+//
+// A later column must be nullable or have a constant default, so that an
+// earlier release's INSERT, which does not name it, still succeeds.
+var laterColumns = []struct{ table, column, def string }{
+	// A domain group's expected address form (address_form.go in the
+	// server); NULL for no check.
+	{"groups", "address_form", "TEXT"},
+}
+
+// addLaterColumns adds each of laterColumns that the database lacks.
+func addLaterColumns(tx *sql.Tx) error {
+	for _, c := range laterColumns {
+		var n int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?`, c.table, c.column).Scan(&n); err != nil {
+			return err
+		}
+		if n > 0 {
+			continue
+		}
+		// The names and definition are constants above, never input.
+		if _, err := tx.Exec(`ALTER TABLE ` + c.table + ` ADD COLUMN ` + c.column + ` ` + c.def); err != nil {
+			return fmt.Errorf("adding %s.%s: %w", c.table, c.column, err)
+		}
+	}
+	return nil
 }
 
 // beforeSchemaCommit, when a test sets it, runs just before the schema's

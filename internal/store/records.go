@@ -134,6 +134,9 @@ const (
 	AdminActionGroupDomainAdd    = "group_domain_add"
 	AdminActionGroupDomainRemove = "group_domain_remove"
 	AdminActionGroupOrg          = "group_org"
+	// AdminActionGroupAddressForm records a domain group's expected address
+	// form being set; the detail is the form's key, empty for no check.
+	AdminActionGroupAddressForm = "group_address_form"
 	// Card designs: a design created, saved or deleted (target the design's
 	// name), and a card given another design.
 	AdminActionDesignCreate = "card_design_create"
@@ -252,8 +255,11 @@ type Group struct {
 	Kind  string // GroupKindList or GroupKindDomain
 	// Org is a domain group's organisation name, such as RCH; empty for
 	// none.
-	Org       string
-	CreatedAt time.Time
+	Org string
+	// AddressForm is a domain group's expected address form, such as
+	// "first.last" (see the server's addressForms); empty for no check.
+	AddressForm string
+	CreatedAt   time.Time
 }
 
 // BreakGlassCode is a physical, scannable emergency-access credential. The raw

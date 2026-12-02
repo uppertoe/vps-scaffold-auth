@@ -128,6 +128,9 @@ type Store interface {
 	// SetGroupOrg sets a domain group's organisation name (empty for none).
 	// It reports whether the domain group exists.
 	SetGroupOrg(ctx context.Context, name, org string) (bool, error)
+	// SetGroupAddressForm sets a domain group's expected address form
+	// (empty for no check). It reports whether the domain group exists.
+	SetGroupAddressForm(ctx context.Context, name, form string) (bool, error)
 	// DeleteGroup removes a group and (via cascade) its memberships. A group
 	// a role assignment names is refused with ErrGroupHoldsRoles.
 	// DeleteGroup also deletes, in the same transaction, every approval for

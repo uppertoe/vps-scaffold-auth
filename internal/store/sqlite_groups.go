@@ -15,7 +15,7 @@ import (
 
 // ListGroups returns all groups ordered by name.
 func (s *SQLite) ListGroups(ctx context.Context) ([]Group, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT name, label, kind, COALESCE(org, ''), created_at FROM groups ORDER BY name`)
+	rows, err := s.db.QueryContext(ctx, `SELECT name, label, kind, COALESCE(org, ''), COALESCE(address_form, ''), created_at FROM groups ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
@@ -24,7 +24,7 @@ func (s *SQLite) ListGroups(ctx context.Context) ([]Group, error) {
 	for rows.Next() {
 		var g Group
 		var created int64
-		if err := rows.Scan(&g.Name, &g.Label, &g.Kind, &g.Org, &created); err != nil {
+		if err := rows.Scan(&g.Name, &g.Label, &g.Kind, &g.Org, &g.AddressForm, &created); err != nil {
 			return nil, err
 		}
 		g.CreatedAt = time.Unix(created, 0)
@@ -60,6 +60,22 @@ func (s *SQLite) SetGroupOrg(ctx context.Context, name, org string) (bool, error
 		v = org
 	}
 	res, err := s.db.ExecContext(ctx, `UPDATE groups SET org = ? WHERE name = ? AND kind = ?`, v, name, GroupKindDomain)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
+// SetGroupAddressForm sets a domain group's expected address form; an empty
+// form, for no check, is stored as NULL. The caller checks the form against
+// the known ones. It reports whether the domain group exists.
+func (s *SQLite) SetGroupAddressForm(ctx context.Context, name, form string) (bool, error) {
+	var v any
+	if form != "" {
+		v = form
+	}
+	res, err := s.db.ExecContext(ctx, `UPDATE groups SET address_form = ? WHERE name = ? AND kind = ?`, v, name, GroupKindDomain)
 	if err != nil {
 		return false, err
 	}

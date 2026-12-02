@@ -108,7 +108,10 @@ func (s *Server) handleRequest(w http.ResponseWriter, r *http.Request) {
 		s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong", Redirect: rd})
 		return
 	}
-	s.render(w, http.StatusOK, "code", pageData{Email: emailAddr, Redirect: rd, Remember: remember})
+	// The notice depends only on the address and its domain's setting, never
+	// on whether a code was sent (address_form.go).
+	s.render(w, http.StatusOK, "code", pageData{Email: emailAddr, Redirect: rd, Remember: remember,
+		AddressNotice: s.addressNotice(r.Context(), emailAddr, rd)})
 }
 
 // issueCode sends a sign-in code to a permitted address, or stores a decoy
@@ -390,6 +393,7 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 		}
 		s.render(w, http.StatusTooManyRequests, "code", pageData{
 			Error: "Too many attempts. Please wait and try again.", Email: st.Email, Redirect: rd,
+			AddressNotice: s.addressNotice(r.Context(), st.Email, rd),
 		})
 		return
 	}
@@ -433,6 +437,7 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 		}
 		s.render(w, http.StatusUnauthorized, "code", pageData{
 			Error: "Incorrect code. Please try again.", Email: st.Email, Redirect: rd,
+			AddressNotice: s.addressNotice(r.Context(), st.Email, rd),
 		})
 	case store.ConsumeTooManyAttempts, store.ConsumeBurned:
 		if res == store.ConsumeBurned {

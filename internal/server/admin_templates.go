@@ -151,6 +151,10 @@ type groupView struct {
 	// wording.
 	Org     string
 	OrgText orgNameCopy
+	// AddressForm is a domain group's expected address form (empty for no
+	// check), and AddressFormText the setting's wording.
+	AddressForm     string
+	AddressFormText addressFormCopy
 	// Display is the group's label, or its name when it has none; Token
 	// draws it as the app pages do, linked to its page.
 	Display string
