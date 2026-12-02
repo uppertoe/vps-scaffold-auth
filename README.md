@@ -387,7 +387,8 @@ A domain group can say what form its people's personal addresses take. The
 setting is on the group's page, under **Address form**, and offers **No
 check**, the default, and **firstname.lastname**: two or more name parts separated
 by dots, where a part is letters and may hold a hyphen or an apostrophe, as in
-`mary-jane.o'brien`. The forms are a fixed list, so an administrator never
+`mary-jane.o'brien`, and the last part may end in a number, as in
+`john.smith2` for a second person of the same name. The forms are a fixed list, so an administrator never
 writes a pattern; a new form is one entry in `internal/server/address_form.go`.
 
 Lists such as a department's rosters hold people by their personal address. A

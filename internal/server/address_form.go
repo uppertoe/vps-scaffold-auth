@@ -64,13 +64,16 @@ func addressFormLabel(key string) string {
 
 // matchFirstLast reports whether local is two or more name parts separated
 // by dots. A part is letters (in any script), with hyphens and apostrophes
-// allowed inside it but not at either end: mary-jane.o'brien matches, and
-// upperteam, john.smith2 and .smith do not.
+// allowed inside it but not at either end. The last part may end in ASCII
+// digits, as an organisation numbers people who share a name:
+// mary-jane.o'brien and john.smith2 match, and upperteam, john2.smith,
+// john.2 and .smith do not.
 func matchFirstLast(local string) bool {
 	parts := strings.Split(local, ".")
 	if len(parts) < 2 {
 		return false
 	}
+	parts[len(parts)-1] = strings.TrimRight(parts[len(parts)-1], "0123456789")
 	for _, p := range parts {
 		r := []rune(p)
 		if len(r) == 0 || !unicode.IsLetter(r[0]) || !unicode.IsLetter(r[len(r)-1]) {

@@ -25,7 +25,11 @@ func TestMatchFirstLast(t *testing.T) {
 		"José.garcía":       true, // case does not matter
 		"FIRST.LAST":        true,
 		"upperteam":         false, // no dot
-		"john.smith2":       false, // digits
+		"john.smith2":       true,  // a number for a shared name
+		"john.smith12":      true,
+		"john2.smith":       false, // digits only at the end
+		"john.2":            false, // no letters before the number
+		"john.smi2th":       false,
 		"2john.smith":       false,
 		"j0hn.smith":        false,
 		"first..last":       false, // an empty part
@@ -102,7 +106,8 @@ func TestAddressNoticeOnTheCodePage(t *testing.T) {
 	for addr, want := range map[string]bool{
 		"upperteam@example.com":         true,
 		"UPPERTEAM@Example.com":         true,
-		"john.smith2@example.com":       true,
+		"john.smith2@example.com":       false, // a number for a shared name
+		"john2.smith@example.com":       true,
 		"first.last@example.com":        false,
 		"Mary-Jane.O'Brien@example.com": false,
 		"upperteam@other.org":           false, // a domain with no form
@@ -357,9 +362,10 @@ func TestAddressFormSetting(t *testing.T) {
 	}
 }
 
-// A local part in the first.last form has a dot, starts and ends with a
-// letter, and holds nothing but letters, dots, hyphens and apostrophes, with
-// a letter on each side of every dot.
+// A local part in the first.last form has a dot, starts with a letter, ends
+// with a letter or with digits after a letter, and holds nothing else but
+// letters, dots, hyphens and apostrophes, with a letter on each side of
+// every dot.
 func FuzzMatchFirstLast(f *testing.F) {
 	for _, s := range []string{"first.last", "mary-jane.o'brien", "upperteam", "a.b.c", "john.smith2", "zoë.müller", "a..b", "<b>.x"} {
 		f.Add(s)
@@ -369,7 +375,8 @@ func FuzzMatchFirstLast(f *testing.F) {
 			return
 		}
 		r := []rune(local)
-		if !strings.Contains(local, ".") || !unicode.IsLetter(r[0]) || !unicode.IsLetter(r[len(r)-1]) {
+		r = []rune(strings.TrimRight(local, "0123456789"))
+		if !strings.Contains(local, ".") || len(r) == 0 || !unicode.IsLetter(r[0]) || !unicode.IsLetter(r[len(r)-1]) {
 			t.Fatalf("%q matched", local)
 		}
 		for i, c := range r {
