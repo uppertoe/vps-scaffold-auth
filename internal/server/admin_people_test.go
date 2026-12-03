@@ -335,3 +335,36 @@ func TestPersonInvitations(t *testing.T) {
 		}
 	}
 }
+
+// back=person returns to the person only with a whole address: anything
+// else returns where the handler always did.
+func TestPersonBackNeedsAWholeAddress(t *testing.T) {
+	_, _, c := peopleServer(t)
+	csrf := csrfOf(t, c, "/admin/people?email=amy%40example.com")
+	rec := c.postForm("/admin/sessions/end-one", url.Values{"csrf": {csrf}, "id": {"0"}, "email": {"https://evil.example/"}, "back": {"person"}})
+	if loc := rec.Header().Get("Location"); rec.Code != http.StatusFound || loc != "/admin/sessions" {
+		t.Errorf("sign out one with a bad address = %d %s, want /admin/sessions", rec.Code, loc)
+	}
+}
+
+// A network assignment of a role other than User, stored before the store
+// refused one, gives nothing, so the person view shows no line for it.
+func TestPersonViewIgnoresALegacyNetworkRole(t *testing.T) {
+	srv, _, _ := peopleServer(t)
+	ctx := context.Background()
+	w, err := srv.loadRolesWorld(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.as = append(w.as, store.RoleAssignment{App: "shut", Role: "admin", Kind: store.AssignNetwork, Ref: "rch"})
+	sub, _, raw, err := srv.personSubject(ctx, "amy@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	apps, _ := srv.personReach(w, sub, raw)
+	for _, pa := range apps {
+		if pa.Name == "shut" && (pa.Open || len(pa.Lines) > 0) {
+			t.Errorf("shut is open through a legacy network role: %+v", pa)
+		}
+	}
+}
