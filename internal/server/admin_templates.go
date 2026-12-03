@@ -15,12 +15,20 @@ type adminData struct {
 	Title   string
 	Message string
 	CSRF    string
-	// Shell: the page being shown (highlights its menu item), the signed-in
-	// administrator, and a one-line confirmation of the action just taken.
-	Active     string
-	AdminEmail string
-	Notice     string
-	Warning    string
+	// Shell: the page being shown, its section (highlights its menu item)
+	// and the section's sub-tabs, the signed-in administrator and their
+	// initials, and a one-line confirmation of the action just taken.
+	Active        string
+	Section       string
+	Nav           []navItem
+	Tabs          []navTab
+	TabsLabel     string
+	AdminEmail    string
+	AdminInitials string
+	// Brand is the deployment's name (BRAND_NAME), under the sidebar's.
+	Brand   string
+	Notice  string
+	Warning string
 	// Group page: the group shown, so the menu marks Groups.
 	OpenGroup string
 	// Overview page.
@@ -341,6 +349,7 @@ func loadAdminTemplates(loc *time.Location) (pages, error) {
 	}
 	funcs := template.FuncMap{
 		"fmtTime": func(t time.Time) string { return t.In(loc).Format("2006-01-02 15:04:05 MST") },
+		"apptile": appTile,
 	}
 	base, err := template.New("admin_base.html").Funcs(funcs).ParseFS(templatesFS, "templates/admin_base.html", "templates/admin_roles_parts.html", "templates/admin_groups_css.html", "templates/admin_cards_parts.html")
 	if err != nil {
@@ -377,6 +386,7 @@ func (s *Server) renderAdmin(w http.ResponseWriter, r *http.Request, status int,
 	data.Active = page
 	if id, ok := s.readSession(r, s.now()); ok {
 		data.AdminEmail = id.Email
+		data.AdminInitials = initials(id.Email)
 	}
 	if data.Notice == "" && data.Warning == "" && !data.NoticeInPage {
 		data.Notice, data.Warning = s.takeNotice(w, r)
@@ -389,7 +399,12 @@ func (s *Server) renderAdmin(w http.ResponseWriter, r *http.Request, status int,
 		}
 	}
 	data.TOTPEnabled = s.cfg.TOTPEnabled
-	csp := s.csp
+	data.Section = adminSection(page, r.URL.Path)
+	data.Nav = data.adminNav()
+	data.Tabs, data.TabsLabel = data.adminTabs(page)
+	data.Brand = s.cfg.BrandName
+	// The admin pages are set in fonts served from this host (admin_shell.go).
+	csp := s.csp + "; font-src 'self'"
 	if data.Script != "" {
 		csp += "; script-src " + scriptHash(string(data.Script))
 	}

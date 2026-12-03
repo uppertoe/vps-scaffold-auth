@@ -473,7 +473,7 @@ func TestChain(t *testing.T) {
 		if r.status != http.StatusOK || m == nil {
 			t.Fatalf("create a setup code: %d: %.300s", r.status, r.body)
 		}
-		if strings.Contains(r.body, "otpauth") || strings.Contains(r.body, "<svg") {
+		if strings.Contains(r.body, "otpauth") || strings.Contains(r.body, `class="totp-qr"`) {
 			t.Fatal("the issuing administrator was shown a secret")
 		}
 		setUpAtDoor(t, newBrowser(t), "deputy@admins.example", m[1])

@@ -20,6 +20,7 @@ import (
 // wrapped by requireAdmin in routes(); handlers here can assume an admin caller.
 func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /admin/{$}", s.handleAdminHome)
+	mux.HandleFunc("GET /admin/fonts/{name}", s.handleAdminFont)
 	mux.HandleFunc("GET /admin/apps", s.handleAdminApps)
 	mux.HandleFunc("GET /admin/apps/{app}", s.handleAdminApp)
 	mux.HandleFunc("POST /admin/apps/{app}/review", s.handleAdminAppReview)

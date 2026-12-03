@@ -29,7 +29,7 @@ func TestAdminHomeOverview(t *testing.T) {
 		t.Fatalf("overview = %d, want 200", rec.Code)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"No app uses this group", "/admin/groups/old-group", `aria-current="page">Overview`, "admin@example.com"} {
+	for _, want := range []string{"No app uses this group", "/admin/groups/old-group", `<a href="/admin/" aria-current="page">`, "admin@example.com"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("overview missing %q", want)
 		}

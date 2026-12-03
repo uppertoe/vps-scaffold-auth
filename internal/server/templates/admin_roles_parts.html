@@ -5,26 +5,29 @@
      gateway knows the person. Rows have fixed heights and never wrap. */}}
 {{define "roles_css"}}<style>
   :root {
-    --accent-line: #b9cdfb; --ink: #475467; --scrim: rgba(16, 20, 26, .35);
-    --wide-bg: #fdf4e3; --wide-fg: #7a4a06; --wide-line: #efd29b;
+    --ink: #314656; --scrim: rgba(14, 27, 44, .45);
+    --wide-bg: #FFF1CC; --wide-fg: #7A4A00; --wide-line: #F5D27A;
     --card-bg: #fcefee; --card-fg: #8a2b22; --card-line: #f1c7c2;
     --rolecol: 232px; --reachcol: 152px;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --accent-line: #2f4a7d; --ink: #b3bac3; --scrim: rgba(0, 0, 0, .55);
-      --wide-bg: #2b2313; --wide-fg: #f0c97a; --wide-line: #5c4720;
-      --card-bg: #2c1a19; --card-fg: #f4aaa2; --card-line: #5e2c27;
+      --ink: #C5D2DE; --scrim: rgba(3, 8, 14, .65);
+      --wide-bg: #3A2F12; --wide-fg: #FFC145; --wide-line: #6B5414;
+      --card-bg: #3A1E26; --card-fg: #FFB4A2; --card-line: #6B3238;
     }
   }
   .ico { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  /* The page header: the H1, an optional line under it, and the page's
+     primary action at the top right. */
   .ptitle { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 24px; }
   .ptitle > div { min-width: 0; }
-  .ptitle h1 { margin: 0; }
+  .ptitle h1 { margin: 0 0 4px; display: flex; align-items: center; gap: 14px; }
   .ptitle p { color: var(--muted); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ptitle .apptile { width: 44px; height: 44px; border-radius: 14px; font-size: 18px; transform: rotate(-4deg); }
   .ptitle p.mono { font-size: 13px; }
 
-  .attn { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 24px; }
+  .attn { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); margin-bottom: 24px; }
   /* Attention lines and the focus sentence wrap: they are what the page is
      for, so none of their words is cut off. */
   .attn div { display: flex; align-items: flex-start; gap: 12px; min-height: 40px; padding: 10px 16px; border-top: 1px solid var(--line); font-size: 14px; line-height: 20px; }
@@ -33,27 +36,37 @@
   .attn i.bad { background: var(--off-fg); }
   .attn span { min-width: 0; overflow-wrap: anywhere; }
   form.toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 320px) auto; gap: 8px; margin: 0 0 8px; }
-  form.toolbar input { height: 36px; padding: 0 12px; font-size: 14px; }
-  form.toolbar button { margin: 0; height: 36px; padding: 0 16px; white-space: nowrap; }
-  .focus { min-height: 40px; display: flex; align-items: flex-start; gap: 12px; padding: 9px 16px; border-radius: 8px; font-size: 14px; line-height: 20px; margin-bottom: 16px; }
+  form.toolbar { align-items: center; margin-bottom: 16px; }
+  form.toolbar input { height: 44px; padding: 0 14px; font-size: 15px; font-weight: 600; }
+  /* The search box carries the navy lift. */
+  form.toolbar input[type=text] { border: 2px solid var(--lift-line); border-radius: 14px; box-shadow: var(--lift); }
+  form.toolbar input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: 2px; border-color: var(--lift-line); }
+  form.toolbar button { margin: 0; height: 44px; padding: 0 18px; white-space: nowrap; }
+  .focus { min-height: 40px; display: flex; align-items: flex-start; gap: 12px; padding: 9px 16px; border-radius: var(--r-sm); font-size: 14px; line-height: 20px; margin-bottom: 16px; }
   .focus.on { background: var(--accent-soft); border: 1px solid var(--accent-line); }
   .focus.off { color: var(--muted); border: 1px dashed var(--border); }
   .focus span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
   .focus a { flex: none; }
 
-  .rlist { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+  .rlist { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); }
   .rrow { display: grid; grid-template-columns: var(--rolecol) minmax(0, 1fr) var(--reachcol); align-items: center; column-gap: 16px; height: 48px; padding: 0 16px; border-top: 1px solid var(--line); }
-  .rrow.colhead { height: 36px; border-top: 0; background: var(--surface-2); font-size: 12px; font-weight: 600; color: var(--muted); border-radius: 12px 12px 0 0; }
+  .rrow.colhead { height: 36px; border-top: 0; background: var(--surface-2); font-size: 12px; font-weight: 700; color: var(--muted); border-radius: var(--r) var(--r) 0 0; }
   .rrow.colhead > div:first-child { padding-left: 16px; }
-  .rrow.app { background: var(--surface-2); height: 40px; }
+  .rrow.app { background: var(--surface-2); height: 48px; }
   .rrow.app .name { grid-column: 1 / 3; display: flex; align-items: center; gap: 8px; white-space: nowrap; overflow: hidden; min-width: 0; }
-  .rrow.app .name b { font-weight: 600; }
+  .rrow.app .name b { font-weight: 800; }
+  /* An app's tile: two letters on its colour (appTile). */
+  .apptile { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 30px; height: 30px; border-radius: 9px; font-family: var(--font-head); font-weight: 800; font-size: 13px; line-height: 1; letter-spacing: 0; }
+  .tile-0 { background: var(--tile-0); color: var(--tile-0-fg); } .tile-1 { background: var(--tile-1); color: var(--tile-1-fg); }
+  .tile-2 { background: var(--tile-2); color: var(--tile-2-fg); } .tile-3 { background: var(--tile-3); color: var(--tile-3-fg); }
+  .tile-4 { background: var(--tile-4); color: var(--tile-4-fg); } .tile-5 { background: var(--tile-5); color: var(--tile-5-fg); }
+  .tile-6 { background: var(--tile-6); color: var(--tile-6-fg); } .tile-7 { background: var(--tile-7); color: var(--tile-7-fg); }
   .rrow.app .host { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
   .rrow.app .bydesign { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); flex: none; }
   .rrow.app .bydesign:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
-  .rrow.app .edit { justify-self: end; font-size: 13px; font-weight: 500; }
+  .rrow.app .edit { justify-self: end; font-size: 13px; font-weight: 700; }
   .rrole { display: flex; gap: 8px; align-items: baseline; padding-left: 16px; min-width: 0; white-space: nowrap; }
-  .rrole b { font-weight: 500; font-size: 14px; flex: none; }
+  .rrole b { font-weight: 700; font-size: 14px; flex: none; }
   .rrole span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
   .rrole span.p { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
   .rrow.dim .rrole, .rrow.dim .tok, .rrow.dim .reach { opacity: .38; }
@@ -62,8 +75,9 @@
   .nobody { color: var(--off-fg); font-size: 14px; white-space: nowrap; }
   .cardsonly { flex: none; font-size: 12px; font-weight: 600; color: var(--card-fg); white-space: nowrap; }
 
-  .tok { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; max-width: 220px; flex: none; padding: 0 8px; border-radius: 6px; border: 1px solid var(--tag-line); background: var(--tag-bg); color: var(--tag-fg); font-size: 13px; font-weight: 400; white-space: nowrap; cursor: pointer; margin: 0; text-decoration: none; }
-  a.tok:hover { text-decoration: none; border-color: var(--accent); }
+  .tok { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 28px; max-width: 220px; flex: none; padding: 0 9px; border-radius: 8px; border: 1px solid var(--tag-line); background: var(--tag-bg); color: var(--tag-fg); font-size: 13px; font-weight: 400; white-space: nowrap; cursor: pointer; margin: 0; text-decoration: none; }
+  a.tok:hover { text-decoration: none; color: var(--tag-fg); border-color: var(--accent); }
+  a.tok.wide:hover { color: var(--wide-fg); } a.tok.card:hover { color: var(--card-fg); } a.tok.on:hover { color: var(--on-accent); }
   .tok > span.l { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   /* The one token left in a row too narrow for it shrinks, with an
      ellipsis, rather than being hidden (see rolesScript). */
@@ -114,7 +128,7 @@
   .rkey > div { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; align-items: center; height: 40px; }
   .rkey > div > span:first-child { display: flex; gap: 8px; overflow: hidden; }
   .rkey > div > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .rscale { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; margin-top: 16px; }
+  .rscale { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 12px 16px; margin-top: 16px; }
   .rscale h4 { margin: 0 0 8px; font-size: 13px; }
   .ladder { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
   .ladder > div { display: grid; grid-template-rows: 20px 20px auto; align-content: start; justify-items: start; gap: 2px; font-size: 12px; min-width: 0; }
@@ -122,19 +136,20 @@
   .ladder b { font-weight: 600; color: var(--text); white-space: nowrap; }
   .ladder small { color: var(--muted); line-height: 16px; max-width: 100%; }
 
-  .meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; margin: 0 0 24px; }
+  .meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); margin: 0 0 24px; }
   .meta div { padding: 12px 16px; border-left: 1px solid var(--line); min-width: 0; }
   .meta div:first-child { border-left: 0; }
   .meta dt { font-size: 12px; color: var(--muted); height: 16px; }
   .meta dd { margin: 4px 0 0; height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .changes { min-height: 56px; margin-top: 8px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-radius: 12px; font-size: 14px; }
+  .changes { min-height: 56px; margin-top: 8px; display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-radius: var(--r); font-size: 14px; }
   .changes.none { color: var(--muted); border: 1px dashed var(--border); }
-  .changes.some { background: var(--accent-soft); border: 1px solid var(--accent-line); color: var(--text); }
+  /* The review-and-save bar carries the navy lift while changes wait. */
+  .changes.some { background: var(--surface); border: 2px solid var(--lift-line); box-shadow: var(--lift); color: var(--text); font-weight: 600; }
   .changes span { flex: 1 1 auto; min-width: 0; }
   .changes span[hidden], .changes a[hidden] { display: none; }
   .changes button { margin: 0; white-space: nowrap; flex: none; }
   .changes a.ghostlink { flex: none; font-size: 14px; font-weight: 600; }
-  h2.sec { font-size: 16px; line-height: 24px; margin: 32px 0 4px; }
+  h2.sec { font-size: 19px; line-height: 26px; margin: 32px 0 4px; }
   p.secnote { font-size: 14px; color: var(--muted); margin: 0 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* A note of more than one sentence wraps rather than being cut short. */
   p.secnote.wrap { white-space: normal; line-height: 20px; }
@@ -146,7 +161,7 @@
   .tbl.orphans .rrow { grid-template-columns: 160px minmax(0, 1fr) 80px; }
   /* The strip above a list keeps one height for every message: the result of
      the last action, the confirmation being asked for, or a count. */
-  .rstrip { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; margin: 0 0 16px; border-radius: 8px; border: 1px solid transparent; font-size: 14px; line-height: 20px; }
+  .rstrip { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; margin: 0 0 16px; border-radius: var(--r-sm); border: 1px solid transparent; font-size: 14px; line-height: 20px; }
   .rstrip i { width: 8px; height: 8px; border-radius: 50%; flex: none; background: currentColor; }
   .rstrip span { min-width: 0; overflow-wrap: anywhere; }
   .rstrip.none { color: var(--muted); border: 1px dashed var(--border); }
@@ -165,22 +180,23 @@
   .tbl .rrow.empty > div, .rlist .rrow.empty > div { grid-column: 1 / -1; white-space: normal; overflow: visible; }
   /* A confirmation opened from a row (?withdraw=, ?resend=) sits under it. */
   .rlist .rrow.confirmrow { display: block; height: auto; padding: 4px 16px 12px; border-top: 0; }
-  .confirmbox { background: var(--card-bg); border: 1px solid var(--card-line); border-radius: 8px; padding: 12px; }
+  .confirmbox { background: var(--danger-soft); border: 1px solid var(--off-line); border-radius: 12px; padding: 14px; }
+  .confirmbox button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
   .confirmbox p { min-height: 0; margin: 0 0 12px; font-size: 14px; color: var(--text); white-space: normal; }
   .confirmbox .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .confirmbox form { margin: 0; }
   .confirmbox button { margin: 0; }
-  .btnlink { display: inline-flex; align-items: center; height: 38px; padding: 0 16px; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 600; white-space: nowrap; text-decoration: none !important; border: 1px solid var(--accent); }
-  .btnlink:hover { background: var(--accent-hover); }
+  .btnlink { display: inline-flex; align-items: center; height: 42px; padding: 0 18px; border-radius: 12px; background: var(--primary); color: var(--on-primary); font-size: 14px; font-weight: 700; white-space: nowrap; text-decoration: none !important; border: 1px solid var(--primary); }
+  .btnlink:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: var(--on-primary); }
   .btnlink.quiet { background: var(--surface); color: var(--text); border-color: var(--input-border); }
-  .btnlink.quiet:hover { background: var(--surface-2); }
+  .btnlink.quiet:hover { background: var(--surface-2); color: var(--text); }
   .tbl form { margin: 0; }
-  .tbl button.link, .linkbtn { margin: 0; padding: 0; border: 0; background: none; color: var(--accent); font-weight: 400; font-size: 14px; cursor: pointer; }
+  .tbl button.link, .linkbtn { margin: 0; padding: 0; border: 0; background: none; color: var(--accent); font-weight: 600; font-size: 14px; cursor: pointer; }
   .tbl button.link:hover { text-decoration: underline; background: none; }
   .addline { display: grid; grid-template-columns: minmax(0, 1fr) 160px 160px auto auto; gap: 8px; padding: 8px 16px 12px; border-top: 1px solid var(--line); align-items: center; margin: 0; }
   .addline input, .addline select { height: 36px; padding: 0 10px; font-size: 14px; }
   .addline button { margin: 0; height: 36px; }
-  .addline .ghostbtn { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border: 1px solid var(--input-border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 14px; font-weight: 600; white-space: nowrap; text-decoration: none; }
+  .addline .ghostbtn { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border: 1px solid var(--input-border); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 700; white-space: nowrap; text-decoration: none; }
   .addline .ghostbtn:hover { background: var(--surface-2); text-decoration: none; }
   .pathcell { display: inline-flex; gap: 8px; align-items: center; min-width: 0; }
   .pathcell span { overflow: hidden; text-overflow: ellipsis; }
@@ -197,17 +213,17 @@
   /* With the script, an open picker hangs under its row, which is lifted
      above the shade, and scrolls within itself rather than under the row
      (see rolesScript). */
-  .rrow.lift { position: relative; z-index: 21; background: var(--surface); border-radius: 8px; box-shadow: 0 0 0 2px var(--accent-line); }
-  .pop { position: relative; width: 400px; max-width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, .16); padding: 8px; overflow-y: auto; overscroll-behavior: contain; }
+  .rrow.lift { position: relative; z-index: 21; background: var(--surface); border-radius: var(--r-sm); box-shadow: 0 0 0 2px var(--accent-line); }
+  .pop { position: relative; width: 400px; max-width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); box-shadow: 0 12px 32px rgba(0, 0, 0, .16); padding: 8px; overflow-y: auto; overscroll-behavior: contain; }
   .pop .phead { padding: 8px 8px 4px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pop .kind { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); height: 28px; display: flex; align-items: flex-end; padding: 0 8px 4px; }
-  .opt { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: center; height: 44px; padding: 0 8px; border-radius: 8px; cursor: pointer; margin: 0; font-weight: 400; font-size: 14px; }
+  .opt { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: center; height: 44px; padding: 0 8px; border-radius: var(--r-sm); cursor: pointer; margin: 0; font-weight: 400; font-size: 14px; }
   .opt:hover { background: var(--surface-2); }
   .opt input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
   .opt .box { width: 16px; height: 16px; border: 1.5px solid var(--input-border); border-radius: 4px; display: grid; place-items: center; }
   .opt:has(input:focus-visible) .box { outline: 2px solid var(--accent); outline-offset: 1px; }
   .opt:has(input:checked) .box { background: var(--accent); border-color: var(--accent); }
-  .opt:has(input:checked) .box::after { content: ""; width: 8px; height: 4px; border: 2px solid #fff; border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px); }
+  .opt:has(input:checked) .box::after { content: ""; width: 8px; height: 4px; border: 2px solid var(--on-accent); border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px); }
   .opt .tok { pointer-events: none; }
   .opt small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .opt .oline { display: flex; gap: 8px; align-items: center; min-width: 0; }
@@ -224,8 +240,9 @@
   .pop .pfoot .btnlink { height: 34px; }
 
   .scrim { position: fixed; inset: 0; background: var(--scrim); display: flex; align-items: flex-start; justify-content: center; padding: 96px 16px 16px; z-index: 30; overflow-y: auto; }
-  .dialog { width: 600px; max-width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
-  .dialog h2 { margin: 0 0 16px; font-size: 18px; }
+  /* The review dialog is a key panel: it carries the navy lift. */
+  .dialog { width: 600px; max-width: 100%; background: var(--surface); border: 2px solid var(--lift-line); border-radius: 20px; padding: 24px; box-shadow: var(--lift-lg); }
+  .dialog h2 { margin: 0 0 16px; font-size: 22px; }
   .dialog ul { margin: 0 0 16px; padding: 0; list-style: none; }
   .dialog li { display: grid; grid-template-columns: 120px 80px minmax(0, 1fr); gap: 12px; align-items: center; height: 44px; border-top: 1px solid var(--line); font-size: 14px; }
   .dialog li:last-child { border-bottom: 1px solid var(--line); }
@@ -238,6 +255,7 @@
 
   @media (max-width: 720px) {
     .ptitle { flex-direction: column; align-items: flex-start; }
+    .ptitle .apptile { width: 38px; height: 38px; font-size: 16px; }
     .ptitle > div { max-width: 100%; }
     .ptitle p { white-space: normal; }
     form.toolbar { grid-template-columns: 1fr; }
@@ -299,7 +317,7 @@
 {{define "rolelist"}}<div class="rlist" id="roles">
   <div class="rrow colhead"><div>Role</div><div>Who holds it</div><div>Widest access</div></div>
   {{range .}}
-  {{if not .Editable}}<div class="rrow app"><div class="name"><b>{{.Label}}</b><span class="host">{{.Host}}</span>{{if .Open}}<span class="bydesign" title="{{.Open}}: {{.OpenTitle}}" tabindex="0">{{template "ico" "k-lock"}}<span class="bdt">{{.Open}}</span></span>{{end}}</div><a class="edit" href="/admin/apps/{{.Name}}">Edit</a></div>{{end}}
+  {{if not .Editable}}<div class="rrow app"><div class="name">{{apptile .Name .Label}}<b>{{.Label}}</b><span class="host">{{.Host}}</span>{{if .Open}}<span class="bydesign" title="{{.Open}}: {{.OpenTitle}}" tabindex="0">{{template "ico" "k-lock"}}<span class="bdt">{{.Open}}</span></span>{{end}}</div><a class="edit" href="/admin/apps/{{.Name}}">Edit</a></div>{{end}}
   {{range .Rows}}
   <div class="rrow{{if .Mark}} {{.Mark}}{{end}}"{{if .Editable}} data-role="{{.Role}}"{{end}}{{if .CardsOnly}} data-cardrole{{end}}>
     <div class="rrole" title="{{.Label}}{{if .Paths}}: {{.Paths}}{{end}}"><b>{{.Label}}</b><span{{if .PathsMono}} class="p"{{end}}>{{.Paths}}</span></div>

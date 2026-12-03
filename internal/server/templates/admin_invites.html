@@ -15,7 +15,7 @@
   {{range .Rows}}
   <div class="rrow" id="inv-{{.ID}}">
     <div title="{{.Email}}">{{.Email}}</div>
-    <div>{{template "token" .Token}}</div>
+    <div class="invapp">{{apptile .App .AppLabel}}{{template "token" .Token}}</div>
     <div class="num" data-label="Access">{{.Access}}</div>
     <div class="muted" data-label="Sent" title="{{.SentTitle}}">{{.Sent}}</div>
     <div data-label="State"><span class="pill {{.Tone}}">{{.State}}</span></div>

@@ -3,9 +3,6 @@
      the prototype. A card's preview is its SVG drawing, from the same
      layout as its PDF. */}}
 {{define "cards_css"}}<style>
-  .subtabs { display: flex; border-bottom: 1px solid var(--border); margin: -8px 0 24px; height: 40px; overflow-x: auto; }
-  .subtabs a { display: flex; align-items: center; padding: 0 12px; font-size: 14px; color: var(--muted); text-decoration: none; white-space: nowrap; }
-  .subtabs a[aria-current] { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
   .btnlink.wide { width: 100%; justify-content: center; }
   .btnlink.red { background: var(--surface); color: var(--danger); border-color: var(--off-line); }
   .cardimg { display: block; width: 100%; height: auto; background: #fff; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 8px 24px rgba(0,0,0,.08); }
@@ -36,7 +33,7 @@
   .previewcol button { margin: 0; }
   .previewcol .small { font-size: 13px; }
 
-  .steps { list-style: none; margin: 0 0 24px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+  .steps { list-style: none; margin: 0 0 24px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); }
   .steps.one { grid-template-columns: 1fr; }
   .steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr); grid-template-rows: 20px auto; column-gap: 12px; padding: 12px 16px; border-left: 1px solid var(--line); align-items: start; }
   .steps li:first-child { border-left: 0; }
@@ -47,7 +44,7 @@
   /* A step's instruction is what the administrator does next, so it wraps. */
   .steps span { font-size: 13px; line-height: 18px; color: var(--muted); }
 
-  .cfacts { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+  .cfacts { margin: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); }
   .cfacts > div { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 16px; align-items: center; min-height: 48px; padding: 0 16px; border-top: 1px solid var(--line); }
   .cfacts > div:first-child { border-top: 0; }
   .cfacts dt { font-size: 13px; color: var(--muted); }
@@ -59,13 +56,13 @@
   .pill.tag { background: var(--tag-bg); color: var(--tag-fg); border-color: var(--tag-line); }
   .pill.test { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line); }
 
-  .dangerpanel { margin-top: 32px; background: var(--surface); border: 1px solid var(--off-line); border-radius: 12px; padding: 20px 24px; }
+  .dangerpanel { margin-top: 32px; background: var(--surface); border: 1px solid var(--off-line); border-radius: var(--r); padding: 20px 24px; }
   .dangerpanel h2 { margin: 0 0 12px; }
   .twocol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
   .twocol p { font-size: 14px; color: var(--muted); min-height: 60px; }
   .twocol .confirmbox p { min-height: 0; }
 
-  .fsec { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; display: grid; gap: 8px; min-width: 0; }
+  .fsec { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); padding: 16px; margin-bottom: 16px; display: grid; gap: 8px; min-width: 0; }
   .fsec h2 { margin: 0 0 4px; font-size: 15px; display: flex; gap: 10px; align-items: center; }
   .fsec h2 span { width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-size: 13px; flex: none; }
   .fsec .hint { font-size: 13px; color: var(--muted); margin: 0; }
@@ -105,14 +102,14 @@
   button.quietbtn:hover { background: var(--surface-2); }
 
   .dtiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
-  .dtile { display: grid; gap: 4px; padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; color: var(--text); text-decoration: none !important; min-width: 0; }
+  .dtile { display: grid; gap: 4px; padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); color: var(--text); text-decoration: none !important; min-width: 0; }
   .dtile:hover { border-color: var(--accent-line); }
   .dtile .dt-art { width: 140px; margin: 0 auto 8px; }
   .dtile > b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dtile > small { font-size: 12px; color: var(--muted); }
 
   .presets { display: flex; gap: 8px; flex-wrap: wrap; }
-  .preset { display: inline-flex; gap: 4px; align-items: center; height: 32px; margin: 0; padding: 0 10px 0 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); cursor: pointer; font-size: 13px; font-weight: 400; }
+  .preset { display: inline-flex; gap: 4px; align-items: center; height: 32px; margin: 0; padding: 0 10px 0 6px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface); color: var(--text); cursor: pointer; font-size: 13px; font-weight: 400; }
   .preset:hover { background: var(--surface-2); border-color: var(--border); }
   .preset i { width: 14px; height: 14px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.12); }
   .preset span { margin-left: 4px; }
@@ -127,7 +124,7 @@
   label.check { display: flex; gap: 8px; align-items: center; font-size: 14px; font-weight: 400; margin: 4px 0; }
   label.check input { width: auto; margin: 0; }
   .warnline { margin: 0; min-height: 20px; font-size: 13px; color: var(--off-fg); }
-  .seg2 { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--input-border); border-radius: 8px; overflow: hidden; max-width: 100%; }
+  .seg2 { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--input-border); border-radius: var(--r-sm); overflow: hidden; max-width: 100%; }
   .seg2 label { position: relative; display: flex; align-items: center; justify-content: center; height: 34px; padding: 0 14px; margin: 0; background: var(--surface); border-left: 1px solid var(--input-border); font-size: 13px; font-weight: 400; cursor: pointer; white-space: nowrap; }
   .seg2 label:first-child { border-left: 0; }
   .seg2 input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -140,7 +137,7 @@
   #de:has(input[name=logo_source][value=own]:checked) .ownfile { display: block; }
   #de:has(input[name=logo_source][value=none]:checked) .modes { display: none; }
   .modes { display: grid; gap: 8px; }
-  .savebar { position: sticky; bottom: 0; display: flex; gap: 8px; align-items: center; min-height: 64px; padding: 8px 16px; background: var(--surface); border: 1px solid var(--accent-line); border-radius: 12px; box-shadow: 0 -4px 16px rgba(0,0,0,.06); flex-wrap: wrap; z-index: 2; }
+  .savebar { position: sticky; bottom: 0; display: flex; gap: 8px; align-items: center; min-height: 64px; padding: 8px 16px; background: var(--surface); border: 1px solid var(--accent-line); border-radius: var(--r); box-shadow: 0 -4px 16px rgba(0,0,0,.06); flex-wrap: wrap; z-index: 2; }
   .savebar span { flex: 1 1 240px; font-size: 14px; color: var(--muted); min-width: 0; }
   .savebar button { margin: 0; }
 
@@ -183,7 +180,6 @@
   }
 </style>{{end}}
 
-{{define "cards_tabs"}}<nav class="subtabs" aria-label="Break-glass cards"><a href="/admin/break"{{if eq . "cards"}} aria-current="page"{{end}}>Cards</a><a href="/admin/break/designs"{{if eq . "designs"}} aria-current="page"{{end}}>Card designs</a></nav>{{end}}
 
 {{define "card_row"}}<div class="rrow{{if not .Active}} withdrawn{{end}}">
   <div><img class="cardimg mini" src="/admin/break/{{.ID}}/card.svg?thumb=1&amp;v={{.Version}}" alt="" width="40" height="56" loading="lazy"></div>

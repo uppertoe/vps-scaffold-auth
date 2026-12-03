@@ -3,7 +3,6 @@
 {{define "content"}}
 {{template "role_icons"}}
 <div class="ptitle"><div><h1>Groups</h1><p>A group is given roles in apps, on each app's page.</p></div><a class="btnlink" href="/admin/groups/new">New group</a></div>
-<nav class="subtabs" aria-label="Groups"><a href="/admin/groups" aria-current="page">All groups</a><a href="/admin/groups/new">New group</a></nav>
 
 {{$attn := 0}}{{range .Groups}}{{with .Feed}}{{if and .Status (ne .Status "ok") (ne .Status "held")}}{{$attn = 1}}{{end}}{{end}}{{end}}
 {{if $attn}}

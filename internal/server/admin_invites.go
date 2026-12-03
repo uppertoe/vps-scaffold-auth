@@ -85,9 +85,11 @@ type invitesView struct {
 }
 
 type inviteRow struct {
-	ID              int64
-	Email           string
-	Token           tokenView
+	ID    int64
+	Email string
+	Token tokenView
+	// App and AppLabel draw the app's tile beside the token.
+	App, AppLabel   string
 	Access          string
 	Sent, SentTitle string
 	State, Tone     string
@@ -155,7 +157,12 @@ func (s *Server) handleAdminInvites(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	for _, inv := range world.invites {
 		state, tone := s.inviteState(world, inv)
+		appLabel := inv.App
+		if a, ok := s.appRoles.Apps[inv.App]; ok {
+			appLabel = a.Label
+		}
 		row := inviteRow{
+			App: inv.App, AppLabel: appLabel,
 			ID: inv.ID, Email: inv.Email, Token: s.appRoleToken(inv.App, inv.Role), Access: s.accessUntil(inv.Until),
 			Sent: inv.SentAt.In(s.tzloc()).Format("2 Jan"), SentTitle: "Sent by " + inv.CreatedBy + ", " + s.longDate(inv.SentAt),
 			State: state, Tone: tone,

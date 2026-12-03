@@ -6,7 +6,7 @@
 {{with .App}}
 {{$app := .Name}}
 <a class="back" href="/admin/apps">&larr; All apps</a>
-<div class="ptitle"><div><h1>{{.Label}}</h1>{{if .Host}}<p class="mono">{{.Host}}</p>{{end}}</div></div>
+<div class="ptitle"><div><h1>{{apptile .Name .Label}}{{.Label}}</h1>{{if .Host}}<p class="mono">{{.Host}}</p>{{end}}</div></div>
 {{if .Removed}}
 <p class="secnote wrap">{{.RemovedNote}}</p>
 {{else}}
