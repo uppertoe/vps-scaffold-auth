@@ -67,7 +67,9 @@
   .hm-apps a:hover { background: var(--surface-2); text-decoration: none; color: var(--text); }
   .hm-apps a .apptile { width: 32px; height: 32px; border-radius: 10px; }
   .hm-apps .nm { flex: 1 1 auto; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .hm-apps .reach { flex: none; width: 128px; color: var(--muted); }
+  /* The step's icon and word; the Apps page draws the meter. */
+  .hm-apps .reach { flex: none; grid-template-columns: 16px auto; color: var(--muted); }
+  .hm-apps .reach .meter { display: none; }
   .hm-apps a.hm-all { color: var(--accent); font-weight: 700; }
   .hm-apps a.hm-all:hover { color: var(--accent-hover); }
   .hm-sites { margin-top: 32px; }
@@ -76,8 +78,10 @@
     .hm-head { margin-bottom: 16px; }
     .hm-date { display: none; }
     .hm-head h1 { font-size: 32px; letter-spacing: -.02em; }
-    form.hm-search { border-radius: 14px; padding: 6px 6px 6px 14px; margin-bottom: 20px; box-shadow: 0 5px 0 var(--lift-line); }
-    form.hm-search input { font-size: 16px; }
+    form.hm-search { border-radius: 14px; padding: 12px 14px; margin-bottom: 20px; }
+    form.hm-search input { font-size: 16px; padding: 4px 0; }
+    /* The keyboard's search key sends the form on a phone. */
+    form.hm-search button { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; border: 0; }
     .hm-tasks { gap: 10px; margin-bottom: 26px; }
     /* On a phone each task is a block of its colour, with its title only. */
     .hm-task { min-height: 64px; padding: 14px; border: 0; border-radius: 16px; background: var(--teal); color: var(--on-bright); }

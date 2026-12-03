@@ -129,7 +129,7 @@ func TestHomeNothingWaiting(t *testing.T) {
 		`<label class="vh" for="home-search">` + msgHomeSearch + `</label>`, `name="email"`,
 		`<a class="hm-task give" href="/admin/apps">`, `<a class="hm-task check" href="/admin/people">`,
 		`<a class="hm-task invite" href="/admin/invitations/new">`, `<a class="hm-task card" href="/admin/break/new">`,
-		`<a href="/admin/apps/harness">`, `<a class="hm-all" href="/admin/apps">All 1 apps →</a>`,
+		`<a href="/admin/apps/harness">`, `<a class="hm-all" href="/admin/apps">All apps →</a>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("Home lacks %q", want)

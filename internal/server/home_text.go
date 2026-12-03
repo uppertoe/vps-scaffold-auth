@@ -29,6 +29,7 @@ const (
 	msgHomeNothing = "Nothing needs attention."
 	msgHomeApps    = "Your apps"
 	msgHomeAllApps = "All %d apps"
+	msgHomeOneApp  = "All apps"
 )
 
 // "Waiting on you": a title, a detail and one button for each attention

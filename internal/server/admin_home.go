@@ -215,6 +215,9 @@ func (s *Server) handleAdminHome(w http.ResponseWriter, r *http.Request) {
 	}
 	apps := world.m.Sorted()
 	v.AllApps = fmt.Sprintf(msgHomeAllApps, len(apps))
+	if len(apps) < 2 {
+		v.AllApps = msgHomeOneApp
+	}
 	for i, a := range apps {
 		if i == homeApps {
 			break
