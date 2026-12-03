@@ -118,6 +118,7 @@
   code.mono, .mono { font-family: var(--mono); font-size: 13px; }
   p { margin: 0 0 12px; }
   b, strong { font-weight: 700; }
+  a.who { font-weight: 600; overflow-wrap: anywhere; }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   /* Shell: a navy sidebar with the six sections, and the signed-in
@@ -434,6 +435,8 @@
   {{if .Script}}<script>{{.Script}}</script>{{end}}
 </body>
 </html>{{end}}
+
+{{define "who"}}{{if isaddr .}}<a class="who" href="/admin/people?email={{.}}">{{.}}</a>{{else}}{{.}}{{end}}{{end}}
 
 {{define "brand"}}<a class="brand" href="/admin/"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span class="name">Auth admin{{if .Brand}}<small>{{.Brand}}</small>{{end}}</span></a>{{end}}
 

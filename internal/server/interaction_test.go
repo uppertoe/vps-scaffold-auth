@@ -184,11 +184,11 @@ func TestNetworkRefusalHoldsWithPeople(t *testing.T) {
 	}
 }
 
-// An address that is not a full one is answered on the overview.
+// An address that is not a full one is answered on the People page.
 func TestCheckAddressNotFull(t *testing.T) {
 	_, _, c := appsAdmin(t)
-	page := html.UnescapeString(c.get("/admin/apps?address=not-an-address", nil).Body.String())
+	page := html.UnescapeString(c.get("/admin/people?email=not-an-address", nil).Body.String())
 	if !strings.Contains(page, fmt.Sprintf(msgCheckNotAddress, "not-an-address")) {
-		t.Error("the overview does not say the address is not a full one")
+		t.Error("the People page does not say the address is not a full one")
 	}
 }

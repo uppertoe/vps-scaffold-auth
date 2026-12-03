@@ -21,6 +21,7 @@ import (
 func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /admin/{$}", s.handleAdminHome)
 	mux.HandleFunc("GET /admin/fonts/{name}", s.handleAdminFont)
+	mux.HandleFunc("GET /admin/people", s.handleAdminPeople)
 	mux.HandleFunc("GET /admin/apps", s.handleAdminApps)
 	mux.HandleFunc("GET /admin/apps/{app}", s.handleAdminApp)
 	mux.HandleFunc("POST /admin/apps/{app}/review", s.handleAdminAppReview)
@@ -111,6 +112,10 @@ func (s *Server) handleAdminEndSessions(w http.ResponseWriter, r *http.Request) 
 	}
 	s.auditAdmin(r, store.AdminActionSessionsEnd, emailAddr, "")
 	s.emailOtherAdmins(s.adminActor(r), fmt.Sprintf(msgSessSubjectPerson, emailAddr), []string{fmt.Sprintf(msgSessLinePerson, emailAddr)})
+	if back, ok := personBack(r, emailAddr); ok {
+		s.redirectDone(w, r, back, "sessions-ended", "")
+		return
+	}
 	if r.PostFormValue("back") == "sessions" {
 		s.redirectDone(w, r, sessionsHref(emailAddr, nil), "sessions-ended", "")
 		return
@@ -335,9 +340,26 @@ func (s *Server) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
 		s.adminError(w, r)
 		return
 	}
+	// ?email= keeps the actions about one person, or taken by them, as the
+	// People page links to it.
+	person := normalizeEmail(r.URL.Query().Get("email"))
+	if plainAddress(person) {
+		kept := events[:0:0]
+		for _, e := range events {
+			if aboutPerson(e, person) || e.Actor == person {
+				kept = append(kept, e)
+			}
+		}
+		events = kept
+	} else {
+		person = ""
+	}
 	s.renderAdmin(w, r, http.StatusOK, "admin_audit", adminData{
 		Title:       "Admin audit",
 		AdminEvents: s.toAdminEventViews(events),
+		FilterEmail: person,
+		AuditFor:    fmt.Sprintf(msgAuditFor, person),
+		AuditAll:    msgAuditAll,
 	})
 }
 

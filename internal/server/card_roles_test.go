@@ -654,8 +654,8 @@ func TestCardRoleLeftoverRemindersAndSentences(t *testing.T) {
 		t.Errorf("sign-in sentence = %q, want none", got)
 	}
 
-	if body := html.UnescapeString(admin.get("/admin/apps?address=p%40monash.org", nil).Body.String()); !strings.Contains(body, "p@monash.org holds no role.") {
-		t.Error("the address check counts a role kept for cards")
+	if body := html.UnescapeString(admin.get("/admin/people?email=p%40monash.org", nil).Body.String()); !strings.Contains(body, "p can open 0 of ") {
+		t.Error("the person view counts a role kept for cards")
 	}
 }
 

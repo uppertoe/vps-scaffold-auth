@@ -34,8 +34,8 @@ func TestEndedPersonHoldsNothing(t *testing.T) {
 }
 
 // An overview row with more than three holders shows three and "+N more"
-// without the script, and checking an address marks the tokens through
-// which it holds the role, which are the last to be hidden.
+// without the script, and a token clicked on the overview is marked and is
+// the last to be hidden.
 func TestOverviewTokensCappedAndMatched(t *testing.T) {
 	srv, _, c := appsAdmin(t)
 	for _, g := range []string{"a-staff", "b-staff", "c-staff", "d-staff", "e-staff"} {
@@ -46,7 +46,7 @@ func TestOverviewTokensCappedAndMatched(t *testing.T) {
 	if n := strings.Count(body, " capped"); n != 2 || !strings.Contains(body, ">+2 more</button>") {
 		t.Errorf("capped tokens = %d, or no +2 more", n)
 	}
-	body = c.get("/admin/apps?address=sam%40e-staff.example.org", nil).Body.String()
+	body = c.get("/admin/apps?holder=domain_group:e-staff", nil).Body.String()
 	i := strings.Index(body, ">e-staff<")
 	if i < 0 {
 		t.Fatal("no e-staff token")

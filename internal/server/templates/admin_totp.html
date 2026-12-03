@@ -62,7 +62,7 @@
     {{$p := .}}
     {{range $.TOTPAdmins}}
       <tr>
-        <td>{{.Email}}</td>
+        <td>{{template "who" .Email}}</td>
         <td>{{if .Enrolled}}<span class="pill ok">{{$p.StatusSet}}</span>{{else}}<span class="pill off">{{$p.StatusNone}}</span>{{end}}</td>
         <td>{{if .CodeUntil}}{{.CodeUntil}}{{else}}<span class="muted">{{$p.CodeNone}}</span>{{end}}</td>
         <td class="totp-row-actions">

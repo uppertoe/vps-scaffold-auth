@@ -149,7 +149,7 @@ func (s *Server) handleAdminSessions(w http.ResponseWriter, r *http.Request) {
 		if row.Card {
 			row.Email = strings.TrimPrefix(x.Email, "breakglass:") // the card's label
 		} else {
-			row.PersonHref = sessionsHref(x.Email, nil)
+			row.PersonHref = personHref(x.Email)
 		}
 		if row.Device == "" {
 			row.Device, row.DeviceMissing = msgSessDeviceUnknown, true
@@ -209,6 +209,9 @@ func (s *Server) handleAdminEndSession(w http.ResponseWriter, r *http.Request) {
 	back := sessionsPath
 	if e := normalizeEmail(r.PostFormValue("email")); plainAddress(e) {
 		back = sessionsHref(e, nil)
+	}
+	if p, ok := personBack(r, r.PostFormValue("email")); ok {
+		back = p
 	}
 	var ended *store.Session
 	n, err := s.endSessionsWhere(r.Context(), func(x *store.Session) bool {

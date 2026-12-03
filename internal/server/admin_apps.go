@@ -1,15 +1,14 @@
 package server
 
 import (
-	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
-	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/roles"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
@@ -32,7 +31,9 @@ const (
 	msgSaveNote      = "Saving these changes emails the other administrators, and each change is recorded in the admin log."
 	msgChangeSubject = "Access to %s has changed."
 	msgChangeBody    = "%s made these changes on %s:\n\n%s\nEach change is recorded in the admin log.\n"
-	msgCheckInvited  = "%s holds no role yet. An invitation to %s has not been accepted."
+	// msgAppsFindPerson links the Apps page to the People page. DRAFT
+	// awaiting the owner's approval.
+	msgAppsFindPerson = "Check what one person can open"
 )
 
 // The strings about assignments left behind for a role, or an app, the
@@ -60,11 +61,13 @@ const (
 type appsView struct {
 	Attention []attentionLine
 	Filter    string
-	Address   string
 	Holder    string
-	Focus     string // the sentence about the checked address or token
-	Apps      []appBlockView
-	Key       keyView
+	// PeopleHref and PeopleText link to the People page, which shows what
+	// one address can reach.
+	PeopleHref, PeopleText string
+	Focus                  string // the sentence about the checked address or token
+	Apps                   []appBlockView
+	Key                    keyView
 }
 
 type attentionLine struct {
@@ -93,21 +96,17 @@ func (s *Server) handleAdminApps(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	v := &appsView{Filter: strings.TrimSpace(q.Get("q")), Holder: q.Get("holder")}
-	focus := &rowFocus{}
-	if addr := normalizeEmail(q.Get("address")); addr != "" && plainAddress(addr) {
-		v.Address = addr
-		focus.address = addr
-		focus.heldByAddress, focus.heldVia, v.Focus = s.checkAddress(r.Context(), world, addr)
-	} else if raw := strings.TrimSpace(q.Get("address")); raw != "" {
-		// An address that is not a full one is said to be so, rather than
-		// the check being left without an answer.
-		if rs := []rune(raw); len(rs) > 254 {
-			raw = string(rs[:254])
+	// The Apps page checked an address once; the People page answers that
+	// now, so an old link to the check opens the person.
+	for _, k := range []string{"check", "address"} {
+		if raw := strings.TrimSpace(q.Get(k)); raw != "" {
+			http.Redirect(w, r, peoplePath+"?email="+url.QueryEscape(raw), http.StatusFound)
+			return
 		}
-		v.Address = raw
-		v.Focus = fmt.Sprintf(msgCheckNotAddress, raw)
-	} else if kind, ref, ok := parseHolderID(v.Holder); ok && kind != store.AssignPerson {
+	}
+	v := &appsView{Filter: strings.TrimSpace(q.Get("q")), Holder: q.Get("holder"), PeopleHref: peoplePath, PeopleText: msgAppsFindPerson}
+	focus := &rowFocus{}
+	if kind, ref, ok := parseHolderID(v.Holder); ok && kind != store.AssignPerson {
 		focus.holderKind, focus.holderRef = kind, ref
 		v.Focus = s.holderFocus(world, kind, ref)
 	}
@@ -212,77 +211,6 @@ func appMatches(w *rolesWorld, a *roles.App, b appBlockView, f string) bool {
 		}
 	}
 	return false
-}
-
-// checkAddress works out which roles an address holds, and says so.
-// Networks are left out, because an address has no network, and so are
-// guests, which the sentence names separately.
-func (s *Server) checkAddress(ctx context.Context, w *rolesWorld, addr string) (held, via map[string]bool, focus string) {
-	lists := map[string]bool{}
-	if gs, err := s.store.GroupsForEmail(ctx, addr); err == nil {
-		for _, g := range gs {
-			lists[g] = true
-		}
-	}
-	sub := roles.Subject{Session: true, Email: addr, Lists: lists}
-	sub.Guest = s.currentRole(ctx, addr) == authz.RoleDeny
-	env := roles.Env{Domains: w.domains, Now: w.now}
-	held, via = map[string]bool{}, map[string]bool{}
-	apps := map[string]bool{}
-	var through []string
-	seen := map[string]bool{}
-	direct := false
-	var guestApps []string
-	for _, a := range w.m.Sorted() {
-		guests := false
-		for _, role := range a.RoleOrder {
-			for _, as := range w.assigned(a.Name, role) {
-				if !w.m.Grants(as) {
-					continue
-				}
-				if as.Kind == store.AssignGuests {
-					guests = true
-					continue
-				}
-				if as.Kind == store.AssignNetwork || len(roles.Held(a, sub, []store.RoleAssignment{as}, env)) == 0 {
-					continue
-				}
-				held[a.Name+":"+role] = true
-				apps[a.Name] = true
-				if as.Kind == store.AssignPerson {
-					direct = true
-				} else {
-					via[a.Name+":"+role+"|"+holderID(as.Kind, as.Ref)] = true
-					if l := w.groupLabel(as.Ref); !seen[l] {
-						seen[l] = true
-						through = append(through, l)
-					}
-				}
-			}
-		}
-		if guests {
-			guestApps = append(guestApps, a.Label)
-		}
-	}
-	if direct {
-		through = append(through, "a direct assignment")
-	}
-	var waiting []string
-	for _, v := range w.openInvites() {
-		if v.Email == addr && w.m.Ordinary(v.App, v.Role) {
-			a := w.m.Apps[v.App]
-			waiting = append(waiting, a.Label+": "+roleLabel(a, v.Role))
-		}
-	}
-	switch {
-	case len(held) == 0 && len(waiting) > 0:
-		return held, via, fmt.Sprintf(msgCheckInvited, addr, joinAnd(waiting))
-	case len(held) > 0:
-		return held, via, fmt.Sprintf("%s holds %s in %s, through %s.", addr, countWords(len(held), "role", "roles"), countWords(len(apps), "app", "apps"), joinAnd(through))
-	case len(guestApps) > 0:
-		return held, via, fmt.Sprintf("%s holds no role. The address can sign in only as a guest, at %s.", addr, joinAnd(guestApps))
-	}
-	return held, via, addr + " holds no role."
 }
 
 // holderFocus is the sentence about a token clicked on the overview.
@@ -489,6 +417,15 @@ func (s *Server) renderApp(w http.ResponseWriter, r *http.Request, status int, a
 	v.PickerDone = msgPickerDone
 	v.ChangesNone = msgChangesNone
 	if r.Method == http.MethodGet {
+		// "Give access" on the People page opens a picker with the
+		// person's address in it.
+		if addr := normalizeEmail(r.URL.Query().Get("person")); plainAddress(addr) {
+			for _, row := range v.Block.Rows {
+				if row.Picker != nil {
+					row.Picker.Prefill = addr
+				}
+			}
+		}
 		if id, err := strconv.ParseInt(r.URL.Query().Get("withdraw"), 10, 64); err == nil {
 			for _, p := range v.People {
 				if p.InviteID == id {

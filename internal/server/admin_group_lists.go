@@ -170,6 +170,11 @@ func (s *Server) addMembers(w http.ResponseWriter, r *http.Request, group string
 	done := "members-added"
 	if len(emails) == 1 {
 		done = "member-added"
+		// Added from the person's own page, the administrator returns there.
+		if back, ok := personBack(r, emails[0]); ok {
+			s.redirectDone(w, r, back, done, "")
+			return
+		}
 	}
 	s.redirectDone(w, r, "/admin/groups", done, group)
 }

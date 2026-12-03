@@ -50,7 +50,7 @@ func TestEveryAdminPageIsInTheShell(t *testing.T) {
 
 	sections := []struct{ label, href string }{
 		{"Home", "/admin/"},
-		{"People", "/admin/invitations"},
+		{"People", "/admin/people"},
 		{"Apps", "/admin/apps"},
 		{"Groups", "/admin/groups"},
 		{"Break-glass cards", "/admin/break"},
@@ -60,9 +60,11 @@ func TestEveryAdminPageIsInTheShell(t *testing.T) {
 	// marked current, if the section has sub-tabs.
 	pages := []struct{ path, current, tab string }{
 		{"/admin/", "/admin/", ""},
-		{"/admin/invitations", "/admin/invitations", "/admin/invitations"},
-		{"/admin/invitations/new", "/admin/invitations", "/admin/invitations"},
-		{"/admin/sessions", "/admin/invitations", "/admin/sessions"},
+		{"/admin/people", "/admin/people", "/admin/people"},
+		{"/admin/people?email=someone%40example.com", "/admin/people", "/admin/people"},
+		{"/admin/invitations", "/admin/people", "/admin/invitations"},
+		{"/admin/invitations/new", "/admin/people", "/admin/invitations"},
+		{"/admin/sessions", "/admin/people", "/admin/sessions"},
 		{"/admin/apps", "/admin/apps", ""},
 		{"/admin/apps/neverdrugs", "/admin/apps", ""},
 		{"/admin/groups", "/admin/groups", "/admin/groups"},

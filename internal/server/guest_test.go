@@ -502,9 +502,10 @@ func TestGroupPageMarksMemberNotOnAllowList(t *testing.T) {
 		t.Fatalf("want exactly one %q mark, got %d in:\n%s", mark, strings.Count(body, mark), body)
 	}
 	// The mark sits in the stranger's row: the member row is
-	// "<span>email mark</span>" followed by its Remove form.
+	// "<span>email mark</span>" followed by its Remove form, the address
+	// linked to the person.
 	cell := func(email string) string {
-		i := strings.Index(body, "<span>"+email)
+		i := strings.Index(body, ">"+email+"</a>")
 		if i < 0 {
 			t.Fatalf("no member cell for %s", email)
 		}
