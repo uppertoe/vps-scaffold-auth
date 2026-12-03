@@ -5,6 +5,7 @@ package server
 import (
 	"errors"
 	"fmt"
+	"html/template"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -55,7 +56,8 @@ type cardStep struct {
 }
 
 type cardEventView struct {
-	When, Outcome, Tone, Device, Address string
+	When                           template.HTML
+	Outcome, Tone, Device, Address string
 }
 
 // Wording of the card page's actions, from the prototype.
@@ -138,18 +140,18 @@ func (s *Server) renderCardPage(w http.ResponseWriter, r *http.Request, c store.
 	for _, x := range designs {
 		v.Designs = append(v.Designs, designChoice{ID: x.ID, Name: x.Name, Checked: x.ID == d.ID})
 	}
-	created := cardStep{Done: true, Title: "Created", Detail: s.longDate(c.CreatedAt)}
+	created := cardStep{Done: true, Title: "Created", Detail: s.day(c.CreatedAt)}
 	pdf := cardStep{Title: "PDF downloaded", Detail: "Download the PDF, then print and place the card."}
 	if !c.PDFAt.IsZero() {
-		pdf.Done, pdf.Detail = true, s.longDate(c.PDFAt)
+		pdf.Done, pdf.Detail = true, s.day(c.PDFAt)
 	}
 	tested := cardStep{Title: "Tested", Detail: "Scan the card while you are signed in. The test grants nothing."}
 	if !c.TestedAt.IsZero() {
-		tested.Done, tested.Detail = true, s.longDate(c.TestedAt)
+		tested.Done, tested.Detail = true, s.day(c.TestedAt)
 	}
 	v.Steps = []cardStep{created, pdf, tested}
 	if !v.Active {
-		v.Withdrawn = s.longDate(c.UpdatedAt) + ". Every later scan is refused."
+		v.Withdrawn = s.day(c.UpdatedAt) + ". Every later scan is refused."
 	}
 	v.RoleHead, v.RoleLabel = msgCardRoleFact, c.Role
 	if a, ok := s.appRoles.Apps[c.App]; ok {
@@ -186,7 +188,7 @@ func (s *Server) renderCardPage(w http.ResponseWriter, r *http.Request, c store.
 		if !ok {
 			o = [2]string{e.Outcome, "tag"}
 		}
-		v.Events = append(v.Events, cardEventView{When: s.shortStamp(e.CreatedAt), Outcome: o[0], Tone: o[1],
+		v.Events = append(v.Events, cardEventView{When: s.stamp(e.CreatedAt), Outcome: o[0], Tone: o[1],
 			Device: deviceAndBrowser(e.UserAgent), Address: e.ClientIP})
 	}
 	if uses == 0 {

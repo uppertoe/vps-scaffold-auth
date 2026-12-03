@@ -47,12 +47,16 @@ func homeCount(body string) int {
 }
 
 // The name comes from the address: the part before the first dot,
-// capitalised, or the whole local part.
+// capitalised, or the whole local part. An initial, or a part with no
+// letters, is no name.
 func TestHomeGreetingName(t *testing.T) {
 	for addr, want := range map[string]string{
 		"eamonn.upperton@rch.org.au": "Eamonn",
 		"admin@example.com":          "Admin",
-		"j.chen@rch.org.au":          "J",
+		"j.chen@rch.org.au":          "",
+		"7.chen@rch.org.au":          "",
+		"42@example.com":             "",
+		"jo.chen@rch.org.au":         "Jo",
 		"sam_lee@rch.org.au":         "Sam_lee",
 		".odd@example.com":           ".odd",
 		"émile.z@example.fr":         "Émile",
@@ -127,7 +131,7 @@ func TestHomeNothingWaiting(t *testing.T) {
 	for _, want := range []string{
 		`<form class="sx sx-big" method="get" action="/admin/search" role="search" data-sx>`,
 		`<label class="vh" for="home-search">` + msgSearchLabel + `</label>`, `name="q"`, `placeholder="` + msgSearchLabel + `"`,
-		`<a class="hm-task give" href="/admin/apps">`, `<a class="hm-task check" href="/admin/people">`,
+		`<a class="hm-task give" href="/admin/give">`, `<a class="hm-task check" href="/admin/people">`,
 		`<a class="hm-task invite" href="/admin/invitations/new">`, `<a class="hm-task card" href="/admin/break/new">`,
 		`<a href="/admin/apps/harness">`, `<a class="hm-all" href="/admin/apps">All apps →</a>`,
 	} {
@@ -216,6 +220,18 @@ func TestHomeWaitingRowsAndActions(t *testing.T) {
 	}
 	if v, _, _ := srv.store.GetInvitation(ctx, 1); v.TokenHash == "h-bounced@monash.org" {
 		t.Error("Send again did not send the invitation again with a new link")
+	}
+	// Any other back value, or a from_app that is not an app's name, falls
+	// through to Invitations.
+	for _, form := range []url.Values{
+		{"back": {"Home"}}, {"back": {"https://evil.example/"}}, {"back": {"/admin/"}}, {"back": {"person"}},
+		{"from_app": {"../logout"}}, {"from_app": {"Caffeine"}}, {"from_app": {"a/b"}},
+	} {
+		form.Set("csrf", csrf)
+		rec := c.postForm("/admin/invitations/2/resend", form)
+		if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/admin/invitations" {
+			t.Errorf("resend with %v = %d %s, want Invitations", form, rec.Code, rec.Header().Get("Location"))
+		}
 	}
 }
 

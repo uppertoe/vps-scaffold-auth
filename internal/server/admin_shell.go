@@ -70,6 +70,7 @@ var pageSections = map[string]string{
 	"admin_settings":    secSettings,
 	"admin_totp":        secSettings,
 	"admin_app_feeds":   secSettings,
+	"admin_give":        secHome,
 }
 
 // pathSections places a page that belongs to no one section (the message

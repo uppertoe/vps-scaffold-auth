@@ -53,8 +53,7 @@
   .pv-reach .pv-why li > span:not(.pill) { flex: 1 1 220px; min-width: 0; }
   .pv-reach .pv-why li.pv-net .pill { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-line); }
   .pv-reach .pv-why form { display: inline; margin: 0; }
-  .pv-reach .pv-why button.link, .pv-reach .pv-gv { background: none; border: 0; padding: 0; margin: 0; font: inherit; font-weight: 700; color: var(--danger); cursor: pointer; }
-  .pv-reach .pv-why button.link:hover { text-decoration: underline; }
+  .pv-reach .pv-gv { background: none; border: 0; padding: 0; margin: 0; font: inherit; font-weight: 700; cursor: pointer; }
   .pv-reach .pv-nogo { padding-top: 8px; color: var(--muted); font-size: 14px; }
   .pv-reach .pv-nogo b { color: var(--text); font-weight: 700; margin-right: 6px; }
   .pv-reach .pv-gv { color: var(--accent); padding-top: 8px; white-space: nowrap; font-size: 14px; }
@@ -87,6 +86,7 @@
   .pv-invs li:first-child { border-top: 0; padding-top: 0; }
   .pv-invs .apptile { width: 26px; height: 26px; border-radius: 8px; font-size: 11px; }
   .pv-none { color: var(--faint); font-size: 14px; margin: 0; }
+  .pv-scope { color: var(--muted); font-size: 12px; margin: 12px 0 0; }
 
   @media (max-width: 720px) {
     .pv-seen li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
@@ -140,7 +140,7 @@
         <div class="pv-app"><a href="/admin/apps/{{.Name}}">{{.Label}}</a></div>
         {{if .Open}}
         <ul class="pv-why">
-          {{range .Lines}}<li{{if .Network}} class="pv-net"{{end}}><span class="pill tag">{{.Role}}</span><span>{{.Before}}{{if .Link}}<a href="{{.Link}}">{{.LinkText}}</a>{{end}}{{.After}}</span>{{if .Take}}<form method="post" action="/admin/apps/{{$app}}/review"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="take" value="{{.Take}}"><button type="submit" class="link">{{$t.T.Remove}}</button></form>{{end}}</li>{{end}}
+          {{range .Lines}}<li{{if .Network}} class="pv-net"{{end}}><span class="pill tag">{{.Role}}</span><span>{{.Before}}{{if .Link}}<a href="{{.Link}}">{{.LinkText}}</a>{{end}}{{.After}}</span>{{if .Take}}<form method="post" action="/admin/apps/{{$app}}/review"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="take" value="{{.Take}}"><button type="submit" class="rm">{{$t.T.Remove}}</button></form>{{end}}</li>{{end}}
         </ul>
         {{else}}
         <div class="pv-nogo"><b>{{$t.T.NoAccess}}</b>{{.Reason}}</div>
@@ -154,7 +154,7 @@
   <aside>
     <section class="panel" aria-labelledby="lists-h">
       <h2 id="lists-h">{{$t.T.Lists}}</h2>
-      {{if .Lists}}<div class="pv-chips">{{range .Lists}}<a class="pv-chip" href="{{.Href}}">{{.Label}}{{if .Feed}}<span class="pill tag">{{$t.T.FromFeed}}</span>{{end}}{{if .StaffOnly}}<span class="pill warn">{{$t.T.StaffOnly}}</span>{{end}}</a>{{end}}</div>
+      {{if .Lists}}<div class="pv-chips">{{range .Lists}}<a class="pv-chip" href="{{.Href}}">{{.Label}}{{if .Feed}}<span class="pill tag">{{$t.T.FromFeed}}</span>{{end}}{{if .StaffOnly}}<span class="pill warn" title="{{$t.T.StaffOnlyTitle}}">{{$t.T.StaffOnly}}</span>{{end}}</a>{{end}}</div>
       {{else}}<p class="pv-none">{{$t.T.NoLists}}</p>{{end}}
       {{if .AddLists}}<details class="pv-addto">
         <summary>+ {{$t.T.AddToList}}</summary>
@@ -186,6 +186,7 @@
         {{range .Lately}}<li{{if .Refused}} class="pv-refused"{{end}}><b>{{.What}}</b><div class="pv-meta">{{.When}}{{with .Detail}} &middot; {{.}}{{end}}</div></li>{{end}}
       </ol>
       {{else}}<p class="pv-none">{{$t.T.NothingLately}}</p>{{end}}
+      <p class="pv-scope">{{.LatelyScope}}</p>
       <div class="pv-morelinks"><a href="{{.AccessHref}}">{{$t.T.AccessLog}}</a><a href="{{.AuditHref}}">{{$t.T.AuditLog}}</a></div>
     </section>
 

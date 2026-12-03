@@ -61,8 +61,8 @@ type adminData struct {
 	Access      *accessView
 	// Admin-action audit page, and, filtered to one person (FilterEmail),
 	// the line that says so and the link back to every action.
-	AdminEvents        []adminEventView
-	AuditFor, AuditAll string
+	AdminEvents                    []adminEventView
+	AuditFor, AuditAll, AuditScope string
 	// Access page, filtered to one person, with passkeys on.
 	PasskeysOn   bool
 	Passkeys     []passkeyRow
@@ -70,7 +70,7 @@ type adminData struct {
 	// PasskeyDeviceHeading heads the passkeys' Device column.
 	PasskeyDeviceHeading string
 	PasskeysRemoved      bool
-	// App roles: the Apps overview and one app's page. Script is a page's
+	// App roles: the Apps page and one app's page. Script is a page's
 	// inline script, allowed by its hash (see rolesScript).
 	Apps   *appsView
 	App    *appView
@@ -102,6 +102,10 @@ type adminData struct {
 	// and the results page (admin_search.go).
 	SearchBox searchBox
 	Search    *searchView
+	// The guided Give access flow (admin_give.go). Focus draws the page
+	// without the sidebar, under the flow's own header.
+	Give  *giveView
+	Focus bool
 }
 
 // searchBox is the wording of the search boxes, with what search.js says
@@ -117,11 +121,20 @@ var searchBoxWords = searchBox{
 	Listbox: msgSearchListbox, Count0: msgSearchCount0, Count1: msgSearchCount1, CountN: msgSearchCountN,
 }
 
-// stamp renders t in the configured display timezone (default UTC). The "MST"
-// token prints the zone abbreviation (e.g. AEDT/AEST/UTC) so the offset is
-// unambiguous. stampMin drops the seconds.
-func (s *Server) stamp(t time.Time) string    { return t.In(s.tzloc()).Format("2006-01-02 15:04:05 MST") }
-func (s *Server) stampMin(t time.Time) string { return t.In(s.tzloc()).Format("2006-01-02 15:04 MST") }
+// when is the one way the admin pages write a moment: "3 Dec 2026, 10:02 am"
+// in the display timezone (DISPLAY_TIMEZONE, default UTC).
+func (s *Server) when(t time.Time) string {
+	l := t.In(s.tzloc())
+	return l.Format("2 Jan 2006, ") + strings.ToLower(l.Format("3:04 pm"))
+}
+
+// stamp is when as a <time> element, with the full UTC moment in its
+// title, for a table cell or a line of the admin pages. It is built from
+// the time alone, so it holds nothing anyone typed.
+func (s *Server) stamp(t time.Time) template.HTML {
+	u := t.UTC()
+	return template.HTML(`<time datetime="` + u.Format(time.RFC3339) + `" title="` + u.Format("2006-01-02 15:04:05") + ` UTC">` + s.when(t) + `</time>`)
+}
 
 func (s *Server) tzloc() *time.Location {
 	if s.loc == nil {
@@ -203,6 +216,9 @@ type groupView struct {
 	// (?remove=domain), with the confirmation's wording.
 	ConfirmDomain                           string
 	ConfirmText, ConfirmButton, ConfirmKeep string
+	// GiveHref opens the guided Give access flow for the group, and
+	// GiveText is its button's label.
+	GiveHref, GiveText string
 }
 
 // groupRef is a group named by its label, linked by its name.
@@ -213,8 +229,8 @@ type feedView struct {
 	Host        string // host of the feed URL only; the path may carry secrets
 	Status      string
 	Detail      string
-	LastAttempt string
-	LastSuccess string
+	LastAttempt template.HTML
+	LastSuccess template.HTML
 	// Since is the day of the last successful sync, as "9 November".
 	Since   string
 	Pending bool
@@ -225,7 +241,7 @@ type feedView struct {
 	PendingHash   string
 	// AutoAt is when the held change applies on its own; Kept, that an
 	// administrator chose to keep the current members instead.
-	AutoAt string
+	AutoAt template.HTML
 	Kept   bool
 	// Retry is set while a failed fetch is waiting to be tried again.
 	Retry *feedRetryView
@@ -233,7 +249,7 @@ type feedView struct {
 
 // feedRetryView is a waiting retry, for the Groups page.
 type feedRetryView struct {
-	At, Next string
+	At, Next template.HTML
 	Reason   string
 	Left     int // attempts still to come
 }
@@ -259,11 +275,12 @@ type memberView struct {
 
 // adminEventView is one administrative-action row on the admin audit page.
 type adminEventView struct {
-	Time        string
+	Time        template.HTML
 	Actor       string
 	Action      string
 	ActionLabel string // plain-English name of Action
 	Target      string
+	TargetHref  string
 	Detail      string
 	ClientIP    string
 	UserAgent   string
@@ -306,6 +323,12 @@ var adminActionLabels = map[string]string{
 	store.AdminActionMemberReaderApprove:  "App approved to read a group's members",
 	store.AdminActionMemberReaderWithdraw: "App's approval to read a group's members withdrawn",
 	store.AdminActionMemberReaderClear:    "App's approval to read a group's members cleared by the readers file",
+	store.AdminActionInviteCreate:         "Invitation sent",
+	store.AdminActionInviteResend:         "Invitation sent again",
+	store.AdminActionInviteWithdraw:       "Invitation withdrawn",
+	store.AdminActionInviteAccept:         "Invitation accepted",
+	store.AdminActionGroupKeep:            "Feed change kept back",
+	store.AdminActionPasskeysRemove:       "Passkeys removed",
 }
 
 func adminActionLabel(action string) string {
@@ -315,16 +338,20 @@ func adminActionLabel(action string) string {
 	return action
 }
 
-func (s *Server) toAdminEventViews(es []store.AdminEvent) []adminEventView {
+// toAdminEventViews are the audit's rows, with the target and detail in
+// words (auditText). w may be nil.
+func (s *Server) toAdminEventViews(w *rolesWorld, es []store.AdminEvent) []adminEventView {
 	out := make([]adminEventView, 0, len(es))
 	for _, e := range es {
+		t := s.auditText(w, e)
 		out = append(out, adminEventView{
 			Time:        s.stamp(e.CreatedAt),
 			Actor:       e.Actor,
 			Action:      e.Action,
 			ActionLabel: adminActionLabel(e.Action),
-			Target:      e.Target,
-			Detail:      e.Detail,
+			Target:      t.Target,
+			TargetHref:  t.TargetHref,
+			Detail:      t.Detail,
 			ClientIP:    e.ClientIP,
 			UserAgent:   e.UserAgent,
 		})
@@ -337,7 +364,6 @@ func loadAdminTemplates(loc *time.Location) (pages, error) {
 		loc = time.UTC
 	}
 	funcs := template.FuncMap{
-		"fmtTime": func(t time.Time) string { return t.In(loc).Format("2006-01-02 15:04:05 MST") },
 		"apptile": appTile,
 		// isaddr reports whether a value is a whole address, which the
 		// "who" template links to the person.
@@ -348,7 +374,7 @@ func loadAdminTemplates(loc *time.Location) (pages, error) {
 		return nil, err
 	}
 	out := make(pages)
-	for _, name := range []string{"admin_home", "admin_message", "admin_groups", "admin_group", "admin_bulk_add", "admin_codes", "admin_code_detail", "admin_card_new", "admin_designs", "admin_design", "admin_settings", "admin_totp", "admin_access", "admin_audit", "admin_apps", "admin_app", "admin_group_new", "admin_app_feeds", "admin_sessions", "admin_people", "admin_search"} {
+	for _, name := range []string{"admin_home", "admin_message", "admin_groups", "admin_group", "admin_bulk_add", "admin_codes", "admin_code_detail", "admin_card_new", "admin_designs", "admin_design", "admin_settings", "admin_totp", "admin_access", "admin_audit", "admin_apps", "admin_app", "admin_group_new", "admin_app_feeds", "admin_sessions", "admin_people", "admin_search", "admin_give"} {
 		t, err := base.Clone()
 		if err != nil {
 			return nil, err

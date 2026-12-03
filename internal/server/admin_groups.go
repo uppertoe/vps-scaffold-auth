@@ -108,7 +108,7 @@ func (s *Server) groupViews(r *http.Request) ([]groupView, error) {
 	// (the sync creates the row once the feed has answered), but it may have a
 	// sync state saying why. List it anyway, with that state and the "Sync
 	// now" button, so a failed first fetch can be seen and retried here and
-	// not only reported on the overview.
+	// not only reported on Home.
 	unsynced := make([]string, 0)
 	for g := range s.feeds.feeds {
 		if !existing[g] {
@@ -159,9 +159,9 @@ func (s *Server) feedViewFor(group string, syncStates map[string]store.GroupSync
 	}
 	if st, ok := syncStates[group]; ok {
 		fv.Status, fv.Detail = st.Status, st.Detail
-		fv.LastAttempt = s.stampMin(st.LastAttempt)
+		fv.LastAttempt = s.stamp(st.LastAttempt)
 		if !st.LastSuccess.IsZero() {
-			fv.LastSuccess = s.stampMin(st.LastSuccess)
+			fv.LastSuccess = s.stamp(st.LastSuccess)
 			fv.Since = st.LastSuccess.In(s.tzloc()).Format("2 January")
 		}
 		fv.Pending = st.Status == store.GroupSyncHeld
@@ -171,13 +171,13 @@ func (s *Server) feedViewFor(group string, syncStates map[string]store.GroupSync
 			if s.cfg.FeedAutoApplyAfter > 0 {
 				fv.Kept = st.KeptHash != "" && st.KeptHash == st.PendingHash
 				if !fv.Kept && !st.HeldSince.IsZero() {
-					fv.AutoAt = s.stampMin(st.HeldSince.Add(s.cfg.FeedAutoApplyAfter))
+					fv.AutoAt = s.stamp(st.HeldSince.Add(s.cfg.FeedAutoApplyAfter))
 				}
 			}
 		}
 	}
 	if r, ok := s.feeds.retryFor(group); ok {
-		fv.Retry = &feedRetryView{At: s.stampMin(r.At), Next: s.stampMin(r.Next), Reason: r.Reason, Left: 1 + feedRetries - r.Attempt}
+		fv.Retry = &feedRetryView{At: s.stamp(r.At), Next: s.stamp(r.Next), Reason: r.Reason, Left: 1 + feedRetries - r.Attempt}
 	}
 	return fv
 }

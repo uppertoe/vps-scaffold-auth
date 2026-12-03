@@ -124,12 +124,12 @@ func TestOverviewUnusedGroupsCountEveryUse(t *testing.T) {
 
 // Every site behind a role guard is listed in "Who can reach what", pointing
 // to its app's page, beside the sites open by design.
-func TestOverviewReachListsRoleGuardedSites(t *testing.T) {
+func TestAppsReachListsRoleGuardedSites(t *testing.T) {
 	_, c := rchServer(t)
-	body := c.get("/admin/", nil).Body.String()
+	body := c.get("/admin/apps", nil).Body.String()
 	_, table, ok := strings.Cut(body, "Who can reach what")
 	if !ok {
-		t.Fatal("the Overview has no table of who can reach what")
+		t.Fatal("the Apps page has no table of who can reach what")
 	}
 	for _, want := range []string{
 		"insights.example.com",

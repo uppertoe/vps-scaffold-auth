@@ -24,6 +24,9 @@
   .ptitle > div { min-width: 0; }
   .ptitle h1 { margin: 0 0 4px; display: flex; align-items: center; gap: 14px; }
   .ptitle p { color: var(--muted); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* The guided Give access flow, from an app's or a group's page. */
+  a.givebtn { flex: none; display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 12px; background: var(--highlight); color: var(--on-bright); font-weight: 800; text-decoration: none; }
+  a.givebtn:hover { color: var(--on-bright); text-decoration: none; filter: brightness(1.05); }
   .ptitle .apptile { width: 44px; height: 44px; border-radius: 14px; font-size: 18px; transform: rotate(-4deg); }
   .ptitle p.mono { font-size: 13px; }
 
@@ -175,12 +178,7 @@
   .tbl .rrow.empty > div, .rlist .rrow.empty > div { grid-column: 1 / -1; white-space: normal; overflow: visible; }
   /* A confirmation opened from a row (?withdraw=, ?resend=) sits under it. */
   .rlist .rrow.confirmrow { display: block; height: auto; padding: 4px 16px 12px; border-top: 0; }
-  .confirmbox { background: var(--danger-soft); border: 1px solid var(--off-line); border-radius: 12px; padding: 14px; }
-  .confirmbox button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
-  .confirmbox p { min-height: 0; margin: 0 0 12px; font-size: 14px; color: var(--text); white-space: normal; }
-  .confirmbox .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .confirmbox form { margin: 0; }
-  .confirmbox button { margin: 0; }
+  .rlist .confirmrow .confirmbox { margin-top: 0; }
   .btnlink { display: inline-flex; align-items: center; height: 42px; padding: 0 18px; border-radius: 12px; background: var(--primary); color: var(--on-primary); font-size: 14px; font-weight: 700; white-space: nowrap; text-decoration: none !important; border: 1px solid var(--primary); }
   .btnlink:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: var(--on-primary); }
   .btnlink.quiet { background: var(--surface); color: var(--text); border-color: var(--input-border); }
@@ -310,7 +308,7 @@
 {{define "reach"}}<div class="reach{{if .Closed}} closed{{end}}" title="{{.Title}}">{{if .Closed}}{{template "ico" "k-none"}}<span class="w">Closed</span>{{else}}{{template "ico" .Step.Icon}}<span class="w">{{.Step.Word}}</span>{{end}}<span class="meter">{{range .Bars}}<i{{if .}} class="f"{{end}}></i>{{end}}</span></div>{{end}}
 
 {{define "rolelist"}}<div class="rlist" id="roles">
-  <div class="rrow colhead"><div>Role</div><div>Who holds it</div><div>Widest access</div></div>
+  <div class="rrow colhead"><div>Role</div><div>Who holds it</div><div>Reach</div></div>
   {{range .}}
   {{if not .Editable}}<div class="rrow app"><div class="name">{{apptile .Name .Label}}<b>{{.Label}}</b><span class="host">{{.Host}}</span>{{if .Open}}<span class="bydesign" title="{{.Open}}: {{.OpenTitle}}" tabindex="0">{{template "ico" "k-lock"}}<span class="bdt">{{.Open}}</span></span>{{end}}</div><a class="edit" href="/admin/apps/{{.Name}}">Edit</a></div>{{end}}
   {{range .Rows}}

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"html/template"
 	"net/http"
 	"slices"
 	"strings"
@@ -23,7 +24,7 @@ const appFeedsPath = "/admin/app-feeds"
 // feedsReadsSince is how far back the page counts reads.
 const feedsReadsSince = 30 * 24 * time.Hour
 
-// The strings the App feeds page, its menu item, the Overview line and the
+// The strings the App feeds page, its menu item, Home's line and the
 // Access log's link show. Change them only with the owner's agreement.
 const (
 	msgFeedsMenu         = "App feeds"
@@ -89,8 +90,9 @@ type readerRow struct {
 
 // memberReadView is one app's reads of one group over the period.
 type memberReadView struct {
-	App, Group, Source, Last string
-	Reads                    int
+	App, Group, Source string
+	Last               template.HTML
+	Reads              int
 }
 
 // readersOn reports whether any app may read group members, which shows the
@@ -124,7 +126,7 @@ func readerWaiting(v readerApprovalView) bool {
 	return !v.Approved && !v.Missing && v.Kind != store.GroupKindDomain
 }
 
-// feedsWaitingLine is the Overview's line, the menu's tooltip and the page's
+// feedsWaitingLine is Home's line, the menu's tooltip and the page's
 // strip for the waiting feeds, given the app of each.
 func feedsWaitingLine(apps []string) attentionLine {
 	l := attentionLine{Link: appFeedsPath}
@@ -210,7 +212,7 @@ func (s *Server) handleAdminReaders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, m := range reads {
-		v.Reads = append(v.Reads, memberReadView{App: m.App, Group: m.Group, Source: m.Source, Last: s.stampMin(m.Last), Reads: m.Reads})
+		v.Reads = append(v.Reads, memberReadView{App: m.App, Group: m.Group, Source: m.Source, Last: s.stamp(m.Last), Reads: m.Reads})
 	}
 	s.renderAdmin(w, r, http.StatusOK, "admin_app_feeds", adminData{Title: msgFeedsTitle, Readers: v, NoticeInPage: true, Notice: notice, Warning: warning})
 }

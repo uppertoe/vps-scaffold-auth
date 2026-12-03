@@ -119,6 +119,9 @@
   p { margin: 0 0 12px; }
   b, strong { font-weight: 700; }
   a.who { font-weight: 600; overflow-wrap: anywhere; }
+  a.filt { font-size: 12px; font-weight: 600; color: var(--muted); margin-left: 4px; }
+  a.filt:hover { color: var(--accent); }
+  p.scope { color: var(--muted); font-size: 13px; margin: -4px 0 14px; }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   /* Shell: a navy sidebar with the six sections, and the signed-in
@@ -391,20 +394,33 @@
   .callout.bad { border-color: var(--off-line); background: var(--off-bg); color: var(--off-fg); }
   .callout p { margin: 0 0 6px; } .callout p:last-child { margin: 0; }
 
-  /* Disclosures and confirmation steps. */
+  /* Disclosures. */
   details > summary { cursor: pointer; list-style: none; }
   details > summary::-webkit-details-marker { display: none; }
+
+  /* Destructive actions, one component on every page. A row's Remove or
+     Withdraw is .rm, red text; a page's destructive action is .dtrig, a red
+     outline, as the <summary> of details.confirm or as a link to the
+     server's own confirmation. Either opens the same box (.confirmbox, or
+     .confirmbody inside details.confirm): one sentence on what will
+     happen, the red button that does it, and a way back. */
+  .rm, button.rm { display: inline; margin: 0; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--danger); cursor: pointer; text-decoration: none; height: auto; }
+  .rm:hover, button.rm:hover { background: none; color: var(--danger-hover); text-decoration: underline; }
   .confirm { margin-top: 0; }
-  .confirm > summary {
-    display: inline-block; padding: 9px 16px; font-size: 14px; font-weight: 700; border-radius: 12px;
-    border: 1px solid var(--off-line); color: var(--danger); background: var(--surface);
+  .dtrig, .confirm > summary {
+    display: inline-flex; align-items: center; height: auto; padding: 9px 16px; font-size: 14px; font-weight: 700; border-radius: 12px;
+    border: 1px solid var(--off-line); color: var(--danger); background: var(--surface); text-decoration: none;
   }
-  .confirm > summary:hover { background: var(--danger-soft); }
-  .confirm[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; background: var(--danger-soft); }
-  .confirm .confirmbody { margin-top: 10px; padding: 14px 16px; border: 1px solid var(--off-line); border-radius: 12px; background: var(--danger-soft); }
-  .confirm .confirmbody button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
-  .confirm .confirmbody p { margin: 0 0 12px; font-size: 14px; }
-  .confirm .confirmbody button { margin-top: 0; }
+  .dtrig:hover, .confirm > summary:hover { background: var(--danger-soft); color: var(--danger); text-decoration: none; }
+  .confirm > summary.rm { display: inline; padding: 0; border: 0; background: none; font-weight: 600; }
+  .confirm > summary.rm:hover { background: none; text-decoration: underline; }
+  .confirm[open] > summary:not(.rm) { background: var(--danger-soft); }
+  .confirmbox, .confirm .confirmbody { margin-top: 10px; padding: 14px 16px; border: 1px solid var(--off-line); border-radius: 12px; background: var(--danger-soft); color: var(--text); text-align: left; white-space: normal; }
+  .confirmbox button.danger, .confirm .confirmbody button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
+  .confirmbox p, .confirm .confirmbody p { min-height: 0; margin: 0 0 12px; font-size: 14px; color: var(--text); white-space: normal; }
+  .confirmbox .acts, .confirm .confirmbody .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .confirmbox form, .confirm .confirmbody form { margin: 0; }
+  .confirmbox button, .confirm .confirmbody button { margin: 0; }
   .inlineform { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
   .inlineform input[type=text], .inlineform input[type=email], .inlineform select { flex: 1 1 220px; width: auto; padding: 7px 10px; font-size: 14px; }
   .inlineform button { margin-top: 0; }
@@ -444,6 +460,18 @@
 {{block "head" .}}{{end}}
 </head>
 <body>
+{{if .Focus}}
+<div class="flow">
+  {{block "flowhead" .}}{{end}}
+  <main id="main">
+    <div class="page">
+    {{if .Notice}}<div class="notice ok" role="status">{{.Notice}}</div>{{end}}
+    {{if .Warning}}<div class="notice warn" role="alert">{{.Warning}}</div>{{end}}
+    {{template "content" .}}
+    </div>
+  </main>
+</div>
+{{else}}
 <div class="shell">
   <header class="topbar">
     {{template "brand" .}}
@@ -480,6 +508,7 @@
   </main>
 </div>
   {{with .SearchBox}}<script src="{{.Src}}" integrity="{{.Integrity}}" defer data-listbox="{{.Listbox}}" data-count0="{{.Count0}}" data-count1="{{.Count1}}" data-countn="{{.CountN}}"></script>{{end}}
+{{end}}
   {{if .Script}}<script>{{.Script}}</script>{{end}}
 </body>
 </html>{{end}}

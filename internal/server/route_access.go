@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// The Overview's "Who can reach what" wording. Each is kept here, once.
+// The Apps page's "Who can reach what" wording. Each is kept here, once.
 const (
 	msgReachIntro = "Each site admits anyone who meets one of its rules, and a site may apply different rules to different paths. For a site behind app roles, the app's page lists who holds each role."
 	// msgReachRoles is a role-guarded site's line; %s is the app, linked to
@@ -16,18 +16,18 @@ const (
 	msgReachRoles = "App roles: see %s"
 )
 
-// siteAccessView is one row of the overview's "who can reach what" table.
+// siteAccessView is one row of the Apps page's "Who can reach what" table.
 type siteAccessView struct {
 	Host string
 	// Rules are the site's paths open by design ("public" in the file).
 	Rules []accessRuleView
 	// RoleApps are the apps whose roles guard the site ("roles" in the
-	// file), in the file's order, each listed once; the overview's table
+	// file), in the file's order, each listed once; the table
 	// points to each app's page.
 	RoleApps []siteRoleApp
 }
 
-// siteRoleApp is an app whose roles guard a site, for the overview's table:
+// siteRoleApp is an app whose roles guard a site, for the Apps page's table:
 // Label is the app's label, Href its Apps page, and Before and After the
 // words of its line on either side of the label.
 type siteRoleApp struct {
@@ -43,9 +43,9 @@ type accessRuleView struct {
 	Reason string
 }
 
-// routeAccess reads ROUTE_ACCESS_FILE for the overview's table, which lists
+// routeAccess reads ROUTE_ACCESS_FILE for the Apps page's table, which lists
 // every site with a rule, a role guard included. It returns nil when the
-// feature is off or the file cannot be read; the overview then leaves the
+// feature is off or the file cannot be read; the Apps page then leaves the
 // table out.
 func (s *Server) routeAccess() []siteAccessView {
 	all := s.readRouteAccess()

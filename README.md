@@ -600,33 +600,41 @@ and carried to the browser by the guard's auth gate; a hand-rolled
 
 ### Groups and the admin UI
 
-Admins (anyone in the `admin` group) get a web UI on the `auth.<domain>` host:
+Admins (anyone in the `admin` group) get a web UI on the `auth.<domain>` host,
+in six sections with Settings at the foot of the sidebar:
 
-- **`/admin/groups`** — define named groups (e.g. `whitelisted`) and manage their
-  member emails. A role given to a list reaches its members at their next request.
-- **`/admin/break`** — manage break-the-glass codes (below).
-- **`/admin/access`** — the access log: login attempts and outcomes, plus which
-  apps each person has reached (deduplicated to one row per user/app/hour, not
-  per request). Filter by email. Rows are pruned after `AUDIT_RETENTION`
-  (default one year; `0` keeps them forever).
-- **`/admin/audit`** — the administrative-action trail: which admin minted,
-  revoked, or re-minted a break-glass code, changed groups/memberships, removed
-  another admin's 2FA, or edited branding/settings — each attributed to the
-  acting admin with a client IP and timestamp. Same retention as the access log.
-- **`/admin/totp`** — when `TOTP_ENABLED=true`, create setup codes for other
-  administrators, set up or replace your own authenticator, and remove one
-  (see [Admin two-factor](#admin-two-factor-optional)).
-- **`/admin/break/designs`** — card designs: the colours, logo, title, steps
-  and printed size of each design's break-glass cards. At least one design
-  always exists. The first design is the department's, and the sign-in emails
-  use its colours.
-- **`/admin/settings`** — runtime operational settings that override the env
-  defaults: the break-glass session duration, and the notification email list +
-  webhook URL. The **site logo**, which the sign-in pages show, is also set
-  here. A colour logo is shown in white in dark mode.
+- **Home (`/admin/`)**: four tasks (Give access, Check a person, Invite
+  someone, New card), "Waiting on you" with one button for each thing that
+  needs an administrator, and how widely each app is open.
+- **People (`/admin/people`)**: one person's page, with what they can open and
+  why, their lists, sessions, recent activity and invitations. Its tabs hold
+  **Invitations** and **Sessions**.
+- **Apps (`/admin/apps`)**: each app's roles and who holds them, the paths
+  each role opens, and, with `ROUTE_ACCESS_FILE`, who can reach each site.
+- **Groups (`/admin/groups`)**: domain groups and lists, including lists filled
+  from a feed. A role given to a list reaches its members at their next request.
+- **Break-glass cards (`/admin/break`)**: cards and their designs (below).
+- **Activity**: the **access log** (`/admin/access`; sign-in attempts and which
+  apps each person reached, one row per person, app and hour) and the **admin
+  audit** (`/admin/audit`; every change made on the admin pages, who made it,
+  their address and when). Both are pruned after `AUDIT_RETENTION` (default one
+  year; `0` keeps them forever).
+- **Settings (`/admin/settings`)**: the break-glass session length, the
+  card-use emails and webhook, and the **site logo**. Its tabs hold **Admin
+  2FA** (`/admin/totp`, with `TOTP_ENABLED=true`; see
+  [Admin two-factor](#admin-two-factor-optional)) and **App feeds**.
 
-The UI is script-free (tight CSP, same as the login pages) and protects every
-state-changing action with a signed CSRF token.
+**Give access** (`/admin/give`) gives one role in a few steps: who, the app and
+role, how long (for a person), then a check of what will change. It applies
+the same checks as the app's page and saves through the same code, so the
+change is recorded and emailed alike. The **search** box on every page finds
+people, apps, groups and cards; Cmd-K or Ctrl-K reaches it.
+
+The pages need no script: the search box is a plain form, and one
+self-hosted script adds live results. The content policy allows that script
+and the page's own inline script only, by exact address and hash, on the
+origin of `AUTH_PUBLIC_URL`, which must be a bare origin such as
+`https://auth.example.org`, with no path. Every state-changing action needs a signed CSRF token.
 
 ### Break-the-glass QR codes
 
