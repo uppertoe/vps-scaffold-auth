@@ -21,7 +21,7 @@ import (
 // inviteTTL is how long an invitation's link works after it is sent.
 const inviteTTL = 14 * 24 * time.Hour
 
-// inviteWaitNote is how long an invitation may wait before the Apps overview
+// inviteWaitNote is how long an invitation may wait before the Apps page
 // says it has not been accepted.
 const inviteWaitNote = 7 * 24 * time.Hour
 
@@ -201,7 +201,7 @@ func (w *rolesWorld) openInvites() []store.Invitation {
 }
 
 // invitationLines are the attention lines about invitations, which the
-// Apps, Invitations and Overview pages all show: each invitation that could
+// Apps, Invitations and Home pages all show: each invitation that could
 // not be delivered, then each that has waited a week.
 func (s *Server) invitationLines(w *rolesWorld) []attentionLine {
 	var out []attentionLine

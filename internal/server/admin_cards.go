@@ -193,7 +193,7 @@ func sortCards(codes []store.BreakGlassCode) {
 }
 
 // cardLines are the attention lines about cards, which the Cards page and
-// the Overview both show: each active card never tested, and each used
+// Home both show: each active card never tested, and each used
 // three times or more in 30 days. A card that opens nothing (dead) is left
 // out, since its scan is refused. codes are sorted as sortCards sorts them.
 func cardLines(codes []store.BreakGlassCode, stats map[int64]cardStats, dead func(store.BreakGlassCode) bool) []attentionLine {

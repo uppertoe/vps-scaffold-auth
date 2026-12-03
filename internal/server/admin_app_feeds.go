@@ -23,7 +23,7 @@ const appFeedsPath = "/admin/app-feeds"
 // feedsReadsSince is how far back the page counts reads.
 const feedsReadsSince = 30 * 24 * time.Hour
 
-// The strings the App feeds page, its menu item, the Overview line and the
+// The strings the App feeds page, its menu item, Home's line and the
 // Access log's link show. Change them only with the owner's agreement.
 const (
 	msgFeedsMenu         = "App feeds"
@@ -124,7 +124,7 @@ func readerWaiting(v readerApprovalView) bool {
 	return !v.Approved && !v.Missing && v.Kind != store.GroupKindDomain
 }
 
-// feedsWaitingLine is the Overview's line, the menu's tooltip and the page's
+// feedsWaitingLine is Home's line, the menu's tooltip and the page's
 // strip for the waiting feeds, given the app of each.
 func feedsWaitingLine(apps []string) attentionLine {
 	l := attentionLine{Link: appFeedsPath}

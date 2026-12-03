@@ -108,7 +108,7 @@ func (s *Server) groupViews(r *http.Request) ([]groupView, error) {
 	// (the sync creates the row once the feed has answered), but it may have a
 	// sync state saying why. List it anyway, with that state and the "Sync
 	// now" button, so a failed first fetch can be seen and retried here and
-	// not only reported on the overview.
+	// not only reported on Home.
 	unsynced := make([]string, 0)
 	for g := range s.feeds.feeds {
 		if !existing[g] {

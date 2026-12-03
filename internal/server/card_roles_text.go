@@ -44,7 +44,7 @@ const (
 // The app page.
 const (
 	// msgCardRoleRow marks a card role's row on the app page and the Apps
-	// overview.
+	// page.
 	msgCardRoleRow = "For cards only"
 	// msgCardRoleNoCards is a card role's row when no card holds it.
 	msgCardRoleNoCards = "No card has this role."

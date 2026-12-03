@@ -70,7 +70,7 @@ type adminData struct {
 	// PasskeyDeviceHeading heads the passkeys' Device column.
 	PasskeyDeviceHeading string
 	PasskeysRemoved      bool
-	// App roles: the Apps overview and one app's page. Script is a page's
+	// App roles: the Apps page and one app's page. Script is a page's
 	// inline script, allowed by its hash (see rolesScript).
 	Apps   *appsView
 	App    *appView

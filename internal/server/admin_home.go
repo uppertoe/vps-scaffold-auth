@@ -15,7 +15,7 @@ import (
 
 // Home (GET /admin/): the date and a greeting, a search for a person, four
 // tasks, what is waiting on the administrator with one action each, and the
-// apps. Every attention line the Overview listed is a row of "Waiting on
+// apps. Every attention line the old Overview page listed is a row of "Waiting on
 // you"; the conditions are the Apps, Invitations and Cards pages' own.
 
 // homeApps is how many apps "Your apps" lists before "All n apps".

@@ -34,7 +34,7 @@ const (
 )
 
 // "Waiting on you": a title, a detail and one button for each attention
-// line. Each keeps the meaning of the line it replaces on the Overview.
+// line. Each keeps the meaning of the line it replaces on the old Overview page.
 const (
 	// An app nobody can reach (closedAppLines).
 	msgWaitClosedTitle  = "Nobody can reach %s."

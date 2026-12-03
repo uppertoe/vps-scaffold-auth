@@ -85,7 +85,7 @@ type appBlockView struct {
 
 // rowFocus decides how a row is marked while something is checked.
 type rowFocus struct {
-	holderKind, holderRef string // a token clicked on the overview
+	holderKind, holderRef string // a token clicked on the Apps page
 }
 
 func (f *rowFocus) active() bool { return f != nil && f.holderKind != "" }

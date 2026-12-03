@@ -57,7 +57,7 @@ const (
 	msgRemovedAppAfter  = " any longer. The gateway keeps the app's role assignments until you remove them."
 )
 
-// appsView is the Apps overview.
+// appsView is the Apps page.
 type appsView struct {
 	Attention []attentionLine
 	Filter    string
@@ -83,7 +83,7 @@ type attentionLine struct {
 	Item waitItem
 }
 
-// keyView is the key under the overview.
+// keyView is the key under the Apps page's list.
 type keyView struct {
 	Amber, Grey []tokenView
 	Card        tokenView
@@ -133,7 +133,7 @@ func (s *Server) handleAdminApps(w http.ResponseWriter, r *http.Request) {
 }
 
 // closedAppLines are the attention lines about apps that nothing holds a
-// role in, which the Apps page and the Overview both show.
+// role in, which the Apps page and Home both show.
 func closedAppLines(w *rolesWorld) []attentionLine {
 	var out []attentionLine
 	for _, a := range w.m.Sorted() {
@@ -149,8 +149,8 @@ func closedAppLines(w *rolesWorld) []attentionLine {
 
 // leftoverLines are the attention lines about assignments the manifest no
 // longer declares: one for each declared app with a leftover role, then one
-// for each app no snippet declares any longer, by name. The Apps page and the
-// Overview both show them.
+// for each app no snippet declares any longer, by name. The Apps page and
+// Home both show them.
 func leftoverLines(w *rolesWorld) []attentionLine {
 	var out []attentionLine
 	for _, a := range w.m.Sorted() {
@@ -225,7 +225,7 @@ func appMatches(w *rolesWorld, a *roles.App, b appBlockView, f string) bool {
 	return false
 }
 
-// holderFocus is the sentence about a token clicked on the overview.
+// holderFocus is the sentence about a token clicked on the Apps page.
 func (s *Server) holderFocus(w *rolesWorld, kind, ref string) string {
 	n, apps := 0, map[string]bool{}
 	for _, a := range w.as {
@@ -389,7 +389,7 @@ func (s *Server) handleAdminApp(w http.ResponseWriter, r *http.Request) {
 // manifest does not declare but a role assignment still names, it returns a
 // stand-in that declares no role, so the app's page lists every assignment
 // as a leftover that can be removed and gives nothing. Any other name
-// redirects to the overview.
+// redirects to the Apps page.
 func (s *Server) appFromPath(w http.ResponseWriter, r *http.Request) (*roles.App, bool) {
 	name := r.PathValue("app")
 	if a, ok := s.appRoles.Apps[name]; ok {
