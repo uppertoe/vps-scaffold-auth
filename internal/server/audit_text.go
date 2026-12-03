@@ -109,7 +109,7 @@ func (s *Server) auditText(w *rolesWorld, e store.AdminEvent) auditRow {
 				role = "User"
 			}
 			row.Detail = fmt.Sprintf(msgAuditCardOpens, label, role)
-			if p := kv["page"]; p != "" {
+			if p := kv["page"]; p != "" && p != "/" {
 				row.Detail += fmt.Sprintf(msgAuditCardAt, p)
 			}
 		}
