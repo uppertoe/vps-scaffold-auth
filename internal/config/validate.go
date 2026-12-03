@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -187,10 +188,12 @@ func (c *Config) validate() error {
 // Content-Security-Policy, which names this origin.
 var publicHost = regexp.MustCompile(`^(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)(:[0-9]{1,5})?$`)
 
-// ValidPublicURL reports whether AUTH_PUBLIC_URL is an absolute http or
-// https URL with a host, and nothing else that an origin cannot hold: no
-// user name or password, query or fragment.
+// ValidPublicURL reports whether AUTH_PUBLIC_URL is an origin: an http or
+// https scheme and a host, with an optional port of at most 65535 and an
+// optional trailing "/", and nothing else: no user name or password, path,
+// query or fragment, not even an empty "?" or "#".
 func ValidPublicURL(public string) error {
+	const only = "AUTH_PUBLIC_URL must be only a scheme and a host, with an optional port, such as https://auth.example.org"
 	u, err := url.Parse(public)
 	switch {
 	case err != nil:
@@ -199,8 +202,13 @@ func ValidPublicURL(public string) error {
 		return fmt.Errorf("AUTH_PUBLIC_URL must start with https:// (or http:// for local use)")
 	case u.Host == "" || !publicHost.MatchString(u.Host):
 		return fmt.Errorf("AUTH_PUBLIC_URL must name a host, such as https://auth.example.org, with no wildcard")
-	case u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "":
-		return fmt.Errorf("AUTH_PUBLIC_URL must be only a scheme and a host, such as https://auth.example.org")
+	case u.User != nil || u.Opaque != "" || (u.Path != "" && u.Path != "/") || strings.ContainsAny(public, "?#"):
+		return fmt.Errorf(only)
+	}
+	if p := u.Port(); p != "" {
+		if n, err := strconv.Atoi(p); err != nil || n < 1 || n > 65535 {
+			return fmt.Errorf("AUTH_PUBLIC_URL's port must be between 1 and 65535")
+		}
 	}
 	return nil
 }

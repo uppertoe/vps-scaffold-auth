@@ -633,8 +633,8 @@ people, apps, groups and cards; Cmd-K or Ctrl-K reaches it.
 The pages need no script: the search box is a plain form, and one
 self-hosted script adds live results. The content policy allows that script
 and the page's own inline script only, by exact address and hash, on the
-origin of `AUTH_PUBLIC_URL`, which must be an absolute `https` (or `http`)
-URL. Every state-changing action needs a signed CSRF token.
+origin of `AUTH_PUBLIC_URL`, which must be a bare origin such as
+`https://auth.example.org`, with no path. Every state-changing action needs a signed CSRF token.
 
 ### Break-the-glass QR codes
 
