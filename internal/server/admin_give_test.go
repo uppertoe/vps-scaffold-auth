@@ -580,3 +580,64 @@ func TestGiveNothingToChange(t *testing.T) {
 		t.Errorf("events = %+v", es)
 	}
 }
+
+// A who or a last day longer than any real one is refused, not cut short:
+// cut, it could name a different address or day.
+func TestGiveRefusesOverLongInput(t *testing.T) {
+	srv, _, c := giveServer(t)
+	before := len(assignmentsOf(t, srv))
+	// Cut to 254, this is a whole address, "amy@example.aaa…".
+	long := "amy@example." + strings.Repeat("a", 250)
+	if !plainAddress(clampRunes(long, giveRefMax)) {
+		t.Fatal("the long address, cut short, is not a whole address")
+	}
+	future := time.Now().AddDate(0, 1, 0).In(srv.tzloc()).Format("2006-01-02")
+	for _, tc := range []struct {
+		name string
+		form url.Values
+		want string
+	}{
+		{"a long address", url.Values{"kind": {"person"}, "ref": {long}, "app": {"planka"}, "role": {"user"}, "end": {"none"}}, msgGiveNotAddress},
+		{"a long address by person=", url.Values{"person": {long}, "app": {"planka"}, "role": {"user"}, "end": {"none"}}, msgGiveNotAddress},
+		{"a long list name", url.Values{"kind": {"list"}, "ref": {strings.Repeat("t", 300)}, "app": {"planka"}, "role": {"user"}}, msgGiveNoSuchHolder},
+		{"a long day", url.Values{"kind": {"person"}, "ref": {"amy@example.com"}, "app": {"planka"}, "role": {"user"}, "end": {"date"}, "until": {future + "T00:00:00Z"}}, msgGiveBadDate},
+		{"a long day for a list", url.Values{"kind": {"list"}, "ref": {"team"}, "app": {"planka"}, "role": {"user"}, "until": {future + "xxxxxxxx"}}, msgGiveGroupNoEnd},
+	} {
+		rec := c.postForm(givePath, withCSRF(t, c, tc.form))
+		if rec.Code != http.StatusBadRequest || !strings.Contains(html.UnescapeString(rec.Body.String()), tc.want) {
+			t.Errorf("%s: save = %d, without %q", tc.name, rec.Code, tc.want)
+		}
+		if p := givePage(t, c, tc.form); tc.want != msgGiveGroupNoEnd && !strings.Contains(p, tc.want) {
+			t.Errorf("%s: the step does not say %q", tc.name, tc.want)
+		}
+	}
+	if n := len(assignmentsOf(t, srv)); n != before {
+		t.Errorf("assignments = %d, want %d", n, before)
+	}
+	if got := readGiveInput(url.Values{"kind": {"person"}, "ref": {long}}); got.Ref != "" || !got.refLong {
+		t.Errorf("readGiveInput kept a long address: %+v", got)
+	}
+}
+
+// A forged give to a part address on the app page's save is refused by
+// giveRefusal's whole-address test: nothing is saved, logged or sent.
+func TestAppPageSaveRefusesForgedPartAddress(t *testing.T) {
+	srv, sender, c := giveServer(t)
+	before := len(assignmentsOf(t, srv))
+	sender.reset()
+	for _, v := range []string{"give|user|person|x@y|0", "give|user|person|amy|0", "give|user|person||0"} {
+		rec := c.postForm("/admin/apps/planka/save", url.Values{"csrf": {csrfOf(t, c, "/admin/apps/planka")}, "c": {v}})
+		if rec.Code == http.StatusFound {
+			t.Errorf("%s: saved", v)
+		}
+	}
+	if n := len(assignmentsOf(t, srv)); n != before {
+		t.Errorf("assignments = %d, want %d", n, before)
+	}
+	if es := roleEvents(t, srv); len(es) != 0 {
+		t.Errorf("events = %+v", es)
+	}
+	if mail := noticesAfter(sender, 0); len(mail) != 0 {
+		t.Errorf("emails = %+v", mail)
+	}
+}

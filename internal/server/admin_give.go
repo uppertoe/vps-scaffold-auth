@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/roles"
@@ -57,18 +58,35 @@ type giveInput struct {
 	Day       string // the last day, 2006-01-02, when End is "date"
 	Back      string // person:<address>, app:<name> or group:<name>
 	Step      int    // the step asked for, to go back to one
+	// refLong and dayLong mark a who or a last day longer than any real one
+	// (giveRefMax, giveDayMax). The value is dropped and the step refuses
+	// it: cutting it short could name a different, valid who or day.
+	refLong, dayLong bool
 }
+
+// The longest who and last day readGiveInput accepts: an email address, and
+// a day written 2006-01-02.
+const (
+	giveRefMax = 254
+	giveDayMax = 10
+)
 
 func readGiveInput(v url.Values) giveInput {
 	in := giveInput{
-		Kind: v.Get("kind"), Ref: clampRunes(strings.TrimSpace(v.Get("ref")), 254),
+		Kind: v.Get("kind"), Ref: strings.TrimSpace(v.Get("ref")),
 		App: clampRunes(v.Get("app"), 64), Role: clampRunes(v.Get("role"), 64),
-		End: v.Get("end"), Day: clampRunes(strings.TrimSpace(v.Get("until")), 10),
+		End: v.Get("end"), Day: strings.TrimSpace(v.Get("until")),
 		Back: clampRunes(v.Get("back"), 300),
 	}
 	// The People page names a person with ?person=.
 	if p := strings.TrimSpace(v.Get("person")); p != "" && in.Kind == "" && in.Ref == "" {
-		in.Kind, in.Ref = store.AssignPerson, clampRunes(p, 254)
+		in.Kind, in.Ref = store.AssignPerson, p
+	}
+	if utf8.RuneCountInString(in.Ref) > giveRefMax {
+		in.Ref, in.refLong = "", true
+	}
+	if utf8.RuneCountInString(in.Day) > giveDayMax {
+		in.Day, in.dayLong = "", true
 	}
 	switch in.Kind {
 	case store.AssignPerson:
@@ -253,14 +271,14 @@ func (s *Server) evalGive(ctx context.Context, w *rolesWorld, in giveInput) (*gi
 	switch in.Kind {
 	case store.AssignPerson:
 		if !plainAddress(in.Ref) {
-			if in.Ref != "" {
+			if in.Ref != "" || in.refLong {
 				f.fail(giveStepWho, msgGiveNotAddress)
 			}
 			return f, nil
 		}
 	case store.AssignList, store.AssignDomainGroup:
 		if !s.validHolder(w, in.Kind, in.Ref) {
-			if in.Ref != "" {
+			if in.Ref != "" || in.refLong {
 				f.fail(giveStepWho, msgGiveNoSuchHolder)
 			}
 			return f, nil
@@ -312,6 +330,10 @@ func (s *Server) evalGive(ctx context.Context, w *rolesWorld, in giveInput) (*gi
 	case "none":
 		f.change = roleChange{Give: true, A: as}
 	case "date":
+		if in.dayLong {
+			f.fail(giveStepLong, msgGiveBadDate)
+			return f, nil
+		}
 		if in.Day == "" {
 			f.fail(giveStepLong, msgGiveNoDate)
 			return f, nil
@@ -568,7 +590,7 @@ func (s *Server) handleAdminGiveSave(w http.ResponseWriter, r *http.Request) {
 		s.adminError(w, r)
 		return
 	}
-	if f.who && in.Kind != store.AssignPerson && (in.End != "" || in.Day != "") {
+	if f.who && in.Kind != store.AssignPerson && (in.End != "" || in.Day != "" || in.dayLong) {
 		f.fail(giveStepApp, msgGiveGroupNoEnd)
 		f.shown = giveStepApp
 	}
