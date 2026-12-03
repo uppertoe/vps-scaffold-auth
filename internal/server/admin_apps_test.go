@@ -299,7 +299,7 @@ func TestDeleteGroupThatHoldsRolesIsRefused(t *testing.T) {
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignList, Ref: "exec"})
 	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignList, Ref: "exec"})
 	page := c.get("/admin/groups/exec", nil).Body.String()
-	for _, want := range []string{"Roles this group holds", "Fellowship enquiries: Administrator", "caffeine: User", "A change to this group affects every role listed here."} {
+	for _, want := range []string{"Roles this group holds", "Fellowship enquiries: Administrator", "caffeine: User", "Give a role with Give access, or on an app's page. A change to this group affects every role listed here."} {
 		if !strings.Contains(html.UnescapeString(page), want) {
 			t.Errorf("group page lacks %q", want)
 		}
