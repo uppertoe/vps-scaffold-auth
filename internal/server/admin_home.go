@@ -15,7 +15,7 @@ import (
 
 // Home (GET /admin/): the date and a greeting, a search for a person, four
 // tasks, what is waiting on the administrator with one action each, and the
-// apps. Every attention line the Overview listed is a row of "Waiting on
+// apps. Every attention line the old Overview page listed is a row of "Waiting on
 // you"; the conditions are the Apps, Invitations and Cards pages' own.
 
 // homeApps is how many apps "Your apps" lists before "All n apps".
@@ -68,18 +68,27 @@ type homeView struct {
 	Nothing           string
 	AppsHead, AllApps string
 	Apps              []homeApp
-	Sites             []siteAccessView
-	ReachIntro        string
 }
 
 // greetingName is the name Home greets an administrator by: the part of the
 // address's local part before the first dot, capitalised, or the whole
-// local part where nothing comes before a dot.
+// local part where nothing comes before a dot. A part with fewer than two
+// letters, an initial ("j.chen") or none at all, is no name, and the
+// greeting is the word alone.
 func greetingName(email string) string {
 	local, _, _ := strings.Cut(email, "@")
 	name, _, _ := strings.Cut(local, ".")
 	if name == "" {
 		name = local
+	}
+	letters := 0
+	for _, r := range name {
+		if unicode.IsLetter(r) {
+			letters++
+		}
+	}
+	if letters < 2 {
+		return ""
 	}
 	r, n := utf8.DecodeRuneInString(name)
 	if n == 0 {
@@ -235,7 +244,6 @@ func (s *Server) handleAdminHome(w http.ResponseWriter, r *http.Request) {
 		}
 		v.Apps = append(v.Apps, homeApp{Name: a.Name, Label: a.Label, Reach: reach})
 	}
-	v.Sites, v.ReachIntro = s.routeAccess(), msgReachIntro
 	s.renderAdmin(w, r, http.StatusOK, "admin_home", adminData{Title: navHome, Home: v})
 }
 

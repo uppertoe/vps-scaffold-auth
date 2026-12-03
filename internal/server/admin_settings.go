@@ -217,7 +217,7 @@ func (s *Server) handleAdminSettings(w http.ResponseWriter, r *http.Request) {
 			BreakGlassHours: strconv.FormatFloat(ttl.Hours(), 'g', -1, 64),
 			NotifyEmails:    strings.Join(emails, ", "),
 			WebhookURL:      webhook,
-			WebhookTimeout:  s.cfg.BreakGlassWebhookTimeout.String(),
+			WebhookTimeout:  webhookWait(s.cfg.BreakGlassWebhookTimeout),
 			HasLogo:         s.hasSiteLogo(r.Context()),
 		},
 	})
@@ -301,4 +301,17 @@ func (s *Server) handleAdminBrandingImage(w http.ResponseWriter, r *http.Request
 		return
 	}
 	writeImage(w, mime, data)
+}
+
+// webhookWait is how long the gateway waits for the webhook, in words: the
+// notifier's own default (5 seconds) when the setting is zero or less, as
+// breakglass.NewNotifier applies it.
+func webhookWait(d time.Duration) string {
+	if d <= 0 {
+		d = 5 * time.Second
+	}
+	if d >= time.Minute && d%time.Minute == 0 {
+		return counted(int(d/time.Minute), "1 minute", "%d minutes")
+	}
+	return counted(int((d+time.Second/2)/time.Second), "1 second", "%d seconds")
 }

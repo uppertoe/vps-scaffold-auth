@@ -22,9 +22,20 @@
   var TYPING = /^(text|search|email|url|tel|password|number|date|datetime-local|month|week|time)$/;
   var boxes = 0;
 
-  // safeHref is h when it is a path under /admin/, and null otherwise.
+  // safeHref is h when it is a path under /admin/, and null otherwise: it
+  // must start with /admin/, and hold no backslash, no whitespace or control
+  // character, no "//", and no "." or ".." segment in its path, written
+  // plainly or as %2e, which a browser would resolve to somewhere else. A
+  // query or fragment after the path is kept. testdata/safehref_test.js runs
+  // this function as written here.
   function safeHref(h) {
-    return typeof h === "string" && h.indexOf("/admin/") === 0 && !/[\\\s]/.test(h) ? h : null;
+    if (typeof h !== "string" || h.indexOf("/admin/") !== 0) return null;
+    if (/[\\\s\u0000-\u001f\u007f]/.test(h) || h.indexOf("//") !== -1) return null;
+    var path = h.split(/[?#]/)[0].split("/");
+    for (var i = 0; i < path.length; i++) {
+      if (/^(\.|%2e){1,2}$/i.test(path[i])) return null;
+    }
+    return h;
   }
 
   function el(tag, cls, text) {

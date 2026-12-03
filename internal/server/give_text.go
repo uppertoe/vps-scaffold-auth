@@ -104,7 +104,8 @@ const (
 	msgSumPersonUntil   = "%s will have the %s role in %s until %s."
 	msgSumPersonNewEnd  = "%s already has the %s role in %s. Saving changes the last day to %s."
 	msgSumPersonDropEnd = "%s already has the %s role in %s. Saving removes the end date."
-	msgSumPersonSame    = "%s already has the %s role in %s with this end date, so saving changes nothing."
+	msgSumPersonSame    = "%s already has the %s role in %s until %s, so there is nothing to save."
+	msgSumPersonSameAny = "%s already has the %s role in %s with no end date, so there is nothing to save."
 	msgSumListOne       = "The one person on %s will have the %s role in %s."
 	msgSumList          = "The %d people on %s will have the %s role in %s."
 	msgSumListSome      = "%d of the %d people on %s will have the %s role in %s."
@@ -138,7 +139,7 @@ const (
 const (
 	msgGiveNotAddress   = "Enter a full email address, such as name@example.org."
 	msgGiveNoSuchHolder = "The group chosen no longer exists. Choose another group."
-	msgGiveNoSuchApp    = "No Caddy snippet declares that app any longer. Choose another app."
+	msgGiveNoSuchApp    = "That app is no longer set up on the gateway. Choose another app."
 	msgGiveNoSuchRole   = "The app does not declare that role. Choose another role."
 	msgGiveBadDate      = "Enter the last day as a day, month and year."
 	msgGivePastDate     = "The day chosen has passed. Choose a later day."

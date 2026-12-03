@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/roles"
@@ -57,18 +58,35 @@ type giveInput struct {
 	Day       string // the last day, 2006-01-02, when End is "date"
 	Back      string // person:<address>, app:<name> or group:<name>
 	Step      int    // the step asked for, to go back to one
+	// refLong and dayLong mark a who or a last day longer than any real one
+	// (giveRefMax, giveDayMax). The value is dropped and the step refuses
+	// it: cutting it short could name a different, valid who or day.
+	refLong, dayLong bool
 }
+
+// The longest who and last day readGiveInput accepts: an email address, and
+// a day written 2006-01-02.
+const (
+	giveRefMax = 254
+	giveDayMax = 10
+)
 
 func readGiveInput(v url.Values) giveInput {
 	in := giveInput{
-		Kind: v.Get("kind"), Ref: clampRunes(strings.TrimSpace(v.Get("ref")), 254),
+		Kind: v.Get("kind"), Ref: strings.TrimSpace(v.Get("ref")),
 		App: clampRunes(v.Get("app"), 64), Role: clampRunes(v.Get("role"), 64),
-		End: v.Get("end"), Day: clampRunes(strings.TrimSpace(v.Get("until")), 10),
+		End: v.Get("end"), Day: strings.TrimSpace(v.Get("until")),
 		Back: clampRunes(v.Get("back"), 300),
 	}
 	// The People page names a person with ?person=.
 	if p := strings.TrimSpace(v.Get("person")); p != "" && in.Kind == "" && in.Ref == "" {
-		in.Kind, in.Ref = store.AssignPerson, clampRunes(p, 254)
+		in.Kind, in.Ref = store.AssignPerson, p
+	}
+	if utf8.RuneCountInString(in.Ref) > giveRefMax {
+		in.Ref, in.refLong = "", true
+	}
+	if utf8.RuneCountInString(in.Day) > giveDayMax {
+		in.Day, in.dayLong = "", true
 	}
 	switch in.Kind {
 	case store.AssignPerson:
@@ -92,6 +110,7 @@ type giveFlow struct {
 	role    bool       // the role can be given to the who
 	long    bool       // the end is settled; always for a group
 	change  roleChange // the give, once every step is valid
+	same    bool       // the change is already in place: the role, with the same end
 	reach   int        // the first step not yet done
 	shown   int        // the step to show
 	problem string     // why a choice cannot be used
@@ -213,13 +232,10 @@ func (s *Server) already(w *rolesWorld, a *roles.App, kind, role string, aud *gi
 }
 
 // giveFlowRefusal is why role cannot be given to the who in the guided flow,
-// or "". It is giveRefusal, the app page's own test, and two more: a group
-// that already holds the role is not offered it again, and a list kept by
-// hand is not given a role that would make it staff only while people who
-// are not staff are on it (the rule the Groups page keeps for adding a
-// member or an include).
-func (s *Server) giveFlowRefusal(w *rolesWorld, a *roles.App, as store.RoleAssignment, aud *giveAudience) string {
-	if msg := s.giveRefusal(w, a, as); msg != "" {
+// or "". It is giveRefusal, the app page's own test, and one more: a group
+// that already holds the role is not offered it again.
+func (s *Server) giveFlowRefusal(ctx context.Context, w *rolesWorld, a *roles.App, as store.RoleAssignment) string {
+	if msg := s.giveRefusal(ctx, w, a, as); msg != "" {
 		return msg
 	}
 	if as.Kind == store.AssignPerson {
@@ -229,9 +245,6 @@ func (s *Server) giveFlowRefusal(w *rolesWorld, a *roles.App, as store.RoleAssig
 		if x.Kind == as.Kind && x.Ref == as.Ref {
 			return fmt.Sprintf(msgGiveHeldAlready, w.groupLabel(as.Ref))
 		}
-	}
-	if as.Kind == store.AssignList && as.Role != roles.UserRole && !aud.staffOnly && !aud.feed && aud.outsiders > 0 {
-		return fmt.Sprintf(msgGiveListOutsiders, w.groupLabel(as.Ref))
 	}
 	return ""
 }
@@ -258,14 +271,14 @@ func (s *Server) evalGive(ctx context.Context, w *rolesWorld, in giveInput) (*gi
 	switch in.Kind {
 	case store.AssignPerson:
 		if !plainAddress(in.Ref) {
-			if in.Ref != "" {
+			if in.Ref != "" || in.refLong {
 				f.fail(giveStepWho, msgGiveNotAddress)
 			}
 			return f, nil
 		}
 	case store.AssignList, store.AssignDomainGroup:
 		if !s.validHolder(w, in.Kind, in.Ref) {
-			if in.Ref != "" {
+			if in.Ref != "" || in.refLong {
 				f.fail(giveStepWho, msgGiveNoSuchHolder)
 			}
 			return f, nil
@@ -298,7 +311,7 @@ func (s *Server) evalGive(ctx context.Context, w *rolesWorld, in giveInput) (*gi
 		return f, nil
 	}
 	as := store.RoleAssignment{App: a.Name, Role: in.Role, Kind: in.Kind, Ref: in.Ref}
-	if msg := s.giveFlowRefusal(w, a, as, aud); msg != "" {
+	if msg := s.giveFlowRefusal(ctx, w, a, as); msg != "" {
 		f.fail(giveStepApp, msg)
 		return f, nil
 	}
@@ -317,6 +330,10 @@ func (s *Server) evalGive(ctx context.Context, w *rolesWorld, in giveInput) (*gi
 	case "none":
 		f.change = roleChange{Give: true, A: as}
 	case "date":
+		if in.dayLong {
+			f.fail(giveStepLong, msgGiveBadDate)
+			return f, nil
+		}
 		if in.Day == "" {
 			f.fail(giveStepLong, msgGiveNoDate)
 			return f, nil
@@ -336,13 +353,25 @@ func (s *Server) evalGive(ctx context.Context, w *rolesWorld, in giveInput) (*gi
 		return f, nil
 	}
 	f.change.A.How = ""
-	if msg := s.giveFlowRefusal(w, a, f.change.A, aud); msg != "" {
+	if msg := s.giveFlowRefusal(ctx, w, a, f.change.A); msg != "" {
 		f.fail(giveStepLong, msg)
 		return f, nil
 	}
 	f.long = true
 	f.reach = giveStepCheck + 1
+	f.same = heldAsIs(w, f.change.A)
 	return f, nil
+}
+
+// heldAsIs reports whether a person already holds the role as is gives it,
+// with the same end, so that saving would change nothing.
+func heldAsIs(w *rolesWorld, as store.RoleAssignment) bool {
+	for _, x := range w.assigned(as.App, as.Role) {
+		if x.Kind == store.AssignPerson && x.Ref == as.Ref && w.current(x) && x.Until.Equal(as.Until) {
+			return true
+		}
+	}
+	return false
 }
 
 func contains2(xs []int, x int) bool {
@@ -464,6 +493,7 @@ type giveView struct {
 	Sum                 *giveSummary
 	Post                []giveField // Save's fields
 	BackHref            string
+	Same                bool // nothing would change, so there is no Save
 	T                   giveWords
 	AnyRoleSum, AnyRole bool
 }
@@ -560,9 +590,15 @@ func (s *Server) handleAdminGiveSave(w http.ResponseWriter, r *http.Request) {
 		s.adminError(w, r)
 		return
 	}
-	if f.who && in.Kind != store.AssignPerson && (in.End != "" || in.Day != "") {
+	if f.who && in.Kind != store.AssignPerson && (in.End != "" || in.Day != "" || in.dayLong) {
 		f.fail(giveStepApp, msgGiveGroupNoEnd)
 		f.shown = giveStepApp
+	}
+	if f.same {
+		// Saving would change nothing: the Check step says so, without
+		// Save, and nothing is written or logged.
+		s.renderGive(w, r, http.StatusBadRequest, world, f, msgGiveNotSaved)
+		return
 	}
 	if f.problem != "" || !f.complete() {
 		msg := msgGiveNotSaved
@@ -666,7 +702,7 @@ func (s *Server) renderGive(w http.ResponseWriter, r *http.Request, status int, 
 				}
 				as := store.RoleAssignment{App: a.Name, Role: role, Kind: in.Kind, Ref: in.Ref}
 				rv := giveRoleView{I: len(v.Roles), Value: role, Label: a.Roles[role], Desc: roleDescription(a, role),
-					Off: s.giveFlowRefusal(world, a, as, f.aud), Checked: role == in.Role}
+					Off: s.giveFlowRefusal(ctx, world, a, as), Checked: role == in.Role}
 				if rv.Off == "" {
 					rv.Already = s.alreadyLine(world, a, in.Kind, role, f.aud)
 					sum := s.giveSummary(ctx, world, a, roleChange{Give: true, A: as}, f.aud, false)
@@ -690,8 +726,8 @@ func (s *Server) renderGive(w http.ResponseWriter, r *http.Request, status int, 
 
 	case giveStepCheck:
 		a := f.app
-		sum := s.giveSummary(ctx, world, a, f.change, f.aud, true)
-		v.Sum = &sum
+		sum := s.giveSummary(ctx, world, a, f.change, f.aud, !f.same)
+		v.Sum, v.Same = &sum, f.same
 		v.Facts = []giveFact{{msgGiveFactWho, f.aud.label}, {msgGiveFactApp, a.Label}, {msgGiveFactRole, a.Roles[in.Role]}}
 		if in.Kind == store.AssignPerson {
 			last := msgGiveNoEnd
@@ -817,8 +853,10 @@ func (s *Server) giveSummary(ctx context.Context, w *rolesWorld, a *roles.App, c
 			last = s.longDate(as.Until.Add(-time.Second))
 		}
 		switch {
+		case current != nil && current.Until.Equal(as.Until) && last == "":
+			sum.Head = fmt.Sprintf(msgSumPersonSameAny, as.Ref, role, a.Label)
 		case current != nil && current.Until.Equal(as.Until):
-			sum.Head = fmt.Sprintf(msgSumPersonSame, as.Ref, role, a.Label)
+			sum.Head = fmt.Sprintf(msgSumPersonSame, as.Ref, role, a.Label, last)
 		case current != nil && as.Until.IsZero():
 			sum.Head = fmt.Sprintf(msgSumPersonDropEnd, as.Ref, role, a.Label)
 		case current != nil:
@@ -876,7 +914,7 @@ func (s *Server) giveSummary(ctx context.Context, w *rolesWorld, a *roles.App, c
 // giveWarnings are the consequences the Check step warns of: those the app
 // page's review shows (reviewWarnings), and those of the who.
 func (s *Server) giveWarnings(ctx context.Context, w *rolesWorld, a *roles.App, c roleChange, aud *giveAudience) []string {
-	out := s.reviewWarnings(w, a, []roleChange{c})
+	out := s.reviewWarnings(ctx, w, a, []roleChange{c})
 	as := c.A
 	// The other apps the group already gives access to.
 	var others []string
@@ -900,12 +938,10 @@ func (s *Server) giveWarnings(ctx context.Context, w *rolesWorld, a *roles.App, 
 		if len(others) > 0 {
 			out = append(out, fmt.Sprintf(msgWarnListOtherApps, label, joinAnd(others)))
 		}
-		if as.Role != roles.UserRole && !aud.staffOnly {
-			if aud.outsiders > 0 {
-				out = append(out, fmt.Sprintf(msgWarnFeedOutsiders, label))
-			} else {
-				out = append(out, fmt.Sprintf(msgWarnStaffOnlyNew, label))
-			}
+		// A list a feed fills with people who are not staff is warned of by
+		// reviewWarnings; a list kept by hand with them is refused.
+		if as.Role != roles.UserRole && !aud.staffOnly && aud.outsiders == 0 {
+			out = append(out, fmt.Sprintf(msgWarnStaffOnlyNew, label))
 		}
 	case store.AssignDomainGroup:
 		label := w.groupLabel(as.Ref)

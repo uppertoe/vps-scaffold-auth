@@ -238,7 +238,7 @@ func (s *Server) autoNote(heldSince time.Time, hash, kept string, tooLarge bool)
 	case tooLarge:
 		return " The change would more than halve or more than double the group, so it will be applied only if an administrator accepts it."
 	}
-	return " It will be applied automatically at the first sync after " + s.stampMin(heldSince.Add(s.cfg.FeedAutoApplyAfter)) + " unless an administrator keeps the current members."
+	return " It will be applied automatically at the first sync after " + s.when(heldSince.Add(s.cfg.FeedAutoApplyAfter)) + " unless an administrator keeps the current members."
 }
 
 // feedWait says a wait in words, for details and the audit.

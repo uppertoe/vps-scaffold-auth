@@ -484,3 +484,233 @@ func TestGiveEntryPoints(t *testing.T) {
 		c.postForm("/admin/apps/other/save", url.Values{"csrf": {csrfOf(t, c, "/admin/apps/other")}, "c": {"take|user|list|team|0"}})
 	}
 }
+
+// The app page refuses a role other than User for a list kept by hand that
+// has people on it who are not staff, with the guided flow's wording, at
+// review and again at save; nothing is saved.
+func TestAppPageRefusesStaffOnlyRoleForListWithOutsiders(t *testing.T) {
+	srv, sender, c := giveServer(t)
+	before := len(assignmentsOf(t, srv))
+	sender.reset()
+	want := fmt.Sprintf(msgGiveListOutsiders, "Fellows")
+	form := url.Values{"roles": {"owner"}, "r.owner": {holderID(store.AssignList, "fellows")}, "csrf": {csrfOf(t, c, "/admin/apps/planka")}}
+	rec := c.postForm("/admin/apps/planka/review", form)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(html.UnescapeString(rec.Body.String()), want) {
+		t.Errorf("review = %d, without %q", rec.Code, want)
+	}
+	// A forged save is refused by the same test.
+	rec = c.postForm("/admin/apps/planka/save", url.Values{"csrf": {csrfOf(t, c, "/admin/apps/planka")}, "c": {"give|owner|list|fellows|0"}})
+	if rec.Code == http.StatusFound {
+		t.Error("the forged save went through")
+	}
+	if n := len(assignmentsOf(t, srv)); n != before {
+		t.Errorf("assignments = %d, want %d", n, before)
+	}
+	if es := roleEvents(t, srv); len(es) != 0 {
+		t.Errorf("events = %+v", es)
+	}
+	if mail := noticesAfter(sender, 0); len(mail) != 0 {
+		t.Errorf("emails = %+v", mail)
+	}
+	// The list of staff alone can be given the role.
+	page := reviewOf(t, c, "planka", url.Values{"roles": {"owner"}, "r.owner": {holderID(store.AssignList, "team")}})
+	wantOut(t, page, "team's review", want)
+}
+
+// A list a feed fills is warned of, not refused, on the app page as in the
+// guided flow.
+func TestAppPageWarnsOfFeedListWithOutsiders(t *testing.T) {
+	srv, _, c := giveServer(t)
+	srv.feeds.feeds["fellows"] = config.GroupFeed{Group: "fellows", URL: "https://feed.invalid/", Token: testFeedToken}
+	srv.forgetRoles()
+	want := fmt.Sprintf(msgWarnFeedOutsiders, "Fellows")
+	page := reviewOf(t, c, "planka", url.Values{"roles": {"owner"}, "r.owner": {holderID(store.AssignList, "fellows")}})
+	wantIn(t, page, "the feed list's review", want)
+	if strings.Count(page, want) != 1 {
+		t.Errorf("the warning is shown %d times", strings.Count(page, want))
+	}
+	flow := givePage(t, c, url.Values{"kind": {"list"}, "ref": {"fellows"}, "app": {"planka"}, "role": {"owner"}})
+	wantIn(t, flow, "the flow's Check", want)
+	if strings.Count(flow, want) != 1 {
+		t.Errorf("the flow shows the warning %d times", strings.Count(flow, want))
+	}
+}
+
+// A change that changes nothing, a role the person already holds with the
+// same end, is said so on Check, without Save; a Save sent anyway is
+// refused, with nothing written, logged or sent. A different end can be
+// saved.
+func TestGiveNothingToChange(t *testing.T) {
+	srv, sender, c := giveServer(t)
+	day := time.Now().AddDate(0, 2, 0).In(srv.tzloc()).Format("2006-01-02")
+	ch, msg := srv.personChange(srv.appRoles.Apps["planka"], "owner", "amy@example.com", day)
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	ch.A.CreatedBy = "admin@example.com"
+	mustAssign(t, srv, ch.A)
+	mustAssign(t, srv, store.RoleAssignment{App: "planka", Role: "user", Kind: store.AssignPerson, Ref: "amy@example.com", How: store.AssignedByAdmin, CreatedBy: "admin@example.com"})
+	srv.forgetRoles()
+	sender.reset()
+	for _, q := range []url.Values{
+		{"kind": {"person"}, "ref": {"amy@example.com"}, "app": {"planka"}, "role": {"owner"}, "end": {"date"}, "until": {day}},
+		{"kind": {"person"}, "ref": {"amy@example.com"}, "app": {"planka"}, "role": {"user"}, "end": {"none"}},
+	} {
+		page := givePage(t, c, q)
+		wantIn(t, page, "Check", msgGiveCheckHead, "so there is nothing to save.")
+		wantOut(t, page, "Check", msgGiveSave, msgGiveSaveNote, msgGiveWarningsHead)
+		res := giveSave(t, c, q)
+		if res.StatusCode != http.StatusBadRequest {
+			t.Errorf("%s: save = %d, want 400", q.Get("role"), res.StatusCode)
+		}
+	}
+	if es := roleEvents(t, srv); len(es) != 0 {
+		t.Errorf("events = %+v", es)
+	}
+	if mail := noticesAfter(sender, 0); len(mail) != 0 {
+		t.Errorf("emails = %+v", mail)
+	}
+	// A new end is a change.
+	q := url.Values{"kind": {"person"}, "ref": {"amy@example.com"}, "app": {"planka"}, "role": {"owner"}, "end": {"none"}}
+	wantIn(t, givePage(t, c, q), "Check with a new end", msgGiveSave)
+	if res := giveSave(t, c, q); res.StatusCode != http.StatusFound {
+		t.Errorf("save of a new end = %d", res.StatusCode)
+	}
+	if es := roleEvents(t, srv); len(es) != 1 {
+		t.Errorf("events = %+v", es)
+	}
+}
+
+// A who or a last day longer than any real one is refused, not cut short:
+// cut, it could name a different address or day.
+func TestGiveRefusesOverLongInput(t *testing.T) {
+	srv, _, c := giveServer(t)
+	before := len(assignmentsOf(t, srv))
+	// Cut to 254, this is a whole address, "amy@example.aaa…".
+	long := "amy@example." + strings.Repeat("a", 250)
+	if !plainAddress(clampRunes(long, giveRefMax)) {
+		t.Fatal("the long address, cut short, is not a whole address")
+	}
+	future := time.Now().AddDate(0, 1, 0).In(srv.tzloc()).Format("2006-01-02")
+	for _, tc := range []struct {
+		name string
+		form url.Values
+		want string
+	}{
+		{"a long address", url.Values{"kind": {"person"}, "ref": {long}, "app": {"planka"}, "role": {"user"}, "end": {"none"}}, msgGiveNotAddress},
+		{"a long address by person=", url.Values{"person": {long}, "app": {"planka"}, "role": {"user"}, "end": {"none"}}, msgGiveNotAddress},
+		{"a long list name", url.Values{"kind": {"list"}, "ref": {strings.Repeat("t", 300)}, "app": {"planka"}, "role": {"user"}}, msgGiveNoSuchHolder},
+		{"a long day", url.Values{"kind": {"person"}, "ref": {"amy@example.com"}, "app": {"planka"}, "role": {"user"}, "end": {"date"}, "until": {future + "T00:00:00Z"}}, msgGiveBadDate},
+		{"a long day for a list", url.Values{"kind": {"list"}, "ref": {"team"}, "app": {"planka"}, "role": {"user"}, "until": {future + "xxxxxxxx"}}, msgGiveGroupNoEnd},
+	} {
+		rec := c.postForm(givePath, withCSRF(t, c, tc.form))
+		if rec.Code != http.StatusBadRequest || !strings.Contains(html.UnescapeString(rec.Body.String()), tc.want) {
+			t.Errorf("%s: save = %d, without %q", tc.name, rec.Code, tc.want)
+		}
+		if p := givePage(t, c, tc.form); tc.want != msgGiveGroupNoEnd && !strings.Contains(p, tc.want) {
+			t.Errorf("%s: the step does not say %q", tc.name, tc.want)
+		}
+	}
+	if n := len(assignmentsOf(t, srv)); n != before {
+		t.Errorf("assignments = %d, want %d", n, before)
+	}
+	if got := readGiveInput(url.Values{"kind": {"person"}, "ref": {long}}); got.Ref != "" || !got.refLong {
+		t.Errorf("readGiveInput kept a long address: %+v", got)
+	}
+}
+
+// A forged give to a part address on the app page's save is refused by
+// giveRefusal's whole-address test: nothing is saved, logged or sent.
+func TestAppPageSaveRefusesForgedPartAddress(t *testing.T) {
+	srv, sender, c := giveServer(t)
+	before := len(assignmentsOf(t, srv))
+	sender.reset()
+	for _, v := range []string{"give|user|person|x@y|0", "give|user|person|amy|0", "give|user|person||0"} {
+		rec := c.postForm("/admin/apps/planka/save", url.Values{"csrf": {csrfOf(t, c, "/admin/apps/planka")}, "c": {v}})
+		if rec.Code == http.StatusFound {
+			t.Errorf("%s: saved", v)
+		}
+	}
+	if n := len(assignmentsOf(t, srv)); n != before {
+		t.Errorf("assignments = %d, want %d", n, before)
+	}
+	if es := roleEvents(t, srv); len(es) != 0 {
+		t.Errorf("events = %+v", es)
+	}
+	if mail := noticesAfter(sender, 0); len(mail) != 0 {
+		t.Errorf("emails = %+v", mail)
+	}
+}
+
+// failingMembers is a store whose list lookup fails.
+type failingMembers struct{ store.Store }
+
+func (failingMembers) GroupMembersResolved(context.Context, string) ([]string, bool, error) {
+	return nil, false, fmt.Errorf("store unavailable")
+}
+
+// The hand-kept-list rule fails closed: when the list's members cannot be
+// read, a role other than User is refused.
+func TestGiveRefusalFailsClosedOnStoreError(t *testing.T) {
+	srv, _, _ := giveServer(t)
+	ctx := context.Background()
+	w, err := srv.loadRolesWorld(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.store = failingMembers{srv.store}
+	a := srv.appRoles.Apps["planka"]
+	for _, ref := range []string{"team", "fellows"} {
+		if msg := srv.giveRefusal(ctx, w, a, store.RoleAssignment{App: "planka", Role: "owner", Kind: store.AssignList, Ref: ref}); msg == "" {
+			t.Errorf("%s: a store error let the role through", ref)
+		}
+	}
+	// User needs no lookup, so it is still allowed.
+	if msg := srv.giveRefusal(ctx, w, a, store.RoleAssignment{App: "planka", Role: "user", Kind: store.AssignList, Ref: "team"}); msg != "" {
+		t.Errorf("User for a list = %q", msg)
+	}
+}
+
+// A list that is already staff only does not count its outsiders as
+// members, so another role other than User can be given to it.
+func TestGiveRefusalAllowsAStaffOnlyListWithOutsiders(t *testing.T) {
+	srv, _, c := giveServer(t)
+	ctx := context.Background()
+	mustAssign(t, srv, store.RoleAssignment{App: "planka", Role: "admin", Kind: store.AssignList, Ref: "fellows"})
+	srv.forgetRoles()
+	w, err := srv.loadRolesWorld(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if so, n, err := srv.listOutsiders(ctx, w, "fellows"); err != nil || !so || n == 0 {
+		t.Fatalf("fellows: staff only %v, outsiders %d, %v", so, n, err)
+	}
+	if msg := srv.giveRefusal(ctx, w, srv.appRoles.Apps["planka"], store.RoleAssignment{App: "planka", Role: "owner", Kind: store.AssignList, Ref: "fellows"}); msg != "" {
+		t.Errorf("a staff-only list with an outsider was refused: %q", msg)
+	}
+	page := reviewOf(t, c, "planka", url.Values{"roles": {"owner", "admin"}, "r.owner": {holderID(store.AssignList, "fellows")}, "r.admin": {holderID(store.AssignList, "fellows")}})
+	wantOut(t, page, "the review", fmt.Sprintf(msgGiveListOutsiders, "Fellows"))
+}
+
+// The flow's role list reads a list's members once, however many roles it
+// shows.
+func TestGiveRoleListReadsTheListOnce(t *testing.T) {
+	srv, _, c := giveServer(t)
+	counting := &countingMembers{Store: srv.store}
+	srv.store = counting
+	givePage(t, c, url.Values{"kind": {"list"}, "ref": {"fellows"}, "app": {"planka"}})
+	// One read for the audience, one for the refusals of every role.
+	if counting.n > 2 {
+		t.Errorf("the role list read the list %d times", counting.n)
+	}
+}
+
+type countingMembers struct {
+	store.Store
+	n int
+}
+
+func (c *countingMembers) GroupMembersResolved(ctx context.Context, g string) ([]string, bool, error) {
+	c.n++
+	return c.Store.GroupMembersResolved(ctx, g)
+}

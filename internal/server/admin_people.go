@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"html/template"
 	"net/http"
 	"net/url"
 	"sort"
@@ -58,6 +59,11 @@ const (
 	// msgPersonCanOpen heads what a person can reach: the part of their
 	// address before the "@", the apps they can open and the apps declared.
 	msgPersonCanOpen = "%s can open %d of %d apps"
+	// msgPersonOnNet follows it when some apps open only on a network: their
+	// number and the network's name ("RCH network"), or msgPersonOnNets when
+	// they are on more than one.
+	msgPersonOnNet   = " and %d more on the %s"
+	msgPersonOnNets  = "hospital networks"
 	msgPersonListsHd = "Lists"
 	msgPersonSessHd  = "Signed in on"
 	msgPersonLately  = "Lately"
@@ -84,7 +90,9 @@ const (
 	msgPersonNoAccess    = "No access"
 	msgPersonFromFeed    = "Filled from a feed"
 	msgPersonStaffOnly   = "Staff only"
-	msgPersonSeeInvites  = "Open in Invitations"
+	// msgPersonStaffOnlyT is the pill's title.
+	msgPersonStaffOnlyT = "Only the staff on this list count as its members."
+	msgPersonSeeInvites = "Open in Invitations"
 	// The reasons, one line for each way a role is held.
 	msgWhyDomain      = "as everyone at @%s"
 	msgWhyList        = "on the list "
@@ -105,6 +113,21 @@ const (
 	// The admin audit, filtered to one person from the People page.
 	msgAuditFor = "Only the actions about %s, or taken by them, are listed."
 	msgAuditAll = "List every action"
+	// msgAuditScope follows msgAuditFor: the audit, and Lately, read only
+	// the latest adminEventScan actions.
+	msgAuditScope = "Only the latest %d admin actions are searched."
+	// msgLatelyScope is under Lately: the days, sign-in records and admin
+	// actions it reads.
+	msgLatelyScope = "Only the last %d days, the latest %d sign-in records and the latest %d admin actions are searched."
+)
+
+// What the admin audit's ?email= filter and the person view's Lately read:
+// the latest adminEventScan admin actions, and for Lately, the latest
+// latelyAuthScan sign-in records of the last latelyDays days.
+const (
+	adminEventScan = 250
+	latelyAuthScan = 200
+	latelyDays     = 30
 )
 
 // peopleView is the People page: the search and the people seen lately,
@@ -125,6 +148,7 @@ type peopleText struct {
 	SignsInAs, LastSignIn, Device, Passkeys, Auth  string
 	NoAccess, Remove                               string
 	Lists, FromFeed, StaffOnly, NoLists, AddToList string
+	StaffOnlyTitle                                 string
 	SignedInOn, NotSignedIn                        string
 	Lately, NothingLately, AccessLog, AuditLog     string
 	Invitations, SeeInvites                        string
@@ -134,14 +158,15 @@ var peopleWords = peopleText{
 	GiveAccess: msgPersonGiveAccess, SignOutAll: msgPersonSignOutAll, SignOut: msgSessSignOut, ThisBrowser: msgSessThisBrowser,
 	SignsInAs: msgPersonSignsInAs, LastSignIn: msgPersonLastSignIn, Device: msgPersonDevice, Passkeys: msgPersonPasskeys, Auth: msgPersonAuth,
 	NoAccess: msgPersonNoAccess, Remove: msgPersonRemove,
-	Lists: msgPersonListsHd, FromFeed: msgPersonFromFeed, StaffOnly: msgPersonStaffOnly, NoLists: msgPersonNoLists, AddToList: msgPersonAddToList,
+	Lists: msgPersonListsHd, FromFeed: msgPersonFromFeed, StaffOnly: msgPersonStaffOnly, StaffOnlyTitle: msgPersonStaffOnlyT, NoLists: msgPersonNoLists, AddToList: msgPersonAddToList,
 	SignedInOn: msgPersonSessHd, NotSignedIn: msgPersonNotSignedIn,
 	Lately: msgPersonLately, NothingLately: msgPersonNothingLate, AccessLog: msgPersonAccessLog, AuditLog: msgPersonAuditLog,
 	Invitations: msgPersonInvites, SeeInvites: msgPersonSeeInvites,
 }
 
 type recentPerson struct {
-	Email, Href, Last, Sites string
+	Email, Href, Sites string
+	Last               template.HTML
 }
 
 // personView is one person.
@@ -151,7 +176,8 @@ type personView struct {
 	// Reason says why staff (a domain group, linked, or Administrator).
 	Kind, KindTone      string
 	Reason, ReasonHref  string
-	LastSignIn, Device  string
+	LastSignIn          template.HTML
+	Device              string
 	NoSignIn, NoDevice  bool
 	PasskeysOn          bool
 	Passkeys            string
@@ -165,6 +191,7 @@ type personView struct {
 	AddLists            []groupRef
 	Sessions            []personSessionRow
 	Lately              []latelyItem
+	LatelyScope         string
 	AccessHref          string
 	AuditHref           string
 	Invites             []personInvite
@@ -198,16 +225,18 @@ type personList struct {
 
 type personSessionRow struct {
 	ID                               int64
-	Device, Method, SignedIn, Seen   string
+	Device, Method                   string
+	SignedIn, Seen                   template.HTML
 	DeviceMissing, Mine, Card, Guest bool
 	Ask                              string
 }
 
 type latelyItem struct {
-	at         time.Time
-	What, When string
-	Detail     string
-	Refused    bool
+	at      time.Time
+	What    string
+	When    template.HTML
+	Detail  string
+	Refused bool
 }
 
 type personInvite struct {
@@ -267,7 +296,7 @@ func (s *Server) recentPeople(ctx context.Context) ([]recentPerson, error) {
 		if !plainAddress(p.Email) {
 			continue // a card's session is named by its label
 		}
-		out = append(out, recentPerson{Email: p.Email, Href: personHref(p.Email), Last: s.stampMin(p.Last), Sites: strings.Join(p.Sites, ", ")})
+		out = append(out, recentPerson{Email: p.Email, Href: personHref(p.Email), Last: s.stamp(p.Last), Sites: strings.Join(p.Sites, ", ")})
 		if len(out) == shown {
 			break
 		}
@@ -299,10 +328,32 @@ func (s *Server) personSubject(ctx context.Context, addr string) (sub roles.Subj
 	return roles.Subject{Session: true, Email: addr, Guest: tier == authz.RoleGuest, Lists: lists}, tier, raw, nil
 }
 
+// reachCount is how many apps a person can open anywhere, and how many more
+// only on a network, with those networks' names.
+type reachCount struct {
+	Open, OnNet int
+	Nets        []string
+}
+
+// head is the heading over what a person can reach: the apps they can open
+// anywhere, then those they can open only on a network.
+func (c reachCount) head(first string, apps int) string {
+	h := fmt.Sprintf(msgPersonCanOpen, first, c.Open, apps)
+	switch {
+	case c.OnNet == 0:
+	case len(c.Nets) == 1:
+		h += fmt.Sprintf(msgPersonOnNet, c.OnNet, c.Nets[0])
+	default:
+		h += fmt.Sprintf(msgPersonOnNet, c.OnNet, msgPersonOnNets)
+	}
+	return h
+}
+
 // personReach is what the subject can reach in each declared app, and why.
 // held is exactly what /verify gives a session away from any network; the
-// network lines are added after, marked as holding only on the network.
-func (s *Server) personReach(w *rolesWorld, sub roles.Subject, raw []string) ([]personApp, int) {
+// network lines are added after, marked as holding only on the network. An
+// app open only on a network is listed with the open apps but counted apart.
+func (s *Server) personReach(w *rolesWorld, sub roles.Subject, raw []string) ([]personApp, reachCount) {
 	env := roles.Env{Networks: s.cfg.NetworkRanges, Domains: w.domains, Now: w.now}
 	domain := sub.Email[strings.LastIndexByte(sub.Email, '@')+1:]
 	onRaw := map[string]bool{}
@@ -310,7 +361,7 @@ func (s *Server) personReach(w *rolesWorld, sub roles.Subject, raw []string) ([]
 		onRaw[g] = true
 	}
 	var open, closed []personApp
-	n := 0
+	var n reachCount
 	for _, a := range w.m.Sorted() {
 		pa := personApp{Name: a.Name, Label: a.Label}
 		held := s.declaredOnly(a.Name, roles.Held(a, sub, w.as, env))
@@ -357,7 +408,16 @@ func (s *Server) personReach(w *rolesWorld, sub roles.Subject, raw []string) ([]
 		// the app only on the network, and is listed with the open apps.
 		pa.Open = len(held) > 0 || len(pa.Lines) > 0
 		if pa.Open {
-			n++
+			if len(held) > 0 {
+				n.Open++
+			} else {
+				n.OnNet++
+				for _, as := range mine {
+					if l := s.networkLabel(as.Ref); as.Kind == store.AssignNetwork && !contains(n.Nets, l) {
+						n.Nets = append(n.Nets, l)
+					}
+				}
+			}
 			open = append(open, pa)
 			continue
 		}
@@ -462,9 +522,9 @@ func (s *Server) personPage(r *http.Request, addr string) (*personView, error) {
 	}
 
 	// What they can reach.
-	var n int
+	var n reachCount
 	p.Apps, n = s.personReach(world, sub, raw)
-	p.ReachHead = fmt.Sprintf(msgPersonCanOpen, first, n, len(world.m.Apps))
+	p.ReachHead = n.head(first, len(world.m.Apps))
 
 	// Lists: every list they are on, through an include too.
 	staffOnly, _ := s.staffOnlyLists(ctx)
@@ -493,7 +553,7 @@ func (s *Server) personPage(r *http.Request, addr string) (*personView, error) {
 		mine = id.SID
 	}
 	for _, x := range s.liveSessionsNow(addr, now) {
-		row := personSessionRow{ID: x.ID, Device: x.Device, SignedIn: s.stampMin(x.SignedIn), Seen: s.stampMin(x.LastSeen),
+		row := personSessionRow{ID: x.ID, Device: x.Device, SignedIn: s.stamp(x.SignedIn), Seen: s.stamp(x.LastSeen),
 			Mine: x.ID == mine, Guest: x.Kind == session.KindGuest, Method: "Email code"}
 		if x.Passkey != 0 {
 			row.Method = "Passkey"
@@ -511,8 +571,8 @@ func (s *Server) personPage(r *http.Request, addr string) (*personView, error) {
 	p.SignedIn = len(p.Sessions) > 0
 
 	// The last sign-in and what has happened lately.
-	f := store.AccessFilter{Email: addr, EmailExact: true, Since: now.Add(-30 * 24 * time.Hour)}
-	events, err := s.store.ListAuthEventsFiltered(ctx, f, 200)
+	f := store.AccessFilter{Email: addr, EmailExact: true, Since: now.Add(-latelyDays * 24 * time.Hour)}
+	events, err := s.store.ListAuthEventsFiltered(ctx, f, latelyAuthScan)
 	if err != nil {
 		return nil, err
 	}
@@ -521,7 +581,7 @@ func (s *Server) personPage(r *http.Request, addr string) (*personView, error) {
 	p.Device, p.NoDevice = msgPersonNoDevice, true
 	for _, e := range signIns {
 		if e.OK && e.Result == msgSignedIn {
-			p.LastSignIn, p.NoSignIn = s.stampMin(e.At), false
+			p.LastSignIn, p.NoSignIn = s.stamp(e.At), false
 			if e.Device != "" {
 				p.Device, p.NoDevice = e.Device, false
 			}
@@ -550,7 +610,7 @@ func (s *Server) personPage(r *http.Request, addr string) (*personView, error) {
 		}
 		lately = append(lately, latelyItem{What: fmt.Sprintf(msgLatelyOpened, u.Host), When: s.stamp(u.Last), at: u.Last})
 	}
-	adminEvents, err := s.store.ListAdminEvents(ctx, 250, 0)
+	adminEvents, err := s.store.ListAdminEvents(ctx, adminEventScan, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -561,7 +621,7 @@ func (s *Server) personPage(r *http.Request, addr string) (*personView, error) {
 		by, _, _ := strings.Cut(e.Actor, "@")
 		detail := fmt.Sprintf(msgLatelyBy, by)
 		if e.Target != addr {
-			detail = e.Target + ", " + detail
+			detail = s.auditText(world, e).Target + ", " + detail
 		}
 		lately = append(lately, latelyItem{What: adminActionLabel(e.Action), Detail: detail, When: s.stamp(e.CreatedAt), at: e.CreatedAt})
 	}
@@ -570,6 +630,7 @@ func (s *Server) personPage(r *http.Request, addr string) (*personView, error) {
 		lately = lately[:8]
 	}
 	p.Lately = lately
+	p.LatelyScope = fmt.Sprintf(msgLatelyScope, latelyDays, latelyAuthScan, adminEventScan)
 
 	// Passkeys, and an administrator's authenticator.
 	if s.cfg.PasskeysEnabled {

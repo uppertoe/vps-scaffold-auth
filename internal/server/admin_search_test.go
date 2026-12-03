@@ -11,11 +11,14 @@ import (
 	"html"
 	"net/http"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
@@ -386,26 +389,51 @@ func TestSearchCSP(t *testing.T) {
 	}
 }
 
-// The policy names the gateway's own origin, lowercased; without one it
-// falls back to 'self'.
+// The policy names the gateway's own origin, lowercased. An AUTH_PUBLIC_URL
+// without a usable origin, a wildcard among them, is refused at start, so
+// the policy has no fallback to 'self'.
 func TestSearchCSPOrigin(t *testing.T) {
 	for in, want := range map[string]string{
-		"https://Auth.Example.com":   "https://auth.example.com",
-		"http://127.0.0.1:8791":      "http://127.0.0.1:8791",
-		"https://auth.example.com/x": "https://auth.example.com",
-		"":                           "",
-		"javascript:alert(1)":        "",
-		"https://u:p@auth.example":   "",
-		"auth.example.com":           "",
+		"https://Auth.Example.com":       "https://auth.example.com",
+		"http://127.0.0.1:8791":          "http://127.0.0.1:8791",
+		"https://auth.example.com/":      "https://auth.example.com",
+		"https://auth.example.com/x":     "",
+		"https://auth.example.com#":      "",
+		"https://auth.example.com?":      "",
+		"https://auth.*.example.com":     "",
+		"https://auth.example.com:99999": "",
+		"https://[::1]:8443":             "https://[::1]:8443",
+		"":                               "",
+		"javascript:alert(1)":            "",
+		"https://u:p@auth.example":       "",
+		"auth.example.com":               "",
+		"https://*":                      "",
+		"https://*.example.com":          "",
+		"https://auth.example.com:*":     "",
+		"https://auth.example.com;x":     "",
+		"https://auth.example.com?q":     "",
+		"https://auth.example.com#f":     "",
+		"https://auth.example.com 'x":    "",
+		"https:///admin":                 "",
+		"ftp://auth.example.com":         "",
 	} {
 		if got := publicOrigin(in); got != want {
 			t.Errorf("publicOrigin(%q) = %q, want %q", in, got, want)
 		}
+		if err := config.ValidPublicURL(in); (err == nil) != (want != "") {
+			t.Errorf("ValidPublicURL(%q) = %v, want ok %v", in, err, want != "")
+		}
 	}
 	srv, _ := testServer(t)
-	srv.cfg.PublicURL = ""
-	if csp := srv.adminCSP(""); !strings.HasSuffix(csp, "; script-src 'self'; connect-src 'self'") {
-		t.Errorf("fallback CSP = %q", csp)
+	if csp := srv.adminCSP(""); !strings.HasSuffix(csp, "; script-src https://auth.example.com/admin/search.js; connect-src https://auth.example.com/admin/search.json") || strings.Contains(csp, "script-src 'self'") {
+		t.Errorf("admin CSP = %q", csp)
+	}
+	for _, bad := range []string{"", "https://*", "https://*.example.com", "auth.example.com"} {
+		cfg := *srv.cfg
+		cfg.PublicURL = bad
+		if _, err := New(&cfg, srv.store, &captureSender{}); err == nil {
+			t.Errorf("New accepted AUTH_PUBLIC_URL %q", bad)
+		}
 	}
 }
 
@@ -452,8 +480,9 @@ func TestSearchScriptLint(t *testing.T) {
 			t.Errorf("search.js sets an address from %q", arg)
 		}
 	}
-	if !strings.Contains(src, `h.indexOf("/admin/") === 0`) {
-		t.Error("search.js does not check addresses start with /admin/")
+	// What safeHref accepts is tested by running it (TestSearchSafeHrefInNode).
+	if !strings.Contains(src, "function safeHref(h) {") {
+		t.Error("search.js has no safeHref")
 	}
 }
 
@@ -473,4 +502,26 @@ func TestSearchWorksWithoutScript(t *testing.T) {
 	if !strings.Contains(page, `value="fell"`) {
 		t.Error("the results page does not keep the query in its box")
 	}
+}
+
+// safeHref in search.js, the guard on every address a live result opens, is
+// run as written by node against the addresses it must keep and refuse
+// (testdata/safehref_test.js). Without node the test is skipped, except in
+// CI, where node is always present, so the check cannot pass by being left
+// out.
+func TestSearchSafeHrefInNode(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		if os.Getenv("CI") != "" {
+			t.Fatal("node is not installed in CI")
+		}
+		t.Skip("node is not installed")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, node, filepath.Join("testdata", "safehref_test.js"), filepath.Join("static", "search.js")).CombinedOutput()
+	if err != nil {
+		t.Fatalf("safeHref: %v\n%s", err, out)
+	}
+	t.Logf("%s", out)
 }

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
@@ -95,5 +96,46 @@ func TestAccessLogShowsOneRowPerPersonAndSite(t *testing.T) {
 	page = c.get("/admin/access?email=admin%40example.com&show=problems", nil).Body.String()
 	if strings.Contains(page, `<span class="pill ok">Signed in</span>`) || !strings.Contains(page, "No sign-in has been refused") {
 		t.Error("Refused only still shows a successful sign-in")
+	}
+}
+
+// An address in the access log opens the person view, and a small Filter
+// link beside it narrows the log to that address, keeping the site and
+// problem filters. A break-glass card, which has no person view, keeps the
+// Filter link.
+func TestAccessLogAddressOpensThePersonAndFilters(t *testing.T) {
+	srv, sender := testServer(t)
+	ctx := context.Background()
+	at := time.Now().Add(-time.Hour)
+	for _, a := range []store.AppAccess{
+		{Email: "amy@example.com", Host: "planka.example.com"},
+		{Email: "breakglass:Ward 4", Host: "planka.example.com", Kind: session.KindBreakGlass},
+	} {
+		a.Bucket, a.CreatedAt = at.Unix()/3600, at
+		if err := srv.store.RecordAppAccess(ctx, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c := newClient(t, srv.Handler())
+	loginAs(t, c, sender, "admin@example.com", nil)
+	page := c.get("/admin/access?site=planka.example.com&show=problems", nil).Body.String()
+	for _, want := range []string{
+		`<a class="who" href="/admin/people?email=amy%40example.com">amy@example.com</a>`,
+		`<a class="filt" href="/admin/access?email=amy%40example.com&amp;show=problems&amp;site=planka.example.com">Filter`,
+		`breakglass:Ward 4 <a class="filt" href="/admin/access?email=breakglass%3AWard&#43;4&amp;show=problems&amp;site=planka.example.com">Filter`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the access log lacks %s", want)
+		}
+	}
+	// The card's filter narrows the log to the card.
+	page = c.get("/admin/access?email=breakglass%3Award+4", nil).Body.String()
+	if !strings.Contains(page, "breakglass:Ward 4") || strings.Contains(page, "amy@example.com") {
+		t.Error("filtering by a card does not narrow the log to the card")
+	}
+	// Narrowed to exactly one person, their rows carry no Filter link.
+	page = c.get("/admin/access?email=amy%40example.com", nil).Body.String()
+	if strings.Contains(page, `class="filt"`) {
+		t.Error("a row offers to filter by the person the log is already filtered by")
 	}
 }

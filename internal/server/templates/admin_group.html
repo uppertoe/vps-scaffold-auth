@@ -12,7 +12,7 @@
   <h2>Roles this group holds</h2>
   {{if .Roles}}<div class="roleset">{{range .Roles}}<a class="apptok" href="/admin/apps/{{.App}}">{{template "app_icon"}}<span>{{.Label}}</span></a>{{end}}</div>
   {{else}}<p class="muted" style="margin:0">No app gives this group a role yet.</p>{{end}}
-  <p class="hint">Roles are given on each app's page. A change to this group affects every role listed here.</p>
+  <p class="hint">Give a role with Give access, or on an app's page. A change to this group affects every role listed here.</p>
 </section>
 {{if .Uses}}
 <section class="fsec">
@@ -29,7 +29,7 @@
   {{$g := .}}
   <div class="glist">
     {{range .Domains}}
-    <div class="grow"><code class="mono">@{{.}}</code>{{if ne $g.ConfirmDomain .}}<a class="btnlink quiet small" href="/admin/groups/{{$group}}?remove={{.}}#domains" aria-label="Remove @{{.}} from {{$g.Display}}">Remove</a>{{end}}</div>
+    <div class="grow"><code class="mono">@{{.}}</code>{{if ne $g.ConfirmDomain .}}<a class="rm" href="/admin/groups/{{$group}}?remove={{.}}#domains" aria-label="Remove @{{.}} from {{$g.Display}}">Remove</a>{{end}}</div>
     {{if eq $g.ConfirmDomain .}}
     <div class="confirmbox"><p>{{$g.ConfirmText}}</p><div class="acts"><form method="post" action="/admin/groups/{{$group}}/domains/delete"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="domain" value="{{.}}"><button type="submit" class="danger">{{$g.ConfirmButton}}</button></form><a class="btnlink quiet" href="/admin/groups/{{$group}}#domains">{{$g.ConfirmKeep}}</a></div></div>
     {{end}}
@@ -70,9 +70,9 @@
 {{if ne .Kind "domain"}}
 <dl class="facts">
   <div><dt>Members</dt><dd>{{if .NotYetCreated}}<span class="pill tag" title="The feed has not answered yet. The group is created by its first successful sync.">not created yet</span>{{else}}{{len .Members}}{{end}}</dd></div>
-  <div><dt>Membership</dt><dd>{{if .Feed}}Filled from a feed{{else}}Managed here{{end}}</dd></div>
+  <div><dt>Membership</dt><dd>{{if .Feed}}Filled from a feed{{else}}Kept by hand{{end}}</dd></div>
   <div><dt>Used by</dt>{{if or .UsedBy .Uses}}<dd>{{if .UsedBy}}<div>{{.UsedBy}}</div>{{end}}{{range .Uses}}<div>{{if .Href}}<a href="{{.Href}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}</div>{{end}}</dd>{{else if .NotUsed}}<dd><span class="pill tag" title="{{$.GroupsText.NotUsedTitle}}">Not used by any app</span></dd>{{else}}<dd class="none">No roles</dd>{{end}}</div>
-  <div><dt>Also admitted by</dt>{{if .IncludedInRefs}}<dd>{{range $i, $g := .IncludedInRefs}}{{if $i}}, {{end}}<a href="/admin/groups/{{$g.Name}}">{{$g.Label}}</a>{{end}}</dd>{{else}}<dd class="none">No other group</dd>{{end}}</div>
+  <div><dt>Included in</dt>{{if .IncludedInRefs}}<dd>{{range $i, $g := .IncludedInRefs}}{{if $i}}, {{end}}<a href="/admin/groups/{{$g.Name}}">{{$g.Label}}</a>{{end}}</dd>{{else}}<dd class="none">No other group</dd>{{end}}</div>
 </dl>
 {{end}}
 
@@ -146,7 +146,7 @@
       <form class="inline" method="post" action="/admin/groups/{{$group}}/members/delete">
         <input type="hidden" name="csrf" value="{{$csrf}}">
         <input type="hidden" name="email" value="{{.Email}}">
-        <button type="submit" class="ghost small" aria-label="Remove {{.Email}} from {{$display}}">Remove</button>
+        <button type="submit" class="rm" aria-label="Remove {{.Email}} from {{$display}}">Remove</button>
       </form>
     </div>
     {{end}}
@@ -159,7 +159,7 @@
 
 {{if or .Includes (not .Feed)}}
 <section class="fsec">
-  <h2>Also admits the members of</h2>
+  <h2>Includes the members of</h2>
   {{if .IncludeRefs}}
   <div class="glist">
     {{range .IncludeRefs}}
