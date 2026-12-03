@@ -92,6 +92,7 @@ type giveFlow struct {
 	role    bool       // the role can be given to the who
 	long    bool       // the end is settled; always for a group
 	change  roleChange // the give, once every step is valid
+	same    bool       // the change is already in place: the role, with the same end
 	reach   int        // the first step not yet done
 	shown   int        // the step to show
 	problem string     // why a choice cannot be used
@@ -336,7 +337,19 @@ func (s *Server) evalGive(ctx context.Context, w *rolesWorld, in giveInput) (*gi
 	}
 	f.long = true
 	f.reach = giveStepCheck + 1
+	f.same = heldAsIs(w, f.change.A)
 	return f, nil
+}
+
+// heldAsIs reports whether a person already holds the role as is gives it,
+// with the same end, so that saving would change nothing.
+func heldAsIs(w *rolesWorld, as store.RoleAssignment) bool {
+	for _, x := range w.assigned(as.App, as.Role) {
+		if x.Kind == store.AssignPerson && x.Ref == as.Ref && w.current(x) && x.Until.Equal(as.Until) {
+			return true
+		}
+	}
+	return false
 }
 
 func contains2(xs []int, x int) bool {
@@ -458,6 +471,7 @@ type giveView struct {
 	Sum                 *giveSummary
 	Post                []giveField // Save's fields
 	BackHref            string
+	Same                bool // nothing would change, so there is no Save
 	T                   giveWords
 	AnyRoleSum, AnyRole bool
 }
@@ -557,6 +571,12 @@ func (s *Server) handleAdminGiveSave(w http.ResponseWriter, r *http.Request) {
 	if f.who && in.Kind != store.AssignPerson && (in.End != "" || in.Day != "") {
 		f.fail(giveStepApp, msgGiveGroupNoEnd)
 		f.shown = giveStepApp
+	}
+	if f.same {
+		// Saving would change nothing: the Check step says so, without
+		// Save, and nothing is written or logged.
+		s.renderGive(w, r, http.StatusBadRequest, world, f, msgGiveNotSaved)
+		return
 	}
 	if f.problem != "" || !f.complete() {
 		msg := msgGiveNotSaved
@@ -684,8 +704,8 @@ func (s *Server) renderGive(w http.ResponseWriter, r *http.Request, status int, 
 
 	case giveStepCheck:
 		a := f.app
-		sum := s.giveSummary(ctx, world, a, f.change, f.aud, true)
-		v.Sum = &sum
+		sum := s.giveSummary(ctx, world, a, f.change, f.aud, !f.same)
+		v.Sum, v.Same = &sum, f.same
 		v.Facts = []giveFact{{msgGiveFactWho, f.aud.label}, {msgGiveFactApp, a.Label}, {msgGiveFactRole, a.Roles[in.Role]}}
 		if in.Kind == store.AssignPerson {
 			last := msgGiveNoEnd
@@ -811,8 +831,10 @@ func (s *Server) giveSummary(ctx context.Context, w *rolesWorld, a *roles.App, c
 			last = s.longDate(as.Until.Add(-time.Second))
 		}
 		switch {
+		case current != nil && current.Until.Equal(as.Until) && last == "":
+			sum.Head = fmt.Sprintf(msgSumPersonSameAny, as.Ref, role, a.Label)
 		case current != nil && current.Until.Equal(as.Until):
-			sum.Head = fmt.Sprintf(msgSumPersonSame, as.Ref, role, a.Label)
+			sum.Head = fmt.Sprintf(msgSumPersonSame, as.Ref, role, a.Label, last)
 		case current != nil && as.Until.IsZero():
 			sum.Head = fmt.Sprintf(msgSumPersonDropEnd, as.Ref, role, a.Label)
 		case current != nil:

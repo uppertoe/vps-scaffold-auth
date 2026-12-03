@@ -535,3 +535,48 @@ func TestAppPageWarnsOfFeedListWithOutsiders(t *testing.T) {
 		t.Errorf("the flow shows the warning %d times", strings.Count(flow, want))
 	}
 }
+
+// A change that changes nothing, a role the person already holds with the
+// same end, is said so on Check, without Save; a Save sent anyway is
+// refused, with nothing written, logged or sent. A different end can be
+// saved.
+func TestGiveNothingToChange(t *testing.T) {
+	srv, sender, c := giveServer(t)
+	day := time.Now().AddDate(0, 2, 0).In(srv.tzloc()).Format("2006-01-02")
+	ch, msg := srv.personChange(srv.appRoles.Apps["planka"], "owner", "amy@example.com", day)
+	if msg != "" {
+		t.Fatal(msg)
+	}
+	ch.A.CreatedBy = "admin@example.com"
+	mustAssign(t, srv, ch.A)
+	mustAssign(t, srv, store.RoleAssignment{App: "planka", Role: "user", Kind: store.AssignPerson, Ref: "amy@example.com", How: store.AssignedByAdmin, CreatedBy: "admin@example.com"})
+	srv.forgetRoles()
+	sender.reset()
+	for _, q := range []url.Values{
+		{"kind": {"person"}, "ref": {"amy@example.com"}, "app": {"planka"}, "role": {"owner"}, "end": {"date"}, "until": {day}},
+		{"kind": {"person"}, "ref": {"amy@example.com"}, "app": {"planka"}, "role": {"user"}, "end": {"none"}},
+	} {
+		page := givePage(t, c, q)
+		wantIn(t, page, "Check", msgGiveCheckHead, "so there is nothing to save.")
+		wantOut(t, page, "Check", msgGiveSave, msgGiveSaveNote, msgGiveWarningsHead)
+		res := giveSave(t, c, q)
+		if res.StatusCode != http.StatusBadRequest {
+			t.Errorf("%s: save = %d, want 400", q.Get("role"), res.StatusCode)
+		}
+	}
+	if es := roleEvents(t, srv); len(es) != 0 {
+		t.Errorf("events = %+v", es)
+	}
+	if mail := noticesAfter(sender, 0); len(mail) != 0 {
+		t.Errorf("emails = %+v", mail)
+	}
+	// A new end is a change.
+	q := url.Values{"kind": {"person"}, "ref": {"amy@example.com"}, "app": {"planka"}, "role": {"owner"}, "end": {"none"}}
+	wantIn(t, givePage(t, c, q), "Check with a new end", msgGiveSave)
+	if res := giveSave(t, c, q); res.StatusCode != http.StatusFound {
+		t.Errorf("save of a new end = %d", res.StatusCode)
+	}
+	if es := roleEvents(t, srv); len(es) != 1 {
+		t.Errorf("events = %+v", es)
+	}
+}

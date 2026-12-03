@@ -221,12 +221,12 @@
     {{if .Lines}}<ul class="fl-lines">{{range .Lines}}<li>{{.}}</li>{{end}}</ul>{{end}}
     {{if .Warnings}}<p class="fl-warnhead">{{$g.T.WarningsHead}}</p><ul class="fl-warn">{{range .Warnings}}<li>{{.}}</li>{{end}}</ul>{{end}}
     {{end}}
-    <p class="fl-note">{{.T.SaveNote}}</p>
+    {{if not .Same}}<p class="fl-note">{{.T.SaveNote}}</p>
     <form method="post" action="/admin/give">
       <input type="hidden" name="csrf" value="{{$csrf}}">
       {{range .Post}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
       <button type="submit">{{.T.Save}}</button>
-    </form>
+    </form>{{end}}
   </aside>
 </div>
 {{end}}
