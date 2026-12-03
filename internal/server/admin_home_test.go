@@ -221,6 +221,18 @@ func TestHomeWaitingRowsAndActions(t *testing.T) {
 	if v, _, _ := srv.store.GetInvitation(ctx, 1); v.TokenHash == "h-bounced@monash.org" {
 		t.Error("Send again did not send the invitation again with a new link")
 	}
+	// Any other back value, or a from_app that is not an app's name, falls
+	// through to Invitations.
+	for _, form := range []url.Values{
+		{"back": {"Home"}}, {"back": {"https://evil.example/"}}, {"back": {"/admin/"}}, {"back": {"person"}},
+		{"from_app": {"../logout"}}, {"from_app": {"Caffeine"}}, {"from_app": {"a/b"}},
+	} {
+		form.Set("csrf", csrf)
+		rec := c.postForm("/admin/invitations/2/resend", form)
+		if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/admin/invitations" {
+			t.Errorf("resend with %v = %d %s, want Invitations", form, rec.Code, rec.Header().Get("Location"))
+		}
+	}
 }
 
 // Several invitations a week old are one row, naming the addresses, with
