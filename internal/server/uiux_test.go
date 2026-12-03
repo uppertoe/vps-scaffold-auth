@@ -123,9 +123,8 @@ func TestOverviewAgreesWithTheOtherPages(t *testing.T) {
 	openInvitation(t, srv, "k.lee@monash.org", srv.now().Add(-8*24*time.Hour))
 	body := html.UnescapeString(c.get("/admin/", nil).Body.String())
 	for _, want := range []string{
-		"Nobody holds the User role in ", ">caffeine</a>, so nobody can reach it.",
-		"The invitation to k.lee@monash.org for Fellowship enquiries has not been accepted after a week.",
-		msgActiveCardsTile,
+		"Nobody can reach caffeine.",
+		"k.lee@monash.org has not accepted the invitation to Fellowship enquiries.",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("overview lacks %q", want)

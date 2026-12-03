@@ -204,10 +204,12 @@ func cardLines(codes []store.BreakGlassCode, stats map[int64]cardStats, dead fun
 		}
 		link := "/admin/break/" + strconv.FormatInt(c.ID, 10)
 		if c.TestedAt.IsZero() {
-			out = append(out, attentionLine{Bad: true, Before: "The card for ", Link: link, Name: c.Label, After: " " + msgCardUntested})
+			out = append(out, attentionLine{Bad: true, Before: "The card for ", Link: link, Name: c.Label, After: " " + msgCardUntested,
+				Item: waitItem{Bad: true, Icon: waitIconCard, Title: fmt.Sprintf(msgWaitUntestedTitle, c.Label), Detail: msgWaitUntestedDetail, Button: msgWaitOpenCard, Href: link}})
 		}
 		if n := stats[c.ID].uses30; n >= 3 {
-			out = append(out, attentionLine{Before: "The card for ", Link: link, Name: c.Label, After: " " + fmt.Sprintf(msgCardBusy, numberWord(n))})
+			out = append(out, attentionLine{Before: "The card for ", Link: link, Name: c.Label, After: " " + fmt.Sprintf(msgCardBusy, numberWord(n)),
+				Item: waitItem{Icon: waitIconCard, Title: fmt.Sprintf(msgWaitBusyTitle, c.Label, numberWord(n)), Detail: msgWaitBusyDetail, Button: msgWaitOpenCard, Href: link}})
 		}
 	}
 	return out

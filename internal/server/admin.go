@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -235,97 +234,6 @@ func (s *Server) checkCSRF(w http.ResponseWriter, r *http.Request) bool {
 // already happened. Call it AFTER the mutation succeeds.
 func (s *Server) auditAdmin(r *http.Request, action, target, detail string) {
 	s.recordAdminEvent(r, s.adminActor(r), action, target, detail)
-}
-
-// --- Home ---
-
-// handleAdminHome is the overview: what needs an administrator's attention,
-// and a count of what the gateway holds.
-func (s *Server) handleAdminHome(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	groups, err := s.store.ListGroups(ctx)
-	if err != nil {
-		s.adminError(w, r)
-		return
-	}
-	codes, err := s.store.ListBreakGlassCodes(ctx)
-	if err != nil {
-		s.adminError(w, r)
-		return
-	}
-	ov := &overviewView{Apps: len(s.appRoles.Apps), Groups: len(groups), TOTPEnabled: s.cfg.TOTPEnabled}
-	for _, c := range codes {
-		if c.Status == "active" {
-			ov.ActiveCards++
-		}
-	}
-	// The groups as the Groups pages see them, so that a group the Overview
-	// calls unused is one the Groups pages mark "Not used by any app".
-	view, err := s.groupViews(r)
-	if err == nil {
-		err = s.fillGroupRoles(r, view)
-	}
-	if err != nil {
-		s.adminError(w, r)
-		return
-	}
-	for _, g := range view {
-		if g.NotYetCreated {
-			continue
-		}
-		ov.Members += len(g.Members)
-		if g.NotUsed {
-			ov.UnusedGroups = append(ov.UnusedGroups, g.Name)
-		}
-	}
-	includes, err := s.store.ListGroupIncludes(ctx)
-	if err != nil {
-		s.adminError(w, r)
-		return
-	}
-	if states, err := s.store.ListGroupSyncStates(ctx); err == nil {
-		for g := range s.feeds.feeds {
-			if st, ok := states[g]; ok && st.Status != store.GroupSyncOK {
-				ov.FeedProblems = append(ov.FeedProblems, g)
-			}
-		}
-		sort.Strings(ov.FeedProblems)
-	}
-	for g := range s.feeds.feeds {
-		if len(includes[g]) > 0 {
-			ov.FeedIncludes = append(ov.FeedIncludes, g)
-		}
-	}
-	sort.Strings(ov.FeedIncludes)
-	if s.cfg.TOTPEnabled {
-		for _, a := range s.totpAdminViews(ctx) {
-			if !a.Enrolled {
-				ov.AdminsWithoutTOTP = append(ov.AdminsWithoutTOTP, a.Email)
-			}
-		}
-	}
-	ov.Sites, ov.ReachIntro = s.routeAccess(), msgReachIntro
-	// The Apps, Invitations and Cards pages' attention lines, so the
-	// Overview lists everything that needs an administrator.
-	world, err := s.loadRolesWorld(ctx)
-	if err != nil {
-		s.adminError(w, r)
-		return
-	}
-	ov.Lines = append(closedAppLines(world), leftoverLines(world)...)
-	ov.Lines = append(ov.Lines, s.invitationLines(world)...)
-	stats, err := s.cardStats(ctx)
-	if err != nil {
-		s.adminError(w, r)
-		return
-	}
-	sortCards(codes)
-	ov.Lines = append(ov.Lines, cardLines(codes, stats, s.opensNothing)...)
-	if apps := s.waitingReaders(ctx); len(apps) > 0 {
-		ov.Lines = append(ov.Lines, feedsWaitingLine(apps))
-	}
-	ov.CardsTile = msgActiveCardsTile
-	s.renderAdmin(w, r, http.StatusOK, "admin_home", adminData{Title: "Overview", Overview: ov})
 }
 
 // --- Login & access audit ---

@@ -429,6 +429,9 @@ func TestCardRoleLeftoversGiveNothing(t *testing.T) {
 	if b := html.UnescapeString(c.get("/admin/apps", nil).Body.String()); !strings.Contains(b, `<a href="/admin/apps/ward">Ward</a>`+msgCardRoleLeftLine) {
 		t.Error("the Apps page lacks the attention line")
 	}
+	if row := homeRow(t, c.get("/admin/", nil).Body.String(), fmt.Sprintf(msgWaitCardRoleTitle, "Ward")); !strings.Contains(row, `<a class="hm-btn" href="/admin/apps/ward">Open the app</a>`) {
+		t.Error("Home lacks the card-role row and its Open the app")
+	}
 	review := reviewOf(t, c, "ward", url.Values{"take": {"emergency|list|exec"}})
 	vals := changeValues(review)
 	if len(vals) != 1 || vals[0] != "take|emergency|list|exec|0" {

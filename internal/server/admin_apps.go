@@ -75,6 +75,8 @@ type attentionLine struct {
 	Before     string
 	Link, Name string
 	After      string
+	// Item is the line as Home's "Waiting on you" shows it.
+	Item waitItem
 }
 
 // keyView is the key under the overview.
@@ -133,7 +135,9 @@ func closedAppLines(w *rolesWorld) []attentionLine {
 		if anyHolder(w, a) {
 			continue
 		}
-		out = append(out, attentionLine{Bad: true, Before: "Nobody holds the User role in ", Link: "/admin/apps/" + a.Name, Name: a.Label, After: ", so nobody can reach it."})
+		link := "/admin/apps/" + a.Name
+		out = append(out, attentionLine{Bad: true, Before: "Nobody holds the User role in ", Link: link, Name: a.Label, After: ", so nobody can reach it.",
+			Item: waitItem{Bad: true, App: a.Name, AppLabel: a.Label, Title: fmt.Sprintf(msgWaitClosedTitle, a.Label), Detail: msgWaitClosedDetail, Button: msgWaitOpenApp, Href: link}})
 	}
 	return out
 }
@@ -147,19 +151,22 @@ func leftoverLines(w *rolesWorld) []attentionLine {
 	for _, a := range w.m.Sorted() {
 		for _, as := range w.assigned2(a.Name) {
 			if _, ok := a.Roles[as.Role]; !ok {
-				out = append(out, attentionLine{Link: "/admin/apps/" + a.Name, Name: a.Label, After: msgLeftoverLine})
+				out = append(out, attentionLine{Link: "/admin/apps/" + a.Name, Name: a.Label, After: msgLeftoverLine,
+					Item: waitItem{App: a.Name, AppLabel: a.Label, Title: fmt.Sprintf(msgWaitLeftoverTitle, a.Label), Detail: msgWaitLeftoverDetail, Button: msgWaitOpenApp, Href: "/admin/apps/" + a.Name}})
 				break
 			}
 		}
 		for _, as := range w.assigned2(a.Name) {
 			if a.CardRole(as.Role) {
-				out = append(out, attentionLine{Link: "/admin/apps/" + a.Name, Name: a.Label, After: msgCardRoleLeftLine})
+				out = append(out, attentionLine{Link: "/admin/apps/" + a.Name, Name: a.Label, After: msgCardRoleLeftLine,
+					Item: waitItem{App: a.Name, AppLabel: a.Label, Title: fmt.Sprintf(msgWaitCardRoleTitle, a.Label), Detail: msgWaitCardRoleDetail, Button: msgWaitOpenApp, Href: "/admin/apps/" + a.Name}})
 				break
 			}
 		}
 	}
 	for _, name := range w.removedApps() {
-		out = append(out, attentionLine{Before: msgRemovedAppBefore, Link: "/admin/apps/" + name, Name: name, After: msgRemovedAppAfter})
+		out = append(out, attentionLine{Before: msgRemovedAppBefore, Link: "/admin/apps/" + name, Name: name, After: msgRemovedAppAfter,
+			Item: waitItem{App: name, AppLabel: name, Title: fmt.Sprintf(msgWaitRemovedTitle, name), Detail: msgWaitRemovedDetail, Button: msgWaitOpenApp, Href: "/admin/apps/" + name}})
 	}
 	return out
 }
