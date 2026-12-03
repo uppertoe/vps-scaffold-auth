@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"html/template"
 	"log"
 	"net/http"
 	"sort"
@@ -67,9 +68,9 @@ type cardRow struct {
 	Label    string
 	Note     string
 	Role     string // the role's label
-	LastUsed string
+	LastUsed template.HTML
 	Uses     string
-	Tested   string
+	Tested   template.HTML
 	Active   bool
 	Version  string // changes when the drawing does, so the thumbnail is fetched again
 }
@@ -103,11 +104,6 @@ func (s *Server) cardStats(ctx context.Context) (map[int64]cardStats, error) {
 	return out, nil
 }
 
-// shortStamp is "2 Nov, 3:07 am" in the display timezone.
-func (s *Server) shortStamp(t time.Time) string {
-	return t.In(s.tzloc()).Format("2 Jan, 3:04 pm")
-}
-
 func usesWord(n int) string {
 	if n == 0 {
 		return ""
@@ -136,10 +132,10 @@ func (s *Server) handleAdminBreakList(w http.ResponseWriter, r *http.Request) {
 		row := cardRow{ID: c.ID, Label: c.Label, Note: c.Note, Active: c.Status == store.BreakGlassActive, Uses: usesWord(st.uses30),
 			Version: strconv.FormatInt(c.UpdatedAt.Unix(), 10)}
 		if !st.last.IsZero() {
-			row.LastUsed = s.shortStamp(st.last)
+			row.LastUsed = s.stamp(st.last)
 		}
 		if !c.TestedAt.IsZero() {
-			row.Tested = s.shortStamp(c.TestedAt)
+			row.Tested = s.stamp(c.TestedAt)
 		}
 		row.Role = c.Role
 		if a, ok := s.appRoles.Apps[c.App]; ok {

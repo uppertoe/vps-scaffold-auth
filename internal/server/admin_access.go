@@ -1,6 +1,7 @@
 package server
 
 import (
+	"html/template"
 	"net/http"
 	"net/url"
 	"slices"
@@ -90,7 +91,7 @@ type accessPeriodOption struct {
 type accessSiteView struct {
 	Host, Link string
 	People     int
-	Last       string
+	Last       template.HTML
 }
 
 // accessUseView is one person's use of one site over the period. Filter
@@ -100,7 +101,7 @@ type accessUseView struct {
 	Email, Host  string
 	Filter       string
 	Guest, Break bool
-	First, Last  string
+	First, Last  template.HTML
 	Days, Hours  int
 }
 
@@ -111,17 +112,18 @@ type accessPersonView struct {
 	Email, Filter string
 	Sites         []string
 	Guest, Break  bool
-	Last          string
+	Last          template.HTML
 	Days, Hours   int
 }
 
 // signInView is one sign-in, or one refused step of one.
 type signInView struct {
-	Time, Email string
-	OK          bool
-	Result      string // what happened, e.g. "Signed in", "Wrong email code"
-	How         string // how a successful sign-in was made
-	IP, Device  string
+	Time       template.HTML
+	Email      string
+	OK         bool
+	Result     string // what happened, e.g. "Signed in", "Wrong email code"
+	How        string // how a successful sign-in was made
+	IP, Device string
 	// At is when it happened, for ordering it among other lines.
 	At time.Time
 }
@@ -192,7 +194,7 @@ func (s *Server) handleAdminAccess(w http.ResponseWriter, r *http.Request) {
 				Email: p.Email, Filter: v.link(p.Email, site, v.ProblemsOnly),
 				Sites: p.Sites,
 				Guest: slices.Contains(p.Kinds, session.KindGuest), Break: slices.Contains(p.Kinds, session.KindBreakGlass),
-				Last: s.stampMin(p.Last), Days: p.Days, Hours: p.Hours,
+				Last: s.stamp(p.Last), Days: p.Days, Hours: p.Hours,
 			})
 		}
 		v.Uses = nil
@@ -256,13 +258,13 @@ func (s *Server) accessUses(sums []store.AccessSummary) ([]accessSiteView, []acc
 		uses = append(uses, accessUseView{
 			Email: a.Email, Host: a.Host,
 			Guest: a.Kind == session.KindGuest, Break: a.Kind == session.KindBreakGlass,
-			First: s.stampMin(a.First), Last: s.stampMin(a.Last),
+			First: s.stamp(a.First), Last: s.stamp(a.Last),
 			Days: a.Days, Hours: a.Hours,
 		})
 	}
 	sites := make([]accessSiteView, 0, len(bySite))
 	for h, agg := range bySite {
-		sites = append(sites, accessSiteView{Host: h, People: len(agg.people), Last: s.stampMin(agg.last)})
+		sites = append(sites, accessSiteView{Host: h, People: len(agg.people), Last: s.stamp(agg.last)})
 	}
 	sort.Slice(sites, func(i, j int) bool {
 		if sites[i].People != sites[j].People {

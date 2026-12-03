@@ -600,15 +600,15 @@ func (s *Server) personRow(a *roles.App, as store.RoleAssignment) personRow {
 	by, _, _ := strings.Cut(as.CreatedBy, "@")
 	switch as.How {
 	case store.AssignedByInvite:
-		p.How = "Accepted an invitation, " + s.longDate(as.CreatedAt)
+		p.How = "Accepted an invitation, " + s.day(as.CreatedAt)
 	default:
-		p.How = "By " + by + ", " + s.longDate(as.CreatedAt)
-		p.HowTitle = "By " + as.CreatedBy + ", " + s.longDate(as.CreatedAt)
+		p.How = "By " + by + ", " + s.day(as.CreatedAt)
+		p.HowTitle = "By " + as.CreatedBy + ", " + s.day(as.CreatedAt)
 	}
 	if !as.Until.IsZero() {
 		// Until is the moment the role ends: the start of the day after the
 		// last day it is held.
-		p.Until = s.longDate(as.Until.Add(-time.Second))
+		p.Until = s.day(as.Until.Add(-time.Second))
 		p.Ended = !s.now().Before(as.Until)
 		if p.Ended {
 			p.Until = fmt.Sprintf(msgPersonEnded, p.Until)

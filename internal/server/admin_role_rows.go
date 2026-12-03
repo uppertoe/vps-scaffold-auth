@@ -451,4 +451,10 @@ func (s *Server) pickerOption(w *rolesWorld, role, kind, ref string, inRow map[s
 }
 
 // longDate is "12 November 2026" in the display timezone.
+// longDate is a day in a sentence, "3 December 2026"; the person-facing
+// pages and the emails use it too.
 func (s *Server) longDate(t time.Time) string { return t.In(s.tzloc()).Format("2 January 2006") }
+
+// day is a day in a table cell of the admin pages, "3 Dec 2026", the date
+// part of when.
+func (s *Server) day(t time.Time) string { return t.In(s.tzloc()).Format("2 Jan 2006") }

@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"html/template"
 	"log"
 	"net/http"
 	"net/url"
@@ -84,7 +85,8 @@ type sessionsView struct {
 type sessionRow struct {
 	ID                                    int64
 	Email, PersonHref                     string
-	Kind, SignedIn, LastSeen, Device      string
+	Kind, Device                          string
+	SignedIn, LastSeen                    template.HTML
 	DeviceMissing, Mine, Confirming, Card bool
 	AskHref                               string
 }
@@ -142,7 +144,7 @@ func (s *Server) handleAdminSessions(w http.ResponseWriter, r *http.Request) {
 	for _, x := range list {
 		row := sessionRow{
 			ID: x.ID, Email: x.Email, Kind: sessionKind(x), Card: x.Kind == session.KindBreakGlass,
-			SignedIn: s.stampMin(x.SignedIn), LastSeen: s.stampMin(x.LastSeen), Device: x.Device,
+			SignedIn: s.stamp(x.SignedIn), LastSeen: s.stamp(x.LastSeen), Device: x.Device,
 			Mine:    x.ID == mine,
 			AskHref: sessionsHref(person, url.Values{"confirm": {"one"}, "id": {strconv.FormatInt(x.ID, 10)}}),
 		}

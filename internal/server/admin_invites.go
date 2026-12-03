@@ -108,7 +108,7 @@ func (s *Server) inviteState(w *rolesWorld, v store.Invitation) (state, tone str
 		if !holdsDirectly(w, v.App, v.Role, v.Email) {
 			return inviteEnded, "tag"
 		}
-		return inviteAccepted + " " + v.AcceptedAt.In(s.tzloc()).Format("2 Jan"), "ok"
+		return inviteAccepted + " " + s.day(v.AcceptedAt), "ok"
 	case v.Undelivered:
 		return inviteUndelivered, "off"
 	case !now.Before(v.ExpiresAt):
@@ -144,7 +144,7 @@ func (s *Server) accessUntil(until time.Time) string {
 	if until.IsZero() {
 		return "Permanent"
 	}
-	return "Until " + until.Add(-time.Second).In(s.tzloc()).Format("2 Jan 2006")
+	return "Until " + s.day(until.Add(-time.Second))
 }
 
 func (s *Server) handleAdminInvites(w http.ResponseWriter, r *http.Request) {
@@ -164,7 +164,7 @@ func (s *Server) handleAdminInvites(w http.ResponseWriter, r *http.Request) {
 		row := inviteRow{
 			App: inv.App, AppLabel: appLabel,
 			ID: inv.ID, Email: inv.Email, Token: s.appRoleToken(inv.App, inv.Role), Access: s.accessUntil(inv.Until),
-			Sent: inv.SentAt.In(s.tzloc()).Format("2 Jan"), SentTitle: "Sent by " + inv.CreatedBy + ", " + s.longDate(inv.SentAt),
+			Sent: s.day(inv.SentAt), SentTitle: "Sent by " + inv.CreatedBy + ", " + s.longDate(inv.SentAt),
 			State: state, Tone: tone,
 		}
 		switch state {

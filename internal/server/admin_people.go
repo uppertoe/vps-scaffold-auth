@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
+	"html/template"
 	"net/http"
 	"net/url"
 	"sort"
@@ -161,7 +162,8 @@ var peopleWords = peopleText{
 }
 
 type recentPerson struct {
-	Email, Href, Last, Sites string
+	Email, Href, Sites string
+	Last               template.HTML
 }
 
 // personView is one person.
@@ -171,7 +173,8 @@ type personView struct {
 	// Reason says why staff (a domain group, linked, or Administrator).
 	Kind, KindTone      string
 	Reason, ReasonHref  string
-	LastSignIn, Device  string
+	LastSignIn          template.HTML
+	Device              string
 	NoSignIn, NoDevice  bool
 	PasskeysOn          bool
 	Passkeys            string
@@ -219,16 +222,18 @@ type personList struct {
 
 type personSessionRow struct {
 	ID                               int64
-	Device, Method, SignedIn, Seen   string
+	Device, Method                   string
+	SignedIn, Seen                   template.HTML
 	DeviceMissing, Mine, Card, Guest bool
 	Ask                              string
 }
 
 type latelyItem struct {
-	at         time.Time
-	What, When string
-	Detail     string
-	Refused    bool
+	at      time.Time
+	What    string
+	When    template.HTML
+	Detail  string
+	Refused bool
 }
 
 type personInvite struct {
@@ -288,7 +293,7 @@ func (s *Server) recentPeople(ctx context.Context) ([]recentPerson, error) {
 		if !plainAddress(p.Email) {
 			continue // a card's session is named by its label
 		}
-		out = append(out, recentPerson{Email: p.Email, Href: personHref(p.Email), Last: s.stampMin(p.Last), Sites: strings.Join(p.Sites, ", ")})
+		out = append(out, recentPerson{Email: p.Email, Href: personHref(p.Email), Last: s.stamp(p.Last), Sites: strings.Join(p.Sites, ", ")})
 		if len(out) == shown {
 			break
 		}
@@ -545,7 +550,7 @@ func (s *Server) personPage(r *http.Request, addr string) (*personView, error) {
 		mine = id.SID
 	}
 	for _, x := range s.liveSessionsNow(addr, now) {
-		row := personSessionRow{ID: x.ID, Device: x.Device, SignedIn: s.stampMin(x.SignedIn), Seen: s.stampMin(x.LastSeen),
+		row := personSessionRow{ID: x.ID, Device: x.Device, SignedIn: s.stamp(x.SignedIn), Seen: s.stamp(x.LastSeen),
 			Mine: x.ID == mine, Guest: x.Kind == session.KindGuest, Method: "Email code"}
 		if x.Passkey != 0 {
 			row.Method = "Passkey"
@@ -573,7 +578,7 @@ func (s *Server) personPage(r *http.Request, addr string) (*personView, error) {
 	p.Device, p.NoDevice = msgPersonNoDevice, true
 	for _, e := range signIns {
 		if e.OK && e.Result == msgSignedIn {
-			p.LastSignIn, p.NoSignIn = s.stampMin(e.At), false
+			p.LastSignIn, p.NoSignIn = s.stamp(e.At), false
 			if e.Device != "" {
 				p.Device, p.NoDevice = e.Device, false
 			}

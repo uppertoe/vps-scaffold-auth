@@ -223,3 +223,26 @@ func TestPlainAddress(t *testing.T) {
 		}
 	}
 }
+
+// Every moment on the admin pages is written one way, "3 Dec 2026, 10:02
+// am" in the display timezone, with the full UTC moment in its title.
+func TestAdminStampFormat(t *testing.T) {
+	mel, err := time.LoadLocation("Australia/Melbourne")
+	if err != nil {
+		t.Skip("no tz data")
+	}
+	s := &Server{loc: mel}
+	at := time.Date(2026, 12, 2, 23, 2, 5, 0, time.UTC) // 10:02 am in Melbourne
+	if got := s.when(at); got != "3 Dec 2026, 10:02 am" {
+		t.Errorf("when = %q", got)
+	}
+	if got, want := string(s.stamp(at)), `<time datetime="2026-12-02T23:02:05Z" title="2026-12-02 23:02:05 UTC">3 Dec 2026, 10:02 am</time>`; got != want {
+		t.Errorf("stamp = %s, want %s", got, want)
+	}
+	if got := s.when(at.Add(5 * time.Hour)); got != "3 Dec 2026, 3:02 pm" {
+		t.Errorf("when = %q", got)
+	}
+	if got := s.day(at); got != "3 Dec 2026" {
+		t.Errorf("day = %q", got)
+	}
+}
