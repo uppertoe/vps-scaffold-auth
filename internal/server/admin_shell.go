@@ -23,6 +23,7 @@ const (
 	navActivity = "Activity"
 	navSettings = "Settings"
 
+	tabFindPerson  = "Find a person"
 	tabInvitations = "Invitations"
 	tabSessions    = "Sessions"
 	tabAllGroups   = "All groups"
@@ -49,6 +50,7 @@ const (
 // pageSections places each admin page in its section.
 var pageSections = map[string]string{
 	"admin_home":        secHome,
+	"admin_people":      secPeople,
 	"admin_invites":     secPeople,
 	"admin_invite_new":  secPeople,
 	"admin_sessions":    secPeople,
@@ -73,6 +75,7 @@ var pageSections = map[string]string{
 // pathSections places a page that belongs to no one section (the message
 // page) by the address it answers.
 var pathSections = []struct{ prefix, section string }{
+	{"/admin/people", secPeople},
 	{"/admin/invitations", secPeople},
 	{"/admin/sessions", secPeople},
 	{"/admin/apps", secApps},
@@ -116,7 +119,7 @@ type navItem struct {
 func (d *adminData) adminNav() []navItem {
 	items := []navItem{
 		{Key: secHome, Label: navHome, Href: "/admin/"},
-		{Key: secPeople, Label: navPeople, Href: "/admin/invitations"},
+		{Key: secPeople, Label: navPeople, Href: peoplePath},
 		{Key: secApps, Label: navApps, Href: "/admin/apps"},
 		{Key: secGroups, Label: navGroups, Href: "/admin/groups"},
 		{Key: secCards, Label: navCards, Href: "/admin/break"},
@@ -157,6 +160,7 @@ func (d *adminData) adminTabs(page string) ([]navTab, string) {
 	switch d.Section {
 	case secPeople:
 		return []navTab{
+			tab(tabFindPerson, peoplePath, page, "admin_people"),
 			tab(tabInvitations, "/admin/invitations", page, "admin_invites", "admin_invite_new"),
 			tab(tabSessions, "/admin/sessions", page, "admin_sessions"),
 		}, navPeople

@@ -429,6 +429,9 @@ func TestCardRoleLeftoversGiveNothing(t *testing.T) {
 	if b := html.UnescapeString(c.get("/admin/apps", nil).Body.String()); !strings.Contains(b, `<a href="/admin/apps/ward">Ward</a>`+msgCardRoleLeftLine) {
 		t.Error("the Apps page lacks the attention line")
 	}
+	if row := homeRow(t, c.get("/admin/", nil).Body.String(), fmt.Sprintf(msgWaitCardRoleTitle, "Ward")); !strings.Contains(row, `<a class="hm-btn" href="/admin/apps/ward">Open the app</a>`) {
+		t.Error("Home lacks the card-role row and its Open the app")
+	}
 	review := reviewOf(t, c, "ward", url.Values{"take": {"emergency|list|exec"}})
 	vals := changeValues(review)
 	if len(vals) != 1 || vals[0] != "take|emergency|list|exec|0" {
@@ -654,8 +657,8 @@ func TestCardRoleLeftoverRemindersAndSentences(t *testing.T) {
 		t.Errorf("sign-in sentence = %q, want none", got)
 	}
 
-	if body := html.UnescapeString(admin.get("/admin/apps?address=p%40monash.org", nil).Body.String()); !strings.Contains(body, "p@monash.org holds no role.") {
-		t.Error("the address check counts a role kept for cards")
+	if body := html.UnescapeString(admin.get("/admin/people?email=p%40monash.org", nil).Body.String()); !strings.Contains(body, "p can open 0 of ") {
+		t.Error("the person view counts a role kept for cards")
 	}
 }
 

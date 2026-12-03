@@ -118,7 +118,12 @@ type signInView struct {
 	Result      string // what happened, e.g. "Signed in", "Wrong email code"
 	How         string // how a successful sign-in was made
 	IP, Device  string
+	// At is when it happened, for ordering it among other lines.
+	At time.Time
 }
+
+// msgSignedIn is the Result of a successful sign-in.
+const msgSignedIn = "Signed in"
 
 func (s *Server) handleAdminAccess(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
@@ -276,7 +281,7 @@ func (s *Server) foldSignIns(events []store.AuthEvent) []signInView {
 	var out []signInView
 	for i := len(events) - 1; i >= 0; i-- { // oldest first
 		e := events[i]
-		row := signInView{Time: s.stamp(e.CreatedAt), Email: e.Email, IP: e.ClientIP, Device: deviceOf(e.UserAgent)}
+		row := signInView{Time: s.stamp(e.CreatedAt), At: e.CreatedAt, Email: e.Email, IP: e.ClientIP, Device: deviceOf(e.UserAgent)}
 		ok := e.Outcome == store.AuthOutcomeOK
 		switch {
 		case ok && e.EventType == store.AuthEventVerify:
@@ -293,7 +298,7 @@ func (s *Server) foldSignIns(events []store.AuthEvent) []signInView {
 		case ok && e.EventType == store.AuthEventLogin:
 			// How is unknown if the first step was not read (it fell
 			// outside the scan) or was not recorded.
-			row.OK, row.Result, row.How = true, "Signed in", "Unknown"
+			row.OK, row.Result, row.How = true, msgSignedIn, "Unknown"
 			if p := open[e.Email]; p != nil && e.CreatedAt.Sub(p.at) <= 30*time.Minute {
 				row.How = p.first
 				if p.totp {

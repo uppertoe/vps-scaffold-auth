@@ -57,6 +57,9 @@ type pickerView struct {
 	// the quiet link to that form under the group sections.
 	NoGroups               template.HTML
 	NewGroup, NewGroupHref string
+	// Prefill is the address the person view sent (?person=), put in the
+	// picker's address field.
+	Prefill string
 }
 
 type pickerSection struct {
@@ -83,14 +86,9 @@ type appBlockView struct {
 // rowFocus decides how a row is marked while something is checked.
 type rowFocus struct {
 	holderKind, holderRef string // a token clicked on the overview
-	address               string // an address checked on the overview
-	heldByAddress         map[string]bool
-	// heldVia marks the holders through which the address holds each role,
-	// as "app:role|kind:ref", so their tokens are marked too.
-	heldVia map[string]bool
 }
 
-func (f *rowFocus) active() bool { return f != nil && (f.holderKind != "" || f.address != "") }
+func (f *rowFocus) active() bool { return f != nil && f.holderKind != "" }
 
 // pending is the unsaved state of an app page: holders about to be given or
 // taken away, by role, as "kind:ref", and people about to be given a role
@@ -213,9 +211,6 @@ func (s *Server) roleRow(w *rolesWorld, a *roles.App, role string, editable bool
 		if f != nil && f.holderKind == h.kind && f.holderRef == h.ref {
 			t.On = true
 		}
-		if f != nil && f.address != "" && f.heldVia[a.Name+":"+role+"|"+id] {
-			t.On = true
-		}
 		if !removing {
 			level = max(level, holderLevel[h.kind])
 			tokLevel[len(row.Tokens)] = holderLevel[h.kind]
@@ -231,9 +226,6 @@ func (s *Server) roleRow(w *rolesWorld, a *roles.App, role string, editable bool
 				line += ", until " + s.longDate(pa.Until)
 			}
 			lines = append(lines, line)
-			if f != nil && f.address == pa.Ref {
-				t.On = true
-			}
 		}
 		t.Title = strings.Join(lines, "\n")
 		if editable {
@@ -303,12 +295,8 @@ func (s *Server) roleRow(w *rolesWorld, a *roles.App, role string, editable bool
 	}
 	if f.active() {
 		hit := false
-		if f.address != "" {
-			hit = f.heldByAddress[a.Name+":"+role]
-		} else {
-			for _, t := range row.Tokens {
-				hit = hit || t.On
-			}
+		for _, t := range row.Tokens {
+			hit = hit || t.On
 		}
 		row.Mark = "dim"
 		if hit {

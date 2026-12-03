@@ -14,7 +14,7 @@
   <div class="rrow colhead"><div>Address</div><div>Role</div><div>Access</div><div>Sent</div><div>State</div><div></div></div>
   {{range .Rows}}
   <div class="rrow" id="inv-{{.ID}}">
-    <div title="{{.Email}}">{{.Email}}</div>
+    <div title="{{.Email}}">{{template "who" .Email}}</div>
     <div class="invapp">{{apptile .App .AppLabel}}{{template "token" .Token}}</div>
     <div class="num" data-label="Access">{{.Access}}</div>
     <div class="muted" data-label="Sent" title="{{.SentTitle}}">{{.Sent}}</div>

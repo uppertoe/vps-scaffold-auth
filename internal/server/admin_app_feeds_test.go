@@ -28,8 +28,8 @@ func TestReadersPageMenuOverviewAndAccessLink(t *testing.T) {
 	if !strings.Contains(tabs, `<a href="/admin/app-feeds" title="Digest has asked for feeds of two groups.">App feeds`+count+`</a>`) {
 		t.Error("the App feeds sub-tab does not count the waiting approvals")
 	}
-	if !strings.Contains(home, `<li><a href="/admin/app-feeds">Digest</a> has asked for feeds of two groups.</li>`) {
-		t.Error("the Overview does not list the waiting approvals")
+	if row := homeRow(t, home, "Digest has asked for feeds of two groups."); !strings.Contains(row, `<a class="hm-btn" href="/admin/app-feeds">Review</a>`) {
+		t.Error("Home does not list the waiting approvals with Review")
 	}
 
 	access := c.get("/admin/access", nil).Body.String()

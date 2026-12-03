@@ -3,6 +3,7 @@
 <h1>Admin audit</h1>
 <p class="sub">Attributable record of privileged actions &mdash; break-glass mint/revoke/re-mint, group and membership changes, admin 2FA provisioning/removal, branding and settings edits. Read-only; retained on the same window as the access log.</p>
 
+{{if .FilterEmail}}<div class="notice ok" role="status">{{.AuditFor}} <a href="/admin/audit">{{.AuditAll}}</a></div>{{end}}
 <div class="panel">
   {{if .AdminEvents}}
   <div class="tablewrap">
@@ -12,10 +13,10 @@
     {{range .AdminEvents}}
       <tr>
         <td class="when">{{.Time}}</td>
-        <td data-label="Admin">{{.Actor}}</td>
+        <td data-label="Admin">{{template "who" .Actor}}</td>
         <td data-label="Action" title="{{.Action}}">{{.ActionLabel}}</td>
-        <td data-label="Target">{{.Target}}</td>
-        <td data-label="Detail" class="muted">{{.Detail}}</td>
+        <td data-label="Target">{{template "who" .Target}}</td>
+        <td data-label="Detail" class="muted">{{template "who" .Detail}}</td>
         <td data-label="Client IP"><code class="mono">{{.ClientIP}}</code></td>
       </tr>
     {{end}}

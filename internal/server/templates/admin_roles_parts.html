@@ -35,7 +35,8 @@
   .attn i { width: 8px; height: 8px; border-radius: 50%; background: var(--warn-fg); flex: none; margin-top: 6px; }
   .attn i.bad { background: var(--off-fg); }
   .attn span { min-width: 0; overflow-wrap: anywhere; }
-  form.toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 320px) auto; gap: 8px; margin: 0 0 8px; }
+  form.toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin: 0 0 8px; }
+  form.toolbar .btnlink { height: 44px; }
   form.toolbar { align-items: center; margin-bottom: 16px; }
   form.toolbar input { height: 44px; padding: 0 14px; font-size: 15px; font-weight: 600; }
   /* The search box carries the navy lift. */

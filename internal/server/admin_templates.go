@@ -31,8 +31,8 @@ type adminData struct {
 	Warning string
 	// Group page: the group shown, so the menu marks Groups.
 	OpenGroup string
-	// Overview page.
-	Overview *overviewView
+	// Home page (admin_home.go).
+	Home *homeView
 	// Bulk add confirmation page.
 	Bulk   *bulkPlan
 	Groups []groupView
@@ -59,8 +59,10 @@ type adminData struct {
 	// Access-log page.
 	FilterEmail string
 	Access      *accessView
-	// Admin-action audit page.
-	AdminEvents []adminEventView
+	// Admin-action audit page, and, filtered to one person (FilterEmail),
+	// the line that says so and the link back to every action.
+	AdminEvents        []adminEventView
+	AuditFor, AuditAll string
 	// Access page, filtered to one person, with passkeys on.
 	PasskeysOn   bool
 	Passkeys     []passkeyRow
@@ -90,6 +92,8 @@ type adminData struct {
 	ReadersTitle   string
 	// Sessions page.
 	Sessions *sessionsView
+	// People page: the search, or one person (admin_people.go).
+	People *peopleView
 	// Access log, one person chosen: the link to their sessions.
 	SessionsLink *attentionLine
 	// NoticeInPage: the page shows the notice itself, so the shell does not.
@@ -217,38 +221,6 @@ type feedRetryView struct {
 	Left     int // attempts still to come
 }
 
-// overviewView is the admin home page: counts, and the items that need an
-// administrator's attention.
-type overviewView struct {
-	Apps              int // apps in the app-roles manifest
-	Groups            int
-	Members           int
-	ActiveCards       int
-	UnusedGroups      []string
-	TOTPEnabled       bool
-	AdminsWithoutTOTP []string
-	// FeedProblems are feed-filled groups whose last sync failed, came back
-	// empty or was held.
-	FeedProblems []string
-	// FeedIncludes are synced groups that still include other groups (made
-	// before the group was synced), which widens "whoever the feed lists".
-	FeedIncludes []string
-	// Sites is the "who can reach what" table (ROUTE_ACCESS_FILE); nil
-	// leaves the table out.
-	Sites []siteAccessView
-	// ReachIntro is the table's opening sentence.
-	ReachIntro string
-	// Lines are the Apps, Invitations and Cards pages' attention lines.
-	Lines []attentionLine
-	// CardsTile labels the count of active cards.
-	CardsTile string
-}
-
-// Attention reports whether anything on the overview needs action.
-func (o *overviewView) Attention() bool {
-	return len(o.Lines) > 0 || len(o.UnusedGroups) > 0 || len(o.AdminsWithoutTOTP) > 0 || len(o.FeedProblems) > 0 || len(o.FeedIncludes) > 0
-}
-
 // memberView is one row of a group's member list. Permitted reports whether the
 // address is known (knownRole: ADMIN_EMAILS, or a domain group's domains).
 // A membership for an address it does not admit can still be live: on a host
@@ -350,13 +322,16 @@ func loadAdminTemplates(loc *time.Location) (pages, error) {
 	funcs := template.FuncMap{
 		"fmtTime": func(t time.Time) string { return t.In(loc).Format("2006-01-02 15:04:05 MST") },
 		"apptile": appTile,
+		// isaddr reports whether a value is a whole address, which the
+		// "who" template links to the person.
+		"isaddr": plainAddress,
 	}
 	base, err := template.New("admin_base.html").Funcs(funcs).ParseFS(templatesFS, "templates/admin_base.html", "templates/admin_roles_parts.html", "templates/admin_groups_css.html", "templates/admin_cards_parts.html")
 	if err != nil {
 		return nil, err
 	}
 	out := make(pages)
-	for _, name := range []string{"admin_home", "admin_message", "admin_groups", "admin_group", "admin_bulk_add", "admin_codes", "admin_code_detail", "admin_card_new", "admin_designs", "admin_design", "admin_settings", "admin_totp", "admin_access", "admin_audit", "admin_apps", "admin_app", "admin_group_new", "admin_app_feeds", "admin_sessions"} {
+	for _, name := range []string{"admin_home", "admin_message", "admin_groups", "admin_group", "admin_bulk_add", "admin_codes", "admin_code_detail", "admin_card_new", "admin_designs", "admin_design", "admin_settings", "admin_totp", "admin_access", "admin_audit", "admin_apps", "admin_app", "admin_group_new", "admin_app_feeds", "admin_sessions", "admin_people"} {
 		t, err := base.Clone()
 		if err != nil {
 			return nil, err

@@ -118,6 +118,7 @@
   code.mono, .mono { font-family: var(--mono); font-size: 13px; }
   p { margin: 0 0 12px; }
   b, strong { font-weight: 700; }
+  a.who { font-weight: 600; overflow-wrap: anywhere; }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   /* Shell: a navy sidebar with the six sections, and the signed-in
@@ -360,22 +361,6 @@
   .filters .row > div { flex: 1 1 200px; }
   .filters label { margin-top: 0; }
 
-  /* Overview tiles. */
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 24px; }
-  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 18px; text-decoration: none; color: inherit; display: flex; flex-direction: column; gap: 12px; font-weight: 500; }
-  .stat:hover { text-decoration: none; color: inherit; border-color: var(--lift-line); box-shadow: var(--lift); }
-  .stat .ic { width: 44px; height: 44px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; background: var(--teal); }
-  .stat:nth-child(2) .ic { background: var(--highlight); } .stat:nth-child(3) .ic { background: var(--lilac); } .stat:nth-child(4) .ic { background: var(--coral); }
-  .stat .ic svg { width: 22px; height: 22px; fill: none; stroke: var(--on-bright); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-  .stat .n { font-family: var(--font-head); font-size: 32px; font-weight: 800; display: block; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .stat .l { color: var(--muted); font-size: 13px; }
-  ul.todo { margin: 0; padding: 0; list-style: none; }
-  ul.todo li { padding: 12px 0 12px 16px; border-bottom: 1px solid var(--line); position: relative; font-size: 14px; }
-  ul.todo li:first-child { padding-top: 0; } ul.todo li:first-child::before { top: 7px; }
-  ul.todo li:last-child { border-bottom: 0; padding-bottom: 0; }
-  ul.todo li::before { content: ""; position: absolute; left: 0; top: 19px; width: 6px; height: 6px; border-radius: 50%; background: var(--warn-fg); }
-  ul.todo li.bad::before { background: var(--off-fg); }
-
   /* Facts about one thing: a fixed grid of labelled cells. */
   .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); border: 1px solid var(--border); border-radius: var(--r); background: var(--surface); margin: 0 0 24px; overflow: hidden; }
   .facts > div { padding: 14px 18px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0 -1px -1px 0; }
@@ -434,6 +419,8 @@
   {{if .Script}}<script>{{.Script}}</script>{{end}}
 </body>
 </html>{{end}}
+
+{{define "who"}}{{if isaddr .}}<a class="who" href="/admin/people?email={{.}}">{{.}}</a>{{else}}{{.}}{{end}}{{end}}
 
 {{define "brand"}}<a class="brand" href="/admin/"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span class="name">Auth admin{{if .Brand}}<small>{{.Brand}}</small>{{end}}</span></a>{{end}}
 

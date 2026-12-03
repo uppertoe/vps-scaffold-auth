@@ -97,13 +97,14 @@ func TestAppsOverview(t *testing.T) {
 	if !strings.Contains(csp, "script-src "+scriptHash(string(rolesScript))) || strings.Contains(csp, "unsafe-inline'; script") {
 		t.Errorf("CSP does not allow exactly the page's script: %s", csp)
 	}
-	// Checking an address marks the roles it holds.
-	body = html.UnescapeString(c.get("/admin/apps?address=someone%40example.com", nil).Body.String())
-	if !strings.Contains(body, "someone@example.com holds one role in one app, through staff.") {
-		t.Errorf("address check sentence missing:\n%s", body[strings.Index(body, "focus"):][:300])
+	// The People page answers what an address can reach now; the Apps page
+	// links to it.
+	if !strings.Contains(body, `href="/admin/people"`) || strings.Contains(body, `name="address"`) {
+		t.Error("the Apps page does not link to People, or still checks an address")
 	}
-	if !strings.Contains(body, `class="rrow hit"`) || !strings.Contains(body, `class="rrow dim"`) {
-		t.Error("address check did not mark the rows")
+	body = html.UnescapeString(c.get("/admin/people?email=someone%40example.com", nil).Body.String())
+	if !strings.Contains(body, "someone can open 1 of 2 apps") || !strings.Contains(body, "as everyone at @example.com") {
+		t.Errorf("the person view does not say what the address can open")
 	}
 	// The filter keeps matching apps only.
 	body = c.get("/admin/apps?q=caff", nil).Body.String()
