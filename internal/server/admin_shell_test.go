@@ -152,7 +152,7 @@ func TestAdminFontsServedFromSelf(t *testing.T) {
 	}
 	rec := c.get("/admin/", nil)
 	csp := rec.Header().Get("Content-Security-Policy")
-	if !strings.Contains(csp, "font-src 'self'") || !strings.Contains(csp, "default-src 'none'") || strings.Contains(csp, "script-src") {
+	if !strings.Contains(csp, "font-src 'self'") || !strings.Contains(csp, "default-src 'none'") || !strings.Contains(csp, "script-src https://auth.example.com/admin/search.js;") {
 		t.Errorf("admin CSP = %q", csp)
 	}
 	if !strings.Contains(rec.Body.String(), `url(/admin/fonts/plus-jakarta-sans-2.071-latin.woff2)`) || strings.Contains(rec.Body.String(), "fonts.googleapis") {

@@ -1,5 +1,5 @@
 {{define "title"}}{{.Title}}{{end}}
-{{define "head"}}{{template "roles_css"}}{{end}}
+{{define "head"}}{{template "roles_css"}}<style>.ap-sites { margin-top: 32px; }</style>{{end}}
 {{define "content"}}
 {{template "role_icons"}}
 {{with .Apps}}
@@ -21,11 +21,33 @@
   <div><span>{{range .Amber}}{{template "token" .}}{{end}}</span><span>Amber tokens admit strangers, or people who have not signed in.</span></div>
   <div><span>{{range .Grey}}{{template "token" .}}{{end}}</span><span>Grey tokens admit signed-in staff: everyone at a domain, the people on a list, or people given the role directly.</span></div>
   <div><span>{{template "token" .Card}}</span><span>Red tokens admit whoever carries a break-glass card, who is not identified.</span></div>
-  <div><span><span class="tok static">{{template "ico" "k-lock"}}<span class="l">Open by design</span></span></span><span>The app's snippet declares these paths open, with a reason for each.</span></div>
+  <div><span><span class="tok static">{{template "ico" "k-lock"}}<span class="l">Open to everyone</span></span></span><span>The app leaves these paths open to everyone, with a reason for each.</span></div>
 </div>
-<div class="rscale"><h4>Widest access, from the widest step to the narrowest</h4><div class="ladder">
+<div class="rscale"><h4>Reach, from the most people to the fewest</h4><div class="ladder">
   {{range .Steps}}<div><span class="reach">{{template "ico" .Step.Icon}}<span class="meter">{{range .Bars}}<i{{if .}} class="f"{{end}}></i>{{end}}</span></span><b>{{.Step.Word}}</b><small title="{{.Step.Who}}">{{.Step.Who}}</small></div>{{end}}
 </div></div>
+{{end}}
+{{if .Sites}}
+<section class="panel ap-sites" aria-labelledby="sites-h">
+  <h2 id="sites-h">Who can reach what</h2>
+  <p class="muted">{{.ReachIntro}}</p>
+  <div class="tablewrap">
+  <table class="stack">
+    <thead><tr><th>Site</th><th>Who can reach it</th></tr></thead>
+    <tbody>
+    {{range .Sites}}
+      <tr>
+        <td><code class="mono">{{.Host}}</code></td>
+        <td data-label="Who can reach it">
+          {{range .RoleApps}}<div>{{.Before}}{{if .Href}}<a href="{{.Href}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}{{.After}}</div>{{end}}
+          {{range .Rules}}<div>Open to everyone{{if .Reason}}: <span class="muted">{{.Reason}}</span>{{end}}</div>{{end}}
+        </td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+</section>
 {{end}}
 {{end}}
 {{end}}

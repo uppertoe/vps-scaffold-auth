@@ -1,0 +1,233 @@
+{{define "title"}}{{.Title}}{{end}}
+{{define "head"}}<style>
+  /* Give access: a focused page under its own navy header, with the steps
+     in it. On a phone the steps become "Step 2 of 4". */
+  .flow { min-height: 100vh; }
+  .fl-head { background: var(--nav-bg); color: var(--nav-strong); }
+  .fl-in { max-width: 1160px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .fl-close { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px 0 8px; margin-left: -8px; border-radius: 12px; color: var(--nav-text); font-weight: 700; text-decoration: none; }
+  .fl-close:hover { background: var(--nav-hover); color: var(--nav-strong); text-decoration: none; }
+  .fl-close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+  .fl-title { font-family: var(--font-head); font-weight: 800; font-size: 20px; }
+  ol.fl-steps { list-style: none; margin: 0 0 0 auto; padding: 0; display: flex; gap: 8px; flex-wrap: wrap; font-size: 13px; font-weight: 700; }
+  ol.fl-steps li > * { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 999px; background: var(--nav-raised); color: var(--nav-muted); text-decoration: none; }
+  ol.fl-steps li.done > * { background: var(--teal); color: var(--on-bright); }
+  ol.fl-steps li.now > * { background: var(--highlight); color: var(--on-bright); }
+  ol.fl-steps a:hover { text-decoration: none; filter: brightness(1.08); }
+  ol.fl-steps svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .fl-of { display: none; margin: 0 0 0 auto; font-size: 13px; font-weight: 800; background: var(--highlight); color: var(--on-bright); border-radius: 999px; padding: 5px 12px; }
+  .fl-head :focus-visible { outline-color: var(--highlight); }
+  .flow .page { max-width: 1160px; padding: 36px 24px 64px; }
+
+  .fl-cols { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .fl-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+  .fl-main h1 { margin: 6px 0 0; font-size: 36px; }
+  .fl-main > form { display: contents; }
+
+  /* The who, once chosen. */
+  .fl-who { display: flex; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 14px 18px; }
+  .fl-who .tx { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  .fl-who .tx span { display: block; color: var(--muted); font-size: 14px; }
+  .fl-ic { width: 38px; height: 38px; border-radius: 11px; flex: none; display: inline-flex; align-items: center; justify-content: center; background: var(--lilac); color: var(--on-bright); font-family: var(--font-head); font-weight: 800; font-size: 14px; }
+  .fl-ic.person { border-radius: 50%; background: var(--highlight); }
+  .fl-ic.domain_group { background: var(--teal); }
+  .fl-ic svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Step 1: three large choices, each its own form. */
+  .fl-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .fl-choice { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+  .fl-choice.on { border: 2px solid var(--lift-line); box-shadow: var(--lift); padding: 19px; }
+  .fl-choice h2 { margin: 4px 0 0; font-size: 21px; }
+  .fl-choice p { margin: 0; color: var(--muted); font-size: 14px; flex: 1 1 auto; }
+  .fl-choice label { margin: 6px 0 0; }
+  .fl-choice button { margin: 4px 0 0; align-self: flex-start; }
+  .fl-choice .none { color: var(--faint); font-size: 14px; }
+  @media (max-width: 1000px) { .fl-choices { grid-template-columns: minmax(0, 1fr); } }
+
+  /* Step 2: the apps as tiles, then the roles as large radio cards. */
+  .fl-apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  .fl-apps a { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; color: var(--text); font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
+  .fl-apps a:hover { border-color: var(--input-border); text-decoration: none; color: var(--text); }
+  .fl-apps a[aria-current] { background: var(--lilac-soft); border: 2px solid var(--tile-1); padding: 11px 13px; }
+  .fl-apps .apptile { width: 34px; height: 34px; border-radius: 10px; }
+  fieldset.fl-roles { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  fieldset.fl-roles legend { font-weight: 800; margin: 0 0 10px; padding: 0; }
+  label.fl-card { margin: 0; font-size: 15px; font-weight: 500; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; display: flex; gap: 14px; align-items: flex-start; cursor: pointer; }
+  label.fl-card:hover { border-color: var(--input-border); }
+  label.fl-card:has(input:checked) { border: 2px solid var(--lift-line); box-shadow: var(--lift); padding: 15px 17px; }
+  label.fl-card:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+  label.fl-card input[type=radio] { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--accent); }
+  label.fl-card input[type=radio]:focus-visible { outline: 0; }
+  label.fl-card .tx { min-width: 0; flex: 1 1 auto; }
+  label.fl-card b { font-weight: 800; }
+  label.fl-card .tx span { display: block; color: var(--muted); font-size: 14px; }
+  label.fl-card.off { cursor: default; background: var(--surface-2); color: var(--muted); }
+  label.fl-card.off:hover { border-color: var(--border); }
+  label.fl-card.off .why { color: var(--off-fg); }
+  label.fl-card .date { margin-top: 10px; max-width: 220px; }
+  label.fl-card .date span { display: block; font-size: 13px; font-weight: 700; color: var(--text); margin-bottom: 6px; }
+  .fl-prompt { color: var(--muted); margin: 0; }
+
+  /* What will change: the navy lift. */
+  aside.fl-side { flex: 1 1 300px; min-width: 0; background: var(--surface); border: 2px solid var(--lift-line); border-radius: 20px; padding: 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: var(--lift-lg); }
+  .fl-badge { align-self: flex-start; background: var(--highlight); color: var(--on-bright); border-radius: 999px; padding: 4px 12px; font-weight: 800; font-size: 13px; }
+  .fl-headline { margin: 0; font-family: var(--font-head); font-size: 22px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+  .fl-lines { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 14px; }
+  .fl-warn { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .fl-warn li { background: var(--warn-bg); color: var(--warn-fg); border: 1px solid var(--warn-line); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+  .fl-warnhead { margin: 4px 0 0; font-size: 13px; font-weight: 800; }
+  .fl-note { margin: 0; color: var(--muted); font-size: 13px; }
+  aside.fl-side button { margin: 6px 0 0; padding: 14px; border-radius: 12px; font-weight: 800; font-size: 15px; width: 100%; }
+  aside.fl-side form { margin: 0; display: flex; flex-direction: column; }
+  .fl-sum [data-sum] { display: none; }
+  .fl-sum [data-sum] p { margin: 0 0 8px; }
+  .fl-acts { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .fl-acts button { margin: 0; }
+  .fl-acts a { font-weight: 700; }
+  .fl-facts { margin: 0; }
+  .callout.bad { margin: 0; }
+  {{with .Give}}{{range .Roles}}{{if .Sum}}
+  .fl-form:has(#role-{{.I}}:checked) .fl-sum [data-sum="{{.I}}"] { display: block; }{{end}}{{end}}{{end}}
+  .fl-form:has(input[name=role]:checked) .fl-sum .fl-prompt { display: none; }
+
+  @media (max-width: 720px) {
+    .fl-in { padding: 10px 16px; gap: 10px; }
+    .fl-title { font-size: 18px; }
+    ol.fl-steps { display: none; }
+    .fl-of { display: inline-block; }
+    .flow .page { padding: 22px 16px 56px; }
+    .fl-main h1 { font-size: 28px; }
+    .fl-apps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .fl-apps a { min-height: 56px; padding: 10px; font-size: 14px; }
+    .fl-apps a[aria-current] { padding: 9px; }
+    aside.fl-side { padding: 18px; }
+  }
+</style>{{end}}
+
+{{define "flowhead"}}{{with .Give}}
+<header class="fl-head"><div class="fl-in">
+  <a class="fl-close" href="{{.CloseHref}}"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>{{.T.Close}}</a>
+  <span class="fl-title">{{.T.Title}}</span>
+  <ol class="fl-steps" aria-label="{{.T.StepsLabel}}">
+    {{range .Stepper}}<li class="{{if .Active}}now{{else if .Done}}done{{end}}">{{if and .Href (not .Active)}}<a href="{{.Href}}">{{.N}} {{.Label}}{{if .Done}}<svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg><span class="vh">, {{$.Give.T.StepDone}}</span>{{end}}</a>{{else}}<span{{if .Active}} aria-current="step"{{end}}>{{.N}} {{.Label}}</span>{{end}}</li>{{end}}
+  </ol>
+  <span class="fl-of" aria-hidden="true">{{.StepOf}}</span>
+</div></header>
+{{end}}{{end}}
+
+{{define "giveicon"}}{{if eq .Kind "person"}}<span class="fl-ic person" aria-hidden="true">{{.Initials}}</span>{{else}}<span class="fl-ic {{.Kind}}" aria-hidden="true"><svg viewBox="0 0 24 24">{{if eq .Kind "domain_group"}}<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>{{else}}<path d="M4 6h16M4 12h16M4 18h10"/>{{end}}</svg></span>{{end}}{{end}}
+
+{{define "content"}}{{$csrf := .CSRF}}{{with .Give}}{{$g := .}}
+<p class="vh" role="status">{{.StepOf}}</p>
+{{if eq .Step 1}}
+<div class="fl-main">
+  <h1>{{.T.WhoHead}}</h1>
+  {{with .Problem}}<p class="callout bad" role="alert">{{.}}</p>{{end}}
+  <div class="fl-choices">
+    <form class="fl-choice{{if .PersonValue}} on{{end}}" method="get" action="/admin/give">
+      {{range .Keep}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+      <input type="hidden" name="kind" value="person">
+      <span class="fl-ic person" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span>
+      <h2>{{.T.Person}}</h2>
+      <p>{{.T.PersonDetail}}</p>
+      <label for="give-person">{{.T.PersonLabel}}</label>
+      <input id="give-person" type="email" name="ref" value="{{.PersonValue}}" placeholder="name@example.org" autocomplete="off" spellcheck="false" required>
+      <button type="submit">{{.T.Next}}</button>
+    </form>
+    <form class="fl-choice" method="get" action="/admin/give">
+      {{range .Keep}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+      <input type="hidden" name="kind" value="list">
+      <span class="fl-ic list" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
+      <h2>{{.T.List}}</h2>
+      <p>{{.T.ListDetail}}</p>
+      {{if .Lists}}<label for="give-list">{{.T.ListLabel}}</label>
+      <select id="give-list" name="ref" required><option value="">{{.T.ListChoose}}</option>{{range .Lists}}<option value="{{.Name}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+      <button type="submit">{{.T.Next}}</button>{{else}}<p class="none">{{.T.NoLists}}</p>{{end}}
+    </form>
+    <form class="fl-choice" method="get" action="/admin/give">
+      {{range .Keep}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+      <input type="hidden" name="kind" value="domain_group">
+      <span class="fl-ic domain_group" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg></span>
+      <h2>{{.T.Domain}}</h2>
+      <p>{{.T.DomainDetail}}</p>
+      {{if .Domains}}<label for="give-domain">{{.T.DomainLabel}}</label>
+      <select id="give-domain" name="ref" required><option value="">{{.T.DomainChoose}}</option>{{range .Domains}}<option value="{{.Name}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+      <button type="submit">{{.T.Next}}</button>{{else}}<p class="none">{{.T.NoDomains}}</p>{{end}}
+    </form>
+  </div>
+</div>
+
+{{else if eq .Step 2}}
+<form class="fl-cols fl-form" method="get" action="/admin/give">
+  {{range .Keep}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+  <div class="fl-main">
+    {{with .Who}}<div class="fl-who">{{template "giveicon" .}}<div class="tx"><b>{{.Label}}</b><span>{{.Detail}}</span></div><a href="{{.ChangeHref}}">{{$g.T.Change}}<span class="vh">: {{$g.T.WhoHead}}</span></a></div>{{end}}
+    <h1>{{.T.AppHead}}</h1>
+    {{with .Problem}}<p class="callout bad" role="alert">{{.}}</p>{{end}}
+    <nav class="fl-apps" aria-label="{{.T.AppsLabel}}">{{range .Apps}}<a href="{{.Href}}"{{if .Current}} aria-current="true"{{end}}>{{apptile .Name .Label}}<span>{{.Label}}</span></a>{{end}}</nav>
+    {{if .RolesIn}}
+    <fieldset class="fl-roles">
+      <legend>{{.RolesIn}}</legend>
+      {{range .Roles}}
+      {{if .Off}}<label class="fl-card off"><input type="radio" disabled><span class="tx"><b>{{.Label}}</b>{{with .Desc}}<span>{{.}}</span>{{end}}<span class="why">{{.Off}}</span></span></label>
+      {{else}}<label class="fl-card" for="role-{{.I}}"><input type="radio" id="role-{{.I}}" name="role" value="{{.Value}}"{{if .Checked}} checked{{end}} required><span class="tx"><b>{{.Label}}</b>{{with .Desc}}<span>{{.}}</span>{{end}}{{with .Already}}<span>{{.}}</span>{{end}}</span></label>{{end}}
+      {{end}}
+      {{with .NoRoles}}<p class="fl-prompt">{{.}}</p>{{end}}
+    </fieldset>
+    {{else}}<p class="fl-prompt">{{.T.ChooseApp}}</p>{{end}}
+  </div>
+  {{if .AnyRole}}
+  <aside class="fl-side" aria-label="{{.T.WhatChanges}}">
+    <span class="fl-badge">{{.T.WhatChanges}}</span>
+    <div class="fl-sum" aria-live="polite">
+      <p class="fl-prompt">{{.T.PickRole}}</p>
+      {{range .Roles}}{{if .Sum}}<div data-sum="{{.I}}"><p class="fl-headline">{{.Sum.Head}}</p>{{if .Sum.Lines}}<ul class="fl-lines">{{range .Sum.Lines}}<li>{{.}}</li>{{end}}</ul>{{end}}</div>{{end}}{{end}}
+    </div>
+    <button type="submit">{{.NextLabel}}</button>
+  </aside>
+  {{end}}
+</form>
+
+{{else if eq .Step 3}}
+<form class="fl-cols" method="get" action="/admin/give">
+  {{range .Keep}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+  <div class="fl-main">
+    {{with .Who}}<div class="fl-who">{{template "giveicon" .}}<div class="tx"><b>{{.Label}}</b><span>{{.Detail}}</span></div><a href="{{.ChangeHref}}">{{$g.T.Change}}<span class="vh">: {{$g.T.WhoHead}}</span></a></div>{{end}}
+    <h1>{{.T.LongHead}}</h1>
+    {{with .Problem}}<p class="callout bad" role="alert">{{.}}</p>{{end}}
+    <fieldset class="fl-roles">
+      <legend class="vh">{{.T.LongHead}}</legend>
+      <label class="fl-card" for="end-none"><input type="radio" id="end-none" name="end" value="none"{{if ne .End "date"}} checked{{end}}><span class="tx"><b>{{.T.NoEnd}}</b><span>{{.T.NoEndDetail}}</span></span></label>
+      <label class="fl-card" for="end-date"><input type="radio" id="end-date" name="end" value="date"{{if eq .End "date"}} checked{{end}}><span class="tx"><b>{{.T.Until}}</b><span>{{.T.UntilDetail}}</span>
+        <span class="date"><span>{{.T.UntilLabel}}</span><input type="date" name="until" value="{{.Day}}" min="{{.Today}}" aria-label="{{.T.UntilLabel}}"></span></span></label>
+    </fieldset>
+    <div class="fl-acts"><button type="submit">{{.NextLabel}}</button></div>
+  </div>
+</form>
+
+{{else}}
+<div class="fl-cols">
+  <div class="fl-main">
+    {{with .Who}}<div class="fl-who">{{template "giveicon" .}}<div class="tx"><b>{{.Label}}</b><span>{{.Detail}}</span></div><a href="{{.ChangeHref}}">{{$g.T.Change}}<span class="vh">: {{$g.T.WhoHead}}</span></a></div>{{end}}
+    <h1>{{.T.CheckHead}}</h1>
+    {{with .Problem}}<p class="callout bad" role="alert">{{.}}</p>{{end}}
+    <dl class="facts fl-facts">{{range .Facts}}<div><dt>{{.Label}}</dt><dd>{{.Value}}</dd></div>{{end}}</dl>
+    <div class="fl-acts"><a href="{{.BackHref}}">&larr; {{.T.Back}}</a></div>
+  </div>
+  <aside class="fl-side" aria-labelledby="fl-what">
+    <span class="fl-badge" id="fl-what">{{.T.WhatChanges}}</span>
+    {{with .Sum}}
+    <p class="fl-headline">{{.Head}}</p>
+    {{if .Lines}}<ul class="fl-lines">{{range .Lines}}<li>{{.}}</li>{{end}}</ul>{{end}}
+    {{if .Warnings}}<p class="fl-warnhead">{{$g.T.WarningsHead}}</p><ul class="fl-warn">{{range .Warnings}}<li>{{.}}</li>{{end}}</ul>{{end}}
+    {{end}}
+    {{if not .Same}}<p class="fl-note">{{.T.SaveNote}}</p>
+    <form method="post" action="/admin/give">
+      <input type="hidden" name="csrf" value="{{$csrf}}">
+      {{range .Post}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+      <button type="submit">{{.T.Save}}</button>
+    </form>{{end}}
+  </aside>
+</div>
+{{end}}
+{{end}}{{end}}

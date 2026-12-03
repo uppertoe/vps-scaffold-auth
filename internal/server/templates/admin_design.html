@@ -43,7 +43,8 @@
 {{if not .New}}
 <div class="dangerpanel">
   <h2>Delete the design</h2>
-  {{if .CanDelete}}<form method="post" action="/admin/break/designs/{{.ID}}/delete"><input type="hidden" name="csrf" value="{{$csrf}}"><p class="muted">No active card uses this design, so it can be deleted.</p><button type="submit" class="danger">Delete the design</button></form>
+  {{if .CanDelete}}<p class="muted">No active card uses this design, so it can be deleted.</p>
+  <details class="confirm"><summary>Delete the design</summary><div class="confirmbody"><p>Deleting the design cannot be undone.</p><form method="post" action="/admin/break/designs/{{.ID}}/delete"><input type="hidden" name="csrf" value="{{$csrf}}"><button type="submit" class="danger">Delete the design</button></form></div></details>
   {{else}}<p class="muted">{{.DeleteNote}}</p>{{end}}
 </div>
 {{end}}

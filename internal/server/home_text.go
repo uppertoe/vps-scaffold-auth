@@ -9,9 +9,10 @@ const (
 	msgHomeMorning   = "Morning, %s."
 	msgHomeAfternoon = "Afternoon, %s."
 	msgHomeEvening   = "Evening, %s."
-	// msgHomeSearch labels the search box and is its placeholder.
-	msgHomeSearch       = "Find a person by email address"
-	msgHomeSearchButton = "Find"
+	// msgHomeSearch labels the search box and is its placeholder: the
+	// admin search's (search_text.go).
+	msgHomeSearch       = msgSearchLabel
+	msgHomeSearchButton = msgSearchButton
 
 	msgTaskGive        = "Give access"
 	msgTaskGiveDetail  = "Give a person, list or group a role in an app."
@@ -33,17 +34,17 @@ const (
 )
 
 // "Waiting on you": a title, a detail and one button for each attention
-// line. Each keeps the meaning of the line it replaces on the Overview.
+// line. Each keeps the meaning of the line it replaces on the old Overview page.
 const (
 	// An app nobody can reach (closedAppLines).
 	msgWaitClosedTitle  = "Nobody can reach %s."
 	msgWaitClosedDetail = "Nobody holds the app's User role."
 	// Leftover assignments (leftoverLines).
-	msgWaitLeftoverTitle   = "%s has role assignments for roles its snippet no longer declares."
-	msgWaitLeftoverDetail  = "You can remove the leftover assignments on the app's page."
-	msgWaitCardRoleTitle   = "%s has role assignments for a role its snippet now keeps for cards."
+	msgWaitLeftoverTitle   = "%s has role assignments for roles the app no longer declares."
+	msgWaitLeftoverDetail  = "You can remove those assignments on the app's page."
+	msgWaitCardRoleTitle   = "%s has role assignments for a role the app now keeps for cards."
 	msgWaitCardRoleDetail  = "You can remove those assignments on the app's page."
-	msgWaitRemovedTitle    = "No snippet declares the app %s any longer."
+	msgWaitRemovedTitle    = "The app %s is no longer set up on the gateway."
 	msgWaitRemovedDetail   = "The gateway keeps the app's role assignments until you remove them."
 	msgWaitOpenApp         = "Open the app"
 	msgWaitUndeliveredTtl  = "The invitation to %s could not be delivered."
