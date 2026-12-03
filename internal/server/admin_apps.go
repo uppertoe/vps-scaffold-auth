@@ -68,6 +68,10 @@ type appsView struct {
 	Focus                  string // the sentence about the checked address or token
 	Apps                   []appBlockView
 	Key                    keyView
+	// Sites is "Who can reach what", from ROUTE_ACCESS_FILE; nil when the
+	// file is not set.
+	Sites      []siteAccessView
+	ReachIntro string
 }
 
 type attentionLine struct {
@@ -124,6 +128,7 @@ func (s *Server) handleAdminApps(w http.ResponseWriter, r *http.Request) {
 	v.Attention = append(v.Attention, leftoverLines(world)...)
 	v.Attention = append(v.Attention, s.invitationLines(world)...)
 	v.Key = s.key(world)
+	v.Sites, v.ReachIntro = s.routeAccess(), msgReachIntro
 	s.renderAdmin(w, r, http.StatusOK, "admin_apps", adminData{Title: "Apps", Apps: v, Script: rolesScript})
 }
 

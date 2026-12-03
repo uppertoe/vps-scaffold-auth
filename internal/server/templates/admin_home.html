@@ -63,7 +63,6 @@
   .hm-apps .reach .meter { display: none; }
   .hm-apps a.hm-all { color: var(--accent); font-weight: 700; }
   .hm-apps a.hm-all:hover { color: var(--accent-hover); }
-  .hm-sites { margin-top: 32px; }
 
   @media (max-width: 720px) {
     .hm-head { margin-bottom: 16px; }
@@ -138,27 +137,5 @@
   </section>
 </div>
 
-{{if .Sites}}
-<div class="panel hm-sites">
-  <h2>Who can reach what</h2>
-  <p class="muted">{{.ReachIntro}}</p>
-  <div class="tablewrap">
-  <table class="stack">
-    <thead><tr><th>Site</th><th>Who can reach it</th></tr></thead>
-    <tbody>
-    {{range .Sites}}
-      <tr>
-        <td><code class="mono">{{.Host}}</code></td>
-        <td data-label="Who can reach it">
-          {{range .RoleApps}}<div>{{.Before}}{{if .Href}}<a href="{{.Href}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}{{.After}}</div>{{end}}
-          {{range .Rules}}<div>Open to everyone{{if .Reason}}: <span class="muted">{{.Reason}}</span>{{end}}</div>{{end}}
-        </td>
-      </tr>
-    {{end}}
-    </tbody>
-  </table>
-  </div>
-</div>
-{{end}}
 {{end}}
 {{end}}

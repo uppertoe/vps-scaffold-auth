@@ -1,5 +1,5 @@
 {{define "title"}}{{.Title}}{{end}}
-{{define "head"}}{{template "roles_css"}}{{end}}
+{{define "head"}}{{template "roles_css"}}<style>.ap-sites { margin-top: 32px; }</style>{{end}}
 {{define "content"}}
 {{template "role_icons"}}
 {{with .Apps}}
@@ -26,6 +26,28 @@
 <div class="rscale"><h4>Widest access, from the widest step to the narrowest</h4><div class="ladder">
   {{range .Steps}}<div><span class="reach">{{template "ico" .Step.Icon}}<span class="meter">{{range .Bars}}<i{{if .}} class="f"{{end}}></i>{{end}}</span></span><b>{{.Step.Word}}</b><small title="{{.Step.Who}}">{{.Step.Who}}</small></div>{{end}}
 </div></div>
+{{end}}
+{{if .Sites}}
+<section class="panel ap-sites" aria-labelledby="sites-h">
+  <h2 id="sites-h">Who can reach what</h2>
+  <p class="muted">{{.ReachIntro}}</p>
+  <div class="tablewrap">
+  <table class="stack">
+    <thead><tr><th>Site</th><th>Who can reach it</th></tr></thead>
+    <tbody>
+    {{range .Sites}}
+      <tr>
+        <td><code class="mono">{{.Host}}</code></td>
+        <td data-label="Who can reach it">
+          {{range .RoleApps}}<div>{{.Before}}{{if .Href}}<a href="{{.Href}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}{{.After}}</div>{{end}}
+          {{range .Rules}}<div>Open to everyone{{if .Reason}}: <span class="muted">{{.Reason}}</span>{{end}}</div>{{end}}
+        </td>
+      </tr>
+    {{end}}
+    </tbody>
+  </table>
+  </div>
+</section>
 {{end}}
 {{end}}
 {{end}}

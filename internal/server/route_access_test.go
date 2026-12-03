@@ -47,28 +47,33 @@ func TestRouteAccessParsing(t *testing.T) {
 	}
 }
 
-func TestOverviewShowsWhoCanReachWhat(t *testing.T) {
+// "Who can reach what" is on the Apps page, near its end, and no longer on
+// Home.
+func TestAppsShowsWhoCanReachWhat(t *testing.T) {
 	srv, sender := routeAccessServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
-	body := c.get("/admin/", nil).Body.String()
+	if strings.Contains(c.get("/admin/", nil).Body.String(), "Who can reach what") {
+		t.Error("Home still shows who can reach what")
+	}
+	body := c.get("/admin/apps", nil).Body.String()
 	for _, want := range []string{"Who can reach what", "Open to everyone", "the feed checks its own token", "App roles: see neverdrugs"} {
 		if !strings.Contains(body, want) {
-			t.Errorf("overview missing %q", want)
+			t.Errorf("the Apps page lacks %q", want)
 		}
 	}
 	for _, gone := range []string{"Anyone on the RCH network", "rch.org.au", "planka-users", "<b>."} {
 		if strings.Contains(body, gone) {
-			t.Errorf("overview shows %q", gone)
+			t.Errorf("the Apps page shows %q", gone)
 		}
 	}
 }
 
-func TestOverviewWithoutAccessFile(t *testing.T) {
+func TestAppsWithoutAccessFile(t *testing.T) {
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
-	if strings.Contains(c.get("/admin/", nil).Body.String(), "Who can reach what") {
+	if strings.Contains(c.get("/admin/apps", nil).Body.String(), "Who can reach what") {
 		t.Error("table shown with the feature off")
 	}
 }

@@ -68,8 +68,6 @@ type homeView struct {
 	Nothing           string
 	AppsHead, AllApps string
 	Apps              []homeApp
-	Sites             []siteAccessView
-	ReachIntro        string
 }
 
 // greetingName is the name Home greets an administrator by: the part of the
@@ -246,7 +244,6 @@ func (s *Server) handleAdminHome(w http.ResponseWriter, r *http.Request) {
 		}
 		v.Apps = append(v.Apps, homeApp{Name: a.Name, Label: a.Label, Reach: reach})
 	}
-	v.Sites, v.ReachIntro = s.routeAccess(), msgReachIntro
 	s.renderAdmin(w, r, http.StatusOK, "admin_home", adminData{Title: navHome, Home: v})
 }
 
