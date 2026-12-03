@@ -73,23 +73,46 @@ The admin pages sit on the gateway's own host. Anyone else who is signed in
 and opens an admin page is shown the no-access page, which names the address
 they signed in with.
 
-| Page | What an administrator can do there |
+A sidebar holds six sections: Home, People, Apps, Groups, Break-glass cards
+and Activity, with Settings at its foot. On a phone the sidebar becomes a bar
+along the bottom of the screen.
+
+Home greets the administrator and lists four tasks: Give access, Check a
+person, Invite someone and New card. Below them, "Waiting on you" lists
+anything that needs an administrator, each with one button that deals with
+it, and "Your apps" shows how widely each app is open.
+
+People is the place to start with one person. A search finds an address, and
+the person's page shows what they can open and why, the lists they are on,
+where they are signed in, what has happened lately and their invitations,
+with Give access, Sign out everywhere and Add to a list beside them.
+
+The search box at the top of every page finds people, apps, groups and cards
+as the administrator types, and Cmd-K or Ctrl-K reaches it from anywhere.
+Without its script the box is an ordinary search form, and the results page
+works the same way.
+
+Give access gives one role in four short steps: who (a person, a list or
+everyone at a domain), the app and role, how long (for a person), and a check
+of what will change before Save. It refuses what the app's page refuses, and
+Save is the app's page's own save, so the change is recorded and emailed in
+the same way.
+
+| Section | What an administrator can do there |
 |---|---|
-| Overview | See anything that needs an administrator |
-| Apps | Give each app's roles and take them away, and see which paths each role opens |
-| Invitations | Invite people to a role in one app, and resend or withdraw an invitation |
+| Home | See what is waiting, start a task, and see how widely each app is open |
+| People | Find a person and see what they can open and why, and act for them; send, resend and withdraw invitations; see who is signed in where, and sign out one session, one person or everyone |
+| Apps | Give each app's roles and take them away, see which paths each role opens, and see who can reach each site |
 | Groups | Manage domain groups and lists, including lists filled from a feed |
 | Break-glass cards | Make, replace and withdraw cards, manage the card designs, and download each card's printable PDF |
-| App feeds | Approve which apps may read the members of which lists |
-| Sessions | See who is signed in on which browser, and sign out one session, one person or everyone |
-| Access log | See sign-in attempts and which tools each person reached |
-| Admin audit | See every change made on the admin pages and who made it |
-| Admin 2FA | Create, reset or remove administrators' authenticator secrets |
-| Settings | Change the break-glass session length, who is notified when a card is used, and the site logo |
+| Activity | See sign-in attempts and which tools each person reached, and every change made on the admin pages and who made it |
+| Settings | Change the break-glass session length, who is notified when a card is used and the site logo; manage administrators' authenticators (Admin 2FA); approve which apps may read the members of which lists (App feeds) |
 
 Most of the pages contain no scripts. The Apps pages, the new-card form and
 the card design editor each carry one script written into the page, and the
-gateway's content policy allows that script alone, by its hash. Every change requires a form token that is
+gateway's content policy allows that script alone, by its hash. Every page
+also loads the search script from the gateway's own address, and the policy
+names that address exactly. Every change requires a form token that is
 bound to the administrator's own session, so another site cannot submit a
 change on an administrator's behalf.
 
