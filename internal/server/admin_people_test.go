@@ -122,7 +122,7 @@ func TestPersonViewSaysWhy(t *testing.T) {
 	page := html.UnescapeString(c.get("/admin/people?email=AMY%40Example.com", nil).Body.String())
 	for _, want := range []string{
 		"<h1>amy@example.com</h1>",
-		"amy can open 5 of 7 apps",
+		"amy can open 4 of 7 apps and 1 more on the RCH network",
 		"as everyone at @example.com",
 		`on the list <a href="/admin/groups/team">Team</a>`,
 		"given directly until ",
@@ -133,17 +133,17 @@ func TestPersonViewSaysWhy(t *testing.T) {
 		">Seniors<", ">Team<",
 	} {
 		if !strings.Contains(page, want) {
-			t.Errorf("amy's view lacks %q in %s", want, regexp.MustCompile(`\w+ can open \d+ of \d+ apps`).FindString(page))
+			t.Errorf("amy's view lacks %q in %s", want, regexp.MustCompile(`\w+ can open \d+ of \d+ apps[^<]*`).FindString(page))
 		}
 	}
 	page = html.UnescapeString(c.get("/admin/people?email=outsider%40else.org", nil).Body.String())
-	for _, want := range []string{">Member<", "The list Seniors is for staff only.", ">Staff only<", "outsider can open 3 of 7 apps"} {
+	for _, want := range []string{">Member<", "The list Seniors is for staff only.", ">Staff only<", "outsider can open 2 of 7 apps and 1 more on the RCH network"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the outsider's view lacks %q", want)
 		}
 	}
 	page = html.UnescapeString(c.get("/admin/people?email=nobody%40else.org", nil).Body.String())
-	for _, want := range []string{">Guest<", "nobody can open 2 of 7 apps", "People on Team can open lst.", "This person is not on any list.", "This person is not signed in anywhere."} {
+	for _, want := range []string{">Guest<", "nobody can open 1 of 7 apps and 1 more on the RCH network", "People on Team can open lst.", "This person is not on any list.", "This person is not signed in anywhere."} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the guest's view lacks %q", want)
 		}
@@ -365,6 +365,23 @@ func TestPersonViewIgnoresALegacyNetworkRole(t *testing.T) {
 	for _, pa := range apps {
 		if pa.Name == "shut" && (pa.Open || len(pa.Lines) > 0) {
 			t.Errorf("shut is open through a legacy network role: %+v", pa)
+		}
+	}
+}
+
+// The heading counts apps opened only on a network apart: by the network's
+// name when there is one, and as the hospital networks when there are more.
+func TestReachHeadCountsNetworkAppsApart(t *testing.T) {
+	for _, c := range []struct {
+		n    reachCount
+		want string
+	}{
+		{reachCount{Open: 3}, "amy can open 3 of 7 apps"},
+		{reachCount{Open: 3, OnNet: 1, Nets: []string{"RCH network"}}, "amy can open 3 of 7 apps and 1 more on the RCH network"},
+		{reachCount{Open: 0, OnNet: 2, Nets: []string{"RCH network", "MCH network"}}, "amy can open 0 of 7 apps and 2 more on the hospital networks"},
+	} {
+		if got := c.n.head("amy", 7); got != c.want {
+			t.Errorf("head(%+v) = %q, want %q", c.n, got, c.want)
 		}
 	}
 }
