@@ -90,7 +90,9 @@ const (
 	msgPersonNoAccess    = "No access"
 	msgPersonFromFeed    = "Filled from a feed"
 	msgPersonStaffOnly   = "Staff only"
-	msgPersonSeeInvites  = "Open in Invitations"
+	// msgPersonStaffOnlyT is the pill's title.
+	msgPersonStaffOnlyT = "Only the staff on this list count as its members."
+	msgPersonSeeInvites = "Open in Invitations"
 	// The reasons, one line for each way a role is held.
 	msgWhyDomain      = "as everyone at @%s"
 	msgWhyList        = "on the list "
@@ -146,6 +148,7 @@ type peopleText struct {
 	SignsInAs, LastSignIn, Device, Passkeys, Auth  string
 	NoAccess, Remove                               string
 	Lists, FromFeed, StaffOnly, NoLists, AddToList string
+	StaffOnlyTitle                                 string
 	SignedInOn, NotSignedIn                        string
 	Lately, NothingLately, AccessLog, AuditLog     string
 	Invitations, SeeInvites                        string
@@ -155,7 +158,7 @@ var peopleWords = peopleText{
 	GiveAccess: msgPersonGiveAccess, SignOutAll: msgPersonSignOutAll, SignOut: msgSessSignOut, ThisBrowser: msgSessThisBrowser,
 	SignsInAs: msgPersonSignsInAs, LastSignIn: msgPersonLastSignIn, Device: msgPersonDevice, Passkeys: msgPersonPasskeys, Auth: msgPersonAuth,
 	NoAccess: msgPersonNoAccess, Remove: msgPersonRemove,
-	Lists: msgPersonListsHd, FromFeed: msgPersonFromFeed, StaffOnly: msgPersonStaffOnly, NoLists: msgPersonNoLists, AddToList: msgPersonAddToList,
+	Lists: msgPersonListsHd, FromFeed: msgPersonFromFeed, StaffOnly: msgPersonStaffOnly, StaffOnlyTitle: msgPersonStaffOnlyT, NoLists: msgPersonNoLists, AddToList: msgPersonAddToList,
 	SignedInOn: msgPersonSessHd, NotSignedIn: msgPersonNotSignedIn,
 	Lately: msgPersonLately, NothingLately: msgPersonNothingLate, AccessLog: msgPersonAccessLog, AuditLog: msgPersonAuditLog,
 	Invitations: msgPersonInvites, SeeInvites: msgPersonSeeInvites,

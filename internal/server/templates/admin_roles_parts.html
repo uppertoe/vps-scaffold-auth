@@ -308,7 +308,7 @@
 {{define "reach"}}<div class="reach{{if .Closed}} closed{{end}}" title="{{.Title}}">{{if .Closed}}{{template "ico" "k-none"}}<span class="w">Closed</span>{{else}}{{template "ico" .Step.Icon}}<span class="w">{{.Step.Word}}</span>{{end}}<span class="meter">{{range .Bars}}<i{{if .}} class="f"{{end}}></i>{{end}}</span></div>{{end}}
 
 {{define "rolelist"}}<div class="rlist" id="roles">
-  <div class="rrow colhead"><div>Role</div><div>Who holds it</div><div>Widest access</div></div>
+  <div class="rrow colhead"><div>Role</div><div>Who holds it</div><div>Reach</div></div>
   {{range .}}
   {{if not .Editable}}<div class="rrow app"><div class="name">{{apptile .Name .Label}}<b>{{.Label}}</b><span class="host">{{.Host}}</span>{{if .Open}}<span class="bydesign" title="{{.Open}}: {{.OpenTitle}}" tabindex="0">{{template "ico" "k-lock"}}<span class="bdt">{{.Open}}</span></span>{{end}}</div><a class="edit" href="/admin/apps/{{.Name}}">Edit</a></div>{{end}}
   {{range .Rows}}

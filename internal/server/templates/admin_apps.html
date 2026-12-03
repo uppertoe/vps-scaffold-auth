@@ -21,9 +21,9 @@
   <div><span>{{range .Amber}}{{template "token" .}}{{end}}</span><span>Amber tokens admit strangers, or people who have not signed in.</span></div>
   <div><span>{{range .Grey}}{{template "token" .}}{{end}}</span><span>Grey tokens admit signed-in staff: everyone at a domain, the people on a list, or people given the role directly.</span></div>
   <div><span>{{template "token" .Card}}</span><span>Red tokens admit whoever carries a break-glass card, who is not identified.</span></div>
-  <div><span><span class="tok static">{{template "ico" "k-lock"}}<span class="l">Open by design</span></span></span><span>The app's snippet declares these paths open, with a reason for each.</span></div>
+  <div><span><span class="tok static">{{template "ico" "k-lock"}}<span class="l">Open to everyone</span></span></span><span>The app leaves these paths open to everyone, with a reason for each.</span></div>
 </div>
-<div class="rscale"><h4>Widest access, from the widest step to the narrowest</h4><div class="ladder">
+<div class="rscale"><h4>Reach, from the most people to the fewest</h4><div class="ladder">
   {{range .Steps}}<div><span class="reach">{{template "ico" .Step.Icon}}<span class="meter">{{range .Bars}}<i{{if .}} class="f"{{end}}></i>{{end}}</span></span><b>{{.Step.Word}}</b><small title="{{.Step.Who}}">{{.Step.Who}}</small></div>{{end}}
 </div></div>
 {{end}}

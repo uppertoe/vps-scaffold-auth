@@ -130,7 +130,7 @@ func (s *Server) appBlock(w *rolesWorld, a *roles.App, editable bool, f *rowFocu
 		b.Host = a.Hosts[0]
 	}
 	if open := a.OpenPaths(); len(open) > 0 {
-		b.Open = capFirst(numberWord(len(open))) + " open by design"
+		b.Open = capFirst(numberWord(len(open))) + " open to everyone"
 		var ps []string
 		for _, o := range open {
 			ps = append(ps, strings.Join(o.Patterns, " "))

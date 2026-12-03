@@ -281,3 +281,13 @@ func TestDestructiveButtonsAreConfirmed(t *testing.T) {
 		}
 	}
 }
+
+// The settings page says how long the webhook is waited for in words, and
+// the notifier's default when the setting is zero.
+func TestWebhookWaitWords(t *testing.T) {
+	for d, want := range map[time.Duration]string{0: "5 seconds", -time.Second: "5 seconds", time.Second: "1 second", 10 * time.Second: "10 seconds", 1500 * time.Millisecond: "2 seconds", time.Minute: "1 minute", 90 * time.Second: "90 seconds", 2 * time.Minute: "2 minutes"} {
+		if got := webhookWait(d); got != want {
+			t.Errorf("webhookWait(%v) = %q, want %q", d, got, want)
+		}
+	}
+}

@@ -85,9 +85,9 @@ func TestAppsOverview(t *testing.T) {
 	for _, want := range []string{
 		"Each app's roles, and who holds them.",
 		"Nobody holds the User role in ", ">caffeine</a>, so nobody can reach it.",
-		"Nobody holds this role.", "Closed", "Everything else", "/admin/*", "One open by design",
+		"Nobody holds this role.", "Closed", "Everything else", "/admin/*", "One open to everyone",
 		"Amber tokens admit strangers, or people who have not signed in.",
-		"Widest access, from the widest step to the narrowest", "Anyone on the RCH network",
+		"Reach, from the most people to the fewest", "Anyone on the RCH network",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("overview lacks %q", want)
@@ -275,7 +275,7 @@ func TestAppPageListsPeopleGroupsPathsAndOrphans(t *testing.T) {
 		"People given a role directly", "p@example.org", "By upperteam, ", "No end date",
 		"Groups and settings", "Anyone on the RCH network, without signing in",
 		msgLeftoverHeading, msgLeftoverNote, "editor",
-		"Nothing, open by design", "Read before signing in", "The Administrator role", "The User role, or any other",
+		"Nothing: open to everyone", "Read before signing in", "The Administrator role", "The User role, or any other",
 		`name="r.user" value="network:rch" checked data-held="1"`,
 		`href="#pick-admin"`, "Give this role",
 	} {

@@ -139,7 +139,7 @@ const (
 const (
 	msgGiveNotAddress   = "Enter a full email address, such as name@example.org."
 	msgGiveNoSuchHolder = "The group chosen no longer exists. Choose another group."
-	msgGiveNoSuchApp    = "No Caddy snippet declares that app any longer. Choose another app."
+	msgGiveNoSuchApp    = "That app is no longer set up on the gateway. Choose another app."
 	msgGiveNoSuchRole   = "The app does not declare that role. Choose another role."
 	msgGiveBadDate      = "Enter the last day as a day, month and year."
 	msgGivePastDate     = "The day chosen has passed. Choose a later day."

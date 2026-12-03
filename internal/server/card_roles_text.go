@@ -17,7 +17,7 @@ const (
 	msgCardRoleCardSays = "The card reaches only the pages that the %s role guards."
 	// msgCardPagesHintRoles replaces msgCardPagesHint for an app that
 	// declares card roles; %s is the app's label.
-	msgCardPagesHintRoles = "The app's snippet names the pages that a scan can open. A card opens only a page that its role reaches in %s, and never an administrator's page or another app."
+	msgCardPagesHintRoles = "The app names the pages that a scan can open. A card opens only a page that its role reaches in %s, and never an administrator's page or another app."
 	// msgCardNoRole refuses a role that is neither User nor one of the
 	// app's card roles.
 	msgCardNoRole = "Choose the User role or one of the app's roles for cards."
@@ -45,7 +45,7 @@ const (
 const (
 	// msgCardRoleRow marks a card role's row on the app page and the Apps
 	// page.
-	msgCardRoleRow = "For cards only"
+	msgCardRoleRow = "Break-glass cards only"
 	// msgCardRoleNoCards is a card role's row when no card holds it.
 	msgCardRoleNoCards = "No card has this role."
 	// msgCardRoleNewCard links a card role's row to the new-card form.
@@ -60,10 +60,10 @@ const (
 	// msgCardRoleLeftHeading and msgCardRoleLeftNote head the assignments
 	// of a role that has since become a card role.
 	msgCardRoleLeftHeading = "Roles now kept for cards"
-	msgCardRoleLeftNote    = "The app's Caddy snippet now keeps the roles listed here for break-glass cards. The gateway admits nobody by these assignments and sends none of these roles to the app. Remove each assignment that is listed here."
+	msgCardRoleLeftNote    = "The app now keeps the roles listed here for break-glass cards, so these assignments admit nobody and the gateway passes none of these roles to the app. Remove each assignment listed here."
 	// msgCardRoleLeftLine is the attention line for an app with such
 	// assignments, after a link to the app's page (its label).
-	msgCardRoleLeftLine = " has role assignments for roles that its Caddy snippet now keeps for cards."
+	msgCardRoleLeftLine = " has role assignments for roles the app now keeps for cards."
 )
 
 // msgInviteCardRole refuses resending an invitation to a role that the app

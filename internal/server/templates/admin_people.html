@@ -154,7 +154,7 @@
   <aside>
     <section class="panel" aria-labelledby="lists-h">
       <h2 id="lists-h">{{$t.T.Lists}}</h2>
-      {{if .Lists}}<div class="pv-chips">{{range .Lists}}<a class="pv-chip" href="{{.Href}}">{{.Label}}{{if .Feed}}<span class="pill tag">{{$t.T.FromFeed}}</span>{{end}}{{if .StaffOnly}}<span class="pill warn">{{$t.T.StaffOnly}}</span>{{end}}</a>{{end}}</div>
+      {{if .Lists}}<div class="pv-chips">{{range .Lists}}<a class="pv-chip" href="{{.Href}}">{{.Label}}{{if .Feed}}<span class="pill tag">{{$t.T.FromFeed}}</span>{{end}}{{if .StaffOnly}}<span class="pill warn" title="{{$t.T.StaffOnlyTitle}}">{{$t.T.StaffOnly}}</span>{{end}}</a>{{end}}</div>
       {{else}}<p class="pv-none">{{$t.T.NoLists}}</p>{{end}}
       {{if .AddLists}}<details class="pv-addto">
         <summary>+ {{$t.T.AddToList}}</summary>
