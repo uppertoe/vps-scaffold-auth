@@ -907,7 +907,7 @@ func TestChain(t *testing.T) {
 		}
 		// The page offers no way to give the role kept for cards, and a
 		// crafted form is refused at review and dropped at save.
-		if strings.Contains(page.body, `id="pick-emergency"`) || !strings.Contains(page.body, "For cards only") {
+		if strings.Contains(page.body, `id="pick-emergency"`) || !strings.Contains(page.body, "Break-glass cards only") {
 			t.Error("the app's page offers the role kept for cards to people")
 		}
 		for name, form := range map[string]url.Values{

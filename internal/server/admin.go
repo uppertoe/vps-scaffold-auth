@@ -21,6 +21,11 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /admin/{$}", s.handleAdminHome)
 	mux.HandleFunc("GET /admin/fonts/{name}", s.handleAdminFont)
 	mux.HandleFunc("GET /admin/people", s.handleAdminPeople)
+	mux.HandleFunc("GET "+searchPath, s.handleAdminSearch)
+	mux.HandleFunc("GET "+searchJSONPath, s.handleAdminSearchJSON)
+	mux.HandleFunc("GET "+searchScriptPath, s.handleAdminSearchScript)
+	mux.HandleFunc("GET "+givePath, s.handleAdminGive)
+	mux.HandleFunc("POST "+givePath, s.handleAdminGiveSave)
 	mux.HandleFunc("GET /admin/apps", s.handleAdminApps)
 	mux.HandleFunc("GET /admin/apps/{app}", s.handleAdminApp)
 	mux.HandleFunc("POST /admin/apps/{app}/review", s.handleAdminAppReview)
@@ -242,11 +247,16 @@ func (s *Server) auditAdmin(r *http.Request, action, target, detail string) {
 // minted/revoked a break-glass code, changed groups, removed another admin's
 // 2FA, or edited settings — the attributable record of privileged mutations.
 func (s *Server) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
-	const limit = 250
-	events, err := s.store.ListAdminEvents(r.Context(), limit, 0)
+	events, err := s.store.ListAdminEvents(r.Context(), adminEventScan, 0)
 	if err != nil {
 		s.adminError(w, r)
 		return
+	}
+	// The role data names the apps, roles and groups; without it the rows
+	// show the names as recorded.
+	world, err := s.loadRolesWorld(r.Context())
+	if err != nil {
+		world = nil
 	}
 	// ?email= keeps the actions about one person, or taken by them, as the
 	// People page links to it.
@@ -264,10 +274,11 @@ func (s *Server) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
 	}
 	s.renderAdmin(w, r, http.StatusOK, "admin_audit", adminData{
 		Title:       "Admin audit",
-		AdminEvents: s.toAdminEventViews(events),
+		AdminEvents: s.toAdminEventViews(world, events),
 		FilterEmail: person,
 		AuditFor:    fmt.Sprintf(msgAuditFor, person),
 		AuditAll:    msgAuditAll,
+		AuditScope:  fmt.Sprintf(msgAuditScope, adminEventScan),
 	})
 }
 

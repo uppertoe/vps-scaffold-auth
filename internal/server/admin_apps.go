@@ -41,23 +41,23 @@ const (
 const (
 	// msgLeftoverHeading heads the table of leftovers on an app's page.
 	msgLeftoverHeading = "Roles this app no longer declares"
-	msgLeftoverNote    = "The app's Caddy snippet no longer declares the roles listed here. The gateway neither admits anyone by a role listed here nor sends one to the app. Remove each assignment that is no longer needed."
+	msgLeftoverNote    = "The app no longer declares the roles listed here, so the gateway neither admits anyone by them nor passes them to the app. Remove each assignment that is no longer needed."
 	// msgLeftoverStaffOnly follows msgLeftoverNote when a leftover gives a
 	// list a role other than User, which keeps the list staff only.
 	msgLeftoverStaffOnly = "A list given one of the roles listed here remains staff only until you remove its assignment."
 	// msgRemovedAppNote is the note on the page of an app that no Caddy
 	// snippet declares any longer.
-	msgRemovedAppNote = "No Caddy snippet declares this app any longer, so the gateway admits nobody to the app. If someone removed the snippet by mistake, restore the snippet instead of removing the assignments."
+	msgRemovedAppNote = "This app is no longer set up on the gateway, so the gateway admits nobody to it. If the app was removed by mistake, set it up again instead of removing the assignments."
 	// msgLeftoverLine is the attention line for a declared app with
 	// leftovers, after a link to the app's page (its label).
-	msgLeftoverLine = " has role assignments for roles that its Caddy snippet no longer declares."
+	msgLeftoverLine = " has role assignments for roles the app no longer declares."
 	// msgRemovedAppBefore and msgRemovedAppAfter surround a link to a
 	// removed app's page (its name) in the attention line.
-	msgRemovedAppBefore = "No Caddy snippet declares the app "
-	msgRemovedAppAfter  = " any longer. The gateway keeps the app's role assignments until you remove them."
+	msgRemovedAppBefore = "The app "
+	msgRemovedAppAfter  = " is no longer set up on the gateway. The gateway keeps the app's role assignments until you remove them."
 )
 
-// appsView is the Apps overview.
+// appsView is the Apps page.
 type appsView struct {
 	Attention []attentionLine
 	Filter    string
@@ -68,6 +68,10 @@ type appsView struct {
 	Focus                  string // the sentence about the checked address or token
 	Apps                   []appBlockView
 	Key                    keyView
+	// Sites is "Who can reach what", from ROUTE_ACCESS_FILE; nil when the
+	// file is not set.
+	Sites      []siteAccessView
+	ReachIntro string
 }
 
 type attentionLine struct {
@@ -79,7 +83,7 @@ type attentionLine struct {
 	Item waitItem
 }
 
-// keyView is the key under the overview.
+// keyView is the key under the Apps page's list.
 type keyView struct {
 	Amber, Grey []tokenView
 	Card        tokenView
@@ -124,11 +128,12 @@ func (s *Server) handleAdminApps(w http.ResponseWriter, r *http.Request) {
 	v.Attention = append(v.Attention, leftoverLines(world)...)
 	v.Attention = append(v.Attention, s.invitationLines(world)...)
 	v.Key = s.key(world)
+	v.Sites, v.ReachIntro = s.routeAccess(), msgReachIntro
 	s.renderAdmin(w, r, http.StatusOK, "admin_apps", adminData{Title: "Apps", Apps: v, Script: rolesScript})
 }
 
 // closedAppLines are the attention lines about apps that nothing holds a
-// role in, which the Apps page and the Overview both show.
+// role in, which the Apps page and Home both show.
 func closedAppLines(w *rolesWorld) []attentionLine {
 	var out []attentionLine
 	for _, a := range w.m.Sorted() {
@@ -144,8 +149,8 @@ func closedAppLines(w *rolesWorld) []attentionLine {
 
 // leftoverLines are the attention lines about assignments the manifest no
 // longer declares: one for each declared app with a leftover role, then one
-// for each app no snippet declares any longer, by name. The Apps page and the
-// Overview both show them.
+// for each app no snippet declares any longer, by name. The Apps page and
+// Home both show them.
 func leftoverLines(w *rolesWorld) []attentionLine {
 	var out []attentionLine
 	for _, a := range w.m.Sorted() {
@@ -220,7 +225,7 @@ func appMatches(w *rolesWorld, a *roles.App, b appBlockView, f string) bool {
 	return false
 }
 
-// holderFocus is the sentence about a token clicked on the overview.
+// holderFocus is the sentence about a token clicked on the Apps page.
 func (s *Server) holderFocus(w *rolesWorld, kind, ref string) string {
 	n, apps := 0, map[string]bool{}
 	for _, a := range w.as {
@@ -281,15 +286,18 @@ func (s *Server) key(w *rolesWorld) keyView {
 // appView is one app's page.
 type appView struct {
 	Name, Label, Host string
-	RolesText         string
-	Source            string
-	OpenText          string
-	Block             appBlockView
-	Blocks            []appBlockView // Block alone, for the shared role list
-	Roles             []roleOption
-	People            []personRow
-	Groups            []groupHereRow
-	Paths             []pathRow
+	// GiveHref opens the guided Give access flow for this app, and Give is
+	// its button's label.
+	GiveHref, Give string
+	RolesText      string
+	Source         string
+	OpenText       string
+	Block          appBlockView
+	Blocks         []appBlockView // Block alone, for the shared role list
+	Roles          []roleOption
+	People         []personRow
+	Groups         []groupHereRow
+	Paths          []pathRow
 	// Orphans are the assignments for roles the manifest no longer
 	// declares, headed by OrphanHead and OrphanNote; OrphanStaffOnly is set
 	// when one of them keeps a list staff only.
@@ -381,7 +389,7 @@ func (s *Server) handleAdminApp(w http.ResponseWriter, r *http.Request) {
 // manifest does not declare but a role assignment still names, it returns a
 // stand-in that declares no role, so the app's page lists every assignment
 // as a leftover that can be removed and gives nothing. Any other name
-// redirects to the overview.
+// redirects to the Apps page.
 func (s *Server) appFromPath(w http.ResponseWriter, r *http.Request) (*roles.App, bool) {
 	name := r.PathValue("app")
 	if a, ok := s.appRoles.Apps[name]; ok {
@@ -452,6 +460,8 @@ func (s *Server) appPage(w *rolesWorld, a *roles.App, p *pending) *appView {
 		IgnoredHead: msgIgnoredHeading, IgnoredNote: msgIgnoredNote}
 	if s.isRemoved(a) {
 		v.Removed, v.RemovedNote = true, msgRemovedAppNote
+	} else {
+		v.GiveHref, v.Give = giveEntry("", "", a.Name, "app:"+a.Name), msgTaskGive
 	}
 	if len(a.Hosts) > 0 {
 		v.Host = a.Hosts[0]
@@ -565,7 +575,7 @@ func (s *Server) appPage(w *rolesWorld, a *roles.App, p *pending) *appView {
 			row.Patterns, row.Mono = strings.Join(pth.Patterns, " "), true
 		}
 		if row.Open {
-			row.Needs, row.Reason = "Nothing, open by design", pth.Reason
+			row.Needs, row.Reason = "Nothing: open to everyone", pth.Reason
 		} else {
 			row.Needs = "The " + a.Roles[pth.Role] + " role"
 			switch {
@@ -590,15 +600,15 @@ func (s *Server) personRow(a *roles.App, as store.RoleAssignment) personRow {
 	by, _, _ := strings.Cut(as.CreatedBy, "@")
 	switch as.How {
 	case store.AssignedByInvite:
-		p.How = "Accepted an invitation, " + s.longDate(as.CreatedAt)
+		p.How = "Accepted an invitation, " + s.day(as.CreatedAt)
 	default:
-		p.How = "By " + by + ", " + s.longDate(as.CreatedAt)
-		p.HowTitle = "By " + as.CreatedBy + ", " + s.longDate(as.CreatedAt)
+		p.How = "By " + by + ", " + s.day(as.CreatedAt)
+		p.HowTitle = "By " + as.CreatedBy + ", " + s.day(as.CreatedAt)
 	}
 	if !as.Until.IsZero() {
 		// Until is the moment the role ends: the start of the day after the
 		// last day it is held.
-		p.Until = s.longDate(as.Until.Add(-time.Second))
+		p.Until = s.day(as.Until.Add(-time.Second))
 		p.Ended = !s.now().Before(as.Until)
 		if p.Ended {
 			p.Until = fmt.Sprintf(msgPersonEnded, p.Until)

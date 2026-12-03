@@ -400,3 +400,8 @@ type AppSettings struct {
 type BrandingImage string
 
 const BrandingLogo BrandingImage = "logo"
+
+// GroupMember is one address on one group, as the admin search finds it.
+type GroupMember struct {
+	Group, Email string
+}

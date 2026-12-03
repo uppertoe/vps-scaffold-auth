@@ -28,7 +28,7 @@ func TestEndedPersonHoldsNothing(t *testing.T) {
 	if strings.Contains(roles, "One person") || !strings.Contains(roles, "Closed") {
 		t.Error("the role row counts the ended person")
 	}
-	if !strings.Contains(page, "Ended "+srv.longDate(srv.now().Add(-time.Hour-time.Second))) {
+	if !strings.Contains(page, "Ended "+srv.day(srv.now().Add(-time.Hour-time.Second))) {
 		t.Error("the ended row's Until cell does not say that the role has ended")
 	}
 }

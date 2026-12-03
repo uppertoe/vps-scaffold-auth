@@ -119,6 +119,9 @@
   p { margin: 0 0 12px; }
   b, strong { font-weight: 700; }
   a.who { font-weight: 600; overflow-wrap: anywhere; }
+  a.filt { font-size: 12px; font-weight: 600; color: var(--muted); margin-left: 4px; }
+  a.filt:hover { color: var(--accent); }
+  p.scope { color: var(--muted); font-size: 13px; margin: -4px 0 14px; }
   .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   /* Shell: a navy sidebar with the six sections, and the signed-in
@@ -128,6 +131,7 @@
   /* The sidebar's colour runs the page's full height behind it. */
   .shell { display: flex; min-height: 100vh; background: linear-gradient(90deg, var(--nav-bg) 248px, transparent 248px); }
   .topbar { display: none; }
+  .sxbtn { display: none; }
   nav.side {
     flex: 0 0 248px; width: 248px; position: sticky; top: 0; height: 100vh; overflow-y: auto;
     background: var(--nav-bg); color: var(--nav-text); padding: 22px 14px 16px;
@@ -164,6 +168,55 @@
   .me .gear svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .me .gear .navcount { position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; line-height: 20px; padding: 0 5px; font-size: 11px; box-shadow: 0 0 0 2px var(--nav-raised); }
   .closemenu { display: none; }
+  /* An app's tile: two letters on its colour (appTile). */
+  .apptile { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 30px; height: 30px; border-radius: 9px; font-family: var(--font-head); font-weight: 800; font-size: 13px; line-height: 1; letter-spacing: 0; }
+  .tile-0 { background: var(--tile-0); color: var(--tile-0-fg); } .tile-1 { background: var(--tile-1); color: var(--tile-1-fg); }
+  .tile-2 { background: var(--tile-2); color: var(--tile-2-fg); } .tile-3 { background: var(--tile-3); color: var(--tile-3-fg); }
+  .tile-4 { background: var(--tile-4); color: var(--tile-4-fg); } .tile-5 { background: var(--tile-5); color: var(--tile-5-fg); }
+  .tile-6 { background: var(--tile-6); color: var(--tile-6-fg); } .tile-7 { background: var(--tile-7); color: var(--tile-7-fg); }
+
+  /* The search: a box in the sidebar, a large box on Home and the search
+     page, and the live results search.js shows under a box, in a panel with
+     the navy lift. */
+  form.sx { position: relative; }
+  form.sx input[type=search] { -webkit-appearance: none; appearance: none; font-family: inherit; color: inherit; }
+  form.sx-side { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 0 14px; padding: 0 8px 0 12px; border-radius: 12px; background: var(--nav-raised); border: 1px solid var(--nav-line); }
+  form.sx-side:focus-within { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal); }
+  form.sx-side svg.sx-mg { width: 17px; height: 17px; flex: none; fill: none; stroke: var(--nav-muted); stroke-width: 2.4; stroke-linecap: round; }
+  form.sx-side input { flex: 1 1 auto; min-width: 0; width: 100%; border: 0; background: transparent; color: var(--nav-strong); padding: 10px 0; font-size: 14px; font-weight: 600; }
+  form.sx-side input::placeholder { color: var(--nav-muted); opacity: 1; }
+  form.sx-side input:focus { outline: 0; border: 0; }
+  form.sx-side input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+  .sx-key { flex: none; font: 700 11px/1 var(--font); color: var(--nav-muted); border: 1px solid var(--nav-line); border-radius: 6px; padding: 4px 6px; white-space: nowrap; }
+  /* While its results are open, the sidebar is drawn above the page. */
+  nav.side:has(.sx-pop:not([hidden])) { z-index: 30; }
+  form.sx-side .sx-pop { position: fixed; top: 0; left: 14px; right: auto; width: min(460px, calc(100vw - 28px)); }
+
+  form.sx-big { display: flex; align-items: center; gap: 12px; background: var(--input-bg); border: 2px solid var(--lift-line); border-radius: 16px; padding: 8px 8px 8px 18px; box-shadow: var(--lift); margin: 0 0 28px; }
+  form.sx-big:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
+  form.sx-big svg.sx-mg { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--text); stroke-width: 2.4; stroke-linecap: round; }
+  form.sx-big input { flex: 1 1 auto; min-width: 0; border: 0; outline: 0; padding: 8px 0; background: transparent; font-size: 18px; font-weight: 600; }
+  form.sx-big input:focus { outline: 0; border: 0; }
+  form.sx-big button { margin: 0; flex: none; }
+
+  .sx-pop { position: absolute; left: 0; right: 0; top: calc(100% + 12px); z-index: 40; margin: 0; padding: 6px; list-style: none; max-height: min(70vh, 560px); overflow-y: auto; overscroll-behavior: contain; background: var(--surface); color: var(--text); border: 2px solid var(--lift-line); border-radius: 16px; box-shadow: var(--lift); font-size: 14px; text-align: left; }
+  .sx-pop[hidden] { display: none; }
+  .sx-pop [role=group] { margin: 0; padding: 0; list-style: none; }
+  .sx-pop [role=group] + [role=group], .sx-pop [role=group] + .sx-foot { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; }
+  .sx-gh { display: block; padding: 8px 10px 4px; font-size: 12px; font-weight: 800; color: var(--muted); letter-spacing: .02em; }
+  .sx-opt, .sx-row { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 7px 10px; border-radius: 10px; color: var(--text); font-weight: 500; text-decoration: none; }
+  .sx-opt:hover, .sx-row:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
+  .sx-opt[aria-selected=true] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+  .sx-opt.sx-all { min-height: 44px; color: var(--accent); font-weight: 700; }
+  .sx-txt { flex: 1 1 auto; min-width: 0; }
+  .sx-txt b { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sx-txt span { display: block; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sx-ic { width: 32px; height: 32px; border-radius: 10px; flex: none; display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-head); font-weight: 800; font-size: 13px; line-height: 1; }
+  .sx-ic.person { border-radius: 50%; background: var(--highlight); color: var(--on-bright); }
+  .sx-ic.group, .sx-ic.domain { background: var(--lilac); color: var(--on-bright); }
+  .sx-ic.card { background: var(--coral); color: var(--on-bright); }
+  .sx-ic svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .sx-pop .sx-none { padding: 12px 10px; color: var(--muted); }
   main { flex: 1 1 auto; min-width: 0; }
   .page { max-width: 1080px; margin: 0 auto; padding: 32px 44px 72px; }
 
@@ -189,12 +242,12 @@
     .topbar .brand .mark { width: 30px; height: 30px; border-radius: 10px; }
     .topbar .brand .name { font-size: 18px; }
     .topbar .brand .name small { display: none; }
-    .menubtn, .closemenu {
+    .menubtn, .closemenu, .sxbtn {
       position: relative; min-width: 44px; height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--nav-line);
       display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: var(--nav-strong); font-weight: 700; font-size: 14px; text-decoration: none;
     }
-    .menubtn:hover, .closemenu:hover { background: var(--nav-hover); color: var(--nav-strong); text-decoration: none; }
-    .menubtn svg, .closemenu svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+    .menubtn:hover, .closemenu:hover, .sxbtn:hover { background: var(--nav-hover); color: var(--nav-strong); text-decoration: none; }
+    .menubtn svg, .closemenu svg, .sxbtn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
     .menubtn .navcount { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; line-height: 20px; padding: 0 5px; font-size: 11px; box-shadow: 0 0 0 2px var(--nav-bg); }
     nav.side { display: none; }
     nav.side:target {
@@ -203,7 +256,14 @@
     nav.side:target .brand { padding: 0 0 16px; }
     nav.side .closemenu { display: inline-flex; position: absolute; top: 10px; right: 12px; }
     html:has(nav.side:target) { overflow: hidden; }
+    .sxbtn[aria-current=page] { background: var(--teal); border-color: var(--teal); color: var(--on-bright); }
+    form.sx-side { display: none; }
     .page { padding: 22px 16px 56px; }
+    form.sx-big { border-radius: 14px; padding: 12px 14px; margin-bottom: 20px; }
+    form.sx-big input { font-size: 16px; padding: 4px 0; }
+    /* The keyboard's search key sends the form on a phone. */
+    form.sx-big button { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; border: 0; }
+    .sx-pop { top: calc(100% + 8px); max-height: 60vh; }
     nav.subtabs { margin: 0 -16px 20px; padding: 0 16px; }
     nav.subtabs a { min-height: 44px; }
   }
@@ -334,20 +394,33 @@
   .callout.bad { border-color: var(--off-line); background: var(--off-bg); color: var(--off-fg); }
   .callout p { margin: 0 0 6px; } .callout p:last-child { margin: 0; }
 
-  /* Disclosures and confirmation steps. */
+  /* Disclosures. */
   details > summary { cursor: pointer; list-style: none; }
   details > summary::-webkit-details-marker { display: none; }
+
+  /* Destructive actions, one component on every page. A row's Remove or
+     Withdraw is .rm, red text; a page's destructive action is .dtrig, a red
+     outline, as the <summary> of details.confirm or as a link to the
+     server's own confirmation. Either opens the same box (.confirmbox, or
+     .confirmbody inside details.confirm): one sentence on what will
+     happen, the red button that does it, and a way back. */
+  .rm, button.rm { display: inline; margin: 0; padding: 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: var(--danger); cursor: pointer; text-decoration: none; height: auto; }
+  .rm:hover, button.rm:hover { background: none; color: var(--danger-hover); text-decoration: underline; }
   .confirm { margin-top: 0; }
-  .confirm > summary {
-    display: inline-block; padding: 9px 16px; font-size: 14px; font-weight: 700; border-radius: 12px;
-    border: 1px solid var(--off-line); color: var(--danger); background: var(--surface);
+  .dtrig, .confirm > summary {
+    display: inline-flex; align-items: center; height: auto; padding: 9px 16px; font-size: 14px; font-weight: 700; border-radius: 12px;
+    border: 1px solid var(--off-line); color: var(--danger); background: var(--surface); text-decoration: none;
   }
-  .confirm > summary:hover { background: var(--danger-soft); }
-  .confirm[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; background: var(--danger-soft); }
-  .confirm .confirmbody { margin-top: 10px; padding: 14px 16px; border: 1px solid var(--off-line); border-radius: 12px; background: var(--danger-soft); }
-  .confirm .confirmbody button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
-  .confirm .confirmbody p { margin: 0 0 12px; font-size: 14px; }
-  .confirm .confirmbody button { margin-top: 0; }
+  .dtrig:hover, .confirm > summary:hover { background: var(--danger-soft); color: var(--danger); text-decoration: none; }
+  .confirm > summary.rm { display: inline; padding: 0; border: 0; background: none; font-weight: 600; }
+  .confirm > summary.rm:hover { background: none; text-decoration: underline; }
+  .confirm[open] > summary:not(.rm) { background: var(--danger-soft); }
+  .confirmbox, .confirm .confirmbody { margin-top: 10px; padding: 14px 16px; border: 1px solid var(--off-line); border-radius: 12px; background: var(--danger-soft); color: var(--text); text-align: left; white-space: normal; }
+  .confirmbox button.danger, .confirm .confirmbody button.danger { background: var(--danger); border-color: var(--danger); color: var(--on-accent); }
+  .confirmbox p, .confirm .confirmbody p { min-height: 0; margin: 0 0 12px; font-size: 14px; color: var(--text); white-space: normal; }
+  .confirmbox .acts, .confirm .confirmbody .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .confirmbox form, .confirm .confirmbody form { margin: 0; }
+  .confirmbox button, .confirm .confirmbody button { margin: 0; }
   .inlineform { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
   .inlineform input[type=text], .inlineform input[type=email], .inlineform select { flex: 1 1 220px; width: auto; padding: 7px 10px; font-size: 14px; }
   .inlineform button { margin-top: 0; }
@@ -387,14 +460,32 @@
 {{block "head" .}}{{end}}
 </head>
 <body>
+{{if .Focus}}
+<div class="flow">
+  {{block "flowhead" .}}{{end}}
+  <main id="main">
+    <div class="page">
+    {{if .Notice}}<div class="notice ok" role="status">{{.Notice}}</div>{{end}}
+    {{if .Warning}}<div class="notice warn" role="alert">{{.Warning}}</div>{{end}}
+    {{template "content" .}}
+    </div>
+  </main>
+</div>
+{{else}}
 <div class="shell">
   <header class="topbar">
     {{template "brand" .}}
+    <a class="sxbtn" href="/admin/search"{{if eq .Active "admin_search"}} aria-current="page"{{end}}>{{template "sx_mg"}}<span class="vh">{{.SearchBox.Phone}}</span></a>
     <a class="menubtn" href="#adminnav" aria-controls="adminnav"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Menu{{if .ReadersWaiting}}<span class="navcount"><span class="vh">: </span>{{.ReadersWaiting}}</span>{{end}}</a>
   </header>
   <nav class="side" id="adminnav" aria-label="Admin pages">
     {{template "brand" .}}
     <a class="closemenu" href="#main" aria-label="Close the menu"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></a>
+    <form class="sx sx-side" method="get" action="/admin/search" role="search" data-sx>
+      {{template "sx_mg"}}<label class="vh" for="sx-side">{{.SearchBox.Label}}</label>
+      <input id="sx-side" type="search" name="q" placeholder="{{.SearchBox.Side}}" autocomplete="off" spellcheck="false" enterkeyhint="search">
+      <kbd class="sx-key" hidden></kbd>
+    </form>
     <ul>
       {{range .Nav}}<li><a href="{{.Href}}"{{if .Current}} aria-current="page"{{end}}{{if and .Count .Title}} title="{{.Title}}"{{end}}>{{template "navicon" .Key}}{{.Label}}{{if .Count}}<span class="navcount"><span class="vh">: </span>{{.Count}}</span>{{end}}</a></li>
       {{end}}
@@ -416,11 +507,17 @@
     </div>
   </main>
 </div>
+  {{with .SearchBox}}<script src="{{.Src}}" integrity="{{.Integrity}}" defer data-listbox="{{.Listbox}}" data-count0="{{.Count0}}" data-count1="{{.Count1}}" data-countn="{{.CountN}}"></script>{{end}}
+{{end}}
   {{if .Script}}<script>{{.Script}}</script>{{end}}
 </body>
 </html>{{end}}
 
 {{define "who"}}{{if isaddr .}}<a class="who" href="/admin/people?email={{.}}">{{.}}</a>{{else}}{{.}}{{end}}{{end}}
+
+{{define "sx_icon"}}{{if eq .Kind "app"}}<span class="sx-ic apptile {{.Tile}}" aria-hidden="true">{{.Letters}}</span>{{else if eq .Kind "person"}}<span class="sx-ic person" aria-hidden="true">{{.Letters}}</span>{{else}}<span class="sx-ic {{.Kind}}" aria-hidden="true"><svg viewBox="0 0 24 24">{{if eq .Kind "card"}}<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h4v4H7zM14 10h3M14 14h3"/>{{else if eq .Kind "domain"}}<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>{{else}}<path d="M4 6h16M4 12h16M4 18h10"/>{{end}}</svg></span>{{end}}{{end}}
+
+{{define "sx_mg"}}<svg class="sx-mg" aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>{{end}}
 
 {{define "brand"}}<a class="brand" href="/admin/"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><span class="name">Auth admin{{if .Brand}}<small>{{.Brand}}</small>{{end}}</span></a>{{end}}
 

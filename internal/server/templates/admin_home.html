@@ -6,15 +6,6 @@
   .hm-date { font-weight: 700; color: var(--muted); }
   .hm-head h1 { margin: 4px 0 0; font-size: 46px; line-height: 1; letter-spacing: -.03em; }
 
-  /* The search carries the navy lift. Stage 4 makes it search everything;
-     until then it finds a person by address. */
-  form.hm-search { display: flex; align-items: center; gap: 12px; background: var(--input-bg); border: 2px solid var(--lift-line); border-radius: 16px; padding: 8px 8px 8px 18px; box-shadow: var(--lift); margin: 0 0 28px; }
-  form.hm-search:focus-within { outline: 2px solid var(--accent); outline-offset: 3px; }
-  form.hm-search svg { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--text); stroke-width: 2.4; stroke-linecap: round; }
-  form.hm-search input { flex: 1 1 auto; min-width: 0; border: 0; outline: 0; padding: 8px 0; background: transparent; font-size: 18px; font-weight: 600; }
-  form.hm-search input:focus { outline: 0; border: 0; }
-  form.hm-search button { margin: 0; flex: none; }
-
   /* Four tasks, each with an icon blob in its own colour. */
   .hm-tasks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0 0 32px; }
   .hm-task { display: flex; flex-direction: column; gap: 14px; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; color: var(--text); text-decoration: none; font-weight: 500; }
@@ -72,16 +63,11 @@
   .hm-apps .reach .meter { display: none; }
   .hm-apps a.hm-all { color: var(--accent); font-weight: 700; }
   .hm-apps a.hm-all:hover { color: var(--accent-hover); }
-  .hm-sites { margin-top: 32px; }
 
   @media (max-width: 720px) {
     .hm-head { margin-bottom: 16px; }
     .hm-date { display: none; }
     .hm-head h1 { font-size: 32px; letter-spacing: -.02em; }
-    form.hm-search { border-radius: 14px; padding: 12px 14px; margin-bottom: 20px; }
-    form.hm-search input { font-size: 16px; padding: 4px 0; }
-    /* The keyboard's search key sends the form on a phone. */
-    form.hm-search button { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; border: 0; }
     .hm-tasks { gap: 10px; margin-bottom: 26px; }
     /* On a phone each task is a block of its colour, with its title only. */
     .hm-task { min-height: 64px; padding: 14px; border: 0; border-radius: 16px; background: var(--teal); color: var(--on-bright); }
@@ -110,10 +96,10 @@
   <h1>{{.Greeting}}</h1>
 </div>
 
-<form class="hm-search" method="get" action="/admin/people" role="search">
-  <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+<form class="sx sx-big" method="get" action="/admin/search" role="search" data-sx>
+  {{template "sx_mg"}}
   <label class="vh" for="home-search">{{.Search}}</label>
-  <input id="home-search" type="search" name="email" placeholder="{{.Search}}" autocomplete="off" inputmode="email" enterkeyhint="search" required>
+  <input id="home-search" type="search" name="q" placeholder="{{.Search}}" autocomplete="off" spellcheck="false" enterkeyhint="search" required>
   <button type="submit">{{.SearchBtn}}</button>
 </form>
 
@@ -151,27 +137,5 @@
   </section>
 </div>
 
-{{if .Sites}}
-<div class="panel hm-sites">
-  <h2>Who can reach what</h2>
-  <p class="muted">{{.ReachIntro}}</p>
-  <div class="tablewrap">
-  <table class="stack">
-    <thead><tr><th>Site</th><th>Who can reach it</th></tr></thead>
-    <tbody>
-    {{range .Sites}}
-      <tr>
-        <td><code class="mono">{{.Host}}</code></td>
-        <td data-label="Who can reach it">
-          {{range .RoleApps}}<div>{{.Before}}{{if .Href}}<a href="{{.Href}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}{{.After}}</div>{{end}}
-          {{range .Rules}}<div>Open to everyone{{if .Reason}}: <span class="muted">{{.Reason}}</span>{{end}}</div>{{end}}
-        </td>
-      </tr>
-    {{end}}
-    </tbody>
-  </table>
-  </div>
-</div>
-{{end}}
 {{end}}
 {{end}}

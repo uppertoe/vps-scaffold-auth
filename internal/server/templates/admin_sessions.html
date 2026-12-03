@@ -12,6 +12,7 @@
   .sessacts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; }
   .sessacts form { display: flex; margin: 0; }
   .sessacts button, .sessacts .btnlink { margin: 0; }
+  .confirmbox.sessask { margin: 0 0 16px; }
   .tbl.sessions .lbl { display: none; }
   @media (max-width: 900px) {
     .tbl.sessions .rrow { grid-template-columns: minmax(0, 1fr); height: auto; padding-block: 10px; row-gap: 2px; }
@@ -26,9 +27,8 @@
 <h1>{{$.Title}}</h1>
 <p class="sub">{{.Lead}}</p>
 
-<div class="rstrip {{.StripTone}}" role="status"><i aria-hidden="true"></i><span>{{.Strip}}</span></div>
-
-<div class="sessacts">
+{{if .Asking}}
+<div class="confirmbox sessask" role="status"><p>{{.Strip}}</p><div class="acts">
   {{- if eq .Asking "one"}}
   <form method="post" action="/admin/sessions/end-one">
     <input type="hidden" name="csrf" value="{{$.CSRF}}">
@@ -36,7 +36,6 @@
     <input type="hidden" name="email" value="{{.Person}}">
     <button type="submit" class="danger">{{.Btn.One}}</button>
   </form>
-  <a class="btnlink quiet" href="{{.CancelHref}}">{{.Btn.Cancel}}</a>
   {{- else if eq .Asking "person"}}
   <form method="post" action="/admin/sessions/end">
     <input type="hidden" name="csrf" value="{{$.CSRF}}">
@@ -44,20 +43,26 @@
     <input type="hidden" name="back" value="sessions">
     <button type="submit" class="danger">{{.Btn.Person}}</button>
   </form>
-  <a class="btnlink quiet" href="{{.CancelHref}}">{{.Btn.Cancel}}</a>
   {{- else if eq .Asking "everyone"}}
   <form method="post" action="/admin/sessions/end-all">
     <input type="hidden" name="csrf" value="{{$.CSRF}}">
     <button type="submit" class="danger">{{.Btn.All}}</button>
   </form>
+  {{- end}}
   <a class="btnlink quiet" href="{{.CancelHref}}">{{.Btn.Cancel}}</a>
-  {{- else if .Person}}
-  {{if .Rows}}<a class="btnlink quiet" href="{{.AskHref}}">{{.Btn.Person}}</a>{{end}}
+</div></div>
+{{else}}
+<div class="rstrip {{.StripTone}}" role="status"><i aria-hidden="true"></i><span>{{.Strip}}</span></div>
+
+<div class="sessacts">
+  {{- if .Person}}
+  {{if .Rows}}<a class="dtrig" href="{{.AskHref}}">{{.Btn.Person}}</a>{{end}}
   <a class="btnlink quiet" href="{{.AllHref}}">{{.Btn.ShowAll}}</a>
   {{- else if .Rows}}
-  <a class="btnlink quiet" href="{{.AskHref}}">{{.Btn.All}}</a>
+  <a class="dtrig" href="{{.AskHref}}">{{.Btn.All}}</a>
   {{- end}}
 </div>
+{{end}}
 
 <div class="rlist tbl sessions">
   <div class="rrow colhead"><div>{{.Col.Person}}</div><div>{{.Col.Kind}}</div><div>{{.Col.SignedIn}}</div><div>{{.Col.LastSeen}}</div><div>{{.Col.Device}}</div><div></div></div>
@@ -72,7 +77,7 @@
       {{- if .Mine}}
       <span class="mine">{{$.Sessions.Btn.Mine}}</span>
       {{- else}}
-      <a class="btnlink quiet" href="{{.AskHref}}">{{$.Sessions.Btn.One}}</a>
+      <a class="rm" href="{{.AskHref}}">{{$.Sessions.Btn.One}}</a>
       {{- end}}
     </div>
   </div>
