@@ -98,6 +98,23 @@ type adminData struct {
 	SessionsLink *attentionLine
 	// NoticeInPage: the page shows the notice itself, so the shell does not.
 	NoticeInPage bool
+	// The search: the shell's search box and the script that enhances it,
+	// and the results page (admin_search.go).
+	SearchBox searchBox
+	Search    *searchView
+}
+
+// searchBox is the wording of the search boxes, with what search.js says
+// to a screen reader, and the script's address and integrity.
+type searchBox struct {
+	Label, Side, Button, Phone      string
+	Listbox, Count0, Count1, CountN string
+	Src, Integrity                  string
+}
+
+var searchBoxWords = searchBox{
+	Label: msgSearchLabel, Side: msgSearchSide, Button: msgSearchButton, Phone: msgSearchPhone,
+	Listbox: msgSearchListbox, Count0: msgSearchCount0, Count1: msgSearchCount1, CountN: msgSearchCountN,
 }
 
 // stamp renders t in the configured display timezone (default UTC). The "MST"
@@ -331,7 +348,7 @@ func loadAdminTemplates(loc *time.Location) (pages, error) {
 		return nil, err
 	}
 	out := make(pages)
-	for _, name := range []string{"admin_home", "admin_message", "admin_groups", "admin_group", "admin_bulk_add", "admin_codes", "admin_code_detail", "admin_card_new", "admin_designs", "admin_design", "admin_settings", "admin_totp", "admin_access", "admin_audit", "admin_apps", "admin_app", "admin_group_new", "admin_app_feeds", "admin_sessions", "admin_people"} {
+	for _, name := range []string{"admin_home", "admin_message", "admin_groups", "admin_group", "admin_bulk_add", "admin_codes", "admin_code_detail", "admin_card_new", "admin_designs", "admin_design", "admin_settings", "admin_totp", "admin_access", "admin_audit", "admin_apps", "admin_app", "admin_group_new", "admin_app_feeds", "admin_sessions", "admin_people", "admin_search"} {
 		t, err := base.Clone()
 		if err != nil {
 			return nil, err
@@ -378,12 +395,11 @@ func (s *Server) renderAdmin(w http.ResponseWriter, r *http.Request, status int,
 	data.Nav = data.adminNav()
 	data.Tabs, data.TabsLabel = data.adminTabs(page)
 	data.Brand = s.cfg.BrandName
-	// The admin pages are set in fonts served from this host (admin_shell.go).
-	csp := s.csp + "; font-src 'self'"
-	if data.Script != "" {
-		csp += "; script-src " + scriptHash(string(data.Script))
-	}
-	w.Header().Set("Content-Security-Policy", csp)
+	// The admin pages are set in fonts served from this host (admin_shell.go),
+	// and every one carries the search box, which search.js enhances.
+	data.SearchBox = searchBoxWords
+	data.SearchBox.Src, data.SearchBox.Integrity = searchScriptSrc(), searchScriptIntegrity
+	w.Header().Set("Content-Security-Policy", s.adminCSP(string(data.Script)))
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)
 	if err := t.ExecuteTemplate(w, "base", data); err != nil {

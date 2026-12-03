@@ -144,6 +144,13 @@ type Store interface {
 	ListGroupMembers(ctx context.Context, group string) ([]string, error)
 	// GroupsForEmail returns the group names an email belongs to.
 	GroupsForEmail(ctx context.Context, email string) ([]string, error)
+	// FindGroupMembers returns the memberships whose address contains sub,
+	// ignoring case, ordered by address then group, at most limit of them.
+	// It is the admin search's read of the lists.
+	FindGroupMembers(ctx context.Context, sub string, limit int) ([]GroupMember, error)
+	// GroupMemberCounts returns each group's number of direct members; a
+	// group with none is absent.
+	GroupMemberCounts(ctx context.Context) (map[string]int, error)
 
 	// --- App roles (see roles.go) ---
 

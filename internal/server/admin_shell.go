@@ -223,14 +223,20 @@ const appTileTones = 8
 // appTile draws an app's tile: two letters on a colour picked from the
 // app's name, so the same app has the same tile on every page.
 func appTile(name, label string) template.HTML {
+	letters, tone := appTileParts(name, label)
+	return template.HTML(`<span class="apptile tile-` + string(rune('0'+tone)) + `" aria-hidden="true">` +
+		template.HTMLEscapeString(letters) + `</span>`)
+}
+
+// appTileParts are an app tile's two letters and its colour, 0 to
+// appTileTones-1.
+func appTileParts(name, label string) (string, int) {
 	h := fnv.New32a()
 	h.Write([]byte(name))
-	tone := h.Sum32() % appTileTones
 	if label == "" {
 		label = name
 	}
-	return template.HTML(`<span class="apptile tile-` + string(rune('0'+tone)) + `" aria-hidden="true">` +
-		template.HTMLEscapeString(tileLetters(label)) + `</span>`)
+	return tileLetters(label), int(h.Sum32() % appTileTones)
 }
 
 // tileLetters are an app's two letters: the first letters of its first two

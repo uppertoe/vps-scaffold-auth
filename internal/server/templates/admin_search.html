@@ -1,0 +1,44 @@
+{{define "title"}}{{.Title}}{{end}}
+{{define "head"}}<style>
+  /* The search page: the box, the address typed in full, then the results
+     of each kind. */
+  .sx-page h1 { margin: 0 0 18px; }
+  .sx-nothing { display: flex; align-items: center; gap: 12px; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; color: var(--muted); font-weight: 600; overflow-wrap: anywhere; }
+  a.sx-openrow { margin: 0 0 26px; padding: 12px 16px; background: var(--surface); border: 2px solid var(--lift-line); border-radius: 16px; box-shadow: var(--lift); }
+  a.sx-openrow:hover { background: var(--surface); border-color: var(--accent); }
+  a.sx-openrow .sx-go { flex: none; font-size: 20px; font-weight: 700; color: var(--accent); }
+  a.sx-openrow .sx-ic { width: 40px; height: 40px; font-size: 15px; }
+  .sx-res { margin: 0 0 26px; }
+  .sx-res h2 { margin: 0 0 10px; display: flex; align-items: center; gap: 10px; font-size: 20px; }
+  .sx-n { background: var(--highlight); color: var(--on-bright); border-radius: 999px; padding: 1px 10px; font-family: var(--font); font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  ul.sx-list { list-style: none; margin: 0; padding: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; }
+  ul.sx-list .sx-txt b, ul.sx-list .sx-txt span, a.sx-openrow .sx-txt b, a.sx-openrow .sx-txt span { white-space: normal; overflow-wrap: anywhere; }
+  a.sx-more { display: inline-block; margin: 10px 0 0 6px; font-weight: 700; }
+</style>{{end}}
+
+{{define "content"}}<div class="sx-page">
+<h1>{{.Title}}</h1>
+{{with .Search}}
+<form class="sx sx-big" method="get" action="/admin/search" role="search" data-sx>
+  {{template "sx_mg"}}
+  <label class="vh" for="sx-page">{{.Label}}</label>
+  <input id="sx-page" type="search" name="q" value="{{.Query}}" placeholder="{{.Label}}" autocomplete="off" spellcheck="false" enterkeyhint="search" required>
+  <button type="submit">{{.Button}}</button>
+</form>
+{{if not .Query}}<p class="sub">{{.Start}}</p>
+{{else if eq .Count 0}}<div class="sx-nothing" role="status">{{.None}}</div>
+{{else}}
+{{if .Only}}<a class="back" href="{{.AllRef}}">&larr; {{.AllKinds}}</a>{{end}}
+{{with .Open}}<a class="sx-row sx-openrow" href="{{.Href}}">{{template "sx_icon" .}}<span class="sx-txt"><b>{{.Name}}</b><span>{{.Context}}</span></span><span class="sx-go" aria-hidden="true">&rarr;</span></a>{{end}}
+{{range .Groups}}<section class="sx-res" aria-labelledby="sx-h-{{.Kind}}">
+  <h2 id="sx-h-{{.Kind}}">{{.Head}} <span class="sx-n"><span class="vh">: </span>{{.Total}}</span></h2>
+  <ul class="sx-list">
+    {{range .Items}}<li><a class="sx-row" href="{{.Href}}">{{template "sx_icon" .}}<span class="sx-txt"><b>{{.Name}}</b>{{if .Context}}<span>{{.Context}}</span>{{end}}</span></a></li>
+    {{end}}
+  </ul>
+  {{if .More}}<a class="sx-more" href="{{.More}}">{{.MoreText}} &rarr;</a>{{end}}
+</section>
+{{end}}
+{{end}}
+{{end}}
+</div>{{end}}

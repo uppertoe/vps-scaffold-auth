@@ -9,9 +9,10 @@ const (
 	msgHomeMorning   = "Morning, %s."
 	msgHomeAfternoon = "Afternoon, %s."
 	msgHomeEvening   = "Evening, %s."
-	// msgHomeSearch labels the search box and is its placeholder.
-	msgHomeSearch       = "Find a person by email address"
-	msgHomeSearchButton = "Find"
+	// msgHomeSearch labels the search box and is its placeholder: the
+	// admin search's (search_text.go).
+	msgHomeSearch       = msgSearchLabel
+	msgHomeSearchButton = msgSearchButton
 
 	msgTaskGive        = "Give access"
 	msgTaskGiveDetail  = "Give a person, list or group a role in an app."
