@@ -93,22 +93,26 @@ type accessSiteView struct {
 	Last       string
 }
 
-// accessUseView is one person's use of one site over the period.
+// accessUseView is one person's use of one site over the period. Filter
+// narrows the log to the person, keeping the other filters; it is empty when
+// the log is already narrowed to exactly that person.
 type accessUseView struct {
 	Email, Host  string
-	PersonLink   string
+	Filter       string
 	Guest, Break bool
 	First, Last  string
 	Days, Hours  int
 }
 
-// accessPersonView is one person's use of every site over the period.
+// accessPersonView is one person's use of every site over the period. The
+// address opens the person view; Filter narrows the log to the person (or a
+// break-glass card), keeping the other filters.
 type accessPersonView struct {
-	Email, Link  string
-	Sites        []string
-	Guest, Break bool
-	Last         string
-	Days, Hours  int
+	Email, Filter string
+	Sites         []string
+	Guest, Break  bool
+	Last          string
+	Days, Hours   int
 }
 
 // signInView is one sign-in, or one refused step of one.
@@ -171,7 +175,9 @@ func (s *Server) handleAdminAccess(w http.ResponseWriter, r *http.Request) {
 		v.SiteSummary[i].Link = v.link(person, v.SiteSummary[i].Host, v.ProblemsOnly)
 	}
 	for i := range v.Uses {
-		v.Uses[i].PersonLink = v.link(v.Uses[i].Email, site, v.ProblemsOnly)
+		if v.Uses[i].Email != person {
+			v.Uses[i].Filter = v.link(v.Uses[i].Email, site, v.ProblemsOnly)
+		}
 	}
 	v.AllLink, v.ProblemsLink = v.link(person, site, false), v.link(person, site, true)
 	v.Filtered = person != "" || site != "" || period != defaultAccessPeriod
@@ -183,7 +189,7 @@ func (s *Server) handleAdminAccess(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, p := range people {
 			v.People = append(v.People, accessPersonView{
-				Email: p.Email, Link: v.link(p.Email, site, v.ProblemsOnly),
+				Email: p.Email, Filter: v.link(p.Email, site, v.ProblemsOnly),
 				Sites: p.Sites,
 				Guest: slices.Contains(p.Kinds, session.KindGuest), Break: slices.Contains(p.Kinds, session.KindBreakGlass),
 				Last: s.stampMin(p.Last), Days: p.Days, Hours: p.Hours,

@@ -100,7 +100,7 @@
     <tbody>
     {{range .People}}
       <tr>
-        <td>{{template "who" .Email}}{{if .Guest}} <span class="pill tag">guest</span>{{end}}{{if .Break}} <span class="pill off">break-glass</span>{{end}}</td>
+        <td>{{template "who" .Email}}{{if .Filter}} <a class="filt" href="{{.Filter}}">Filter<span class="vh"> the log by {{.Email}}</span></a>{{end}}{{if .Guest}} <span class="pill tag">guest</span>{{end}}{{if .Break}} <span class="pill off">break-glass</span>{{end}}</td>
         <td data-label="Sites">{{range $i, $h := .Sites}}{{if $i}}<br>{{end}}<code class="mono">{{$h}}</code>{{end}}</td>
         <td class="when" data-label="Last visit">{{.Last}}</td>
         <td class="num" data-label="Days">{{.Days}}</td>
@@ -121,7 +121,7 @@
     <tbody>
     {{range .Uses}}
       <tr>
-        <td>{{template "who" .Email}}{{if .Guest}} <span class="pill tag">guest</span>{{end}}{{if .Break}} <span class="pill off">break-glass</span>{{end}}</td>
+        <td>{{template "who" .Email}}{{if .Filter}} <a class="filt" href="{{.Filter}}">Filter<span class="vh"> the log by {{.Email}}</span></a>{{end}}{{if .Guest}} <span class="pill tag">guest</span>{{end}}{{if .Break}} <span class="pill off">break-glass</span>{{end}}</td>
         <td data-label="Site"><code class="mono">{{.Host}}</code></td>
         <td class="when" data-label="Last visit">{{.Last}}</td>
         <td class="num" data-label="Days">{{.Days}}</td>
