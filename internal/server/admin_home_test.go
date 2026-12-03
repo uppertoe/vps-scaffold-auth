@@ -47,12 +47,16 @@ func homeCount(body string) int {
 }
 
 // The name comes from the address: the part before the first dot,
-// capitalised, or the whole local part.
+// capitalised, or the whole local part. An initial, or a part with no
+// letters, is no name.
 func TestHomeGreetingName(t *testing.T) {
 	for addr, want := range map[string]string{
 		"eamonn.upperton@rch.org.au": "Eamonn",
 		"admin@example.com":          "Admin",
-		"j.chen@rch.org.au":          "J",
+		"j.chen@rch.org.au":          "",
+		"7.chen@rch.org.au":          "",
+		"42@example.com":             "",
+		"jo.chen@rch.org.au":         "Jo",
 		"sam_lee@rch.org.au":         "Sam_lee",
 		".odd@example.com":           ".odd",
 		"émile.z@example.fr":         "Émile",

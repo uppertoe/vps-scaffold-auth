@@ -74,12 +74,23 @@ type homeView struct {
 
 // greetingName is the name Home greets an administrator by: the part of the
 // address's local part before the first dot, capitalised, or the whole
-// local part where nothing comes before a dot.
+// local part where nothing comes before a dot. A part with fewer than two
+// letters, an initial ("j.chen") or none at all, is no name, and the
+// greeting is the word alone.
 func greetingName(email string) string {
 	local, _, _ := strings.Cut(email, "@")
 	name, _, _ := strings.Cut(local, ".")
 	if name == "" {
 		name = local
+	}
+	letters := 0
+	for _, r := range name {
+		if unicode.IsLetter(r) {
+			letters++
+		}
+	}
+	if letters < 2 {
+		return ""
 	}
 	r, n := utf8.DecodeRuneInString(name)
 	if n == 0 {
