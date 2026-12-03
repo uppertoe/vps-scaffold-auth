@@ -1,68 +1,141 @@
 {{define "title"}}{{.Title}}{{end}}
+{{define "head"}}{{template "roles_css"}}<style>
+  /* Home: the date and a greeting, the search, four tasks, what is waiting
+     on the administrator, and the apps. */
+  .hm-head { margin: 0 0 22px; }
+  .hm-date { font-weight: 700; color: var(--muted); }
+  .hm-head h1 { margin: 4px 0 0; font-size: 46px; line-height: 1; letter-spacing: -.03em; }
+
+  /* Four tasks, each with an icon blob in its own colour. */
+  .hm-tasks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 0 0 32px; }
+  .hm-task { display: flex; flex-direction: column; gap: 14px; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; color: var(--text); text-decoration: none; font-weight: 500; }
+  .hm-task:hover { color: var(--text); text-decoration: none; border-color: var(--lift-line); box-shadow: var(--lift); }
+  .hm-task .blob { width: 48px; height: 48px; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; background: var(--teal); }
+  .hm-task.check .blob { background: var(--highlight); } .hm-task.invite .blob { background: var(--lilac); } .hm-task.card .blob { background: var(--coral); }
+  .hm-task .blob svg { width: 24px; height: 24px; fill: none; stroke: var(--on-bright); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .hm-task b { display: block; font-family: var(--font-head); font-weight: 800; font-size: 20px; line-height: 1.2; }
+  .hm-task span.d { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
+  @media (max-width: 1000px) { .hm-tasks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+  .hm-cols { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .hm-cols > section { min-width: 0; }
+  .hm-cols > .hm-waitcol { flex: 999 1 460px; }
+  .hm-cols > .hm-appscol { flex: 1 1 280px; }
+  .hm-cols h2 { margin: 0 0 12px; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+  .hm-count { background: var(--highlight); color: var(--on-bright); border-radius: 999px; padding: 1px 10px; font-family: var(--font); font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+  /* What is waiting: an icon, a title and a detail, and one button. */
+  ol.hm-wait { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .hm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; padding: 16px 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; }
+  .hm-row.bad { border-left: 4px solid var(--danger); padding-left: 15px; }
+  .hm-row .apptile { width: 40px; height: 40px; border-radius: 12px; font-size: 15px; }
+  .hm-ic { width: 40px; height: 40px; border-radius: 12px; flex: none; display: inline-flex; align-items: center; justify-content: center; background: var(--warn-bg); color: var(--warn-fg); }
+  .hm-ic svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .hm-ic.card { background: var(--danger-soft); color: var(--danger); }
+  .hm-ic.invite { background: var(--lilac); color: var(--on-bright); }
+  .hm-ic.feed, .hm-ic.admin { background: var(--accent-soft); color: var(--accent); }
+  .hm-txt { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+  .hm-txt b { display: block; font-weight: 700; }
+  .hm-txt span { display: block; color: var(--muted); font-size: 14px; }
+  .hm-act { display: flex; margin: 0; flex: none; }
+  a.hm-btn, .hm-btn { display: inline-flex; align-items: center; min-height: 40px; margin: 0; padding: 0 16px; border-radius: 12px; font-size: 14px; font-weight: 700; white-space: nowrap; text-decoration: none; background: var(--primary); color: var(--on-primary); border: 1px solid var(--primary); cursor: pointer; }
+  a.hm-btn:hover, button.hm-btn:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: var(--on-primary); text-decoration: none; }
+  .hm-btn.ghost, button.hm-btn.ghost { background: var(--surface); color: var(--text); border-color: var(--input-border); }
+  .hm-btn.ghost:hover, button.hm-btn.ghost:hover { background: var(--surface-2); border-color: var(--faint); color: var(--text); }
+  details.hm-confirm { flex: none; }
+  details.hm-confirm > summary { list-style: none; }
+  details.hm-confirm[open] { flex: 1 1 100%; }
+  details.hm-confirm[open] > summary { background: var(--surface-2); }
+  .hm-cbody { margin-top: 10px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); font-size: 14px; }
+  .hm-cbody p { margin: 0 0 12px; }
+  .hm-cbody .actionsrow { margin: 0; }
+  .hm-none { display: flex; align-items: center; gap: 12px; padding: 18px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; color: var(--muted); font-weight: 600; }
+  .hm-none .hm-ic { background: var(--ok-bg); color: var(--ok-fg); }
+
+  /* The apps, each with its widest access. */
+  .hm-apps { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 8px; }
+  .hm-apps a { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 10px; border-radius: 10px; color: var(--text); text-decoration: none; }
+  .hm-apps a:hover { background: var(--surface-2); text-decoration: none; color: var(--text); }
+  .hm-apps a .apptile { width: 32px; height: 32px; border-radius: 10px; }
+  .hm-apps .nm { flex: 1 1 auto; min-width: 0; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* The step's icon and word; the Apps page draws the meter. */
+  .hm-apps .reach { flex: none; grid-template-columns: 16px auto; color: var(--muted); }
+  .hm-apps .reach .meter { display: none; }
+  .hm-apps a.hm-all { color: var(--accent); font-weight: 700; }
+  .hm-apps a.hm-all:hover { color: var(--accent-hover); }
+
+  @media (max-width: 720px) {
+    .hm-head { margin-bottom: 16px; }
+    .hm-date { display: none; }
+    .hm-head h1 { font-size: 32px; letter-spacing: -.02em; }
+    .hm-tasks { gap: 10px; margin-bottom: 26px; }
+    /* On a phone each task is a block of its colour, with its title only. */
+    .hm-task { min-height: 64px; padding: 14px; border: 0; border-radius: 16px; background: var(--teal); color: var(--on-bright); }
+    .hm-task.check { background: var(--highlight); } .hm-task.invite { background: var(--lilac); } .hm-task.card { background: var(--coral); }
+    .hm-task:hover { color: var(--on-bright); box-shadow: none; }
+    .hm-task .blob, .hm-task span.d { display: none; }
+    .hm-task b { font-size: 17px; }
+    .hm-cols h2 { font-size: 20px; }
+    .hm-row { padding: 14px 16px; }
+    .hm-row.bad { padding-left: 13px; }
+    .hm-row > .apptile, .hm-row > .hm-ic { display: none; }
+    .hm-txt { flex-basis: 100%; }
+    .hm-txt span { font-size: 13px; }
+    .hm-act a.hm-btn, .hm-act button.hm-btn, details.hm-confirm > summary { min-height: 44px; }
+  }
+</style>{{end}}
+
+{{define "hm_icon"}}{{if eq . "card"}}<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h4v4H7z"/></svg>{{else if eq . "invite"}}<svg viewBox="0 0 24 24"><path d="M22 3 11 14M22 3l-7 19-4-8-8-4z"/></svg>{{else if eq . "feed"}}<svg viewBox="0 0 24 24"><path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>{{else if eq . "admin"}}<svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg>{{else if eq . "ok"}}<svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>{{else}}<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>{{end}}{{end}}
+
 {{define "content"}}
-<h1>Overview</h1>
-<p class="sub">What the gateway holds, and anything that needs an administrator.</p>
-
-{{with .Overview}}
-<div class="stats">
-  <a class="stat" href="/admin/apps"><span class="n">{{.Apps}}</span><span class="l">Apps, with each one's roles and who holds them</span></a>
-  <a class="stat" href="/admin/groups"><span class="n">{{.Groups}}</span><span class="l">Groups</span></a>
-  <a class="stat" href="/admin/groups"><span class="n">{{.Members}}</span><span class="l">Group memberships</span></a>
-  <a class="stat" href="/admin/break"><span class="n">{{.ActiveCards}}</span><span class="l">{{.CardsTile}}</span></a>
+{{template "role_icons"}}
+{{$csrf := .CSRF}}
+{{with .Home}}
+<div class="hm-head">
+  <div class="hm-date">{{.Date}}</div>
+  <h1>{{.Greeting}}</h1>
 </div>
 
-<div class="panel">
-  <h2>Needs attention</h2>
-  {{if .Attention}}
-  <ul class="todo">
-    {{range .Lines}}<li{{if .Bad}} class="bad"{{end}}>{{.Before}}{{if .Link}}<a href="{{.Link}}">{{.Name}}</a>{{end}}{{.After}}</li>{{end}}
-    {{if .UnusedGroups}}
-    <li>No app uses {{if eq (len .UnusedGroups) 1}}this group{{else}}these groups{{end}}:
-      {{range $i, $g := .UnusedGroups}}{{if $i}}, {{end}}<a href="/admin/groups/{{$g}}"><code class="mono">{{$g}}</code></a>{{end}}.
-      If {{if eq (len .UnusedGroups) 1}}it is{{else}}they are{{end}} left over from a removed app, you can delete {{if eq (len .UnusedGroups) 1}}it on its own page{{else}}each one on its own page{{end}}.</li>
-    {{end}}
-    {{if .FeedProblems}}
-    <li>The feed for {{if eq (len .FeedProblems) 1}}this group{{else}}these groups{{end}} needs attention:
-      {{range $i, $g := .FeedProblems}}{{if $i}}, {{end}}<a href="/admin/groups/{{$g}}"><code class="mono">{{$g}}</code></a>{{end}}.
-      The members have been kept as they were. Open the group to see why.</li>
-    {{end}}
-    {{if .FeedIncludes}}
-    <li>{{if eq (len .FeedIncludes) 1}}This synced group still includes{{else}}These synced groups still include{{end}} other groups:
-      {{range $i, $g := .FeedIncludes}}{{if $i}}, {{end}}<a href="/admin/groups/{{$g}}"><code class="mono">{{$g}}</code></a>{{end}}.
-      A synced group should admit only the people its feed lists. Remove the includes on the group's own page.</li>
-    {{end}}
-    {{if .AdminsWithoutTOTP}}
-    <li>{{if eq (len .AdminsWithoutTOTP) 1}}This administrator has{{else}}These administrators have{{end}} not set up two-factor sign-in:
-      {{range $i, $a := .AdminsWithoutTOTP}}{{if $i}}, {{end}}{{$a}}{{end}}.
-      An administrator can create a setup code on the <a href="/admin/totp">Admin 2FA page</a>.</li>
-    {{end}}
-  </ul>
-  {{else}}
-  <p class="muted" style="margin:0">Nothing needs attention.</p>
+<form class="sx sx-big" method="get" action="/admin/search" role="search" data-sx>
+  {{template "sx_mg"}}
+  <label class="vh" for="home-search">{{.Search}}</label>
+  <input id="home-search" type="search" name="q" placeholder="{{.Search}}" autocomplete="off" spellcheck="false" enterkeyhint="search" required>
+  <button type="submit">{{.SearchBtn}}</button>
+</form>
+
+<nav class="hm-tasks" aria-label="Tasks">
+  {{range .Tasks}}<a class="hm-task {{.Key}}" href="{{.Href}}"><span class="blob" aria-hidden="true">{{if eq .Key "give"}}<svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="3.5"/><path d="M3 20a7 7 0 0 1 14 0M19 7v6M16 10h6"/></svg>{{else if eq .Key "check"}}<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>{{else if eq .Key "invite"}}<svg viewBox="0 0 24 24"><path d="M22 3 11 14M22 3l-7 19-4-8-8-4z"/></svg>{{else}}<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 10h4v4H7zM14 10h3M14 14h3"/></svg>{{end}}</span><span><b>{{.Title}}</b><span class="d">{{.Detail}}</span></span></a>
   {{end}}
+</nav>
+
+<div class="hm-cols">
+  <section class="hm-waitcol" aria-labelledby="hm-waiting">
+    <h2 id="hm-waiting">{{.WaitingHead}}{{if .Waiting}} <span class="hm-count"><span class="vh">: </span>{{len .Waiting}}</span>{{end}}</h2>
+    {{if .Waiting}}
+    <ol class="hm-wait">
+      {{range .Waiting}}<li class="hm-row{{if .Bad}} bad{{end}}">
+        {{if .App}}{{apptile .App .AppLabel}}{{else}}<span class="hm-ic {{.Icon}}" aria-hidden="true">{{template "hm_icon" .Icon}}</span>{{end}}
+        <div class="hm-txt"><b>{{.Title}}</b><span>{{.Detail}}</span></div>
+        {{if .Confirm}}<details class="hm-confirm"><summary class="hm-btn ghost">{{.Button}}</summary><div class="hm-cbody"><p>{{.Confirm}}</p><div class="actionsrow"><form method="post" action="{{.Post}}"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="back" value="home"><button type="submit">{{.ConfirmButton}}</button></form></div></div></details>
+        {{else if .Post}}<form class="hm-act" method="post" action="{{.Post}}"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="back" value="home"><button type="submit" class="hm-btn ghost">{{.Button}}</button></form>
+        {{else}}<div class="hm-act"><a class="hm-btn" href="{{.Href}}">{{.Button}}</a></div>{{end}}
+      </li>
+      {{end}}
+    </ol>
+    {{else}}
+    <div class="hm-none"><span class="hm-ic" aria-hidden="true">{{template "hm_icon" "ok"}}</span>{{.Nothing}}</div>
+    {{end}}
+  </section>
+
+  <section class="hm-appscol" aria-labelledby="hm-apps">
+    <h2 id="hm-apps">{{.AppsHead}}</h2>
+    <div class="hm-apps">
+      {{range .Apps}}<a href="/admin/apps/{{.Name}}">{{apptile .Name .Label}}<span class="nm">{{.Label}}</span>{{template "reach" .Reach}}</a>
+      {{end}}
+      <a class="hm-all" href="/admin/apps">{{.AllApps}} &rarr;</a>
+    </div>
+  </section>
 </div>
 
-{{if .Sites}}
-<div class="panel">
-  <h2>Who can reach what</h2>
-  <p class="muted">{{.ReachIntro}}</p>
-  <div class="tablewrap">
-  <table class="stack">
-    <thead><tr><th>Site</th><th>Who can reach it</th></tr></thead>
-    <tbody>
-    {{range .Sites}}
-      <tr>
-        <td><code class="mono">{{.Host}}</code></td>
-        <td data-label="Who can reach it">
-          {{range .RoleApps}}<div>{{.Before}}{{if .Href}}<a href="{{.Href}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}{{.After}}</div>{{end}}
-          {{range .Rules}}<div>Open to everyone{{if .Reason}}: <span class="muted">{{.Reason}}</span>{{end}}</div>{{end}}
-        </td>
-      </tr>
-    {{end}}
-    </tbody>
-  </table>
-  </div>
-</div>
-{{end}}
 {{end}}
 {{end}}

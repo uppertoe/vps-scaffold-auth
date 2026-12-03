@@ -36,13 +36,18 @@
 <div class="panel">
   <h2>Sessions</h2>
   {{if .SessionsEnded}}<p class="muted">This person has been signed out on every device.</p>{{end}}
-  <p class="muted" style="margin-bottom:0">Signing out on every device ends every session this person has, including one someone else may be using. The person can sign in again with an email code.</p>
-  {{with $.SessionsLink}}<p class="muted" style="margin-bottom:0">{{.Before}}<a href="{{.Link}}">{{.Name}}</a>{{.After}}</p>{{end}}
-  <form method="post" action="/admin/sessions/end" style="margin:0">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <input type="hidden" name="email" value="{{.EndSessionsFor}}">
-    <button type="submit" class="danger">Sign out on every device</button>
-  </form>
+  {{with $.SessionsLink}}<p class="muted">{{.Before}}<a href="{{.Link}}">{{.Name}}</a>{{.After}}</p>{{end}}
+  <details class="confirm">
+    <summary>Sign out on every device</summary>
+    <div class="confirmbody">
+      <p>Signing out on every device ends every session this person has, including one someone else may be using. The person can sign in again with an email code.</p>
+      <form method="post" action="/admin/sessions/end">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <input type="hidden" name="email" value="{{.EndSessionsFor}}">
+        <button type="submit" class="danger">Sign out on every device</button>
+      </form>
+    </div>
+  </details>
 </div>
 {{end}}
 
@@ -58,12 +63,17 @@
     {{range .Passkeys}}<tr><td>{{.Name}}</td><td data-label="{{$.PasskeyDeviceHeading}}">{{.Device}}</td><td class="when" data-label="Added">{{.Added}}</td><td class="when" data-label="Last used">{{.Used}}</td></tr>{{end}}
     </tbody>
   </table></div>
-  <form method="post" action="/admin/passkeys/remove" style="margin-top:12px">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <input type="hidden" name="email" value="{{.FilterEmail}}">
-    <button type="submit" class="danger">Remove all passkeys</button>
-  </form>
-  <p class="muted">Anyone signed in with a removed passkey is signed out within {{.PasskeyRenew}}. The person can still sign in with an email code.</p>
+  <details class="confirm" style="margin-top:12px">
+    <summary>Remove all passkeys</summary>
+    <div class="confirmbody">
+      <p>Anyone signed in with a removed passkey is signed out within {{.PasskeyRenew}}. The person can still sign in with an email code.</p>
+      <form method="post" action="/admin/passkeys/remove">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <input type="hidden" name="email" value="{{.FilterEmail}}">
+        <button type="submit" class="danger">Remove all passkeys</button>
+      </form>
+    </div>
+  </details>
   {{else}}
   <p class="muted" style="margin:0">This person has no passkeys.</p>
   {{end}}
@@ -94,13 +104,13 @@
 {{if .People}}
 <div class="panel">
   <h2>People</h2>
-  <p class="muted">Choose a person to see each site they used, their sign-ins and their passkeys.</p>
+  <p class="muted">Filter narrows the log to one person: each site they used, their sign-ins and their passkeys.</p>
   <div class="tablewrap"><table class="stack">
     <thead><tr><th>Person</th><th>Sites</th><th>Last visit</th><th class="num">Days</th><th class="num">Hours</th></tr></thead>
     <tbody>
     {{range .People}}
       <tr>
-        <td><a href="{{.Link}}">{{.Email}}</a>{{if .Guest}} <span class="pill tag">guest</span>{{end}}{{if .Break}} <span class="pill off">break-glass</span>{{end}}</td>
+        <td>{{template "who" .Email}}{{if .Filter}} <a class="filt" href="{{.Filter}}">Filter<span class="vh"> the log by {{.Email}}</span></a>{{end}}{{if .Guest}} <span class="pill tag">guest</span>{{end}}{{if .Break}} <span class="pill off">break-glass</span>{{end}}</td>
         <td data-label="Sites">{{range $i, $h := .Sites}}{{if $i}}<br>{{end}}<code class="mono">{{$h}}</code>{{end}}</td>
         <td class="when" data-label="Last visit">{{.Last}}</td>
         <td class="num" data-label="Days">{{.Days}}</td>
@@ -121,7 +131,7 @@
     <tbody>
     {{range .Uses}}
       <tr>
-        <td><a href="{{.PersonLink}}">{{.Email}}</a>{{if .Guest}} <span class="pill tag">guest</span>{{end}}{{if .Break}} <span class="pill off">break-glass</span>{{end}}</td>
+        <td>{{template "who" .Email}}{{if .Filter}} <a class="filt" href="{{.Filter}}">Filter<span class="vh"> the log by {{.Email}}</span></a>{{end}}{{if .Guest}} <span class="pill tag">guest</span>{{end}}{{if .Break}} <span class="pill off">break-glass</span>{{end}}</td>
         <td data-label="Site"><code class="mono">{{.Host}}</code></td>
         <td class="when" data-label="Last visit">{{.Last}}</td>
         <td class="num" data-label="Days">{{.Days}}</td>
@@ -151,7 +161,7 @@
     {{range .SignIns}}
       <tr>
         <td class="when">{{.Time}}</td>
-        <td data-label="Person">{{.Email}}</td>
+        <td data-label="Person">{{template "who" .Email}}</td>
         <td data-label="Result">{{if .OK}}<span class="pill ok">{{.Result}}</span>{{else}}<span class="pill off">{{.Result}}</span>{{end}}</td>
         <td data-label="How">{{.How}}</td>
         <td data-label="Device">{{if .Device}}{{.Device}}{{else}}<span class="muted">Unknown</span>{{end}}</td>

@@ -6,14 +6,14 @@
 {{with .App}}
 {{$app := .Name}}
 <a class="back" href="/admin/apps">&larr; All apps</a>
-<div class="ptitle"><div><h1>{{.Label}}</h1>{{if .Host}}<p class="mono">{{.Host}}</p>{{end}}</div></div>
+<div class="ptitle"><div><h1>{{apptile .Name .Label}}{{.Label}}</h1>{{if .Host}}<p class="mono">{{.Host}}</p>{{end}}</div>{{if .GiveHref}}<a class="givebtn" href="{{.GiveHref}}">{{.Give}}</a>{{end}}</div>
 {{if .Removed}}
 <p class="secnote wrap">{{.RemovedNote}}</p>
 {{else}}
 <dl class="meta">
   <div><dt>Roles</dt><dd>{{.RolesText}}</dd></div>
   <div><dt>Declared in</dt><dd class="mono" title="{{.Source}}">{{if .Source}}{{.Source}}{{else}}Not given{{end}}</dd></div>
-  <div><dt>Open by design</dt><dd>{{.OpenText}}</dd></div>
+  <div><dt>Open to everyone</dt><dd>{{.OpenText}}</dd></div>
 </dl>
 
 <form id="roles-form" method="post" action="/admin/apps/{{$app}}/review">
@@ -38,7 +38,7 @@
       {{if .NoGroups}}<p class="pnote">{{.NoGroups}}</p>{{else if .NewGroup}}<div class="newgroup"><a href="{{.NewGroupHref}}">{{.NewGroup}}</a></div>{{end}}
       <div class="kind">People and cards</div>
       <div class="addperson" data-addperson="{{.Role}}" data-msg-pending="{{.MsgPending}}" data-msg-address="{{.MsgNotAddress}}" data-msg-past="{{.MsgPastDate}}" data-msg-date="{{.MsgBadDate}}" data-msg-until="{{.MsgUntil}}">
-        <input type="email" name="pa.{{.Role}}" placeholder="name@example.org" aria-label="Address to add" autocomplete="off">
+        <input type="email" name="pa.{{.Role}}" value="{{.Prefill}}" placeholder="name@example.org" aria-label="Address to add" autocomplete="off">
         <input type="date" name="pu.{{.Role}}" min="{{.Today}}" aria-label="End date (optional)" title="End date (optional)">
         <button type="submit" class="ghost" formaction="/admin/apps/{{$app}}/edit#roles" formnovalidate>Add</button>
       </div>
@@ -58,11 +58,11 @@
   <div class="rrow colhead"><div>Person</div><div>Role</div><div>How</div><div>Until</div><div></div></div>
   {{range .People}}
   <div class="rrow{{if .Ended}} ended{{end}}">
-    <div title="{{.Email}}">{{.Email}}</div>
+    <div title="{{.Email}}">{{template "who" .Email}}</div>
     <div data-label="Role">{{.RoleLabel}}</div>
     <div data-label="How" class="muted" title="{{if .HowTitle}}{{.HowTitle}}{{else}}{{.How}}{{end}}">{{.How}}</div>
     <div data-label="Until" class="num">{{if .NoEnd}}<span class="none">{{.Until}}</span>{{else}}{{.Until}}{{end}}</div>
-    <div>{{if .InviteID}}{{if eq $.App.Confirm .InviteID}}{{else}}<a class="link" href="/admin/apps/{{$app}}?withdraw={{.InviteID}}#invite-{{.InviteID}}">Withdraw</a>{{end}}{{else}}<form method="post" action="/admin/apps/{{$app}}/review"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="take" value="{{.Role}}|person|{{.Email}}"><button type="submit" class="link">Remove</button></form>{{end}}</div>
+    <div>{{if .InviteID}}{{if eq $.App.Confirm .InviteID}}{{else}}<a class="rm" href="/admin/apps/{{$app}}?withdraw={{.InviteID}}#invite-{{.InviteID}}">Withdraw</a>{{end}}{{else}}<form method="post" action="/admin/apps/{{$app}}/review"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="take" value="{{.Role}}|person|{{.Email}}"><button type="submit" class="rm">Remove</button></form>{{end}}</div>
   </div>
   {{if and .InviteID (eq $.App.Confirm .InviteID)}}
   <div class="rrow confirmrow" id="invite-{{.InviteID}}"><div class="confirmbox"><p>{{$.App.ConfirmText}}</p><div class="acts"><form method="post" action="/admin/invitations/{{.InviteID}}/withdraw"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="from_app" value="{{$app}}"><button type="submit" class="danger">{{$.App.ConfirmButton}}</button></form><a class="btnlink quiet" href="/admin/apps/{{$app}}#people">{{$.App.ConfirmKeep}}</a></div></div></div>
@@ -91,7 +91,7 @@
 <div class="rlist tbl orphans">
   <div class="rrow colhead"><div>Role</div><div>Held by</div><div></div></div>
   {{range .Orphans}}
-  <div class="rrow"><div class="mono">{{.Role}}</div><div data-label="Held by">{{if .Person}}{{.Person}}{{else}}{{template "token" .Token}}{{end}}</div><div><form method="post" action="/admin/apps/{{$app}}/review"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="take" value="{{.Value}}"><button type="submit" class="link">Remove</button></form></div></div>
+  <div class="rrow"><div class="mono">{{.Role}}</div><div data-label="Held by">{{if .Person}}{{template "who" .Person}}{{else}}{{template "token" .Token}}{{end}}</div><div><form method="post" action="/admin/apps/{{$app}}/review"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="take" value="{{.Value}}"><button type="submit" class="rm">Remove</button></form></div></div>
   {{end}}
 </div>
 {{end}}
@@ -102,7 +102,7 @@
 <div class="rlist tbl orphans">
   <div class="rrow colhead"><div>Role</div><div>Held by</div><div></div></div>
   {{range .CardLeft}}
-  <div class="rrow"><div>{{.Role}}</div><div data-label="Held by">{{if .Person}}{{.Person}}{{else}}{{template "token" .Token}}{{end}}</div><div><form method="post" action="/admin/apps/{{$app}}/review"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="take" value="{{.Value}}"><button type="submit" class="link">Remove</button></form></div></div>
+  <div class="rrow"><div>{{.Role}}</div><div data-label="Held by">{{if .Person}}{{template "who" .Person}}{{else}}{{template "token" .Token}}{{end}}</div><div><form method="post" action="/admin/apps/{{$app}}/review"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="take" value="{{.Value}}"><button type="submit" class="rm">Remove</button></form></div></div>
   {{end}}
 </div>
 {{end}}
@@ -113,7 +113,7 @@
 <div class="rlist tbl orphans">
   <div class="rrow colhead"><div>Role</div><div>Held by</div><div></div></div>
   {{range .Ignored}}
-  <div class="rrow"><div>{{.Role}}</div><div data-label="Held by">{{template "token" .Token}}</div><div><form method="post" action="/admin/apps/{{$app}}/review"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="take" value="{{.Value}}"><button type="submit" class="link">Remove</button></form></div></div>
+  <div class="rrow"><div>{{.Role}}</div><div data-label="Held by">{{template "token" .Token}}</div><div><form method="post" action="/admin/apps/{{$app}}/review"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="take" value="{{.Value}}"><button type="submit" class="rm">Remove</button></form></div></div>
   {{end}}
 </div>
 {{end}}

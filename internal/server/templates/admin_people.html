@@ -1,0 +1,217 @@
+{{define "title"}}{{.Title}}{{end}}
+{{define "head"}}{{template "roles_css"}}<style>
+  /* The People page: a search and the people seen lately, or one person. */
+  .pv-find { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin: 0 0 24px; }
+  .pv-find > div { flex: 1 1 280px; }
+  .pv-find label { margin-top: 0; }
+  .pv-find button { margin: 0; height: 44px; }
+  .pv-seen { list-style: none; margin: 0; padding: 0; }
+  .pv-seen li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 170px; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 14px; align-items: center; }
+  .pv-seen li:last-child { border-bottom: 0; padding-bottom: 0; }
+  .pv-seen li:first-child { padding-top: 0; }
+  .pv-seen .pv-sites, .pv-seen .pv-when { color: var(--muted); overflow-wrap: anywhere; }
+  .pv-seen a { overflow-wrap: anywhere; }
+
+  /* One person: the navy header, the facts, then what they can reach beside
+     their lists, sessions and what has happened lately. */
+  .pv-phead { background: var(--nav-bg); color: var(--nav-strong); border-radius: var(--r-lg); padding: 24px 26px; display: flex; flex-wrap: wrap; align-items: center; gap: 20px; margin: 0 0 16px; }
+  .pv-phead .pv-av { width: 64px; height: 64px; border-radius: 20px; background: var(--highlight); color: var(--on-bright); display: inline-flex; align-items: center; justify-content: center; font-family: var(--font-head); font-weight: 800; font-size: 24px; transform: rotate(-4deg); flex: none; }
+  .pv-phead .pv-id { flex: 1 1 300px; min-width: 0; }
+  .pv-phead h1 { margin: 0; font-size: 30px; overflow-wrap: anywhere; }
+  .pv-phead .pv-kind { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; color: var(--nav-text); }
+  .pv-phead .pv-kind .pill { font-size: 13px; }
+  .pv-phead .pv-kind a { color: var(--nav-strong); text-decoration: underline; }
+  .pv-phead .pv-acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+  .pv-phead .pv-acts .pv-give { background: var(--highlight); color: var(--on-bright); padding: 11px 18px; border-radius: 12px; font-weight: 800; text-decoration: none; }
+  .pv-phead .pv-acts .pv-give:hover { text-decoration: none; filter: brightness(1.05); }
+  .pv-phead .confirm > summary { background: transparent; color: var(--coral); border-color: var(--nav-line); }
+  .pv-phead .confirm > summary:hover, .pv-phead .confirm[open] > summary { background: var(--nav-raised); }
+  .pv-phead .confirm .confirmbody { color: var(--text); max-width: 360px; }
+  .pv-phead :focus-visible { outline-color: var(--highlight); }
+  .facts.pv-pfacts { margin-bottom: 24px; }
+
+  .pv-pcols { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+  .pv-pcols > .pv-reachcol { flex: 999 1 520px; min-width: 0; }
+  .pv-pcols > aside { flex: 1 1 290px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+  .pv-pcols h2 { margin-top: 0; }
+  aside .panel { margin: 0; padding: 18px 20px; }
+  aside .panel h2 { font-size: 18px; margin: 0 0 12px; }
+
+  /* What they can reach: one row per app, one line per way a role is held. */
+  .pv-reach { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; }
+  .pv-reach > li { display: grid; grid-template-columns: 38px minmax(0, 170px) minmax(0, 1fr) auto; gap: 14px; align-items: start; padding: 14px 18px; border-top: 1px solid var(--line); }
+  .pv-reach > li:first-child { border-top: 0; }
+  .pv-reach > li.pv-no { background: var(--surface-2); }
+  .pv-reach .apptile { width: 38px; height: 38px; border-radius: 11px; font-size: 14px; }
+  .pv-reach > li.pv-no .apptile { opacity: .55; }
+  .pv-reach .pv-app { padding-top: 8px; font-weight: 700; overflow-wrap: anywhere; }
+  .pv-reach .pv-app a { color: var(--text); }
+  .pv-reach > li.pv-no .pv-app a { color: var(--muted); }
+  .pv-reach .pv-why { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+  .pv-reach .pv-why li { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 6px 0; color: var(--muted); }
+  .pv-reach .pv-why .pill { flex: none; }
+  .pv-reach .pv-why li > span:not(.pill) { flex: 1 1 220px; min-width: 0; }
+  .pv-reach .pv-why li.pv-net .pill { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-line); }
+  .pv-reach .pv-why form { display: inline; margin: 0; }
+  .pv-reach .pv-gv { background: none; border: 0; padding: 0; margin: 0; font: inherit; font-weight: 700; cursor: pointer; }
+  .pv-reach .pv-nogo { padding-top: 8px; color: var(--muted); font-size: 14px; }
+  .pv-reach .pv-nogo b { color: var(--text); font-weight: 700; margin-right: 6px; }
+  .pv-reach .pv-gv { color: var(--accent); padding-top: 8px; white-space: nowrap; font-size: 14px; }
+
+  /* Lists, sessions, lately and invitations. */
+  .pv-chips { display: flex; flex-wrap: wrap; gap: 8px; font-size: 14px; font-weight: 700; }
+  .pv-chips a.pv-chip { text-decoration: none; background: var(--soft-bg); border: 1px solid var(--tag-line); color: var(--text); border-radius: 999px; padding: 5px 12px; display: inline-flex; gap: 6px; align-items: center; }
+  .pv-chips a.pv-chip:hover { border-color: var(--accent); }
+  .pv-chips .pill { font-size: 11px; }
+  details.pv-addto { margin-top: 12px; }
+  details.pv-addto > summary { display: inline-block; border: 1px dashed var(--input-border); color: var(--accent); border-radius: 999px; padding: 5px 12px; font-size: 14px; font-weight: 700; }
+  details.pv-addto .pv-opts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  details.pv-addto form { margin: 0; }
+  details.pv-addto button { margin: 0; }
+  .pv-sess { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+  .pv-sess li { padding: 10px 0; border-top: 1px solid var(--line); }
+  .pv-sess li:first-child { border-top: 0; padding-top: 0; }
+  .pv-sess .pv-line { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+  .pv-sess .pv-meta { color: var(--muted); font-size: 13px; }
+  .pv-sess .confirm > summary { padding: 5px 12px; font-size: 13px; white-space: nowrap; }
+  .pv-sess .confirm .confirmbody p { font-size: 13px; }
+  .pv-sess .pv-mine { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  ol.pv-lately { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--border); display: flex; flex-direction: column; gap: 12px; font-size: 14px; }
+  ol.pv-lately b { font-weight: 700; }
+  ol.pv-lately li.pv-refused b { color: var(--off-fg); }
+  ol.pv-lately .pv-meta { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+  .pv-morelinks { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 14px; font-size: 14px; }
+  .pv-invs { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+  .pv-invs li { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .pv-invs li:first-child { border-top: 0; padding-top: 0; }
+  .pv-invs .apptile { width: 26px; height: 26px; border-radius: 8px; font-size: 11px; }
+  .pv-none { color: var(--faint); font-size: 14px; margin: 0; }
+  .pv-scope { color: var(--muted); font-size: 12px; margin: 12px 0 0; }
+
+  @media (max-width: 720px) {
+    .pv-seen li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .pv-phead { padding: 20px 18px; gap: 14px; }
+    .pv-phead .pv-av { width: 52px; height: 52px; font-size: 20px; border-radius: 16px; }
+    .pv-phead h1 { font-size: 24px; }
+    /* Each app becomes a stacked row: its tile and name, then its lines. */
+    .pv-reach > li { grid-template-columns: 38px minmax(0, 1fr); gap: 4px 12px; padding: 14px 16px; }
+    .pv-reach .pv-why, .pv-reach .pv-nogo, .pv-reach .pv-gv { grid-column: 2; }
+    .pv-reach .pv-nogo, .pv-reach .pv-gv { padding-top: 2px; }
+  }
+</style>{{end}}
+{{define "content"}}
+{{$csrf := .CSRF}}
+{{with .People}}{{$t := .}}
+{{with .Person}}{{$p := .}}
+<a class="back" href="{{$t.BackHref}}">&larr; {{$t.BackText}}</a>
+
+<div class="pv-phead">
+  <span class="pv-av" aria-hidden="true">{{.Initials}}</span>
+  <div class="pv-id">
+    <h1>{{.Email}}</h1>
+    <div class="pv-kind"><span class="pill {{.KindTone}}">{{.Kind}}</span>{{if .ReasonHref}}<a href="{{.ReasonHref}}">{{.Reason}}</a>{{else if .Reason}}<span>{{.Reason}}</span>{{end}}</div>
+  </div>
+  <div class="pv-acts">
+    <a class="pv-give" href="{{.GiveHref}}">{{$t.T.GiveAccess}}</a>
+    {{if .SignedIn}}<details class="confirm">
+      <summary>{{$t.T.SignOutAll}}</summary>
+      <div class="confirmbody"><p>{{.SessionsAsk}}</p>
+        <form method="post" action="/admin/sessions/end"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="email" value="{{.Email}}"><input type="hidden" name="back" value="person"><button type="submit" class="danger">{{$t.T.SignOutAll}}</button></form>
+      </div>
+    </details>{{end}}
+  </div>
+</div>
+
+<dl class="facts pv-pfacts">
+  <div><dt>{{$t.T.SignsInAs}}</dt><dd>{{.Kind}}{{with .Reason}}, {{.}}{{end}}</dd></div>
+  <div><dt>{{$t.T.LastSignIn}}</dt><dd{{if .NoSignIn}} class="pv-none"{{end}}>{{.LastSignIn}}</dd></div>
+  <div><dt>{{$t.T.Device}}</dt><dd{{if .NoDevice}} class="pv-none"{{end}}>{{.Device}}</dd></div>
+  {{if .PasskeysOn}}<div><dt>{{$t.T.Passkeys}}</dt><dd{{if .NoPasskey}} class="pv-none"{{end}}>{{.Passkeys}}</dd></div>{{end}}
+  {{if .AuthOn}}<div><dt>{{$t.T.Auth}}</dt><dd{{if .NoAuth}} class="pv-none"{{end}}>{{.Auth}}</dd></div>{{end}}
+</dl>
+
+<div class="pv-pcols">
+  <section class="pv-reachcol" aria-labelledby="reach-h">
+    <h2 id="reach-h">{{.ReachHead}}</h2>
+    <ul class="pv-reach">
+      {{range .Apps}}{{$app := .Name}}
+      <li{{if not .Open}} class="pv-no"{{end}}>
+        {{apptile .Name .Label}}
+        <div class="pv-app"><a href="/admin/apps/{{.Name}}">{{.Label}}</a></div>
+        {{if .Open}}
+        <ul class="pv-why">
+          {{range .Lines}}<li{{if .Network}} class="pv-net"{{end}}><span class="pill tag">{{.Role}}</span><span>{{.Before}}{{if .Link}}<a href="{{.Link}}">{{.LinkText}}</a>{{end}}{{.After}}</span>{{if .Take}}<form method="post" action="/admin/apps/{{$app}}/review"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="take" value="{{.Take}}"><button type="submit" class="rm">{{$t.T.Remove}}</button></form>{{end}}</li>{{end}}
+        </ul>
+        {{else}}
+        <div class="pv-nogo"><b>{{$t.T.NoAccess}}</b>{{.Reason}}</div>
+        <a class="pv-gv" href="{{.GiveHref}}">{{$t.T.GiveAccess}}<span class="vh"> to {{.Label}}</span></a>
+        {{end}}
+      </li>
+      {{end}}
+    </ul>
+  </section>
+
+  <aside>
+    <section class="panel" aria-labelledby="lists-h">
+      <h2 id="lists-h">{{$t.T.Lists}}</h2>
+      {{if .Lists}}<div class="pv-chips">{{range .Lists}}<a class="pv-chip" href="{{.Href}}">{{.Label}}{{if .Feed}}<span class="pill tag">{{$t.T.FromFeed}}</span>{{end}}{{if .StaffOnly}}<span class="pill warn" title="{{$t.T.StaffOnlyTitle}}">{{$t.T.StaffOnly}}</span>{{end}}</a>{{end}}</div>
+      {{else}}<p class="pv-none">{{$t.T.NoLists}}</p>{{end}}
+      {{if .AddLists}}<details class="pv-addto">
+        <summary>+ {{$t.T.AddToList}}</summary>
+        <div class="pv-opts">{{range .AddLists}}<form method="post" action="/admin/groups/{{.Name}}/members"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="email" value="{{$p.Email}}"><input type="hidden" name="back" value="person"><button type="submit" class="ghost small">{{.Label}}</button></form>{{end}}</div>
+      </details>{{end}}
+    </section>
+
+    <section class="panel" aria-labelledby="sess-h">
+      <h2 id="sess-h">{{$t.T.SignedInOn}}</h2>
+      {{if .Sessions}}<ul class="pv-sess">
+        {{range .Sessions}}<li>
+          <div class="pv-line">
+            <div><b{{if .DeviceMissing}} class="pv-none"{{end}}>{{.Device}}</b><div class="pv-meta">{{.Method}} &middot; {{.SignedIn}}</div></div>
+            {{if .Mine}}<span class="pv-mine">{{$t.T.ThisBrowser}}</span>{{else}}<details class="confirm">
+              <summary>{{$t.T.SignOut}}<span class="vh"> on {{.Device}}</span></summary>
+              <div class="confirmbody"><p>{{.Ask}}</p>
+                <form method="post" action="/admin/sessions/end-one"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="email" value="{{$p.Email}}"><input type="hidden" name="back" value="person"><button type="submit" class="danger">{{$t.T.SignOut}}</button></form>
+              </div>
+            </details>{{end}}
+          </div>
+        </li>{{end}}
+      </ul>
+      {{else}}<p class="pv-none">{{$t.T.NotSignedIn}}</p>{{end}}
+    </section>
+
+    <section class="panel" aria-labelledby="lately-h">
+      <h2 id="lately-h">{{$t.T.Lately}}</h2>
+      {{if .Lately}}<ol class="pv-lately">
+        {{range .Lately}}<li{{if .Refused}} class="pv-refused"{{end}}><b>{{.What}}</b><div class="pv-meta">{{.When}}{{with .Detail}} &middot; {{.}}{{end}}</div></li>{{end}}
+      </ol>
+      {{else}}<p class="pv-none">{{$t.T.NothingLately}}</p>{{end}}
+      <p class="pv-scope">{{.LatelyScope}}</p>
+      <div class="pv-morelinks"><a href="{{.AccessHref}}">{{$t.T.AccessLog}}</a><a href="{{.AuditHref}}">{{$t.T.AuditLog}}</a></div>
+    </section>
+
+    {{if .Invites}}<section class="panel" aria-labelledby="inv-h">
+      <h2 id="inv-h">{{$t.T.Invitations}}</h2>
+      <ul class="pv-invs">
+        {{range .Invites}}<li>{{apptile .App .AppLabel}}<span>{{.AppLabel}}: {{.Role}}</span><span class="pill {{.Tone}}">{{.State}}</span><a href="{{.Href}}">{{$t.T.SeeInvites}}</a></li>{{end}}
+      </ul>
+    </section>{{end}}
+  </aside>
+</div>
+{{else}}
+<h1>{{$.Title}}</h1>
+<form class="pv-find" method="get" action="/admin/people" role="search">
+  <div><label for="find-email">{{.SearchLabel}}</label><input id="find-email" type="email" name="email" value="{{.Query}}" placeholder="name@example.org" autocomplete="off" required></div>
+  <button type="submit">{{.SearchBtn}}</button>
+</form>
+{{with .Problem}}<div class="notice warn" role="alert">{{.}}</div>{{end}}
+<section class="panel" aria-labelledby="seen-h">
+  <h2 id="seen-h">{{.RecentHead}}</h2>
+  {{if .Recent}}<ul class="pv-seen">
+    {{range .Recent}}<li><a href="{{.Href}}">{{.Email}}</a><span class="pv-sites">{{.Sites}}</span><span class="pv-when">{{.Last}}</span></li>{{end}}
+  </ul>
+  {{else}}<p class="pv-none">{{.RecentNone}}</p>{{end}}
+</section>
+{{end}}
+{{end}}
+{{end}}

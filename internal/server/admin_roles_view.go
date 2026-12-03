@@ -105,6 +105,8 @@ type rolesWorld struct {
 	cards   []store.BreakGlassCode // active cards that name an app role
 	invites []store.Invitation     // every invitation, newest sent first
 	now     time.Time
+	// standing is each list's listOutsiders answer, read once per request.
+	standing map[string]listStanding
 }
 
 func (s *Server) loadRolesWorld(ctx context.Context) (*rolesWorld, error) {
@@ -216,7 +218,7 @@ type tokenView struct {
 	Held    bool
 	Pending string
 	On      bool
-	// Capped hides a token on the overview until the script fits the row,
+	// Capped hides a token on the Apps page until the script fits the row,
 	// so that a page without the script shows the first tokens and
 	// "+N more" rather than tokens cut off at the row's edge.
 	Capped bool
@@ -243,7 +245,7 @@ func (t tokenView) rank() int {
 	return 1
 }
 
-// tokenCap is how many tokens an overview row shows before the script has
+// tokenCap is how many tokens an Apps page row shows before the script has
 // fitted it.
 const tokenCap = 3
 

@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -29,7 +31,7 @@ func TestAdminHomeOverview(t *testing.T) {
 		t.Fatalf("overview = %d, want 200", rec.Code)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"No app uses this group", "/admin/groups/old-group", `aria-current="page">Overview`, "admin@example.com"} {
+	for _, want := range []string{"No app uses the group old-group.", `<a class="hm-btn" href="/admin/groups/old-group">Open the group</a>`, `<a href="/admin/" aria-current="page">`, "admin@example.com"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("overview missing %q", want)
 		}
@@ -220,6 +222,72 @@ func TestPlainAddress(t *testing.T) {
 	for _, bad := range []string{"a‮@x.org", "a@x.org​", "а@rch.org.au", "a@ｘ.org", "a@[127.0.0.1]", "a@localhost"} {
 		if plainAddress(bad) {
 			t.Errorf("accepted %q", bad)
+		}
+	}
+}
+
+// Every moment on the admin pages is written one way, "3 Dec 2026, 10:02
+// am" in the display timezone, with the full UTC moment in its title.
+func TestAdminStampFormat(t *testing.T) {
+	mel, err := time.LoadLocation("Australia/Melbourne")
+	if err != nil {
+		t.Skip("no tz data")
+	}
+	s := &Server{loc: mel}
+	at := time.Date(2026, 12, 2, 23, 2, 5, 0, time.UTC) // 10:02 am in Melbourne
+	if got := s.when(at); got != "3 Dec 2026, 10:02 am" {
+		t.Errorf("when = %q", got)
+	}
+	if got, want := string(s.stamp(at)), `<time datetime="2026-12-02T23:02:05Z" title="2026-12-02 23:02:05 UTC">3 Dec 2026, 10:02 am</time>`; got != want {
+		t.Errorf("stamp = %s, want %s", got, want)
+	}
+	if got := s.when(at.Add(5 * time.Hour)); got != "3 Dec 2026, 3:02 pm" {
+		t.Errorf("when = %q", got)
+	}
+	if got := s.day(at); got != "3 Dec 2026" {
+		t.Errorf("day = %q", got)
+	}
+}
+
+// Every destructive button on the admin pages is the last step of the one
+// confirmation component: inside a .confirmbox, or the .confirmbody of a
+// details.confirm. The App feeds page's row asks in the row itself.
+func TestDestructiveButtonsAreConfirmed(t *testing.T) {
+	files, err := filepath.Glob("templates/admin_*.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if strings.HasSuffix(f, "admin_app_feeds.html") {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		src := string(b)
+		for i := 0; ; {
+			j := strings.Index(src[i:], `class="danger"`)
+			if j < 0 {
+				break
+			}
+			at := i + j
+			before := src[max(0, at-1200):at]
+			box := max(strings.LastIndex(before, `class="confirmbox`), strings.LastIndex(before, `class="confirmbody"`))
+			if box < 0 || strings.Contains(before[box:], "</details>") {
+				t.Errorf("%s: a danger button outside the confirmation component, near %q", f, src[max(0, at-120):at])
+			}
+			i = at + 1
+		}
+	}
+}
+
+// The settings page says how long the webhook is waited for in words, and
+// the notifier's default when the setting is zero.
+func TestWebhookWaitWords(t *testing.T) {
+	for d, want := range map[time.Duration]string{0: "5 seconds", -time.Second: "5 seconds", time.Second: "1 second", 10 * time.Second: "10 seconds", 1500 * time.Millisecond: "2 seconds", time.Minute: "1 minute", 90 * time.Second: "90 seconds", 2 * time.Minute: "2 minutes"} {
+		if got := webhookWait(d); got != want {
+			t.Errorf("webhookWait(%v) = %q, want %q", d, got, want)
 		}
 	}
 }

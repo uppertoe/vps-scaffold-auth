@@ -85,9 +85,9 @@ func TestAppsOverview(t *testing.T) {
 	for _, want := range []string{
 		"Each app's roles, and who holds them.",
 		"Nobody holds the User role in ", ">caffeine</a>, so nobody can reach it.",
-		"Nobody holds this role.", "Closed", "Everything else", "/admin/*", "One open by design",
+		"Nobody holds this role.", "Closed", "Everything else", "/admin/*", "One open to everyone",
 		"Amber tokens admit strangers, or people who have not signed in.",
-		"Widest access, from the widest step to the narrowest", "Anyone on the RCH network",
+		"Reach, from the most people to the fewest", "Anyone on the RCH network",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("overview lacks %q", want)
@@ -97,13 +97,14 @@ func TestAppsOverview(t *testing.T) {
 	if !strings.Contains(csp, "script-src "+scriptHash(string(rolesScript))) || strings.Contains(csp, "unsafe-inline'; script") {
 		t.Errorf("CSP does not allow exactly the page's script: %s", csp)
 	}
-	// Checking an address marks the roles it holds.
-	body = html.UnescapeString(c.get("/admin/apps?address=someone%40example.com", nil).Body.String())
-	if !strings.Contains(body, "someone@example.com holds one role in one app, through staff.") {
-		t.Errorf("address check sentence missing:\n%s", body[strings.Index(body, "focus"):][:300])
+	// The People page answers what an address can reach now; the Apps page
+	// links to it.
+	if !strings.Contains(body, `href="/admin/people"`) || strings.Contains(body, `name="address"`) {
+		t.Error("the Apps page does not link to People, or still checks an address")
 	}
-	if !strings.Contains(body, `class="rrow hit"`) || !strings.Contains(body, `class="rrow dim"`) {
-		t.Error("address check did not mark the rows")
+	body = html.UnescapeString(c.get("/admin/people?email=someone%40example.com", nil).Body.String())
+	if !strings.Contains(body, "someone can open 1 of 2 apps") || !strings.Contains(body, "as everyone at @example.com") {
+		t.Errorf("the person view does not say what the address can open")
 	}
 	// The filter keeps matching apps only.
 	body = c.get("/admin/apps?q=caff", nil).Body.String()
@@ -274,7 +275,7 @@ func TestAppPageListsPeopleGroupsPathsAndOrphans(t *testing.T) {
 		"People given a role directly", "p@example.org", "By upperteam, ", "No end date",
 		"Groups and settings", "Anyone on the RCH network, without signing in",
 		msgLeftoverHeading, msgLeftoverNote, "editor",
-		"Nothing, open by design", "Read before signing in", "The Administrator role", "The User role, or any other",
+		"Nothing: open to everyone", "Read before signing in", "The Administrator role", "The User role, or any other",
 		`name="r.user" value="network:rch" checked data-held="1"`,
 		`href="#pick-admin"`, "Give this role",
 	} {
@@ -298,7 +299,7 @@ func TestDeleteGroupThatHoldsRolesIsRefused(t *testing.T) {
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignList, Ref: "exec"})
 	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignList, Ref: "exec"})
 	page := c.get("/admin/groups/exec", nil).Body.String()
-	for _, want := range []string{"Roles this group holds", "Fellowship enquiries: Administrator", "caffeine: User", "A change to this group affects every role listed here."} {
+	for _, want := range []string{"Roles this group holds", "Fellowship enquiries: Administrator", "caffeine: User", "Give a role with Give access, or on an app's page. A change to this group affects every role listed here."} {
 		if !strings.Contains(html.UnescapeString(page), want) {
 			t.Errorf("group page lacks %q", want)
 		}

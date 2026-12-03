@@ -1,6 +1,7 @@
 package server
 
 import (
+	"html/template"
 	"net/http"
 	"net/url"
 	"slices"
@@ -90,35 +91,45 @@ type accessPeriodOption struct {
 type accessSiteView struct {
 	Host, Link string
 	People     int
-	Last       string
+	Last       template.HTML
 }
 
-// accessUseView is one person's use of one site over the period.
+// accessUseView is one person's use of one site over the period. Filter
+// narrows the log to the person, keeping the other filters; it is empty when
+// the log is already narrowed to exactly that person.
 type accessUseView struct {
 	Email, Host  string
-	PersonLink   string
+	Filter       string
 	Guest, Break bool
-	First, Last  string
+	First, Last  template.HTML
 	Days, Hours  int
 }
 
-// accessPersonView is one person's use of every site over the period.
+// accessPersonView is one person's use of every site over the period. The
+// address opens the person view; Filter narrows the log to the person (or a
+// break-glass card), keeping the other filters.
 type accessPersonView struct {
-	Email, Link  string
-	Sites        []string
-	Guest, Break bool
-	Last         string
-	Days, Hours  int
+	Email, Filter string
+	Sites         []string
+	Guest, Break  bool
+	Last          template.HTML
+	Days, Hours   int
 }
 
 // signInView is one sign-in, or one refused step of one.
 type signInView struct {
-	Time, Email string
-	OK          bool
-	Result      string // what happened, e.g. "Signed in", "Wrong email code"
-	How         string // how a successful sign-in was made
-	IP, Device  string
+	Time       template.HTML
+	Email      string
+	OK         bool
+	Result     string // what happened, e.g. "Signed in", "Wrong email code"
+	How        string // how a successful sign-in was made
+	IP, Device string
+	// At is when it happened, for ordering it among other lines.
+	At time.Time
 }
+
+// msgSignedIn is the Result of a successful sign-in.
+const msgSignedIn = "Signed in"
 
 func (s *Server) handleAdminAccess(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
@@ -166,7 +177,9 @@ func (s *Server) handleAdminAccess(w http.ResponseWriter, r *http.Request) {
 		v.SiteSummary[i].Link = v.link(person, v.SiteSummary[i].Host, v.ProblemsOnly)
 	}
 	for i := range v.Uses {
-		v.Uses[i].PersonLink = v.link(v.Uses[i].Email, site, v.ProblemsOnly)
+		if v.Uses[i].Email != person {
+			v.Uses[i].Filter = v.link(v.Uses[i].Email, site, v.ProblemsOnly)
+		}
 	}
 	v.AllLink, v.ProblemsLink = v.link(person, site, false), v.link(person, site, true)
 	v.Filtered = person != "" || site != "" || period != defaultAccessPeriod
@@ -178,10 +191,10 @@ func (s *Server) handleAdminAccess(w http.ResponseWriter, r *http.Request) {
 		}
 		for _, p := range people {
 			v.People = append(v.People, accessPersonView{
-				Email: p.Email, Link: v.link(p.Email, site, v.ProblemsOnly),
+				Email: p.Email, Filter: v.link(p.Email, site, v.ProblemsOnly),
 				Sites: p.Sites,
 				Guest: slices.Contains(p.Kinds, session.KindGuest), Break: slices.Contains(p.Kinds, session.KindBreakGlass),
-				Last: s.stampMin(p.Last), Days: p.Days, Hours: p.Hours,
+				Last: s.stamp(p.Last), Days: p.Days, Hours: p.Hours,
 			})
 		}
 		v.Uses = nil
@@ -245,13 +258,13 @@ func (s *Server) accessUses(sums []store.AccessSummary) ([]accessSiteView, []acc
 		uses = append(uses, accessUseView{
 			Email: a.Email, Host: a.Host,
 			Guest: a.Kind == session.KindGuest, Break: a.Kind == session.KindBreakGlass,
-			First: s.stampMin(a.First), Last: s.stampMin(a.Last),
+			First: s.stamp(a.First), Last: s.stamp(a.Last),
 			Days: a.Days, Hours: a.Hours,
 		})
 	}
 	sites := make([]accessSiteView, 0, len(bySite))
 	for h, agg := range bySite {
-		sites = append(sites, accessSiteView{Host: h, People: len(agg.people), Last: s.stampMin(agg.last)})
+		sites = append(sites, accessSiteView{Host: h, People: len(agg.people), Last: s.stamp(agg.last)})
 	}
 	sort.Slice(sites, func(i, j int) bool {
 		if sites[i].People != sites[j].People {
@@ -276,7 +289,7 @@ func (s *Server) foldSignIns(events []store.AuthEvent) []signInView {
 	var out []signInView
 	for i := len(events) - 1; i >= 0; i-- { // oldest first
 		e := events[i]
-		row := signInView{Time: s.stamp(e.CreatedAt), Email: e.Email, IP: e.ClientIP, Device: deviceOf(e.UserAgent)}
+		row := signInView{Time: s.stamp(e.CreatedAt), At: e.CreatedAt, Email: e.Email, IP: e.ClientIP, Device: deviceOf(e.UserAgent)}
 		ok := e.Outcome == store.AuthOutcomeOK
 		switch {
 		case ok && e.EventType == store.AuthEventVerify:
@@ -293,7 +306,7 @@ func (s *Server) foldSignIns(events []store.AuthEvent) []signInView {
 		case ok && e.EventType == store.AuthEventLogin:
 			// How is unknown if the first step was not read (it fell
 			// outside the scan) or was not recorded.
-			row.OK, row.Result, row.How = true, "Signed in", "Unknown"
+			row.OK, row.Result, row.How = true, msgSignedIn, "Unknown"
 			if p := open[e.Email]; p != nil && e.CreatedAt.Sub(p.at) <= 30*time.Minute {
 				row.How = p.first
 				if p.totp {

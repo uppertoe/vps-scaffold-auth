@@ -572,9 +572,8 @@ func TestInvitationWaitingAWeek(t *testing.T) {
 	if !strings.Contains(body, "The invitation to k.lee@monash.org for Fellowship enquiries has not been accepted after a week.") {
 		t.Error("the overview does not name the invitation waiting a week")
 	}
-	if !strings.Contains(html.UnescapeString(c.get("/admin/apps?address=k.lee%40monash.org", nil).Body.String()),
-		"k.lee@monash.org holds no role yet. An invitation to Fellowship enquiries: Administrator has not been accepted.") {
-		t.Error("the address check does not mention the invitation")
+	if page := html.UnescapeString(c.get("/admin/people?email=k.lee%40monash.org", nil).Body.String()); !strings.Contains(page, "Fellowship enquiries: Administrator") || !strings.Contains(page, inviteWaiting) {
+		t.Error("the person view does not list the invitation")
 	}
 }
 

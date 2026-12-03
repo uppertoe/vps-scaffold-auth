@@ -8,7 +8,7 @@ import (
 
 // rolesScript is the one inline script of the Apps pages. It fits each row's
 // tokens to its width, turning those that do not fit into "+N more", which
-// lists them when pressed (without the script the overview shows the first
+// lists them when pressed (without the script the Apps page shows the first
 // tokens and "+N more" from the server). Tokens are hidden least important
 // first: other holders from the end, then the holder that sets the widest
 // access, then the card token, and last the tokens a check matched or a

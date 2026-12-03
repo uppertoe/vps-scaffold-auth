@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -20,6 +19,13 @@ import (
 // wrapped by requireAdmin in routes(); handlers here can assume an admin caller.
 func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /admin/{$}", s.handleAdminHome)
+	mux.HandleFunc("GET /admin/fonts/{name}", s.handleAdminFont)
+	mux.HandleFunc("GET /admin/people", s.handleAdminPeople)
+	mux.HandleFunc("GET "+searchPath, s.handleAdminSearch)
+	mux.HandleFunc("GET "+searchJSONPath, s.handleAdminSearchJSON)
+	mux.HandleFunc("GET "+searchScriptPath, s.handleAdminSearchScript)
+	mux.HandleFunc("GET "+givePath, s.handleAdminGive)
+	mux.HandleFunc("POST "+givePath, s.handleAdminGiveSave)
 	mux.HandleFunc("GET /admin/apps", s.handleAdminApps)
 	mux.HandleFunc("GET /admin/apps/{app}", s.handleAdminApp)
 	mux.HandleFunc("POST /admin/apps/{app}/review", s.handleAdminAppReview)
@@ -110,6 +116,10 @@ func (s *Server) handleAdminEndSessions(w http.ResponseWriter, r *http.Request) 
 	}
 	s.auditAdmin(r, store.AdminActionSessionsEnd, emailAddr, "")
 	s.emailOtherAdmins(s.adminActor(r), fmt.Sprintf(msgSessSubjectPerson, emailAddr), []string{fmt.Sprintf(msgSessLinePerson, emailAddr)})
+	if back, ok := personBack(r, emailAddr); ok {
+		s.redirectDone(w, r, back, "sessions-ended", "")
+		return
+	}
 	if r.PostFormValue("back") == "sessions" {
 		s.redirectDone(w, r, sessionsHref(emailAddr, nil), "sessions-ended", "")
 		return
@@ -231,112 +241,44 @@ func (s *Server) auditAdmin(r *http.Request, action, target, detail string) {
 	s.recordAdminEvent(r, s.adminActor(r), action, target, detail)
 }
 
-// --- Home ---
-
-// handleAdminHome is the overview: what needs an administrator's attention,
-// and a count of what the gateway holds.
-func (s *Server) handleAdminHome(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	groups, err := s.store.ListGroups(ctx)
-	if err != nil {
-		s.adminError(w, r)
-		return
-	}
-	codes, err := s.store.ListBreakGlassCodes(ctx)
-	if err != nil {
-		s.adminError(w, r)
-		return
-	}
-	ov := &overviewView{Apps: len(s.appRoles.Apps), Groups: len(groups), TOTPEnabled: s.cfg.TOTPEnabled}
-	for _, c := range codes {
-		if c.Status == "active" {
-			ov.ActiveCards++
-		}
-	}
-	// The groups as the Groups pages see them, so that a group the Overview
-	// calls unused is one the Groups pages mark "Not used by any app".
-	view, err := s.groupViews(r)
-	if err == nil {
-		err = s.fillGroupRoles(r, view)
-	}
-	if err != nil {
-		s.adminError(w, r)
-		return
-	}
-	for _, g := range view {
-		if g.NotYetCreated {
-			continue
-		}
-		ov.Members += len(g.Members)
-		if g.NotUsed {
-			ov.UnusedGroups = append(ov.UnusedGroups, g.Name)
-		}
-	}
-	includes, err := s.store.ListGroupIncludes(ctx)
-	if err != nil {
-		s.adminError(w, r)
-		return
-	}
-	if states, err := s.store.ListGroupSyncStates(ctx); err == nil {
-		for g := range s.feeds.feeds {
-			if st, ok := states[g]; ok && st.Status != store.GroupSyncOK {
-				ov.FeedProblems = append(ov.FeedProblems, g)
-			}
-		}
-		sort.Strings(ov.FeedProblems)
-	}
-	for g := range s.feeds.feeds {
-		if len(includes[g]) > 0 {
-			ov.FeedIncludes = append(ov.FeedIncludes, g)
-		}
-	}
-	sort.Strings(ov.FeedIncludes)
-	if s.cfg.TOTPEnabled {
-		for _, a := range s.totpAdminViews(ctx) {
-			if !a.Enrolled {
-				ov.AdminsWithoutTOTP = append(ov.AdminsWithoutTOTP, a.Email)
-			}
-		}
-	}
-	ov.Sites, ov.ReachIntro = s.routeAccess(), msgReachIntro
-	// The Apps, Invitations and Cards pages' attention lines, so the
-	// Overview lists everything that needs an administrator.
-	world, err := s.loadRolesWorld(ctx)
-	if err != nil {
-		s.adminError(w, r)
-		return
-	}
-	ov.Lines = append(closedAppLines(world), leftoverLines(world)...)
-	ov.Lines = append(ov.Lines, s.invitationLines(world)...)
-	stats, err := s.cardStats(ctx)
-	if err != nil {
-		s.adminError(w, r)
-		return
-	}
-	sortCards(codes)
-	ov.Lines = append(ov.Lines, cardLines(codes, stats, s.opensNothing)...)
-	if apps := s.waitingReaders(ctx); len(apps) > 0 {
-		ov.Lines = append(ov.Lines, feedsWaitingLine(apps))
-	}
-	ov.CardsTile = msgActiveCardsTile
-	s.renderAdmin(w, r, http.StatusOK, "admin_home", adminData{Title: "Overview", Overview: ov})
-}
-
 // --- Login & access audit ---
 
 // handleAdminAudit shows the administrative-action audit trail: which admin
 // minted/revoked a break-glass code, changed groups, removed another admin's
 // 2FA, or edited settings — the attributable record of privileged mutations.
 func (s *Server) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
-	const limit = 250
-	events, err := s.store.ListAdminEvents(r.Context(), limit, 0)
+	events, err := s.store.ListAdminEvents(r.Context(), adminEventScan, 0)
 	if err != nil {
 		s.adminError(w, r)
 		return
 	}
+	// The role data names the apps, roles and groups; without it the rows
+	// show the names as recorded.
+	world, err := s.loadRolesWorld(r.Context())
+	if err != nil {
+		world = nil
+	}
+	// ?email= keeps the actions about one person, or taken by them, as the
+	// People page links to it.
+	person := normalizeEmail(r.URL.Query().Get("email"))
+	if plainAddress(person) {
+		kept := events[:0:0]
+		for _, e := range events {
+			if aboutPerson(e, person) || e.Actor == person {
+				kept = append(kept, e)
+			}
+		}
+		events = kept
+	} else {
+		person = ""
+	}
 	s.renderAdmin(w, r, http.StatusOK, "admin_audit", adminData{
 		Title:       "Admin audit",
-		AdminEvents: s.toAdminEventViews(events),
+		AdminEvents: s.toAdminEventViews(world, events),
+		FilterEmail: person,
+		AuditFor:    fmt.Sprintf(msgAuditFor, person),
+		AuditAll:    msgAuditAll,
+		AuditScope:  fmt.Sprintf(msgAuditScope, adminEventScan),
 	})
 }
 

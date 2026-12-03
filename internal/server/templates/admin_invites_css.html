@@ -2,6 +2,8 @@
   .tbl.invl .rrow { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1.1fr) 124px 64px 160px 148px; }
   .tbl.invl .tok, .who .tok, .choice .tok { max-width: 100%; }
   .tbl.invl .acts { display: flex; gap: 6px; align-items: center; }
+  .tbl.invl .invapp { display: flex; gap: 8px; align-items: center; }
+  .tbl.invl .invapp .apptile { width: 26px; height: 26px; border-radius: 8px; font-size: 11px; }
   .tbl.checkl { border-radius: 10px; }
   .tbl.checkl .rrow { grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); border-top: 0; }
   .tbl.checkl .rrow + .rrow { border-top: 1px solid var(--line); }
@@ -13,7 +15,7 @@
   .who { display: flex; gap: 8px; align-items: center; min-width: 0; overflow: hidden; }
   .who .muted { white-space: nowrap; }
   .fsec textarea { max-width: 520px; min-height: 76px; }
-  .fsec input[type=date] { max-width: 220px; height: 38px; padding: 0 10px; border: 1px solid var(--input-border); border-radius: 8px; background: var(--input-bg); color: var(--text); font: inherit; }
+  .fsec input[type=date] { max-width: 220px; height: 38px; padding: 0 10px; border: 1px solid var(--input-border); border-radius: var(--r-sm); background: var(--input-bg); color: var(--text); font: inherit; }
   form.newinvite:has(input[name=access][value=perm]:checked) .untildate { display: none; }
   .choice.wr { grid-template-columns: 20px minmax(0, 1fr) var(--reachcol); }
   .choice .cl.inl { display: flex; gap: 8px; align-items: center; overflow: hidden; }

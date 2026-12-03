@@ -9,6 +9,8 @@
   .totp-confirm input { font-size: 20px; letter-spacing: .3em; text-align: center; }
   .totp-row-actions form { margin: 0; }
   .totp-row-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .totp-row-actions .confirmbody { width: 280px; max-width: 100%; }
+  @media (max-width: 720px) { .totp-row-actions { justify-content: flex-start; } .totp-row-actions .confirmbody { width: auto; } }
 </style>{{end}}
 {{define "content"}}
 {{with .TOTPPage}}
@@ -56,15 +58,15 @@
 
 <div class="panel">
   <h2>{{.AdminsHeading}}</h2>
-  <div class="tablewrap"><table>
+  <div class="tablewrap"><table class="stack">
     <thead><tr><th>{{.ColAdmin}}</th><th>{{.ColAuth}}</th><th>{{.ColCode}}</th><th></th></tr></thead>
     <tbody>
     {{$p := .}}
     {{range $.TOTPAdmins}}
       <tr>
-        <td>{{.Email}}</td>
-        <td>{{if .Enrolled}}<span class="pill ok">{{$p.StatusSet}}</span>{{else}}<span class="pill off">{{$p.StatusNone}}</span>{{end}}</td>
-        <td>{{if .CodeUntil}}{{.CodeUntil}}{{else}}<span class="muted">{{$p.CodeNone}}</span>{{end}}</td>
+        <td>{{template "who" .Email}}</td>
+        <td data-label="{{$p.ColAuth}}">{{if .Enrolled}}<span class="pill ok">{{$p.StatusSet}}</span>{{else}}<span class="pill off">{{$p.StatusNone}}</span>{{end}}</td>
+        <td data-label="{{$p.ColCode}}">{{if .CodeUntil}}{{.CodeUntil}}{{else}}<span class="muted">{{$p.CodeNone}}</span>{{end}}</td>
         <td class="totp-row-actions">
           {{if and (not .Enrolled) (not .Self)}}
           <form class="inline" method="post" action="/admin/totp/code">
@@ -74,11 +76,17 @@
           </form>
           {{end}}
           {{if .Enrolled}}
-          <form class="inline" method="post" action="/admin/totp/remove">
-            <input type="hidden" name="csrf" value="{{$.CSRF}}">
-            <input type="hidden" name="email" value="{{.Email}}">
-            <button type="submit" class="danger">{{$p.Remove}}</button>
-          </form>
+          <details class="confirm">
+            <summary class="rm">{{$p.Remove}}<span class="vh"> the authenticator of {{.Email}}</span></summary>
+            <div class="confirmbody">
+              <p>Removing the authenticator signs {{.Email}} out everywhere; to use the admin pages again, they will need a setup code from another administrator.</p>
+              <form method="post" action="/admin/totp/remove">
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <input type="hidden" name="email" value="{{.Email}}">
+                <button type="submit" class="danger">{{$p.Remove}}</button>
+              </form>
+            </div>
+          </details>
           {{end}}
         </td>
       </tr>

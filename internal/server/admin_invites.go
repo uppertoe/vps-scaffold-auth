@@ -21,7 +21,7 @@ import (
 // inviteTTL is how long an invitation's link works after it is sent.
 const inviteTTL = 14 * 24 * time.Hour
 
-// inviteWaitNote is how long an invitation may wait before the Apps overview
+// inviteWaitNote is how long an invitation may wait before the Apps page
 // says it has not been accepted.
 const inviteWaitNote = 7 * 24 * time.Hour
 
@@ -85,9 +85,11 @@ type invitesView struct {
 }
 
 type inviteRow struct {
-	ID              int64
-	Email           string
-	Token           tokenView
+	ID    int64
+	Email string
+	Token tokenView
+	// App and AppLabel draw the app's tile beside the token.
+	App, AppLabel   string
 	Access          string
 	Sent, SentTitle string
 	State, Tone     string
@@ -106,7 +108,7 @@ func (s *Server) inviteState(w *rolesWorld, v store.Invitation) (state, tone str
 		if !holdsDirectly(w, v.App, v.Role, v.Email) {
 			return inviteEnded, "tag"
 		}
-		return inviteAccepted + " " + v.AcceptedAt.In(s.tzloc()).Format("2 Jan"), "ok"
+		return inviteAccepted + " " + s.day(v.AcceptedAt), "ok"
 	case v.Undelivered:
 		return inviteUndelivered, "off"
 	case !now.Before(v.ExpiresAt):
@@ -142,7 +144,7 @@ func (s *Server) accessUntil(until time.Time) string {
 	if until.IsZero() {
 		return "Permanent"
 	}
-	return "Until " + until.Add(-time.Second).In(s.tzloc()).Format("2 Jan 2006")
+	return "Until " + s.day(until.Add(-time.Second))
 }
 
 func (s *Server) handleAdminInvites(w http.ResponseWriter, r *http.Request) {
@@ -155,9 +157,14 @@ func (s *Server) handleAdminInvites(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	for _, inv := range world.invites {
 		state, tone := s.inviteState(world, inv)
+		appLabel := inv.App
+		if a, ok := s.appRoles.Apps[inv.App]; ok {
+			appLabel = a.Label
+		}
 		row := inviteRow{
+			App: inv.App, AppLabel: appLabel,
 			ID: inv.ID, Email: inv.Email, Token: s.appRoleToken(inv.App, inv.Role), Access: s.accessUntil(inv.Until),
-			Sent: inv.SentAt.In(s.tzloc()).Format("2 Jan"), SentTitle: "Sent by " + inv.CreatedBy + ", " + s.longDate(inv.SentAt),
+			Sent: s.day(inv.SentAt), SentTitle: "Sent by " + inv.CreatedBy + ", " + s.longDate(inv.SentAt),
 			State: state, Tone: tone,
 		}
 		switch state {
@@ -194,13 +201,15 @@ func (w *rolesWorld) openInvites() []store.Invitation {
 }
 
 // invitationLines are the attention lines about invitations, which the
-// Apps, Invitations and Overview pages all show: each invitation that could
+// Apps, Invitations and Home pages all show: each invitation that could
 // not be delivered, then each that has waited a week.
 func (s *Server) invitationLines(w *rolesWorld) []attentionLine {
 	var out []attentionLine
 	for _, v := range w.invites {
 		if state, _ := s.inviteState(w, v); state == inviteUndelivered {
-			out = append(out, attentionLine{Bad: true, Before: fmt.Sprintf(msgInviteUndelivered, v.Email)})
+			out = append(out, attentionLine{Bad: true, Before: fmt.Sprintf(msgInviteUndelivered, v.Email),
+				Item: waitItem{Bad: true, Icon: waitIconInvite, Title: fmt.Sprintf(msgWaitUndeliveredTtl, v.Email), Detail: msgWaitUndeliveredDtl,
+					Button: msgWaitSendAgain, Post: inviteResendPath(v.ID)}})
 		}
 	}
 	return append(out, s.inviteAttention(w)...)
@@ -217,7 +226,9 @@ func (s *Server) inviteAttention(w *rolesWorld) []attentionLine {
 		if a, ok := w.m.Apps[v.App]; ok {
 			app = a.Label
 		}
-		out = append(out, attentionLine{Before: fmt.Sprintf(msgInviteWaiting, v.Email, app)})
+		out = append(out, attentionLine{Before: fmt.Sprintf(msgInviteWaiting, v.Email, app),
+			Item: waitItem{Icon: waitIconInvite, Title: fmt.Sprintf(msgWaitInviteTitle, v.Email, app), Detail: fmt.Sprintf(msgWaitInviteDetail, s.longDate(v.ExpiresAt)),
+				Button: msgWaitResend, Post: inviteResendPath(v.ID), Confirm: fmt.Sprintf(msgResendConfirm, v.Email), ConfirmButton: msgResendButton, waitingInvite: v.Email}})
 	}
 	return out
 }

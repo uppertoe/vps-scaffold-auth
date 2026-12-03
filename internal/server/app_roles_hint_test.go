@@ -48,8 +48,11 @@ func TestRoleGuardLoginHint(t *testing.T) {
 		{
 			name: "domain groups only", app: "enquiries", role: "admin",
 			setup: func(t *testing.T, srv *Server) {
-				assignDomains(t, srv, "enquiries", "admin", "rch", "rch.org.au", "rchvic.org")
+				// Groups are ordered oldest first, then by name within a
+				// second; creating mch first gives the same order whether or
+				// not the two creations fall in the same second.
 				assignDomains(t, srv, "enquiries", "admin", "mch", "monashhealth.org", "rch.org.au")
+				assignDomains(t, srv, "enquiries", "admin", "rch", "rch.org.au", "rchvic.org")
 			},
 			want: hint{rqd: "monashhealth.org rch.org.au rchvic.org"},
 		},

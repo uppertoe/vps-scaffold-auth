@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -117,6 +119,9 @@ func (c *Config) validate() error {
 	if c.PublicURL == "" {
 		return fmt.Errorf("AUTH_PUBLIC_URL must be set")
 	}
+	if err := ValidPublicURL(c.PublicURL); err != nil {
+		return err
+	}
 	switch c.EmailBackend {
 	case "log":
 		// The log backend writes every OTP code to the process log (see
@@ -172,6 +177,37 @@ func (c *Config) validate() error {
 		u, err := url.Parse(c.BreakGlassWebhookURL)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			return fmt.Errorf("BREAKGLASS_WEBHOOK_URL must be an absolute http(s) URL")
+		}
+	}
+	return nil
+}
+
+// publicHost is a host AUTH_PUBLIC_URL may name: a DNS name or an IPv4
+// address, or an IPv6 literal in brackets, with an optional port. No
+// wildcard, and nothing that would end a source in the admin pages'
+// Content-Security-Policy, which names this origin.
+var publicHost = regexp.MustCompile(`^(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)(:[0-9]{1,5})?$`)
+
+// ValidPublicURL reports whether AUTH_PUBLIC_URL is an origin: an http or
+// https scheme and a host, with an optional port of at most 65535 and an
+// optional trailing "/", and nothing else: no user name or password, path,
+// query or fragment, not even an empty "?" or "#".
+func ValidPublicURL(public string) error {
+	const only = "AUTH_PUBLIC_URL must be only a scheme and a host, with an optional port, such as https://auth.example.org"
+	u, err := url.Parse(public)
+	switch {
+	case err != nil:
+		return fmt.Errorf("AUTH_PUBLIC_URL is not a URL: %v", err)
+	case u.Scheme != "https" && u.Scheme != "http":
+		return fmt.Errorf("AUTH_PUBLIC_URL must start with https:// (or http:// for local use)")
+	case u.Host == "" || !publicHost.MatchString(u.Host):
+		return fmt.Errorf("AUTH_PUBLIC_URL must name a host, such as https://auth.example.org, with no wildcard")
+	case u.User != nil || u.Opaque != "" || (u.Path != "" && u.Path != "/") || strings.ContainsAny(public, "?#"):
+		return fmt.Errorf(only)
+	}
+	if p := u.Port(); p != "" {
+		if n, err := strconv.Atoi(p); err != nil || n < 1 || n > 65535 {
+			return fmt.Errorf("AUTH_PUBLIC_URL's port must be between 1 and 65535")
 		}
 	}
 	return nil

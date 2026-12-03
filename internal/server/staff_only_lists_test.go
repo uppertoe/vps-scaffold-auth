@@ -191,7 +191,7 @@ func TestOutsiderIsNeverAMemberOfAStaffOnlyList(t *testing.T) {
 	admin := newClient(t, srv.Handler())
 	loginAs(t, admin, sender, "admin@example.com", nil)
 	body := admin.get("/admin/groups/planka-admins", nil).Body.String()
-	i := strings.Index(body, "<span>"+strangerAddr)
+	i := strings.Index(body, ">"+strangerAddr+"</a>")
 	if i < 0 || !strings.Contains(body[i:i+400], "not staff") {
 		t.Error("the Groups page does not mark the outsider as not staff")
 	}

@@ -544,7 +544,7 @@ func TestCancelOwnAuthenticator(t *testing.T) {
 	if rec := admin.postForm("/admin/totp/own/cancel", url.Values{"csrf": {adminCSRF(t, admin, "/admin/totp")}}); rec.Code != http.StatusSeeOther {
 		t.Fatalf("cancel = %d", rec.Code)
 	}
-	if strings.Contains(admin.get("/admin/totp", nil).Body.String(), "<svg") {
+	if strings.Contains(admin.get("/admin/totp", nil).Body.String(), `class="totp-qr"`) {
 		t.Error("the new authenticator is still shown")
 	}
 	if got, _ := storedSecret(t, srv, "admin@example.com"); got != old {
@@ -766,7 +766,7 @@ func TestStolenTierCannotReplaceTheAuthenticator(t *testing.T) {
 	if _, ok, _ := srv.store.GetTOTPPending(context.Background(), sessionOf(t, srv, admin).SID); ok {
 		t.Fatal("a pending secret was made without the current code")
 	}
-	if strings.Contains(admin.get("/admin/totp", nil).Body.String(), "<svg") {
+	if strings.Contains(admin.get("/admin/totp", nil).Body.String(), `class="totp-qr"`) {
 		t.Fatal("a new secret was shown")
 	}
 	if got, _ := storedSecret(t, srv, "admin@example.com"); got != old {

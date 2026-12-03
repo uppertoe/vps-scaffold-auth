@@ -14,15 +14,15 @@
   <div class="rrow colhead"><div>Address</div><div>Role</div><div>Access</div><div>Sent</div><div>State</div><div></div></div>
   {{range .Rows}}
   <div class="rrow" id="inv-{{.ID}}">
-    <div title="{{.Email}}">{{.Email}}</div>
-    <div>{{template "token" .Token}}</div>
+    <div title="{{.Email}}">{{template "who" .Email}}</div>
+    <div class="invapp">{{apptile .App .AppLabel}}{{template "token" .Token}}</div>
     <div class="num" data-label="Access">{{.Access}}</div>
     <div class="muted" data-label="Sent" title="{{.SentTitle}}">{{.Sent}}</div>
     <div data-label="State"><span class="pill {{.Tone}}">{{.State}}</span></div>
     <div class="acts">
       {{if .Resend}}<a class="link" href="/admin/invitations?resend={{.ID}}#inv-{{.ID}}">Resend</a><span class="muted">&middot;</span>{{end}}
       {{if .SendAgain}}<form method="post" action="/admin/invitations/{{.ID}}/resend"><input type="hidden" name="csrf" value="{{$csrf}}"><button type="submit" class="link">Send again</button></form>{{if .Withdraw}}<span class="muted">&middot;</span>{{end}}{{end}}
-      {{if .Withdraw}}<a class="link" href="/admin/invitations?withdraw={{.ID}}#inv-{{.ID}}">Withdraw</a>{{end}}
+      {{if .Withdraw}}<a class="rm" href="/admin/invitations?withdraw={{.ID}}#inv-{{.ID}}">Withdraw</a>{{end}}
     </div>
   </div>
   {{if eq $.Invites.Confirm .ID}}

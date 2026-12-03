@@ -248,7 +248,7 @@ func TestGroupsPageMarksOutsiders(t *testing.T) {
 	if n := strings.Count(body, ">not staff</span>"); n != 1 {
 		t.Fatalf("want one mark, got %d", n)
 	}
-	i := strings.Index(body, "<span>"+strangerAddr)
+	i := strings.Index(body, ">"+strangerAddr+"</a>")
 	if i < 0 || !strings.Contains(body[i:i+400], "not staff") {
 		t.Error("the mark is not in the stranger's row")
 	}

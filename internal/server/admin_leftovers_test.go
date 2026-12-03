@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"html"
 	"net/http"
 	"net/url"
@@ -68,11 +69,12 @@ func TestLeftoverRolesShownAndRemovable(t *testing.T) {
 		t.Error("the leftover person is listed among the people given a declared role")
 	}
 	// The Apps page and the Overview both point to it.
-	for _, page := range []string{"/admin/apps", "/admin/"} {
-		b := html.UnescapeString(c.get(page, nil).Body.String())
-		if !strings.Contains(b, `<a href="/admin/apps/enquiries">Fellowship enquiries</a>`+msgLeftoverLine) {
-			t.Errorf("%s lacks the leftover line", page)
-		}
+	if b := html.UnescapeString(c.get("/admin/apps", nil).Body.String()); !strings.Contains(b, `<a href="/admin/apps/enquiries">Fellowship enquiries</a>`+msgLeftoverLine) {
+		t.Error("/admin/apps lacks the leftover line")
+	}
+	home := html.UnescapeString(c.get("/admin/", nil).Body.String())
+	if row := homeRow(t, home, fmt.Sprintf(msgWaitLeftoverTitle, "Fellowship enquiries")); !strings.Contains(row, `href="/admin/apps/enquiries">Open the app</a>`) {
+		t.Error("Home lacks the leftover row and its Open the app")
 	}
 
 	var vals []string
@@ -149,10 +151,12 @@ func TestRemovedAppLeftoversCanBeFoundAndRemoved(t *testing.T) {
 	mustAssign(t, srv, store.RoleAssignment{App: "cms", Role: "editor", Kind: store.AssignPerson, Ref: "daniel@example.org", How: store.AssignedByAdmin})
 	mustAssign(t, srv, store.RoleAssignment{App: "cms", Role: "user", Kind: store.AssignGuests})
 	line := msgRemovedAppBefore + `<a href="/admin/apps/cms">cms</a>` + msgRemovedAppAfter
-	for _, page := range []string{"/admin/apps", "/admin/"} {
-		if b := html.UnescapeString(c.get(page, nil).Body.String()); !strings.Contains(b, line) {
-			t.Errorf("%s lacks the removed app's line", page)
-		}
+	if b := html.UnescapeString(c.get("/admin/apps", nil).Body.String()); !strings.Contains(b, line) {
+		t.Error("/admin/apps lacks the removed app's line")
+	}
+	home := html.UnescapeString(c.get("/admin/", nil).Body.String())
+	if row := homeRow(t, home, fmt.Sprintf(msgWaitRemovedTitle, "cms")); !strings.Contains(row, `href="/admin/apps/cms">Open the app</a>`) {
+		t.Error("Home lacks the removed app's row and its Open the app")
 	}
 	rec := c.get("/admin/apps/cms", nil)
 	if rec.Code != http.StatusOK {

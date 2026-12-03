@@ -28,14 +28,14 @@ func TestEndedPersonHoldsNothing(t *testing.T) {
 	if strings.Contains(roles, "One person") || !strings.Contains(roles, "Closed") {
 		t.Error("the role row counts the ended person")
 	}
-	if !strings.Contains(page, "Ended "+srv.longDate(srv.now().Add(-time.Hour-time.Second))) {
+	if !strings.Contains(page, "Ended "+srv.day(srv.now().Add(-time.Hour-time.Second))) {
 		t.Error("the ended row's Until cell does not say that the role has ended")
 	}
 }
 
 // An overview row with more than three holders shows three and "+N more"
-// without the script, and checking an address marks the tokens through
-// which it holds the role, which are the last to be hidden.
+// without the script, and a token clicked on the overview is marked and is
+// the last to be hidden.
 func TestOverviewTokensCappedAndMatched(t *testing.T) {
 	srv, _, c := appsAdmin(t)
 	for _, g := range []string{"a-staff", "b-staff", "c-staff", "d-staff", "e-staff"} {
@@ -46,7 +46,7 @@ func TestOverviewTokensCappedAndMatched(t *testing.T) {
 	if n := strings.Count(body, " capped"); n != 2 || !strings.Contains(body, ">+2 more</button>") {
 		t.Errorf("capped tokens = %d, or no +2 more", n)
 	}
-	body = c.get("/admin/apps?address=sam%40e-staff.example.org", nil).Body.String()
+	body = c.get("/admin/apps?holder=domain_group:e-staff", nil).Body.String()
 	i := strings.Index(body, ">e-staff<")
 	if i < 0 {
 		t.Fatal("no e-staff token")
@@ -123,9 +123,8 @@ func TestOverviewAgreesWithTheOtherPages(t *testing.T) {
 	openInvitation(t, srv, "k.lee@monash.org", srv.now().Add(-8*24*time.Hour))
 	body := html.UnescapeString(c.get("/admin/", nil).Body.String())
 	for _, want := range []string{
-		"Nobody holds the User role in ", ">caffeine</a>, so nobody can reach it.",
-		"The invitation to k.lee@monash.org for Fellowship enquiries has not been accepted after a week.",
-		msgActiveCardsTile,
+		"Nobody can reach caffeine.",
+		"k.lee@monash.org has not accepted the invitation to Fellowship enquiries.",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("overview lacks %q", want)

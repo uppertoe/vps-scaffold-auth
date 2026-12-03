@@ -10,21 +10,26 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 )
 
-// The App feeds page has its own menu item, which counts the feeds
-// waiting; the Overview lists them as needing attention; and the Access log
-// keeps only a link to the page.
+// The App feeds page has its own sub-tab under Settings, which counts the
+// feeds waiting, as Home and the Settings gear do; the Overview lists them
+// as needing attention; and the Access log keeps only a link to the page.
 func TestReadersPageMenuOverviewAndAccessLink(t *testing.T) {
 	srv, sender := fileReadersServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
 
 	home := c.get("/admin/", nil).Body.String()
-	menu := `<a href="/admin/app-feeds" title="Digest has asked for feeds of two groups.">App feeds<span class="navcount"><span class="vh">: </span>2</span></a>`
-	if !strings.Contains(home, menu) {
-		t.Error("the menu does not count the waiting approvals")
+	count := `<span class="navcount"><span class="vh">: </span>2</span>`
+	if !strings.Contains(home, `<a href="/admin/" aria-current="page" title="Digest has asked for feeds of two groups.">`) ||
+		!strings.Contains(home, `<span class="vh">Settings</span>`+count+`</a>`) {
+		t.Error("Home and the Settings gear do not count the waiting approvals")
 	}
-	if !strings.Contains(home, `<li><a href="/admin/app-feeds">Digest</a> has asked for feeds of two groups.</li>`) {
-		t.Error("the Overview does not list the waiting approvals")
+	tabs := c.get("/admin/settings", nil).Body.String()
+	if !strings.Contains(tabs, `<a href="/admin/app-feeds" title="Digest has asked for feeds of two groups.">App feeds`+count+`</a>`) {
+		t.Error("the App feeds sub-tab does not count the waiting approvals")
+	}
+	if row := homeRow(t, home, "Digest has asked for feeds of two groups."); !strings.Contains(row, `<a class="hm-btn" href="/admin/app-feeds">Review</a>`) {
+		t.Error("Home does not list the waiting approvals with Review")
 	}
 
 	access := c.get("/admin/access", nil).Body.String()
@@ -39,7 +44,8 @@ func TestReadersPageMenuOverviewAndAccessLink(t *testing.T) {
 		srv.store.ApproveMemberReader(ctx, "digest", g, "admin@example.com", srv.now())
 	}
 	home = c.get("/admin/", nil).Body.String()
-	if !strings.Contains(home, `<a href="/admin/app-feeds">App feeds</a>`) || strings.Contains(home, `class="navcount"`) || strings.Contains(home, "has asked for") {
+	tabs = c.get("/admin/settings", nil).Body.String()
+	if !strings.Contains(tabs, `<a href="/admin/app-feeds">App feeds</a>`) || strings.Contains(home, `class="navcount"`) || strings.Contains(tabs, `class="navcount"`) || strings.Contains(home, "has asked for") {
 		t.Error("the menu or the Overview still shows approvals waiting")
 	}
 	if page := c.get("/admin/app-feeds", nil).Body.String(); !strings.Contains(page, "No app is waiting for a feed to start.") {

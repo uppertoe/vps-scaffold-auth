@@ -473,7 +473,7 @@ func TestChain(t *testing.T) {
 		if r.status != http.StatusOK || m == nil {
 			t.Fatalf("create a setup code: %d: %.300s", r.status, r.body)
 		}
-		if strings.Contains(r.body, "otpauth") || strings.Contains(r.body, "<svg") {
+		if strings.Contains(r.body, "otpauth") || strings.Contains(r.body, `class="totp-qr"`) {
 			t.Fatal("the issuing administrator was shown a secret")
 		}
 		setUpAtDoor(t, newBrowser(t), "deputy@admins.example", m[1])
@@ -907,7 +907,7 @@ func TestChain(t *testing.T) {
 		}
 		// The page offers no way to give the role kept for cards, and a
 		// crafted form is refused at review and dropped at save.
-		if strings.Contains(page.body, `id="pick-emergency"`) || !strings.Contains(page.body, "For cards only") {
+		if strings.Contains(page.body, `id="pick-emergency"`) || !strings.Contains(page.body, "Break-glass cards only") {
 			t.Error("the app's page offers the role kept for cards to people")
 		}
 		for name, form := range map[string]url.Values{

@@ -386,6 +386,46 @@ func (s *SQLite) ListGroupMembers(ctx context.Context, group string) ([]string, 
 	return out, rows.Err()
 }
 
+// FindGroupMembers returns the memberships whose address contains sub,
+// ignoring case, at most limit of them.
+func (s *SQLite) FindGroupMembers(ctx context.Context, sub string, limit int) ([]GroupMember, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT group_name, email FROM group_members WHERE email LIKE ? ESCAPE '\' ORDER BY email, group_name LIMIT ?`,
+		likeContains(sub), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []GroupMember
+	for rows.Next() {
+		var m GroupMember
+		if err := rows.Scan(&m.Group, &m.Email); err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+// GroupMemberCounts returns each group's number of direct members.
+func (s *SQLite) GroupMemberCounts(ctx context.Context) (map[string]int, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT group_name, COUNT(*) FROM group_members GROUP BY group_name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var g string
+		var n int
+		if err := rows.Scan(&g, &n); err != nil {
+			return nil, err
+		}
+		out[g] = n
+	}
+	return out, rows.Err()
+}
+
 // GroupsForEmail returns the group names an email belongs to.
 func (s *SQLite) GroupsForEmail(ctx context.Context, email string) ([]string, error) {
 	// Direct memberships, then every group that includes one of them, and so

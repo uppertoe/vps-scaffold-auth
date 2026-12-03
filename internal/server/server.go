@@ -53,6 +53,7 @@ type Server struct {
 	groupRecheck      *groupRecheck // refusal-path group re-reads (group_recheck.go)
 	feeds             *feedSyncer   // groups filled from endpoints (group_feeds.go)
 	csp               string        // precomputed Content-Security-Policy (see cspPolicy)
+	adminOrigin       string        // AUTH_PUBLIC_URL's origin, for the admin pages' policy (adminCSP)
 	pages             pages
 	adminPages        pages
 	emailTmpl         *texttemplate.Template
@@ -96,6 +97,13 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 	if err != nil {
 		return nil, err
 	}
+	// The admin pages' policy names this origin; config.Validate refuses a
+	// URL without a usable one, and so does New, for a config built
+	// otherwise.
+	adminOrigin := publicOrigin(cfg.PublicURL)
+	if adminOrigin == "" {
+		return nil, fmt.Errorf("AUTH_PUBLIC_URL must be an absolute http or https URL with a host, such as https://auth.example.org")
+	}
 	s := &Server{
 		cfg:           cfg,
 		store:         st,
@@ -121,6 +129,7 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 		noticeSlots:   make(chan struct{}, maxMailSends),
 		feeds:         newFeedSyncer(cfg.GroupFeeds),
 		csp:           cspPolicy(cfg.Domain, cfg.AllowApexRedirect),
+		adminOrigin:   adminOrigin,
 		pages:         tmpls,
 		adminPages:    adminTmpls,
 		emailTmpl:     emailTmpl,

@@ -4,7 +4,6 @@
 {{with .NewGroup}}
 <a class="back" href="/admin/groups">&larr; All groups</a>
 <div class="ptitle"><div><h1>New group</h1><p>Choose the kind of group first. The kind cannot be changed later.</p></div></div>
-<nav class="subtabs" aria-label="Groups"><a href="/admin/groups">All groups</a><a href="/admin/groups/new" aria-current="page">New group</a></nav>
 <form class="newgroup" method="post" action="/admin/groups">
   <input type="hidden" name="csrf" value="{{$.CSRF}}">
   <input type="hidden" name="from" value="new">
