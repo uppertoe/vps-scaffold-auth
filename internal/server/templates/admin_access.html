@@ -36,13 +36,18 @@
 <div class="panel">
   <h2>Sessions</h2>
   {{if .SessionsEnded}}<p class="muted">This person has been signed out on every device.</p>{{end}}
-  <p class="muted" style="margin-bottom:0">Signing out on every device ends every session this person has, including one someone else may be using. The person can sign in again with an email code.</p>
-  {{with $.SessionsLink}}<p class="muted" style="margin-bottom:0">{{.Before}}<a href="{{.Link}}">{{.Name}}</a>{{.After}}</p>{{end}}
-  <form method="post" action="/admin/sessions/end" style="margin:0">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <input type="hidden" name="email" value="{{.EndSessionsFor}}">
-    <button type="submit" class="danger">Sign out on every device</button>
-  </form>
+  {{with $.SessionsLink}}<p class="muted">{{.Before}}<a href="{{.Link}}">{{.Name}}</a>{{.After}}</p>{{end}}
+  <details class="confirm">
+    <summary>Sign out on every device</summary>
+    <div class="confirmbody">
+      <p>Signing out on every device ends every session this person has, including one someone else may be using. The person can sign in again with an email code.</p>
+      <form method="post" action="/admin/sessions/end">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <input type="hidden" name="email" value="{{.EndSessionsFor}}">
+        <button type="submit" class="danger">Sign out on every device</button>
+      </form>
+    </div>
+  </details>
 </div>
 {{end}}
 
@@ -58,12 +63,17 @@
     {{range .Passkeys}}<tr><td>{{.Name}}</td><td data-label="{{$.PasskeyDeviceHeading}}">{{.Device}}</td><td class="when" data-label="Added">{{.Added}}</td><td class="when" data-label="Last used">{{.Used}}</td></tr>{{end}}
     </tbody>
   </table></div>
-  <form method="post" action="/admin/passkeys/remove" style="margin-top:12px">
-    <input type="hidden" name="csrf" value="{{.CSRF}}">
-    <input type="hidden" name="email" value="{{.FilterEmail}}">
-    <button type="submit" class="danger">Remove all passkeys</button>
-  </form>
-  <p class="muted">Anyone signed in with a removed passkey is signed out within {{.PasskeyRenew}}. The person can still sign in with an email code.</p>
+  <details class="confirm" style="margin-top:12px">
+    <summary>Remove all passkeys</summary>
+    <div class="confirmbody">
+      <p>Anyone signed in with a removed passkey is signed out within {{.PasskeyRenew}}. The person can still sign in with an email code.</p>
+      <form method="post" action="/admin/passkeys/remove">
+        <input type="hidden" name="csrf" value="{{.CSRF}}">
+        <input type="hidden" name="email" value="{{.FilterEmail}}">
+        <button type="submit" class="danger">Remove all passkeys</button>
+      </form>
+    </div>
+  </details>
   {{else}}
   <p class="muted" style="margin:0">This person has no passkeys.</p>
   {{end}}

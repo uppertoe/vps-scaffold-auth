@@ -74,11 +74,17 @@
           </form>
           {{end}}
           {{if .Enrolled}}
-          <form class="inline" method="post" action="/admin/totp/remove">
-            <input type="hidden" name="csrf" value="{{$.CSRF}}">
-            <input type="hidden" name="email" value="{{.Email}}">
-            <button type="submit" class="danger">{{$p.Remove}}</button>
-          </form>
+          <details class="confirm">
+            <summary class="rm">{{$p.Remove}}<span class="vh"> the authenticator of {{.Email}}</span></summary>
+            <div class="confirmbody">
+              <p>Removing the authenticator signs {{.Email}} out everywhere; to use the admin pages again, they will need a setup code from another administrator.</p>
+              <form method="post" action="/admin/totp/remove">
+                <input type="hidden" name="csrf" value="{{$.CSRF}}">
+                <input type="hidden" name="email" value="{{.Email}}">
+                <button type="submit" class="danger">{{$p.Remove}}</button>
+              </form>
+            </div>
+          </details>
           {{end}}
         </td>
       </tr>

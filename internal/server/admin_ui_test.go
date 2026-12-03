@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -244,5 +246,38 @@ func TestAdminStampFormat(t *testing.T) {
 	}
 	if got := s.day(at); got != "3 Dec 2026" {
 		t.Errorf("day = %q", got)
+	}
+}
+
+// Every destructive button on the admin pages is the last step of the one
+// confirmation component: inside a .confirmbox, or the .confirmbody of a
+// details.confirm. The App feeds page's row asks in the row itself.
+func TestDestructiveButtonsAreConfirmed(t *testing.T) {
+	files, err := filepath.Glob("templates/admin_*.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if strings.HasSuffix(f, "admin_app_feeds.html") {
+			continue
+		}
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		src := string(b)
+		for i := 0; ; {
+			j := strings.Index(src[i:], `class="danger"`)
+			if j < 0 {
+				break
+			}
+			at := i + j
+			before := src[max(0, at-1200):at]
+			box := max(strings.LastIndex(before, `class="confirmbox`), strings.LastIndex(before, `class="confirmbody"`))
+			if box < 0 || strings.Contains(before[box:], "</details>") {
+				t.Errorf("%s: a danger button outside the confirmation component, near %q", f, src[max(0, at-120):at])
+			}
+			i = at + 1
+		}
 	}
 }

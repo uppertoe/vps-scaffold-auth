@@ -29,7 +29,7 @@
   {{$g := .}}
   <div class="glist">
     {{range .Domains}}
-    <div class="grow"><code class="mono">@{{.}}</code>{{if ne $g.ConfirmDomain .}}<a class="btnlink quiet small" href="/admin/groups/{{$group}}?remove={{.}}#domains" aria-label="Remove @{{.}} from {{$g.Display}}">Remove</a>{{end}}</div>
+    <div class="grow"><code class="mono">@{{.}}</code>{{if ne $g.ConfirmDomain .}}<a class="rm" href="/admin/groups/{{$group}}?remove={{.}}#domains" aria-label="Remove @{{.}} from {{$g.Display}}">Remove</a>{{end}}</div>
     {{if eq $g.ConfirmDomain .}}
     <div class="confirmbox"><p>{{$g.ConfirmText}}</p><div class="acts"><form method="post" action="/admin/groups/{{$group}}/domains/delete"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="domain" value="{{.}}"><button type="submit" class="danger">{{$g.ConfirmButton}}</button></form><a class="btnlink quiet" href="/admin/groups/{{$group}}#domains">{{$g.ConfirmKeep}}</a></div></div>
     {{end}}
@@ -146,7 +146,7 @@
       <form class="inline" method="post" action="/admin/groups/{{$group}}/members/delete">
         <input type="hidden" name="csrf" value="{{$csrf}}">
         <input type="hidden" name="email" value="{{.Email}}">
-        <button type="submit" class="ghost small" aria-label="Remove {{.Email}} from {{$display}}">Remove</button>
+        <button type="submit" class="rm" aria-label="Remove {{.Email}} from {{$display}}">Remove</button>
       </form>
     </div>
     {{end}}
