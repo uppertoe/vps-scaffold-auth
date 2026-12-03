@@ -331,3 +331,22 @@ func TestLoadChecksTheFirstAdministratorCode(t *testing.T) {
 		}
 	}
 }
+
+// AUTH_PUBLIC_URL must be an absolute http or https URL with a host and no
+// wildcard, since the admin pages' Content-Security-Policy names its origin.
+func TestLoadValidatesPublicURL(t *testing.T) {
+	for _, bad := range []string{"auth.example.com", "https://*", "https://*.example.com", "ftp://auth.example.com", "https://u:p@auth.example.com", "https://auth.example.com?x=1", "https:///path", "https://auth.example.com;script-src"} {
+		setValid(t)
+		t.Setenv("AUTH_PUBLIC_URL", bad)
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "AUTH_PUBLIC_URL") {
+			t.Errorf("AUTH_PUBLIC_URL=%q: err = %v", bad, err)
+		}
+	}
+	for _, good := range []string{"https://auth.example.com", "http://127.0.0.1:8791", "https://Auth.Example.com/", "https://[::1]:8443"} {
+		setValid(t)
+		t.Setenv("AUTH_PUBLIC_URL", good)
+		if _, err := Load(); err != nil {
+			t.Errorf("AUTH_PUBLIC_URL=%q: %v", good, err)
+		}
+	}
+}

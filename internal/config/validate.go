@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"regexp"
 	"strings"
 )
 
@@ -117,6 +118,9 @@ func (c *Config) validate() error {
 	if c.PublicURL == "" {
 		return fmt.Errorf("AUTH_PUBLIC_URL must be set")
 	}
+	if err := ValidPublicURL(c.PublicURL); err != nil {
+		return err
+	}
 	switch c.EmailBackend {
 	case "log":
 		// The log backend writes every OTP code to the process log (see
@@ -173,6 +177,30 @@ func (c *Config) validate() error {
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 			return fmt.Errorf("BREAKGLASS_WEBHOOK_URL must be an absolute http(s) URL")
 		}
+	}
+	return nil
+}
+
+// publicHost is a host AUTH_PUBLIC_URL may name: a DNS name or an IPv4
+// address, or an IPv6 literal in brackets, with an optional port. No
+// wildcard, and nothing that would end a source in the admin pages'
+// Content-Security-Policy, which names this origin.
+var publicHost = regexp.MustCompile(`^(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)(:[0-9]{1,5})?$`)
+
+// ValidPublicURL reports whether AUTH_PUBLIC_URL is an absolute http or
+// https URL with a host, and nothing else that an origin cannot hold: no
+// user name or password, query or fragment.
+func ValidPublicURL(public string) error {
+	u, err := url.Parse(public)
+	switch {
+	case err != nil:
+		return fmt.Errorf("AUTH_PUBLIC_URL is not a URL: %v", err)
+	case u.Scheme != "https" && u.Scheme != "http":
+		return fmt.Errorf("AUTH_PUBLIC_URL must start with https:// (or http:// for local use)")
+	case u.Host == "" || !publicHost.MatchString(u.Host):
+		return fmt.Errorf("AUTH_PUBLIC_URL must name a host, such as https://auth.example.org, with no wildcard")
+	case u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "":
+		return fmt.Errorf("AUTH_PUBLIC_URL must be only a scheme and a host, such as https://auth.example.org")
 	}
 	return nil
 }

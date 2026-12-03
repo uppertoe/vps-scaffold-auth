@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
@@ -388,26 +389,46 @@ func TestSearchCSP(t *testing.T) {
 	}
 }
 
-// The policy names the gateway's own origin, lowercased; without one it
-// falls back to 'self'.
+// The policy names the gateway's own origin, lowercased. An AUTH_PUBLIC_URL
+// without a usable origin, a wildcard among them, is refused at start, so
+// the policy has no fallback to 'self'.
 func TestSearchCSPOrigin(t *testing.T) {
 	for in, want := range map[string]string{
-		"https://Auth.Example.com":   "https://auth.example.com",
-		"http://127.0.0.1:8791":      "http://127.0.0.1:8791",
-		"https://auth.example.com/x": "https://auth.example.com",
-		"":                           "",
-		"javascript:alert(1)":        "",
-		"https://u:p@auth.example":   "",
-		"auth.example.com":           "",
+		"https://Auth.Example.com":    "https://auth.example.com",
+		"http://127.0.0.1:8791":       "http://127.0.0.1:8791",
+		"https://auth.example.com/x":  "https://auth.example.com",
+		"https://[::1]:8443":          "https://[::1]:8443",
+		"":                            "",
+		"javascript:alert(1)":         "",
+		"https://u:p@auth.example":    "",
+		"auth.example.com":            "",
+		"https://*":                   "",
+		"https://*.example.com":       "",
+		"https://auth.example.com:*":  "",
+		"https://auth.example.com;x":  "",
+		"https://auth.example.com?q":  "",
+		"https://auth.example.com#f":  "",
+		"https://auth.example.com 'x": "",
+		"https:///admin":              "",
+		"ftp://auth.example.com":      "",
 	} {
 		if got := publicOrigin(in); got != want {
 			t.Errorf("publicOrigin(%q) = %q, want %q", in, got, want)
 		}
+		if err := config.ValidPublicURL(in); (err == nil) != (want != "") {
+			t.Errorf("ValidPublicURL(%q) = %v, want ok %v", in, err, want != "")
+		}
 	}
 	srv, _ := testServer(t)
-	srv.cfg.PublicURL = ""
-	if csp := srv.adminCSP(""); !strings.HasSuffix(csp, "; script-src 'self'; connect-src 'self'") {
-		t.Errorf("fallback CSP = %q", csp)
+	if csp := srv.adminCSP(""); !strings.HasSuffix(csp, "; script-src https://auth.example.com/admin/search.js; connect-src https://auth.example.com/admin/search.json") || strings.Contains(csp, "script-src 'self'") {
+		t.Errorf("admin CSP = %q", csp)
+	}
+	for _, bad := range []string{"", "https://*", "https://*.example.com", "auth.example.com"} {
+		cfg := *srv.cfg
+		cfg.PublicURL = bad
+		if _, err := New(&cfg, srv.store, &captureSender{}); err == nil {
+			t.Errorf("New accepted AUTH_PUBLIC_URL %q", bad)
+		}
 	}
 }
 
