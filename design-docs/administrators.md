@@ -99,3 +99,10 @@ emailed about each change to an app's roles and each approval on the App feeds
 page. The access log keeps one row per person,
 tool and hour rather than one per request. Both records are kept for one year
 and then deleted.
+
+<!-- TODO (proposal, not built): role descriptions. Give access describes
+only the User role, from the app's paths, because the manifest says nothing
+more about any other role. A `@role-note <app> <role> <one sentence>` line in
+an app's Caddy snippet would let the app say what each role is for, in the
+app's own words, and Give access would show it under the role's label. The
+note is shown as text only and changes no access. -->
