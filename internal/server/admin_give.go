@@ -213,13 +213,10 @@ func (s *Server) already(w *rolesWorld, a *roles.App, kind, role string, aud *gi
 }
 
 // giveFlowRefusal is why role cannot be given to the who in the guided flow,
-// or "". It is giveRefusal, the app page's own test, and two more: a group
-// that already holds the role is not offered it again, and a list kept by
-// hand is not given a role that would make it staff only while people who
-// are not staff are on it (the rule the Groups page keeps for adding a
-// member or an include).
-func (s *Server) giveFlowRefusal(w *rolesWorld, a *roles.App, as store.RoleAssignment, aud *giveAudience) string {
-	if msg := s.giveRefusal(w, a, as); msg != "" {
+// or "". It is giveRefusal, the app page's own test, and one more: a group
+// that already holds the role is not offered it again.
+func (s *Server) giveFlowRefusal(ctx context.Context, w *rolesWorld, a *roles.App, as store.RoleAssignment) string {
+	if msg := s.giveRefusal(ctx, w, a, as); msg != "" {
 		return msg
 	}
 	if as.Kind == store.AssignPerson {
@@ -229,9 +226,6 @@ func (s *Server) giveFlowRefusal(w *rolesWorld, a *roles.App, as store.RoleAssig
 		if x.Kind == as.Kind && x.Ref == as.Ref {
 			return fmt.Sprintf(msgGiveHeldAlready, w.groupLabel(as.Ref))
 		}
-	}
-	if as.Kind == store.AssignList && as.Role != roles.UserRole && !aud.staffOnly && !aud.feed && aud.outsiders > 0 {
-		return fmt.Sprintf(msgGiveListOutsiders, w.groupLabel(as.Ref))
 	}
 	return ""
 }
@@ -298,7 +292,7 @@ func (s *Server) evalGive(ctx context.Context, w *rolesWorld, in giveInput) (*gi
 		return f, nil
 	}
 	as := store.RoleAssignment{App: a.Name, Role: in.Role, Kind: in.Kind, Ref: in.Ref}
-	if msg := s.giveFlowRefusal(w, a, as, aud); msg != "" {
+	if msg := s.giveFlowRefusal(ctx, w, a, as); msg != "" {
 		f.fail(giveStepApp, msg)
 		return f, nil
 	}
@@ -336,7 +330,7 @@ func (s *Server) evalGive(ctx context.Context, w *rolesWorld, in giveInput) (*gi
 		return f, nil
 	}
 	f.change.A.How = ""
-	if msg := s.giveFlowRefusal(w, a, f.change.A, aud); msg != "" {
+	if msg := s.giveFlowRefusal(ctx, w, a, f.change.A); msg != "" {
 		f.fail(giveStepLong, msg)
 		return f, nil
 	}
@@ -666,7 +660,7 @@ func (s *Server) renderGive(w http.ResponseWriter, r *http.Request, status int, 
 				}
 				as := store.RoleAssignment{App: a.Name, Role: role, Kind: in.Kind, Ref: in.Ref}
 				rv := giveRoleView{I: len(v.Roles), Value: role, Label: a.Roles[role], Desc: roleDescription(a, role),
-					Off: s.giveFlowRefusal(world, a, as, f.aud), Checked: role == in.Role}
+					Off: s.giveFlowRefusal(ctx, world, a, as), Checked: role == in.Role}
 				if rv.Off == "" {
 					rv.Already = s.alreadyLine(world, a, in.Kind, role, f.aud)
 					sum := s.giveSummary(ctx, world, a, roleChange{Give: true, A: as}, f.aud, false)
@@ -876,7 +870,7 @@ func (s *Server) giveSummary(ctx context.Context, w *rolesWorld, a *roles.App, c
 // giveWarnings are the consequences the Check step warns of: those the app
 // page's review shows (reviewWarnings), and those of the who.
 func (s *Server) giveWarnings(ctx context.Context, w *rolesWorld, a *roles.App, c roleChange, aud *giveAudience) []string {
-	out := s.reviewWarnings(w, a, []roleChange{c})
+	out := s.reviewWarnings(ctx, w, a, []roleChange{c})
 	as := c.A
 	// The other apps the group already gives access to.
 	var others []string
@@ -900,12 +894,10 @@ func (s *Server) giveWarnings(ctx context.Context, w *rolesWorld, a *roles.App, 
 		if len(others) > 0 {
 			out = append(out, fmt.Sprintf(msgWarnListOtherApps, label, joinAnd(others)))
 		}
-		if as.Role != roles.UserRole && !aud.staffOnly {
-			if aud.outsiders > 0 {
-				out = append(out, fmt.Sprintf(msgWarnFeedOutsiders, label))
-			} else {
-				out = append(out, fmt.Sprintf(msgWarnStaffOnlyNew, label))
-			}
+		// A list a feed fills with people who are not staff is warned of by
+		// reviewWarnings; a list kept by hand with them is refused.
+		if as.Role != roles.UserRole && !aud.staffOnly && aud.outsiders == 0 {
+			out = append(out, fmt.Sprintf(msgWarnStaffOnlyNew, label))
 		}
 	case store.AssignDomainGroup:
 		label := w.groupLabel(as.Ref)

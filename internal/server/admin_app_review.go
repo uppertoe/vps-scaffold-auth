@@ -94,7 +94,7 @@ func (s *Server) handleAdminAppReview(w http.ResponseWriter, r *http.Request) {
 		s.renderApp(w, r, http.StatusOK, a, nil, nil, "Nothing has been changed, so there is nothing to save.")
 		return
 	}
-	s.renderApp(w, r, http.StatusOK, a, pendingOf(changes), s.review(world, a, changes), "")
+	s.renderApp(w, r, http.StatusOK, a, pendingOf(changes), s.review(r.Context(), world, a, changes), "")
 }
 
 // handleAdminAppEdit is the app page again, with changes still shown as
@@ -193,10 +193,12 @@ func (s *Server) changesFromForm(r *http.Request, w *rolesWorld, a *roles.App) (
 			if !ok || kind == store.AssignPerson {
 				continue
 			}
-			// An unknown holder is left out quietly; a network or guests
-			// named for a role other than User is refused.
-			if msg := s.giveRefusal(w, a, store.RoleAssignment{App: a.Name, Role: role, Kind: kind, Ref: ref}); msg != "" {
-				if msg == msgNetworkUserOnly {
+			// An unknown holder is left out quietly; any other refusal (a
+			// network or guests named for a role other than User, or a
+			// list kept by hand with people on it who are not staff) is
+			// shown.
+			if msg := s.giveRefusal(r.Context(), w, a, store.RoleAssignment{App: a.Name, Role: role, Kind: kind, Ref: ref}); msg != "" {
+				if msg != msgGiveNoSuchHolder {
 					refuse(msg)
 				}
 				continue
@@ -337,7 +339,7 @@ func (s *Server) validHolder(w *rolesWorld, kind, ref string) bool {
 }
 
 // review lists the changes and the warnings they raise.
-func (s *Server) review(w *rolesWorld, a *roles.App, changes []roleChange) *reviewView {
+func (s *Server) review(ctx context.Context, w *rolesWorld, a *roles.App, changes []roleChange) *reviewView {
 	rv := &reviewView{Note: msgSaveNote}
 	for _, c := range changes {
 		rv.Values = append(rv.Values, c.encode())
@@ -356,7 +358,7 @@ func (s *Server) review(w *rolesWorld, a *roles.App, changes []roleChange) *revi
 		}
 		rv.Items = append(rv.Items, item)
 	}
-	rv.Warnings = s.reviewWarnings(w, a, changes)
+	rv.Warnings = s.reviewWarnings(ctx, w, a, changes)
 	return rv
 }
 
@@ -369,8 +371,10 @@ func roleLabel(a *roles.App, role string) string {
 
 // reviewWarnings are the consequences a reviewer should see: a role left
 // with nobody (for the user role, only once no role in the app is held,
-// since any role admits it), and a role given to a network or to guests.
-func (s *Server) reviewWarnings(w *rolesWorld, a *roles.App, changes []roleChange) []string {
+// since any role admits it), a role given to a network or to guests, and a
+// role other than User given to a list a feed fills with people on it who
+// are not staff.
+func (s *Server) reviewWarnings(ctx context.Context, w *rolesWorld, a *roles.App, changes []roleChange) []string {
 	count := func(after bool) map[string]int {
 		n := map[string]int{}
 		held := map[string]bool{}
@@ -424,6 +428,12 @@ func (s *Server) reviewWarnings(w *rolesWorld, a *roles.App, changes []roleChang
 			if len(a.Hosts) > 0 {
 				out = append(out, fmt.Sprintf(msgGuestsSignIn, joinOr(a.Hosts)))
 			}
+		case c.A.Kind == store.AssignList && c.A.Role != roles.UserRole && w.feeds[c.A.Ref]:
+			if staffOnly, outsiders, err := s.listOutsiders(ctx, c.A.Ref); err == nil && !staffOnly && outsiders > 0 {
+				if msg := fmt.Sprintf(msgWarnFeedOutsiders, w.groupLabel(c.A.Ref)); !contains(out, msg) {
+					out = append(out, msg)
+				}
+			}
 		}
 	}
 	return out
@@ -435,8 +445,12 @@ func (s *Server) reviewWarnings(w *rolesWorld, a *roles.App, changes []roleChang
 // must be one the app declares and not a card role; a person needs a whole
 // address and an end that has not passed; any other holder must be a network
 // NETWORK_RANGES names, guests, or a group of the matching kind, and a
-// network or guests may hold only the User role.
-func (s *Server) giveRefusal(w *rolesWorld, a *roles.App, as store.RoleAssignment) string {
+// network or guests may hold only the User role. A list kept by hand is not
+// given a role other than User while people who are not staff are on it,
+// since the role would make it staff only (the rule the Groups page keeps
+// for adding a member or an include); a list a feed fills is warned of
+// instead (reviewWarnings), since the gateway cannot remove its members.
+func (s *Server) giveRefusal(ctx context.Context, w *rolesWorld, a *roles.App, as store.RoleAssignment) string {
 	if _, declared := a.Roles[as.Role]; !declared {
 		return msgGiveNoSuchRole
 	}
@@ -459,7 +473,32 @@ func (s *Server) giveRefusal(w *rolesWorld, a *roles.App, as store.RoleAssignmen
 	if !roles.Honoured(as) {
 		return msgNetworkUserOnly
 	}
+	if as.Kind == store.AssignList && as.Role != roles.UserRole && !w.feeds[as.Ref] {
+		staffOnly, outsiders, err := s.listOutsiders(ctx, as.Ref)
+		if err != nil {
+			return msgGiveNotSaved // fail closed
+		}
+		if !staffOnly && outsiders > 0 {
+			return fmt.Sprintf(msgGiveListOutsiders, w.groupLabel(as.Ref))
+		}
+	}
 	return ""
+}
+
+// listOutsiders reports whether a list is staff only now, and how many of
+// the people on it, through its includes, are not staff.
+func (s *Server) listOutsiders(ctx context.Context, ref string) (staffOnly bool, outsiders int, err error) {
+	so, _ := s.staffOnlyLists(ctx)
+	members, _, err := s.store.GroupMembersResolved(ctx, ref)
+	if err != nil {
+		return false, 0, err
+	}
+	for _, m := range members {
+		if !s.known(ctx, m) {
+			outsiders++
+		}
+	}
+	return so[ref], outsiders, nil
 }
 
 // handleAdminAppSave saves the reviewed changes in one transaction, with one
@@ -519,7 +558,7 @@ func (s *Server) saveRoleChanges(r *http.Request, world *rolesWorld, a *roles.Ap
 	var lines []string
 	for _, c := range changes {
 		if c.Give {
-			if s.giveRefusal(world, a, c.A) != "" {
+			if s.giveRefusal(r.Context(), world, a, c.A) != "" {
 				continue
 			}
 			c.A.How = ""

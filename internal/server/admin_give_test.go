@@ -484,3 +484,54 @@ func TestGiveEntryPoints(t *testing.T) {
 		c.postForm("/admin/apps/other/save", url.Values{"csrf": {csrfOf(t, c, "/admin/apps/other")}, "c": {"take|user|list|team|0"}})
 	}
 }
+
+// The app page refuses a role other than User for a list kept by hand that
+// has people on it who are not staff, with the guided flow's wording, at
+// review and again at save; nothing is saved.
+func TestAppPageRefusesStaffOnlyRoleForListWithOutsiders(t *testing.T) {
+	srv, sender, c := giveServer(t)
+	before := len(assignmentsOf(t, srv))
+	sender.reset()
+	want := fmt.Sprintf(msgGiveListOutsiders, "Fellows")
+	form := url.Values{"roles": {"owner"}, "r.owner": {holderID(store.AssignList, "fellows")}, "csrf": {csrfOf(t, c, "/admin/apps/planka")}}
+	rec := c.postForm("/admin/apps/planka/review", form)
+	if rec.Code != http.StatusBadRequest || !strings.Contains(html.UnescapeString(rec.Body.String()), want) {
+		t.Errorf("review = %d, without %q", rec.Code, want)
+	}
+	// A forged save is refused by the same test.
+	rec = c.postForm("/admin/apps/planka/save", url.Values{"csrf": {csrfOf(t, c, "/admin/apps/planka")}, "c": {"give|owner|list|fellows|0"}})
+	if rec.Code == http.StatusFound {
+		t.Error("the forged save went through")
+	}
+	if n := len(assignmentsOf(t, srv)); n != before {
+		t.Errorf("assignments = %d, want %d", n, before)
+	}
+	if es := roleEvents(t, srv); len(es) != 0 {
+		t.Errorf("events = %+v", es)
+	}
+	if mail := noticesAfter(sender, 0); len(mail) != 0 {
+		t.Errorf("emails = %+v", mail)
+	}
+	// The list of staff alone can be given the role.
+	page := reviewOf(t, c, "planka", url.Values{"roles": {"owner"}, "r.owner": {holderID(store.AssignList, "team")}})
+	wantOut(t, page, "team's review", want)
+}
+
+// A list a feed fills is warned of, not refused, on the app page as in the
+// guided flow.
+func TestAppPageWarnsOfFeedListWithOutsiders(t *testing.T) {
+	srv, _, c := giveServer(t)
+	srv.feeds.feeds["fellows"] = config.GroupFeed{Group: "fellows", URL: "https://feed.invalid/", Token: testFeedToken}
+	srv.forgetRoles()
+	want := fmt.Sprintf(msgWarnFeedOutsiders, "Fellows")
+	page := reviewOf(t, c, "planka", url.Values{"roles": {"owner"}, "r.owner": {holderID(store.AssignList, "fellows")}})
+	wantIn(t, page, "the feed list's review", want)
+	if strings.Count(page, want) != 1 {
+		t.Errorf("the warning is shown %d times", strings.Count(page, want))
+	}
+	flow := givePage(t, c, url.Values{"kind": {"list"}, "ref": {"fellows"}, "app": {"planka"}, "role": {"owner"}})
+	wantIn(t, flow, "the flow's Check", want)
+	if strings.Count(flow, want) != 1 {
+		t.Errorf("the flow shows the warning %d times", strings.Count(flow, want))
+	}
+}
