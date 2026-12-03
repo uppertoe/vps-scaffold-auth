@@ -252,6 +252,12 @@ func (s *Server) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
 		s.adminError(w, r)
 		return
 	}
+	// The role data names the apps, roles and groups; without it the rows
+	// show the names as recorded.
+	world, err := s.loadRolesWorld(r.Context())
+	if err != nil {
+		world = nil
+	}
 	// ?email= keeps the actions about one person, or taken by them, as the
 	// People page links to it.
 	person := normalizeEmail(r.URL.Query().Get("email"))
@@ -268,7 +274,7 @@ func (s *Server) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
 	}
 	s.renderAdmin(w, r, http.StatusOK, "admin_audit", adminData{
 		Title:       "Admin audit",
-		AdminEvents: s.toAdminEventViews(events),
+		AdminEvents: s.toAdminEventViews(world, events),
 		FilterEmail: person,
 		AuditFor:    fmt.Sprintf(msgAuditFor, person),
 		AuditAll:    msgAuditAll,

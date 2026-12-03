@@ -618,7 +618,7 @@ func (s *Server) personPage(r *http.Request, addr string) (*personView, error) {
 		by, _, _ := strings.Cut(e.Actor, "@")
 		detail := fmt.Sprintf(msgLatelyBy, by)
 		if e.Target != addr {
-			detail = e.Target + ", " + detail
+			detail = s.auditText(world, e).Target + ", " + detail
 		}
 		lately = append(lately, latelyItem{What: adminActionLabel(e.Action), Detail: detail, When: s.stamp(e.CreatedAt), at: e.CreatedAt})
 	}

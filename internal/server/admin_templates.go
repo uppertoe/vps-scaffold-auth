@@ -280,6 +280,7 @@ type adminEventView struct {
 	Action      string
 	ActionLabel string // plain-English name of Action
 	Target      string
+	TargetHref  string
 	Detail      string
 	ClientIP    string
 	UserAgent   string
@@ -322,6 +323,12 @@ var adminActionLabels = map[string]string{
 	store.AdminActionMemberReaderApprove:  "App approved to read a group's members",
 	store.AdminActionMemberReaderWithdraw: "App's approval to read a group's members withdrawn",
 	store.AdminActionMemberReaderClear:    "App's approval to read a group's members cleared by the readers file",
+	store.AdminActionInviteCreate:         "Invitation sent",
+	store.AdminActionInviteResend:         "Invitation sent again",
+	store.AdminActionInviteWithdraw:       "Invitation withdrawn",
+	store.AdminActionInviteAccept:         "Invitation accepted",
+	store.AdminActionGroupKeep:            "Feed change kept back",
+	store.AdminActionPasskeysRemove:       "Passkeys removed",
 }
 
 func adminActionLabel(action string) string {
@@ -331,16 +338,20 @@ func adminActionLabel(action string) string {
 	return action
 }
 
-func (s *Server) toAdminEventViews(es []store.AdminEvent) []adminEventView {
+// toAdminEventViews are the audit's rows, with the target and detail in
+// words (auditText). w may be nil.
+func (s *Server) toAdminEventViews(w *rolesWorld, es []store.AdminEvent) []adminEventView {
 	out := make([]adminEventView, 0, len(es))
 	for _, e := range es {
+		t := s.auditText(w, e)
 		out = append(out, adminEventView{
 			Time:        s.stamp(e.CreatedAt),
 			Actor:       e.Actor,
 			Action:      e.Action,
 			ActionLabel: adminActionLabel(e.Action),
-			Target:      e.Target,
-			Detail:      e.Detail,
+			Target:      t.Target,
+			TargetHref:  t.TargetHref,
+			Detail:      t.Detail,
 			ClientIP:    e.ClientIP,
 			UserAgent:   e.UserAgent,
 		})
