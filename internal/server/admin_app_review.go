@@ -429,7 +429,7 @@ func (s *Server) reviewWarnings(ctx context.Context, w *rolesWorld, a *roles.App
 				out = append(out, fmt.Sprintf(msgGuestsSignIn, joinOr(a.Hosts)))
 			}
 		case c.A.Kind == store.AssignList && c.A.Role != roles.UserRole && w.feeds[c.A.Ref]:
-			if staffOnly, outsiders, err := s.listOutsiders(ctx, c.A.Ref); err == nil && !staffOnly && outsiders > 0 {
+			if staffOnly, outsiders, err := s.listOutsiders(ctx, w, c.A.Ref); err == nil && !staffOnly && outsiders > 0 {
 				if msg := fmt.Sprintf(msgWarnFeedOutsiders, w.groupLabel(c.A.Ref)); !contains(out, msg) {
 					out = append(out, msg)
 				}
@@ -474,7 +474,7 @@ func (s *Server) giveRefusal(ctx context.Context, w *rolesWorld, a *roles.App, a
 		return msgNetworkUserOnly
 	}
 	if as.Kind == store.AssignList && as.Role != roles.UserRole && !w.feeds[as.Ref] {
-		staffOnly, outsiders, err := s.listOutsiders(ctx, as.Ref)
+		staffOnly, outsiders, err := s.listOutsiders(ctx, w, as.Ref)
 		if err != nil {
 			return msgGiveNotSaved // fail closed
 		}
@@ -485,9 +485,21 @@ func (s *Server) giveRefusal(ctx context.Context, w *rolesWorld, a *roles.App, a
 	return ""
 }
 
+// listStanding is whether a list is staff only now, and how many of the
+// people on it are not staff (listOutsiders).
+type listStanding struct {
+	staffOnly bool
+	outsiders int
+}
+
 // listOutsiders reports whether a list is staff only now, and how many of
-// the people on it, through its includes, are not staff.
-func (s *Server) listOutsiders(ctx context.Context, ref string) (staffOnly bool, outsiders int, err error) {
+// the people on it, through its includes, are not staff. The answer is kept
+// on w, which lives for one request, so a page that asks for every role of
+// an app reads each list once; an error is not kept.
+func (s *Server) listOutsiders(ctx context.Context, w *rolesWorld, ref string) (staffOnly bool, outsiders int, err error) {
+	if st, ok := w.standing[ref]; ok {
+		return st.staffOnly, st.outsiders, nil
+	}
 	so, _ := s.staffOnlyLists(ctx)
 	members, _, err := s.store.GroupMembersResolved(ctx, ref)
 	if err != nil {
@@ -498,6 +510,10 @@ func (s *Server) listOutsiders(ctx context.Context, ref string) (staffOnly bool,
 			outsiders++
 		}
 	}
+	if w.standing == nil {
+		w.standing = map[string]listStanding{}
+	}
+	w.standing[ref] = listStanding{staffOnly: so[ref], outsiders: outsiders}
 	return so[ref], outsiders, nil
 }
 

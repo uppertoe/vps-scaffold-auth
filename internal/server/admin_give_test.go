@@ -641,3 +641,76 @@ func TestAppPageSaveRefusesForgedPartAddress(t *testing.T) {
 		t.Errorf("emails = %+v", mail)
 	}
 }
+
+// failingMembers is a store whose list lookup fails.
+type failingMembers struct{ store.Store }
+
+func (failingMembers) GroupMembersResolved(context.Context, string) ([]string, bool, error) {
+	return nil, false, fmt.Errorf("store unavailable")
+}
+
+// The hand-kept-list rule fails closed: when the list's members cannot be
+// read, a role other than User is refused.
+func TestGiveRefusalFailsClosedOnStoreError(t *testing.T) {
+	srv, _, _ := giveServer(t)
+	ctx := context.Background()
+	w, err := srv.loadRolesWorld(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.store = failingMembers{srv.store}
+	a := srv.appRoles.Apps["planka"]
+	for _, ref := range []string{"team", "fellows"} {
+		if msg := srv.giveRefusal(ctx, w, a, store.RoleAssignment{App: "planka", Role: "owner", Kind: store.AssignList, Ref: ref}); msg == "" {
+			t.Errorf("%s: a store error let the role through", ref)
+		}
+	}
+	// User needs no lookup, so it is still allowed.
+	if msg := srv.giveRefusal(ctx, w, a, store.RoleAssignment{App: "planka", Role: "user", Kind: store.AssignList, Ref: "team"}); msg != "" {
+		t.Errorf("User for a list = %q", msg)
+	}
+}
+
+// A list that is already staff only does not count its outsiders as
+// members, so another role other than User can be given to it.
+func TestGiveRefusalAllowsAStaffOnlyListWithOutsiders(t *testing.T) {
+	srv, _, c := giveServer(t)
+	ctx := context.Background()
+	mustAssign(t, srv, store.RoleAssignment{App: "planka", Role: "admin", Kind: store.AssignList, Ref: "fellows"})
+	srv.forgetRoles()
+	w, err := srv.loadRolesWorld(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if so, n, err := srv.listOutsiders(ctx, w, "fellows"); err != nil || !so || n == 0 {
+		t.Fatalf("fellows: staff only %v, outsiders %d, %v", so, n, err)
+	}
+	if msg := srv.giveRefusal(ctx, w, srv.appRoles.Apps["planka"], store.RoleAssignment{App: "planka", Role: "owner", Kind: store.AssignList, Ref: "fellows"}); msg != "" {
+		t.Errorf("a staff-only list with an outsider was refused: %q", msg)
+	}
+	page := reviewOf(t, c, "planka", url.Values{"roles": {"owner", "admin"}, "r.owner": {holderID(store.AssignList, "fellows")}, "r.admin": {holderID(store.AssignList, "fellows")}})
+	wantOut(t, page, "the review", fmt.Sprintf(msgGiveListOutsiders, "Fellows"))
+}
+
+// The flow's role list reads a list's members once, however many roles it
+// shows.
+func TestGiveRoleListReadsTheListOnce(t *testing.T) {
+	srv, _, c := giveServer(t)
+	counting := &countingMembers{Store: srv.store}
+	srv.store = counting
+	givePage(t, c, url.Values{"kind": {"list"}, "ref": {"fellows"}, "app": {"planka"}})
+	// One read for the audience, one for the refusals of every role.
+	if counting.n > 2 {
+		t.Errorf("the role list read the list %d times", counting.n)
+	}
+}
+
+type countingMembers struct {
+	store.Store
+	n int
+}
+
+func (c *countingMembers) GroupMembersResolved(ctx context.Context, g string) ([]string, bool, error) {
+	c.n++
+	return c.Store.GroupMembersResolved(ctx, g)
+}

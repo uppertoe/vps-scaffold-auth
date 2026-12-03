@@ -105,6 +105,8 @@ type rolesWorld struct {
 	cards   []store.BreakGlassCode // active cards that name an app role
 	invites []store.Invitation     // every invitation, newest sent first
 	now     time.Time
+	// standing is each list's listOutsiders answer, read once per request.
+	standing map[string]listStanding
 }
 
 func (s *Server) loadRolesWorld(ctx context.Context) (*rolesWorld, error) {
