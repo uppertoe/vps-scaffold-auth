@@ -61,8 +61,8 @@ type adminData struct {
 	Access      *accessView
 	// Admin-action audit page, and, filtered to one person (FilterEmail),
 	// the line that says so and the link back to every action.
-	AdminEvents        []adminEventView
-	AuditFor, AuditAll string
+	AdminEvents                    []adminEventView
+	AuditFor, AuditAll, AuditScope string
 	// Access page, filtered to one person, with passkeys on.
 	PasskeysOn   bool
 	Passkeys     []passkeyRow

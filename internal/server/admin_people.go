@@ -110,6 +110,21 @@ const (
 	// The admin audit, filtered to one person from the People page.
 	msgAuditFor = "Only the actions about %s, or taken by them, are listed."
 	msgAuditAll = "List every action"
+	// msgAuditScope follows msgAuditFor: the audit, and Lately, read only
+	// the latest adminEventScan actions.
+	msgAuditScope = "Only the latest %d admin actions are searched."
+	// msgLatelyScope is under Lately: the days, sign-in records and admin
+	// actions it reads.
+	msgLatelyScope = "Only the last %d days, the latest %d sign-in records and the latest %d admin actions are searched."
+)
+
+// What the admin audit's ?email= filter and the person view's Lately read:
+// the latest adminEventScan admin actions, and for Lately, the latest
+// latelyAuthScan sign-in records of the last latelyDays days.
+const (
+	adminEventScan = 250
+	latelyAuthScan = 200
+	latelyDays     = 30
 )
 
 // peopleView is the People page: the search and the people seen lately,
@@ -170,6 +185,7 @@ type personView struct {
 	AddLists            []groupRef
 	Sessions            []personSessionRow
 	Lately              []latelyItem
+	LatelyScope         string
 	AccessHref          string
 	AuditHref           string
 	Invites             []personInvite
@@ -547,8 +563,8 @@ func (s *Server) personPage(r *http.Request, addr string) (*personView, error) {
 	p.SignedIn = len(p.Sessions) > 0
 
 	// The last sign-in and what has happened lately.
-	f := store.AccessFilter{Email: addr, EmailExact: true, Since: now.Add(-30 * 24 * time.Hour)}
-	events, err := s.store.ListAuthEventsFiltered(ctx, f, 200)
+	f := store.AccessFilter{Email: addr, EmailExact: true, Since: now.Add(-latelyDays * 24 * time.Hour)}
+	events, err := s.store.ListAuthEventsFiltered(ctx, f, latelyAuthScan)
 	if err != nil {
 		return nil, err
 	}
@@ -586,7 +602,7 @@ func (s *Server) personPage(r *http.Request, addr string) (*personView, error) {
 		}
 		lately = append(lately, latelyItem{What: fmt.Sprintf(msgLatelyOpened, u.Host), When: s.stamp(u.Last), at: u.Last})
 	}
-	adminEvents, err := s.store.ListAdminEvents(ctx, 250, 0)
+	adminEvents, err := s.store.ListAdminEvents(ctx, adminEventScan, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -606,6 +622,7 @@ func (s *Server) personPage(r *http.Request, addr string) (*personView, error) {
 		lately = lately[:8]
 	}
 	p.Lately = lately
+	p.LatelyScope = fmt.Sprintf(msgLatelyScope, latelyDays, latelyAuthScan, adminEventScan)
 
 	// Passkeys, and an administrator's authenticator.
 	if s.cfg.PasskeysEnabled {

@@ -247,8 +247,7 @@ func (s *Server) auditAdmin(r *http.Request, action, target, detail string) {
 // minted/revoked a break-glass code, changed groups, removed another admin's
 // 2FA, or edited settings — the attributable record of privileged mutations.
 func (s *Server) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
-	const limit = 250
-	events, err := s.store.ListAdminEvents(r.Context(), limit, 0)
+	events, err := s.store.ListAdminEvents(r.Context(), adminEventScan, 0)
 	if err != nil {
 		s.adminError(w, r)
 		return
@@ -273,6 +272,7 @@ func (s *Server) handleAdminAudit(w http.ResponseWriter, r *http.Request) {
 		FilterEmail: person,
 		AuditFor:    fmt.Sprintf(msgAuditFor, person),
 		AuditAll:    msgAuditAll,
+		AuditScope:  fmt.Sprintf(msgAuditScope, adminEventScan),
 	})
 }
 

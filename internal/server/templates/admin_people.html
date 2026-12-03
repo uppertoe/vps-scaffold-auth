@@ -87,6 +87,7 @@
   .pv-invs li:first-child { border-top: 0; padding-top: 0; }
   .pv-invs .apptile { width: 26px; height: 26px; border-radius: 8px; font-size: 11px; }
   .pv-none { color: var(--faint); font-size: 14px; margin: 0; }
+  .pv-scope { color: var(--muted); font-size: 12px; margin: 12px 0 0; }
 
   @media (max-width: 720px) {
     .pv-seen li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
@@ -186,6 +187,7 @@
         {{range .Lately}}<li{{if .Refused}} class="pv-refused"{{end}}><b>{{.What}}</b><div class="pv-meta">{{.When}}{{with .Detail}} &middot; {{.}}{{end}}</div></li>{{end}}
       </ol>
       {{else}}<p class="pv-none">{{$t.T.NothingLately}}</p>{{end}}
+      <p class="pv-scope">{{.LatelyScope}}</p>
       <div class="pv-morelinks"><a href="{{.AccessHref}}">{{$t.T.AccessLog}}</a><a href="{{.AuditHref}}">{{$t.T.AuditLog}}</a></div>
     </section>
 

@@ -3,7 +3,8 @@
 <h1>Admin audit</h1>
 <p class="sub">Attributable record of privileged actions &mdash; break-glass mint/revoke/re-mint, group and membership changes, admin 2FA provisioning/removal, branding and settings edits. Read-only; retained on the same window as the access log.</p>
 
-{{if .FilterEmail}}<div class="notice ok" role="status">{{.AuditFor}} <a href="/admin/audit">{{.AuditAll}}</a></div>{{end}}
+{{if .FilterEmail}}<div class="notice ok" role="status">{{.AuditFor}} <a href="/admin/audit">{{.AuditAll}}</a></div>
+<p class="scope">{{.AuditScope}}</p>{{end}}
 <div class="panel">
   {{if .AdminEvents}}
   <div class="tablewrap">

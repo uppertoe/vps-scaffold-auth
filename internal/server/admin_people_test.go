@@ -131,6 +131,7 @@ func TestPersonViewSaysWhy(t *testing.T) {
 		"Nobody has been given a role in shut.",
 		">Staff<", `<a href="/admin/groups/` + staffHarnessGroup + `">`,
 		">Seniors<", ">Team<",
+		"Only the last 30 days, the latest 200 sign-in records and the latest 250 admin actions are searched.",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("amy's view lacks %q in %s", want, regexp.MustCompile(`\w+ can open \d+ of \d+ apps[^<]*`).FindString(page))
@@ -288,7 +289,8 @@ func TestAddressesLinkToThePerson(t *testing.T) {
 	// The audit, filtered to bob, lists the member added and not the
 	// administrator's other actions.
 	body := html.UnescapeString(c.get("/admin/audit?email=bob%40example.com", nil).Body.String())
-	if !strings.Contains(body, "Only the actions about bob@example.com, or taken by them, are listed.") || !strings.Contains(body, "Member added") {
+	if !strings.Contains(body, "Only the actions about bob@example.com, or taken by them, are listed.") || !strings.Contains(body, "Member added") ||
+		!strings.Contains(body, "Only the latest 250 admin actions are searched.") {
 		t.Error("the audit is not filtered to bob")
 	}
 }
