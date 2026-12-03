@@ -317,9 +317,12 @@ func (s *Server) inviteFromPath(w http.ResponseWriter, r *http.Request) (store.I
 	return v, true
 }
 
-// back returns to the page the form came from: an app's page, or the
+// back returns to the page the form came from: Home, an app's page, or the
 // Invitations page.
 func inviteBack(r *http.Request) string {
+	if r.PostFormValue("back") == "home" {
+		return "/admin/"
+	}
 	if app := r.PostFormValue("from_app"); app != "" && authzSafeName(app) {
 		return "/admin/apps/" + url.PathEscape(app)
 	}

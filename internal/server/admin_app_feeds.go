@@ -131,11 +131,20 @@ func feedsWaitingLine(apps []string) attentionLine {
 	switch {
 	case len(slices.Compact(slices.Sorted(slices.Values(apps)))) > 1:
 		l.Name, l.After = fmt.Sprintf(msgFeedsWaitingMany, capFirst(numberWord(len(apps)))), msgFeedsWaitingAre
+		l.Item.Icon = waitIconFeed
 	case len(apps) == 1:
 		l.Name, l.After = capFirst(apps[0]), msgFeedsAskedOne
 	default:
 		l.Name, l.After = capFirst(apps[0]), fmt.Sprintf(msgFeedsAskedMany, numberWord(len(apps)))
 	}
+	if l.Item.Icon == "" {
+		l.Item.App, l.Item.AppLabel = apps[0], capFirst(apps[0])
+	}
+	l.Item.Title, l.Item.Detail = l.Name+l.After, msgWaitFeedDetail
+	if len(apps) > 1 {
+		l.Item.Detail = msgWaitFeedsDetail
+	}
+	l.Item.Button, l.Item.Href = msgWaitReview, appFeedsPath
 	return l
 }
 

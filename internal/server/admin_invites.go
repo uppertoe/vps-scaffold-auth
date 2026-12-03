@@ -207,7 +207,9 @@ func (s *Server) invitationLines(w *rolesWorld) []attentionLine {
 	var out []attentionLine
 	for _, v := range w.invites {
 		if state, _ := s.inviteState(w, v); state == inviteUndelivered {
-			out = append(out, attentionLine{Bad: true, Before: fmt.Sprintf(msgInviteUndelivered, v.Email)})
+			out = append(out, attentionLine{Bad: true, Before: fmt.Sprintf(msgInviteUndelivered, v.Email),
+				Item: waitItem{Bad: true, Icon: waitIconInvite, Title: fmt.Sprintf(msgWaitUndeliveredTtl, v.Email), Detail: msgWaitUndeliveredDtl,
+					Button: msgWaitSendAgain, Post: inviteResendPath(v.ID)}})
 		}
 	}
 	return append(out, s.inviteAttention(w)...)
@@ -224,7 +226,9 @@ func (s *Server) inviteAttention(w *rolesWorld) []attentionLine {
 		if a, ok := w.m.Apps[v.App]; ok {
 			app = a.Label
 		}
-		out = append(out, attentionLine{Before: fmt.Sprintf(msgInviteWaiting, v.Email, app)})
+		out = append(out, attentionLine{Before: fmt.Sprintf(msgInviteWaiting, v.Email, app),
+			Item: waitItem{Icon: waitIconInvite, Title: fmt.Sprintf(msgWaitInviteTitle, v.Email, app), Detail: fmt.Sprintf(msgWaitInviteDetail, s.longDate(v.ExpiresAt)),
+				Button: msgWaitResend, Post: inviteResendPath(v.ID), Confirm: fmt.Sprintf(msgResendConfirm, v.Email), ConfirmButton: msgResendButton, waitingInvite: v.Email}})
 	}
 	return out
 }

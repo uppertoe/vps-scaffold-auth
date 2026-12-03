@@ -31,8 +31,8 @@ type adminData struct {
 	Warning string
 	// Group page: the group shown, so the menu marks Groups.
 	OpenGroup string
-	// Overview page.
-	Overview *overviewView
+	// Home page (admin_home.go).
+	Home *homeView
 	// Bulk add confirmation page.
 	Bulk   *bulkPlan
 	Groups []groupView
@@ -219,38 +219,6 @@ type feedRetryView struct {
 	At, Next string
 	Reason   string
 	Left     int // attempts still to come
-}
-
-// overviewView is the admin home page: counts, and the items that need an
-// administrator's attention.
-type overviewView struct {
-	Apps              int // apps in the app-roles manifest
-	Groups            int
-	Members           int
-	ActiveCards       int
-	UnusedGroups      []string
-	TOTPEnabled       bool
-	AdminsWithoutTOTP []string
-	// FeedProblems are feed-filled groups whose last sync failed, came back
-	// empty or was held.
-	FeedProblems []string
-	// FeedIncludes are synced groups that still include other groups (made
-	// before the group was synced), which widens "whoever the feed lists".
-	FeedIncludes []string
-	// Sites is the "who can reach what" table (ROUTE_ACCESS_FILE); nil
-	// leaves the table out.
-	Sites []siteAccessView
-	// ReachIntro is the table's opening sentence.
-	ReachIntro string
-	// Lines are the Apps, Invitations and Cards pages' attention lines.
-	Lines []attentionLine
-	// CardsTile labels the count of active cards.
-	CardsTile string
-}
-
-// Attention reports whether anything on the overview needs action.
-func (o *overviewView) Attention() bool {
-	return len(o.Lines) > 0 || len(o.UnusedGroups) > 0 || len(o.AdminsWithoutTOTP) > 0 || len(o.FeedProblems) > 0 || len(o.FeedIncludes) > 0
 }
 
 // memberView is one row of a group's member list. Permitted reports whether the
