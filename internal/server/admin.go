@@ -24,6 +24,8 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+searchPath, s.handleAdminSearch)
 	mux.HandleFunc("GET "+searchJSONPath, s.handleAdminSearchJSON)
 	mux.HandleFunc("GET "+searchScriptPath, s.handleAdminSearchScript)
+	mux.HandleFunc("GET "+givePath, s.handleAdminGive)
+	mux.HandleFunc("POST "+givePath, s.handleAdminGiveSave)
 	mux.HandleFunc("GET /admin/apps", s.handleAdminApps)
 	mux.HandleFunc("GET /admin/apps/{app}", s.handleAdminApp)
 	mux.HandleFunc("POST /admin/apps/{app}/review", s.handleAdminAppReview)

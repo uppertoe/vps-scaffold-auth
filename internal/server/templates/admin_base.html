@@ -444,6 +444,18 @@
 {{block "head" .}}{{end}}
 </head>
 <body>
+{{if .Focus}}
+<div class="flow">
+  {{block "flowhead" .}}{{end}}
+  <main id="main">
+    <div class="page">
+    {{if .Notice}}<div class="notice ok" role="status">{{.Notice}}</div>{{end}}
+    {{if .Warning}}<div class="notice warn" role="alert">{{.Warning}}</div>{{end}}
+    {{template "content" .}}
+    </div>
+  </main>
+</div>
+{{else}}
 <div class="shell">
   <header class="topbar">
     {{template "brand" .}}
@@ -480,6 +492,7 @@
   </main>
 </div>
   {{with .SearchBox}}<script src="{{.Src}}" integrity="{{.Integrity}}" defer data-listbox="{{.Listbox}}" data-count0="{{.Count0}}" data-count1="{{.Count1}}" data-countn="{{.CountN}}"></script>{{end}}
+{{end}}
   {{if .Script}}<script>{{.Script}}</script>{{end}}
 </body>
 </html>{{end}}

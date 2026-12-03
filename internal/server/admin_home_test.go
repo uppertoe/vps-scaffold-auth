@@ -127,7 +127,7 @@ func TestHomeNothingWaiting(t *testing.T) {
 	for _, want := range []string{
 		`<form class="sx sx-big" method="get" action="/admin/search" role="search" data-sx>`,
 		`<label class="vh" for="home-search">` + msgSearchLabel + `</label>`, `name="q"`, `placeholder="` + msgSearchLabel + `"`,
-		`<a class="hm-task give" href="/admin/apps">`, `<a class="hm-task check" href="/admin/people">`,
+		`<a class="hm-task give" href="/admin/give">`, `<a class="hm-task check" href="/admin/people">`,
 		`<a class="hm-task invite" href="/admin/invitations/new">`, `<a class="hm-task card" href="/admin/break/new">`,
 		`<a href="/admin/apps/harness">`, `<a class="hm-all" href="/admin/apps">All apps →</a>`,
 	} {

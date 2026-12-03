@@ -5,7 +5,7 @@
 {{with .Group}}
 {{$group := .Name}}
 <a class="back" href="/admin/groups">&larr; All groups</a>
-<h1{{if not .Label}} class="mono"{{end}}>{{.Display}}</h1>
+<div class="ptitle"><div><h1{{if not .Label}} class="mono"{{end}}>{{.Display}}</h1></div>{{if .GiveHref}}<a class="givebtn" href="{{.GiveHref}}">{{.GiveText}}</a>{{end}}</div>
 <p class="sub">{{if eq .Kind "domain"}}Domain group{{else if .Feed}}List, filled from a feed{{else}}List, kept by hand{{end}} · {{if .Label}}<code class="mono">{{.Name}}</code>{{else}}<a href="#label-{{.Name}}">{{$.GroupsText.NoName}}</a>{{end}}</p>
 
 <section class="fsec">

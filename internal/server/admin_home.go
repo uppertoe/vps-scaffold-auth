@@ -204,8 +204,7 @@ func (s *Server) handleAdminHome(w http.ResponseWriter, r *http.Request) {
 		Date: now.Format("Monday 2 January"), Greeting: greeting(now, name),
 		Search: msgHomeSearch, SearchBtn: msgHomeSearchButton,
 		Tasks: []homeTask{
-			// Give access opens the Apps page until the guided flow is built.
-			{Key: "give", Title: msgTaskGive, Detail: msgTaskGiveDetail, Href: "/admin/apps"},
+			{Key: "give", Title: msgTaskGive, Detail: msgTaskGiveDetail, Href: givePath},
 			{Key: "check", Title: msgTaskCheck, Detail: msgTaskCheckDetail, Href: peoplePath},
 			{Key: "invite", Title: msgTaskInvite, Detail: msgTaskInviteDtl, Href: "/admin/invitations/new"},
 			{Key: "card", Title: msgTaskCard, Detail: msgTaskCardDetail, Href: "/admin/break/new"},

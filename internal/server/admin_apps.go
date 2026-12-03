@@ -281,15 +281,18 @@ func (s *Server) key(w *rolesWorld) keyView {
 // appView is one app's page.
 type appView struct {
 	Name, Label, Host string
-	RolesText         string
-	Source            string
-	OpenText          string
-	Block             appBlockView
-	Blocks            []appBlockView // Block alone, for the shared role list
-	Roles             []roleOption
-	People            []personRow
-	Groups            []groupHereRow
-	Paths             []pathRow
+	// GiveHref opens the guided Give access flow for this app, and Give is
+	// its button's label.
+	GiveHref, Give string
+	RolesText      string
+	Source         string
+	OpenText       string
+	Block          appBlockView
+	Blocks         []appBlockView // Block alone, for the shared role list
+	Roles          []roleOption
+	People         []personRow
+	Groups         []groupHereRow
+	Paths          []pathRow
 	// Orphans are the assignments for roles the manifest no longer
 	// declares, headed by OrphanHead and OrphanNote; OrphanStaffOnly is set
 	// when one of them keeps a list staff only.
@@ -452,6 +455,8 @@ func (s *Server) appPage(w *rolesWorld, a *roles.App, p *pending) *appView {
 		IgnoredHead: msgIgnoredHeading, IgnoredNote: msgIgnoredNote}
 	if s.isRemoved(a) {
 		v.Removed, v.RemovedNote = true, msgRemovedAppNote
+	} else {
+		v.GiveHref, v.Give = giveEntry("", "", a.Name, "app:"+a.Name), msgTaskGive
 	}
 	if len(a.Hosts) > 0 {
 		v.Host = a.Hosts[0]

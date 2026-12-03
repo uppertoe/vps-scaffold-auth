@@ -179,6 +179,13 @@ func (s *Server) renderGroup(w http.ResponseWriter, r *http.Request, status int,
 			if r.Method == http.MethodGet {
 				s.confirmDomainRemoval(&view[i], r.URL.Query().Get("remove"))
 			}
+			if g := &view[i]; !g.NotYetCreated {
+				kind := store.AssignList
+				if g.Kind == store.GroupKindDomain {
+					kind = store.AssignDomainGroup
+				}
+				g.GiveHref, g.GiveText = giveEntry(kind, g.Name, "", "group:"+g.Name), msgTaskGive
+			}
 			s.renderAdmin(w, r, status, "admin_group", adminData{
 				Title: groupDisplayName(view[i]), Group: &view[i], NameText: groupNameText, OpenGroup: name, Warning: warning, GroupsText: groupsText,
 			})

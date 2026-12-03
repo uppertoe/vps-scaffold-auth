@@ -362,7 +362,7 @@ func (s *Server) personReach(w *rolesWorld, sub roles.Subject, raw []string) ([]
 			continue
 		}
 		pa.Reason = s.noAccessReason(w, a, mine, onRaw, sub.Lists)
-		pa.GiveHref = "/admin/apps/" + a.Name + "?person=" + url.QueryEscape(sub.Email) + "#pick-" + roles.UserRole
+		pa.GiveHref = giveEntry(store.AssignPerson, sub.Email, a.Name, "person:"+sub.Email)
 		closed = append(closed, pa)
 	}
 	return append(open, closed...), n
@@ -444,7 +444,7 @@ func (s *Server) personPage(r *http.Request, addr string) (*personView, error) {
 	first, _, _ := strings.Cut(addr, "@")
 	p := &personView{Email: addr, Initials: initials(addr), FirstPart: first,
 		AccessHref: "/admin/access?email=" + url.QueryEscape(addr), AuditHref: "/admin/audit?email=" + url.QueryEscape(addr),
-		GiveHref: "/admin/apps", SessionsAsk: fmt.Sprintf(msgSessAskPerson, addr)}
+		GiveHref: giveEntry(store.AssignPerson, addr, "", "person:"+addr), SessionsAsk: fmt.Sprintf(msgSessAskPerson, addr)}
 
 	// Who they sign in as, and why staff.
 	switch tier {

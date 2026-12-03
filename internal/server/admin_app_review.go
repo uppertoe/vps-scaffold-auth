@@ -190,11 +190,15 @@ func (s *Server) changesFromForm(r *http.Request, w *rolesWorld, a *roles.App) (
 		want := map[string]bool{}
 		for _, v := range r.PostForm["r."+role] {
 			kind, ref, ok := parseHolderID(v)
-			if !ok || kind == store.AssignPerson || !s.validHolder(w, kind, ref) {
+			if !ok || kind == store.AssignPerson {
 				continue
 			}
-			if !roles.Honoured(store.RoleAssignment{Kind: kind, Role: role}) {
-				refuse(msgNetworkUserOnly)
+			// An unknown holder is left out quietly; a network or guests
+			// named for a role other than User is refused.
+			if msg := s.giveRefusal(w, a, store.RoleAssignment{App: a.Name, Role: role, Kind: kind, Ref: ref}); msg != "" {
+				if msg == msgNetworkUserOnly {
+					refuse(msg)
+				}
 				continue
 			}
 			want[holderID(kind, ref)] = true
@@ -425,6 +429,39 @@ func (s *Server) reviewWarnings(w *rolesWorld, a *roles.App, changes []roleChang
 	return out
 }
 
+// giveRefusal is why a role cannot be given as as describes, or "" when it
+// can. Every way of giving a role passes this one test: the app page's
+// review and save, and the guided Give access flow (admin_give.go). The role
+// must be one the app declares and not a card role; a person needs a whole
+// address and an end that has not passed; any other holder must be a network
+// NETWORK_RANGES names, guests, or a group of the matching kind, and a
+// network or guests may hold only the User role.
+func (s *Server) giveRefusal(w *rolesWorld, a *roles.App, as store.RoleAssignment) string {
+	if _, declared := a.Roles[as.Role]; !declared {
+		return msgGiveNoSuchRole
+	}
+	// Only a card can hold a card role.
+	if a.CardRole(as.Role) {
+		return fmt.Sprintf(msgCardRoleNotGiven, a.Roles[as.Role])
+	}
+	if as.Kind == store.AssignPerson {
+		if !plainAddress(as.Ref) {
+			return msgPersonNotAddress
+		}
+		if !as.Until.IsZero() && !as.Until.After(s.now()) {
+			return msgPersonPastDate
+		}
+		return ""
+	}
+	if !s.validHolder(w, as.Kind, as.Ref) {
+		return msgGiveNoSuchHolder
+	}
+	if !roles.Honoured(as) {
+		return msgNetworkUserOnly
+	}
+	return ""
+}
+
 // handleAdminAppSave saves the reviewed changes in one transaction, with one
 // admin-log record for each, then drops the role cache and emails the other
 // administrators once.
@@ -441,28 +478,53 @@ func (s *Server) handleAdminAppSave(w http.ResponseWriter, r *http.Request) {
 		s.adminError(w, r)
 		return
 	}
+	var changes []roleChange
+	for _, v := range r.PostForm["c"] {
+		if c, ok := decodeChange(a.Name, v); ok {
+			changes = append(changes, c)
+		}
+	}
+	n, err := s.saveRoleChanges(r, world, a, changes)
+	switch {
+	case staleGroupErr(err):
+		s.renderApp(w, r, http.StatusConflict, a, nil, nil, "The changes have not been saved, because a group they name has been changed or deleted. Review the changes again.")
+		return
+	case err != nil:
+		s.adminError(w, r)
+		return
+	case n == 0:
+		s.renderApp(w, r, http.StatusOK, a, nil, nil, "Nothing has been changed, so there is nothing to save.")
+		return
+	}
+	s.redirectDone(w, r, "/admin/apps/"+url.PathEscape(a.Name), "roles-saved", "")
+}
+
+// staleGroupErr reports whether a save failed because a group it names has
+// been changed or deleted since the page was shown.
+func staleGroupErr(err error) bool {
+	return errors.Is(err, store.ErrNoSuchGroup) || errors.Is(err, store.ErrGroupKind) || errors.Is(err, store.ErrInvalidAssignment)
+}
+
+// saveRoleChanges saves changes to app a's roles: each give is checked again
+// (giveRefusal) and one that fails is dropped; the rest are applied in one
+// transaction with one admin-log record each, the role cache is dropped, and
+// the other administrators are emailed once. It returns how many changes
+// were saved; with none, nothing is written or sent. The app page's Save and
+// the Give access flow's Save both come here, so the two record and email a
+// change alike.
+func (s *Server) saveRoleChanges(r *http.Request, world *rolesWorld, a *roles.App, changes []roleChange) (int, error) {
 	actor := s.adminActor(r)
 	var give, take []store.RoleAssignment
 	var events []store.AdminEvent
 	var lines []string
-	for _, v := range r.PostForm["c"] {
-		c, ok := decodeChange(a.Name, v)
-		if !ok {
-			continue
-		}
+	for _, c := range changes {
 		if c.Give {
-			// Only a card can hold a card role, so a change that gives one
-			// is dropped here as well as on review.
-			if _, declared := a.Roles[c.A.Role]; !declared || a.CardRole(c.A.Role) {
+			if s.giveRefusal(world, a, c.A) != "" {
 				continue
 			}
+			c.A.How = ""
 			if c.A.Kind == store.AssignPerson {
-				if !plainAddress(c.A.Ref) || (!c.A.Until.IsZero() && !c.A.Until.After(s.now())) {
-					continue
-				}
 				c.A.How = store.AssignedByAdmin
-			} else if !s.validHolder(world, c.A.Kind, c.A.Ref) || !roles.Honoured(c.A) {
-				continue
 			}
 			c.A.CreatedBy = actor
 			give = append(give, c.A)
@@ -489,20 +551,14 @@ func (s *Server) handleAdminAppSave(w http.ResponseWriter, r *http.Request) {
 		lines = append(lines, roleLabel(a, c.A.Role)+" · "+op+" · "+holder)
 	}
 	if len(events) == 0 {
-		s.renderApp(w, r, http.StatusOK, a, nil, nil, "Nothing has been changed, so there is nothing to save.")
-		return
+		return 0, nil
 	}
 	if err := s.store.ApplyRoleChanges(r.Context(), give, take, events); err != nil {
-		if errors.Is(err, store.ErrNoSuchGroup) || errors.Is(err, store.ErrGroupKind) || errors.Is(err, store.ErrInvalidAssignment) {
-			s.renderApp(w, r, http.StatusConflict, a, nil, nil, "The changes have not been saved, because a group they name has been changed or deleted. Review the changes again.")
-			return
-		}
-		s.adminError(w, r)
-		return
+		return 0, err
 	}
 	s.forgetRoles()
 	s.emailOtherAdmins(actor, fmt.Sprintf(msgChangeSubject, a.Label), lines)
-	s.redirectDone(w, r, "/admin/apps/"+url.PathEscape(a.Name), "roles-saved", "")
+	return len(events), nil
 }
 
 // emailOtherAdmins sends one email about a saved change to every

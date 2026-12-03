@@ -102,6 +102,10 @@ type adminData struct {
 	// and the results page (admin_search.go).
 	SearchBox searchBox
 	Search    *searchView
+	// The guided Give access flow (admin_give.go). Focus draws the page
+	// without the sidebar, under the flow's own header.
+	Give  *giveView
+	Focus bool
 }
 
 // searchBox is the wording of the search boxes, with what search.js says
@@ -203,6 +207,9 @@ type groupView struct {
 	// (?remove=domain), with the confirmation's wording.
 	ConfirmDomain                           string
 	ConfirmText, ConfirmButton, ConfirmKeep string
+	// GiveHref opens the guided Give access flow for the group, and
+	// GiveText is its button's label.
+	GiveHref, GiveText string
 }
 
 // groupRef is a group named by its label, linked by its name.
@@ -348,7 +355,7 @@ func loadAdminTemplates(loc *time.Location) (pages, error) {
 		return nil, err
 	}
 	out := make(pages)
-	for _, name := range []string{"admin_home", "admin_message", "admin_groups", "admin_group", "admin_bulk_add", "admin_codes", "admin_code_detail", "admin_card_new", "admin_designs", "admin_design", "admin_settings", "admin_totp", "admin_access", "admin_audit", "admin_apps", "admin_app", "admin_group_new", "admin_app_feeds", "admin_sessions", "admin_people", "admin_search"} {
+	for _, name := range []string{"admin_home", "admin_message", "admin_groups", "admin_group", "admin_bulk_add", "admin_codes", "admin_code_detail", "admin_card_new", "admin_designs", "admin_design", "admin_settings", "admin_totp", "admin_access", "admin_audit", "admin_apps", "admin_app", "admin_group_new", "admin_app_feeds", "admin_sessions", "admin_people", "admin_search", "admin_give"} {
 		t, err := base.Clone()
 		if err != nil {
 			return nil, err
