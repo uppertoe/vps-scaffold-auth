@@ -105,6 +105,7 @@
 	header_up -Remote-Email
 	header_up -Remote-Groups
 	header_up -Remote-Roles
+	header_up -Remote-Reader
 }
 
 # Delete any client-supplied identity headers from the request BEFORE forward_auth

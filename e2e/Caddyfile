@@ -78,6 +78,21 @@ wardperson.{$DOMAIN} {
 	file_server
 }
 
+# The two static gates in front of a gateway too old to know them (the oldgw
+# stand-in, which admits everything without Remote-Reader).
+oldstatic.{$DOMAIN} {
+	vars scaffold_gateway oldgw:8080
+	import role_gate "e2e" "manager"
+	root * /usr/share/caddy
+	file_server
+}
+oldperson.{$DOMAIN} {
+	vars scaffold_gateway oldgw:8080
+	import role_gate_person "e2e" "manager"
+	root * /usr/share/caddy
+	file_server
+}
+
 # The role gate for a site that only redirects, by the Manager role.
 go.{$DOMAIN} {
 	vars scaffold_gateway auth:8080

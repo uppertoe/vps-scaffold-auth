@@ -366,6 +366,9 @@ func TestMembersNetworkReachesOnlyTheMembersEndpoint(t *testing.T) {
 }
 
 func TestChain(t *testing.T) {
+	if networkPass() {
+		t.Skip("runs in the main pass only; see TestNetworkGates")
+	}
 	// The order matters: later steps build on sessions made earlier, and the
 	// rate-limit step spends the client IP's allowance, so it runs last.
 	alice := newBrowser(t) // a member of staff at example.org
@@ -392,6 +395,7 @@ func TestChain(t *testing.T) {
 		forged := map[string]string{
 			"Remote-User": "boss@admins.example", "Remote-Email": "boss@admins.example",
 			"Remote-Groups": "admin", "Remote-Roles": "admin", "X-Auth-App": "e2e-open",
+			"Remote-Reader": "person", "X-Reader": "person",
 		}
 		for _, host := range []string{"app", "reports", "roles"} {
 			r := newBrowser(t).get("https://"+host+"."+domain+"/", forged)
@@ -403,7 +407,7 @@ func TestChain(t *testing.T) {
 		// not handed the forged identity (strip_public).
 		for _, target := range []string{"https://public." + domain + "/", "https://mixed." + domain + "/webhooks/x"} {
 			h := appSees(t, newBrowser(t).get(target, forged))
-			for _, k := range []string{"Remote-User", "Remote-Email", "Remote-Groups", "Remote-Roles"} {
+			for _, k := range []string{"Remote-User", "Remote-Email", "Remote-Groups", "Remote-Roles", "Remote-Reader"} {
 				if v := h.Get(k); v != "" {
 					t.Errorf("%s handed the app a forged %s: %q", target, k, v)
 				}
@@ -840,6 +844,7 @@ func TestChain(t *testing.T) {
 		forged := map[string]string{
 			"X-Auth-App": "other", "X-Auth-Role": "user",
 			"Remote-User": "boss@admins.example", "Remote-Roles": "editor",
+			"Remote-Reader": "card", "X-Reader": "card",
 		}
 		// No session: sent to sign in as from a role guard.
 		r := newBrowser(t).get("https://roles."+domain+"/", forged)
@@ -874,7 +879,7 @@ func TestChain(t *testing.T) {
 		if got := h.Get("Remote-Groups"); got != "" {
 			t.Errorf("app saw Remote-Groups %q, want none", got)
 		}
-		for _, k := range []string{"X-Auth-App", "X-Auth-Role"} {
+		for _, k := range []string{"X-Auth-App", "X-Auth-Role", "Remote-Reader", "X-Reader"} {
 			if v := h.Get(k); v != "" {
 				t.Errorf("the client's %s reached the app: %q", k, v)
 			}
@@ -903,6 +908,17 @@ func TestChain(t *testing.T) {
 		// The role guard for an app sends no X-Reader to the browser.
 		if got := alice.get("https://roles."+domain+"/", nil).header.Values("X-Reader"); len(got) != 0 {
 			t.Errorf("the role guard sent X-Reader %q to the browser", got)
+		}
+		// In front of a gateway too old to send Remote-Reader, the role gate
+		// serves the page with no X-Reader, and the person gate never serves
+		// the page: its 2xx matches no handler.
+		page := newBrowser(t).get("https://oldstatic."+domain+"/", nil)
+		if page.status != http.StatusOK || !strings.Contains(page.body, "Caddy") || len(page.header.Values("X-Reader")) != 0 {
+			t.Errorf("role gate before an old gateway: %d, X-Reader %q, body %.80q", page.status, page.header.Values("X-Reader"), page.body)
+		}
+		closed := newBrowser(t).get("https://oldperson."+domain+"/", map[string]string{"Remote-Reader": "person"})
+		if strings.Contains(closed.body, "Caddy") || len(closed.header.Values("X-Reader")) != 0 {
+			t.Errorf("person gate before an old gateway served the page: %d, X-Reader %q, body %.80q", closed.status, closed.header.Values("X-Reader"), closed.body)
 		}
 		// No session: the person gate sends the visitor to sign in.
 		if r := newBrowser(t).get("https://person."+domain+"/", map[string]string{"X-Auth-Require": "nobody"}); !strings.HasPrefix(r.location(), authHost+"/login?") {

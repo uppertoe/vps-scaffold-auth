@@ -133,15 +133,15 @@ auth.{$DOMAIN} {
 	}
 }
 
-# The gate for the static-site guards: the role guard's gate, with two
-# additions. It sends X-Auth-Require with the value in its third argument,
-# which is "person" for role_gate_person and empty otherwise (the gateway acts
-# only on "person"). And on an allowed request it copies the gateway's
-# Remote-Reader to the browser's response as X-Reader: person, network or
-# card. That tells the page which kind of reader it has, so that it can decide
+# The gate for role_gate: the role guard's gate, which also tells the browser
+# which kind of reader it let in. On an allowed request it copies the
+# gateway's Remote-Reader to the browser's response as X-Reader: person,
+# network or card, and only one of those three. A gateway too old to send
+# Remote-Reader leaves X-Reader unset, which a site reads as unknown. The
+# header tells the page which kind of reader it has, so that it can decide
 # what it may keep on the device. It names nobody, but it does tell the
-# browser whether the request was let in by a network or a card: a deliberate,
-# minor disclosure. Args: app, role, require.
+# browser whether the request was let in by a network or a card: a
+# deliberate, minor disclosure. Args: app, role.
 (auth_gate_static) {
 	reverse_proxy {vars.scaffold_gateway} {
 		method GET
@@ -150,7 +150,20 @@ auth.{$DOMAIN} {
 		header_up X-Forwarded-Uri {uri}
 		header_up X-Auth-App "{args[0]}"
 		header_up X-Auth-Role "{args[1]}"
-		header_up X-Auth-Require "{args[2]}"
+		@renewed_known {
+			status 2xx
+			header Set-Cookie vps_auth_session=*
+			header Remote-Reader person
+			header Remote-Reader network
+			header Remote-Reader card
+		}
+		handle_response @renewed_known {
+			request_header Remote-User {http.reverse_proxy.header.Remote-User}
+			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
+			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			header +Set-Cookie {http.reverse_proxy.header.Set-Cookie}
+			header X-Reader {http.reverse_proxy.header.Remote-Reader}
+		}
 		@renewed {
 			status 2xx
 			header Set-Cookie vps_auth_session=*
@@ -160,6 +173,17 @@ auth.{$DOMAIN} {
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
 			header +Set-Cookie {http.reverse_proxy.header.Set-Cookie}
+		}
+		@allowed_known {
+			status 2xx
+			header Remote-Reader person
+			header Remote-Reader network
+			header Remote-Reader card
+		}
+		handle_response @allowed_known {
+			request_header Remote-User {http.reverse_proxy.header.Remote-User}
+			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
+			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
 			header X-Reader {http.reverse_proxy.header.Remote-Reader}
 		}
 		@allowed status 2xx
@@ -167,7 +191,46 @@ auth.{$DOMAIN} {
 			request_header Remote-User {http.reverse_proxy.header.Remote-User}
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
-			header X-Reader {http.reverse_proxy.header.Remote-Reader}
+		}
+	}
+}
+
+# The gate for role_gate_person. It sends X-Auth-Require person, and it admits
+# a request only when the gateway answers 2xx AND says Remote-Reader person. A
+# gateway too old to know X-Auth-Require answers without Remote-Reader, so its
+# 2xx matches no handler and the browser receives /verify's empty answer,
+# never the page: the gate fails closed. The gateway must therefore be
+# released before any auth.caddy that uses role_gate_person. Args: app, role.
+(auth_gate_person) {
+	reverse_proxy {vars.scaffold_gateway} {
+		method GET
+		rewrite /verify
+		header_up X-Forwarded-Method {method}
+		header_up X-Forwarded-Uri {uri}
+		header_up X-Auth-App "{args[0]}"
+		header_up X-Auth-Role "{args[1]}"
+		header_up X-Auth-Require person
+		@renewed {
+			status 2xx
+			header Set-Cookie vps_auth_session=*
+			header Remote-Reader person
+		}
+		handle_response @renewed {
+			request_header Remote-User {http.reverse_proxy.header.Remote-User}
+			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
+			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			header +Set-Cookie {http.reverse_proxy.header.Set-Cookie}
+			header X-Reader person
+		}
+		@allowed {
+			status 2xx
+			header Remote-Reader person
+		}
+		handle_response @allowed {
+			request_header Remote-User {http.reverse_proxy.header.Remote-User}
+			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
+			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			header X-Reader person
 		}
 	}
 }
@@ -196,7 +259,7 @@ auth.{$DOMAIN} {
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
 		request_header -X-Auth-Require
-		import auth_gate_static "{args[0]}" "{args[1]}" ""
+		import auth_gate_static "{args[0]}" "{args[1]}"
 		import uncacheable_gated
 	}
 }
@@ -215,7 +278,7 @@ auth.{$DOMAIN} {
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
 		request_header -X-Auth-Require
-		import auth_gate_static "{args[0]}" "{args[1]}" "person"
+		import auth_gate_person "{args[0]}" "{args[1]}"
 		import uncacheable_gated
 	}
 }
@@ -274,6 +337,7 @@ auth.{$DOMAIN} {
 	header_up -Remote-Email
 	header_up -Remote-Groups
 	header_up -Remote-Roles
+	header_up -Remote-Reader
 }
 
 # Delete any client-supplied identity headers from the request BEFORE forward_auth

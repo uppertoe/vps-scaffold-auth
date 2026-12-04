@@ -43,7 +43,7 @@ trap cleanup EXIT
 # renamed to the test domain, and a guard for a feature the server does not use
 # is taken from the reference copy, with a notice. A missing security snippet
 # fails the run.
-OPTIONAL_SNIPPETS="auth_gate_static uncacheable_gated role_gate role_gate_person role_redir"
+OPTIONAL_SNIPPETS="auth_gate_static auth_gate_person uncacheable_gated role_gate role_gate_person role_redir"
 REQUIRED_SNIPPETS="auth_gate_role role strip_client_identity strip_auth_cookie strip_public"
 if [ -n "${E2E_AUTH_CADDY:-}" ]; then
   src="$E2E_AUTH_CADDY"
@@ -75,29 +75,41 @@ else
   echo "e2e: the catalogue's auth_gate_role names its gateway directly; skipping the no-gateway cases"
 fi
 
-$E2E_COMPOSE down -v --remove-orphans >/dev/null 2>&1 || true
-$E2E_COMPOSE up -d --build --wait
+# Two passes, each on a fresh stack. The main pass runs TestChain with no
+# network ranges. The network pass sets NETWORK_RANGES to every IPv4 address,
+# so each test client is inside the network, and runs TestNetworkGates.
+run_pass() {
+  build="$1"
+  $E2E_COMPOSE down -v --remove-orphans >/dev/null 2>&1 || true
+  $E2E_COMPOSE up -d $build --wait
 
-# Caddy makes its local CA when it first issues a certificate; ask for one,
-# then copy the root out so the test can verify TLS rather than skip it.
-# Caddy issues each certificate on first use and, when a save collides, retries
-# a minute later (seen in a server's CI: "failed to rename ... .key"), so wait
-# until the auth host answers its health check over TLS, for up to two minutes,
-# and stop with a clear message rather than run the tests against a host that
-# cannot yet shake hands.
-ready=
-for _ in $(seq 1 120); do
-  if curl -skf -o /dev/null --resolve "auth.e2e.test:$E2E_PORT:127.0.0.1" "https://auth.e2e.test:$E2E_PORT/healthz"; then
-    ready=1
-    break
+  # Caddy makes its local CA when it first issues a certificate; ask for one,
+  # then copy the root out so the test can verify TLS rather than skip it.
+  # Caddy issues each certificate on first use and, when a save collides, retries
+  # a minute later (seen in a server's CI: "failed to rename ... .key"), so wait
+  # until the auth host answers its health check over TLS, for up to two minutes,
+  # and stop with a clear message rather than run the tests against a host that
+  # cannot yet shake hands.
+  ready=
+  for _ in $(seq 1 120); do
+    if curl -skf -o /dev/null --resolve "auth.e2e.test:$E2E_PORT:127.0.0.1" "https://auth.e2e.test:$E2E_PORT/healthz"; then
+      ready=1
+      break
+    fi
+    sleep 1
+  done
+  if [ -z "$ready" ]; then
+    echo "e2e: auth.e2e.test did not answer over TLS within two minutes" >&2
+    $E2E_COMPOSE logs caddy | tail -20 >&2
+    exit 1
   fi
-  sleep 1
-done
-if [ -z "$ready" ]; then
-  echo "e2e: auth.e2e.test did not answer over TLS within two minutes" >&2
-  $E2E_COMPOSE logs caddy | tail -20 >&2
-  exit 1
-fi
-$E2E_COMPOSE cp caddy:/data/caddy/pki/authorities/local/root.crt "$E2E_CA"
+  $E2E_COMPOSE cp caddy:/data/caddy/pki/authorities/local/root.crt "$E2E_CA"
 
-go test -tags e2e -count=1 -v ./e2e/
+  echo "e2e: ${E2E_NETWORK_RANGES:+network }pass"
+  go test -tags e2e -count=1 -v ./e2e/
+}
+
+export E2E_NETWORK_RANGES=
+run_pass --build
+export E2E_NETWORK_RANGES="hosp=0.0.0.0/1,128.0.0.0/1"
+run_pass ""
