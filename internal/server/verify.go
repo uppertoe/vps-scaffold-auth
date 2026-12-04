@@ -200,6 +200,12 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 	if n == 1 {
 		s.sessions.ClearSession(w)
 	}
+	// A session that was ended rather than left to expire asks the sites to
+	// delete what they saved for it (signed_out_mark.go). The mark rides on
+	// this 302 with the clearing cookie. A request admitted by a network
+	// above gets no mark: the guard passes on only the session cookie with a
+	// 2xx, and the sites see the reader change from person to network.
+	s.markIfEnded(w, r, now)
 	s.redirectToLogin(w, r)
 }
 

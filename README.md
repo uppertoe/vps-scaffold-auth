@@ -207,11 +207,14 @@ When a person signs out, the gateway also sets `vps_signed_out`, a cookie on
 the shared cookie domain that holds only the time of the sign-out (Unix
 seconds) and lasts 30 days. Unlike the gateway's other cookies it is not
 HttpOnly, because a static site's own script reads it to delete the staff
-pages it saved for offline use and its list of pages recently viewed. Only a
-sign-out in that browser sets it: a session ended by an administrator, or by
-"Sign out on every device" on another device, does not, and nor does a
-session that simply expires. Any host or script on the cookie domain can set
-or overwrite it, so a site takes the latest of every value it sees.
+pages it saved for offline use and its list of pages recently viewed. A
+sign-out in that browser sets it at once. A session ended elsewhere, by an
+administrator, by "Sign out on every device" on another device, or by the
+removal of the passkey or card behind it, sets it with the time of the ending
+the next time that browser is sent to sign in. A session that simply expires
+never sets it, so the saved pages stay readable offline. Any host or script on
+the cookie domain can set or overwrite it, so a site takes the latest of every
+value it sees.
 
 An app may also keep a role for break-glass cards, so that a card can open a
 few emergency pages without the rest of the app (see

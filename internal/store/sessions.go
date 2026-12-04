@@ -57,8 +57,14 @@ type SessionStore interface {
 	// record has not expired at now, as the hash of their new token mapped
 	// to the record's expiry.
 	ListMigratedSessions(ctx context.Context, now time.Time) (map[string]time.Time, error)
-	// DeleteExpiredSessions deletes the sessions, and the records of
-	// converted cookies, that have expired at now.
+	// RecordEndedSessions records sessions as ended rather than expired
+	// (ended_sessions.go).
+	RecordEndedSessions(ctx context.Context, xs []EndedSession) error
+	// ListEndedSessions returns the records of ended sessions that would
+	// not yet have expired at now, by token hash.
+	ListEndedSessions(ctx context.Context, now time.Time) (map[string]EndedSession, error)
+	// DeleteExpiredSessions deletes the sessions, the records of converted
+	// cookies and the records of ended sessions that have expired at now.
 	DeleteExpiredSessions(ctx context.Context, now time.Time) error
 }
 
@@ -205,6 +211,9 @@ func (s *SQLite) DeleteExpiredSessions(ctx context.Context, now time.Time) error
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE expires_at <= ?`, now.Unix()); err != nil {
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `DELETE FROM migrated_sessions WHERE until <= ?`, now.Unix())
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM migrated_sessions WHERE until <= ?`, now.Unix()); err != nil {
+		return err
+	}
+	_, err := s.db.ExecContext(ctx, `DELETE FROM ended_sessions WHERE until <= ?`, now.Unix())
 	return err
 }

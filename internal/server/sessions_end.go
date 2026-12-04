@@ -125,14 +125,17 @@ func (s *Server) endSessionsWhere(ctx context.Context, match func(*store.Session
 func (s *Server) endSessionsLocked(ctx context.Context, match func(*store.Session) bool) (int, error) {
 	l := s.live
 	var ids []int64
+	var rows []store.Session
 	l.mu.RLock()
 	for id, x := range l.byID {
 		if match(x) {
 			ids = append(ids, id)
+			rows = append(rows, *x)
 		}
 	}
 	l.mu.RUnlock()
 	slices.Sort(ids)
+	s.recordEnded(ctx, rows, s.now())
 	if err := s.store.DeleteSessions(ctx, ids); err != nil {
 		return 0, err
 	}
@@ -251,6 +254,11 @@ func (s *Server) sweepSessions(ctx context.Context, now time.Time) {
 	for h, until := range l.refused {
 		if !now.Before(until) {
 			delete(l.refused, h)
+		}
+	}
+	for h, x := range l.ended {
+		if !now.Before(x.Until) {
+			delete(l.ended, h)
 		}
 	}
 	l.mu.Unlock()

@@ -96,6 +96,9 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	data := pageData{Redirect: rd}
 	applyAccessHint(&data, r.URL.Query().Get("rqd"))
 	applyRoleHint(&data, r.URL.Query().Get("rqr"), r.URL.Query().Get("rhd"))
+	// A browser that reaches sign-in with an ended session's cookie is
+	// given the sign-out mark here too (signed_out_mark.go).
+	s.markIfEnded(w, r, s.now())
 	s.renderLogin(w, r, http.StatusOK, data)
 }
 
