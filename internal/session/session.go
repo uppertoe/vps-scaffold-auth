@@ -14,6 +14,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -440,6 +441,33 @@ func (m *Manager) SessionTTL(id *Identity) time.Duration {
 
 // DefaultTTL is the lifetime of a session that does not choose another.
 func (m *Manager) DefaultTTL() time.Duration { return m.ttl }
+
+// SignedOutCookie marks, for the sites on the cookie domain, the moment this
+// browser signed out. A static site reads it from document.cookie and deletes
+// what it saved for a reader before that moment: staff pages kept for offline
+// use and the list of pages recently viewed. It carries only the time.
+const SignedOutCookie = "vps_signed_out"
+
+// SignedOutTTL is how long the mark lasts: as long as a site keeps a saved
+// staff page, so a site first visited weeks after the sign-out still sees it.
+const SignedOutTTL = 30 * 24 * time.Hour
+
+// MarkSignedOut sets the sign-out mark. Unlike every other cookie the gateway
+// sets, it is not HttpOnly, because the page's own script must read it; it
+// names nobody, so a script that reads it learns only when this browser last
+// signed out.
+func (m *Manager) MarkSignedOut(w http.ResponseWriter, now time.Time) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     SignedOutCookie,
+		Value:    strconv.FormatInt(now.Unix(), 10),
+		Path:     "/",
+		Domain:   m.cookieDomain,
+		MaxAge:   int(SignedOutTTL.Seconds()),
+		Secure:   m.secure,
+		HttpOnly: false,
+		SameSite: http.SameSiteLaxMode,
+	})
+}
 
 // ClearSession expires the session cookie, in place of any session cookie
 // already written to this response.

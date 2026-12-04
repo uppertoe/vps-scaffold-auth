@@ -156,6 +156,14 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 			s.redirectToDenied(w, r)
 			return
 		}
+		// A guard that asks for a person admits only someone signed in as
+		// themselves. A break-glass card is sent to the denial page, which
+		// names the page its card opens and offers sign-in, so the holder is
+		// told what to do rather than sent round to sign in again.
+		if requiresPerson(r) && id.Kind == session.KindBreakGlass {
+			s.redirectToDenied(w, r)
+			return
+		}
 		// A break-glass card is the card's app's business only. In any other
 		// app its session is answered as an anonymous visitor at the same
 		// address would be: admitted only by a network the app gives a role
@@ -179,7 +187,8 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 	// planted one, turning a one-app nuisance into a sign-out everywhere.
 	// A guard that names an app may admit a request with no session from a
 	// network its role is given to.
-	if wantsRoles(r) && s.verifyByNetwork(w, r) {
+	// A guard that asks for a person is never answered by a network.
+	if wantsRoles(r) && !requiresPerson(r) && s.verifyByNetwork(w, r) {
 		return
 	}
 	n := 0
@@ -192,6 +201,19 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 		s.sessions.ClearSession(w)
 	}
 	s.redirectToLogin(w, r)
+}
+
+// headerRequire is sent by the person guard (role_gate_person in
+// deploy/auth.caddy). Every guard deletes a client's copy first, so its value
+// is the guard's own.
+const headerRequire = "X-Auth-Require"
+
+// requiresPerson reports whether the guard admits only a person signed in as
+// themselves: never a request admitted by a network, and never a break-glass
+// card. Any value other than "person" is ignored, as if the header were
+// absent.
+func requiresPerson(r *http.Request) bool {
+	return r.Header.Get(headerRequire) == "person"
 }
 
 // redirectToLogin sends an unauthenticated request to the login page,
