@@ -387,6 +387,12 @@ func (s *Server) heldRoles(r *http.Request, id *session.Identity, app string) []
 		Lists:      sessionLists(id),
 		Addr:       clientAddr(r),
 	}
+	if requiresPerson(r) {
+		// A person guard admits a person by what they hold themselves: a
+		// role given to the network they are inside is left out, so a guest,
+		// or staff without the role, cannot borrow it from the network.
+		sub.Addr = netip.Addr{}
+	}
 	if sub.BreakGlass {
 		if c, ok := st.cards[id.Card]; ok && c.Status == store.BreakGlassActive && cardIssuedAsNow(id) {
 			sub.CardApp, sub.CardRole = c.App, c.Role

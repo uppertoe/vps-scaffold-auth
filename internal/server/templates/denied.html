@@ -13,7 +13,9 @@
 <p class="sub" style="margin-top:16px">This starts a short, emergency-only session and replaces your current sign-in.</p>
 {{else}}
 <h1>You don't have access to this page</h1>
-{{if .BreakGlass}}
+{{if .PersonOnly}}
+<p class="sub">This page needs you to sign in. A break-glass card cannot open it.</p>
+{{else if .BreakGlass}}
 <p class="sub">You're signed in for emergency access (<strong>{{.Identity}}</strong>). That emergency code only opens its own page.</p>
 <p class="sub">To open the page you just tried to reach, sign in below — or scan the emergency code kept at this location.</p>
 {{else if .Guest}}

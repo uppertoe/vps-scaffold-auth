@@ -30,6 +30,14 @@ func (s *Server) handleDenied(w http.ResponseWriter, r *http.Request) {
 	if id, ok := s.readSession(r, now); ok {
 		switch id.Kind {
 		case session.KindBreakGlass:
+			// A card refused by a person guard is told the page needs a
+			// sign-in; any other refused card is told which app it opens.
+			if r.URL.Query().Get("rp") == "1" {
+				data.BreakGlass = true
+				data.PersonOnly = true
+				data.Identity = strings.TrimPrefix(id.Email, "breakglass:")
+				break
+			}
 			// A card that opens an app names that app.
 			if v, ok := s.wrongAppPage(r.Context(), id, rd); ok {
 				s.render(w, http.StatusForbidden, "break_confirm", pageData{Scan: v})

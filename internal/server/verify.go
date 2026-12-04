@@ -161,7 +161,7 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 		// names the page its card opens and offers sign-in, so the holder is
 		// told what to do rather than sent round to sign in again.
 		if requiresPerson(r) && id.Kind == session.KindBreakGlass {
-			s.redirectToDenied(w, r)
+			s.redirectToDeniedPerson(w, r)
 			return
 		}
 		// A break-glass card is the card's app's business only. In any other
@@ -228,6 +228,16 @@ func (s *Server) redirectToLogin(w http.ResponseWriter, r *http.Request) {
 		loginURL += s.roleLoginHint(r)
 	}
 	http.Redirect(w, r, loginURL, http.StatusFound)
+}
+
+// redirectToDeniedPerson sends a break-glass card refused by a person guard to
+// the denial page, marked so that the page says the page needs a sign-in
+// rather than that the card opens another app. The mark changes only the
+// wording.
+func (s *Server) redirectToDeniedPerson(w http.ResponseWriter, r *http.Request) {
+	orig := s.reconstructOriginalURL(r)
+	rd := authz.SafeRedirect(orig, s.cfg.Domain, s.cfg.DefaultRedirect)
+	http.Redirect(w, r, s.cfg.PublicURL+"/denied?rd="+url.QueryEscape(rd)+"&rp=1", http.StatusFound)
 }
 
 // redirectToDenied sends an authenticated-but-unauthorized request to the
