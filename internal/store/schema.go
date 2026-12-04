@@ -71,7 +71,7 @@ func (s *SQLite) openSchema() error {
 		}
 	}
 	// Tables added after the baseline, made at every open (totpSetupSchema).
-	if _, err := tx.Exec(totpSetupSchema); err != nil {
+	if _, err := tx.Exec(totpSetupSchema + endedSessionSchema); err != nil {
 		return err
 	}
 	// Columns added after the baseline, added at every open when missing.

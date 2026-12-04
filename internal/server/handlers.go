@@ -296,6 +296,15 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 		s.endThisSession(w, r, id)
 	}
 	s.sessions.ClearSession(w)
+	// The sites on the cookie domain learn of the sign-out from this mark and
+	// delete what they kept on this device for the reader (staff pages saved
+	// for offline use, recently viewed). Only the person's own sign-out in
+	// this browser sets it.
+	// TODO: a revoked session (ended by an administrator, by "sign out on
+	// every device" on another device, by removing a passkey or withdrawing a
+	// card) does not set it in this browser: the owner has yet to decide
+	// whether such sessions should be marked.
+	s.sessions.MarkSignedOut(w, now)
 	// A pending admin notice belongs to the person signing out; on a shared
 	// browser the next admin must not see it.
 	s.clearNotice(w)

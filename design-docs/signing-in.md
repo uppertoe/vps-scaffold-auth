@@ -111,6 +111,12 @@ renews. [Who can reach what](who-can-reach-what.md) and
 Signing out ends the session for every tool on the domain. The gateway asks
 for confirmation first, so a link alone cannot sign anyone out.
 
+Signing out also leaves a mark in the browser that holds only the time of
+the sign-out. The static sites read it and delete the staff pages they saved
+on that device for offline use, and their list of pages recently viewed. A
+session ended some other way, by an administrator or from another device,
+leaves no mark in the browser it was used in.
+
 The confirmation page also offers to sign out on every device. That ends every
 session the person has, on this device and any other, including one someone
 else may be using.

@@ -42,7 +42,11 @@ func (s *Server) renewSessionWith(w http.ResponseWriter, r *http.Request, id *se
 		return false
 	}
 	if role == authz.RoleDeny {
+		// The person no longer holds a role or is no longer admitted by the
+		// policy: the session is ended, and the sites are asked to delete
+		// what they saved for it (signed_out_mark.go).
 		s.endThisSession(w, r, id)
+		s.markIfEnded(w, r, now)
 		s.redirectToLogin(w, r)
 		return false
 	}
@@ -66,7 +70,9 @@ func (s *Server) renewSessionWith(w http.ResponseWriter, r *http.Request, id *se
 		kind = ""
 	}
 	if !s.renewSessionRow(w, r, id, kind, *groups, now) {
+		// Ended while this request was on its way.
 		s.sessions.ClearSession(w)
+		s.markIfEnded(w, r, now)
 		s.redirectToLogin(w, r)
 		return false
 	}
@@ -116,6 +122,7 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 		// session is ended and sent to sign in.
 		if !knownSessionKind(id.Kind) {
 			s.endThisSession(w, r, id)
+			s.markIfEnded(w, r, now)
 			s.redirectToLogin(w, r)
 			return
 		}
@@ -156,6 +163,14 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 			s.redirectToDenied(w, r)
 			return
 		}
+		// A guard that asks for a person admits only someone signed in as
+		// themselves. A break-glass card is sent to the denial page, which
+		// names the page its card opens and offers sign-in, so the holder is
+		// told what to do rather than sent round to sign in again.
+		if requiresPerson(r) && id.Kind == session.KindBreakGlass {
+			s.redirectToDeniedPerson(w, r)
+			return
+		}
 		// A break-glass card is the card's app's business only. In any other
 		// app its session is answered as an anonymous visitor at the same
 		// address would be: admitted only by a network the app gives a role
@@ -179,7 +194,8 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 	// planted one, turning a one-app nuisance into a sign-out everywhere.
 	// A guard that names an app may admit a request with no session from a
 	// network its role is given to.
-	if wantsRoles(r) && s.verifyByNetwork(w, r) {
+	// A guard that asks for a person is never answered by a network.
+	if wantsRoles(r) && !requiresPerson(r) && s.verifyByNetwork(w, r) {
 		return
 	}
 	n := 0
@@ -191,7 +207,26 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 	if n == 1 {
 		s.sessions.ClearSession(w)
 	}
+	// A session that was ended rather than left to expire asks the sites to
+	// delete what they saved for it (signed_out_mark.go). The mark rides on
+	// this 302 with the clearing cookie. A request admitted by a network
+	// above gets no mark: the guard passes on only the session cookie with a
+	// 2xx, and the sites see the reader change from person to network.
+	s.markIfEnded(w, r, now)
 	s.redirectToLogin(w, r)
+}
+
+// headerRequire is sent by the person guard (role_gate_person in
+// deploy/auth.caddy). Every guard deletes a client's copy first, so its value
+// is the guard's own.
+const headerRequire = "X-Auth-Require"
+
+// requiresPerson reports whether the guard admits only a person signed in as
+// themselves: never a request admitted by a network, and never a break-glass
+// card. Any value other than "person" is ignored, as if the header were
+// absent.
+func requiresPerson(r *http.Request) bool {
+	return r.Header.Get(headerRequire) == "person"
 }
 
 // redirectToLogin sends an unauthenticated request to the login page,
@@ -206,6 +241,16 @@ func (s *Server) redirectToLogin(w http.ResponseWriter, r *http.Request) {
 		loginURL += s.roleLoginHint(r)
 	}
 	http.Redirect(w, r, loginURL, http.StatusFound)
+}
+
+// redirectToDeniedPerson sends a break-glass card refused by a person guard to
+// the denial page, marked so that the page says the page needs a sign-in
+// rather than that the card opens another app. The mark changes only the
+// wording.
+func (s *Server) redirectToDeniedPerson(w http.ResponseWriter, r *http.Request) {
+	orig := s.reconstructOriginalURL(r)
+	rd := authz.SafeRedirect(orig, s.cfg.Domain, s.cfg.DefaultRedirect)
+	http.Redirect(w, r, s.cfg.PublicURL+"/denied?rd="+url.QueryEscape(rd)+"&rp=1", http.StatusFound)
 }
 
 // redirectToDenied sends an authenticated-but-unauthorized request to the

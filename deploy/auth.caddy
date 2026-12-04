@@ -43,6 +43,10 @@ auth.{$DOMAIN} {
 #                                                      such as a static file_server: import it at
 #                                                      the top of the site block, then write the
 #                                                      block's own root and file_server.
+#   import role_gate_person "handbook" "user"       -- role_gate for a person signed in as themselves:
+#                                                      never a network, never a break-glass card.
+#                                                      The static-site gates also tell the browser
+#                                                      which kind of reader they let in, as X-Reader.
 #   import role_redir "numbers" "user" "https://example.org"
 #                                                   -- the role form for a site that only redirects.
 #
@@ -121,9 +125,112 @@ auth.{$DOMAIN} {
 		request_header -Remote-Roles
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
+		request_header -X-Auth-Require
 		import auth_gate_role "{args[0]}" "{args[1]}"
 		reverse_proxy {args[2]} {
 			import strip_auth_cookie
+		}
+	}
+}
+
+# The gate for role_gate: the role guard's gate, which also tells the browser
+# which kind of reader it let in. On an allowed request it copies the
+# gateway's Remote-Reader to the browser's response as X-Reader: person,
+# network or card, and only one of those three. A gateway too old to send
+# Remote-Reader leaves X-Reader unset, which a site reads as unknown. The
+# header tells the page which kind of reader it has, so that it can decide
+# what it may keep on the device. It names nobody, but it does tell the
+# browser whether the request was let in by a network or a card: a
+# deliberate, minor disclosure. Args: app, role.
+(auth_gate_static) {
+	reverse_proxy {vars.scaffold_gateway} {
+		method GET
+		rewrite /verify
+		header_up X-Forwarded-Method {method}
+		header_up X-Forwarded-Uri {uri}
+		header_up X-Auth-App "{args[0]}"
+		header_up X-Auth-Role "{args[1]}"
+		@renewed_known {
+			status 2xx
+			header Set-Cookie vps_auth_session=*
+			header Remote-Reader person
+			header Remote-Reader network
+			header Remote-Reader card
+		}
+		handle_response @renewed_known {
+			request_header Remote-User {http.reverse_proxy.header.Remote-User}
+			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
+			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			header +Set-Cookie {http.reverse_proxy.header.Set-Cookie}
+			header X-Reader {http.reverse_proxy.header.Remote-Reader}
+		}
+		@renewed {
+			status 2xx
+			header Set-Cookie vps_auth_session=*
+		}
+		handle_response @renewed {
+			request_header Remote-User {http.reverse_proxy.header.Remote-User}
+			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
+			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			header +Set-Cookie {http.reverse_proxy.header.Set-Cookie}
+		}
+		@allowed_known {
+			status 2xx
+			header Remote-Reader person
+			header Remote-Reader network
+			header Remote-Reader card
+		}
+		handle_response @allowed_known {
+			request_header Remote-User {http.reverse_proxy.header.Remote-User}
+			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
+			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			header X-Reader {http.reverse_proxy.header.Remote-Reader}
+		}
+		@allowed status 2xx
+		handle_response @allowed {
+			request_header Remote-User {http.reverse_proxy.header.Remote-User}
+			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
+			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+		}
+	}
+}
+
+# The gate for role_gate_person. It sends X-Auth-Require person, and it admits
+# a request only when the gateway answers 2xx AND says Remote-Reader person. A
+# gateway too old to know X-Auth-Require answers without Remote-Reader, so its
+# 2xx matches no handler and the browser receives /verify's empty answer,
+# never the page: the gate fails closed. The gateway must therefore be
+# released before any auth.caddy that uses role_gate_person. Args: app, role.
+(auth_gate_person) {
+	reverse_proxy {vars.scaffold_gateway} {
+		method GET
+		rewrite /verify
+		header_up X-Forwarded-Method {method}
+		header_up X-Forwarded-Uri {uri}
+		header_up X-Auth-App "{args[0]}"
+		header_up X-Auth-Role "{args[1]}"
+		header_up X-Auth-Require person
+		@renewed {
+			status 2xx
+			header Set-Cookie vps_auth_session=*
+			header Remote-Reader person
+		}
+		handle_response @renewed {
+			request_header Remote-User {http.reverse_proxy.header.Remote-User}
+			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
+			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			header +Set-Cookie {http.reverse_proxy.header.Set-Cookie}
+			header X-Reader person
+		}
+		@allowed {
+			status 2xx
+			header Remote-Reader person
+		}
+		handle_response @allowed {
+			request_header Remote-User {http.reverse_proxy.header.Remote-User}
+			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
+			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			header X-Reader person
 		}
 	}
 }
@@ -151,10 +258,35 @@ auth.{$DOMAIN} {
 		request_header -Remote-Roles
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
-		import auth_gate_role "{args[0]}" "{args[1]}"
-		@uncacheable not path_regexp (?:\.[0-9a-f]{8,}|_hu_[0-9a-f]{12,16})\.(?:css|js|mjs|woff2?|ttf|otf|svg|png|jpe?g|webp|avif|gif|ico)$
-		header @uncacheable ?Cache-Control "private, no-cache"
+		request_header -X-Auth-Require
+		import auth_gate_static "{args[0]}" "{args[1]}"
+		import uncacheable_gated
 	}
+}
+
+# Gate a static site's path for a PERSON who holds the app role: role_gate,
+# except that the gateway never admits a request through a network, and sends
+# a break-glass card to the "no access" page, which offers sign-in. Use it for
+# pages that a hospital computer nobody has signed in to must not show, such
+# as rosters or staff phone numbers. Args: app, role. Import it inside a
+# handle block for those paths, like the per-route entrance above:
+#   import role_gate_person "handbook" "user"
+(role_gate_person) {
+	route {
+		import strip_client_identity
+		request_header -Remote-Roles
+		request_header -X-Auth-App
+		request_header -X-Auth-Role
+		request_header -X-Auth-Require
+		import auth_gate_person "{args[0]}" "{args[1]}"
+		import uncacheable_gated
+	}
+}
+
+# Gated responses default to Cache-Control "private, no-cache"; see role_gate.
+(uncacheable_gated) {
+	@uncacheable not path_regexp (?:\.[0-9a-f]{8,}|_hu_[0-9a-f]{12,16})\.(?:css|js|mjs|woff2?|ttf|otf|svg|png|jpe?g|webp|avif|gif|ico)$
+	header @uncacheable ?Cache-Control "private, no-cache"
 }
 
 # Gate a REDIRECT, with no upstream, by an app role: for a vanity name that
@@ -171,6 +303,7 @@ auth.{$DOMAIN} {
 		request_header -Remote-Roles
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
+		request_header -X-Auth-Require
 		import auth_gate_role "{args[0]}" "{args[1]}"
 		redir {args[2]}
 	}
@@ -204,6 +337,7 @@ auth.{$DOMAIN} {
 	header_up -Remote-Email
 	header_up -Remote-Groups
 	header_up -Remote-Roles
+	header_up -Remote-Reader
 }
 
 # Delete any client-supplied identity headers from the request BEFORE forward_auth
@@ -227,4 +361,11 @@ auth.{$DOMAIN} {
 	# guard: an app that reads Remote-Roles must never believe one a client
 	# sent through an older guard.
 	request_header -Remote-Roles
+	# The kind of reader the gateway admitted, and the gateway's request for a
+	# person, are the gateway's and the guard's alone: a client's copies are
+	# deleted, so neither an app nor a page can be told a kind of reader the
+	# gateway did not decide, and no client can ask the gateway for anything.
+	request_header -Remote-Reader
+	request_header -X-Reader
+	request_header -X-Auth-Require
 }

@@ -46,6 +46,10 @@ type liveSessions struct {
 	// reaches the database (session_legacy.go).
 	cutoffs map[string]int64
 	refused map[string]time.Time
+	// ended mirrors ended_sessions: the sessions that were ended rather
+	// than left to expire, by token hash, until they would have expired
+	// (signed_out_mark.go).
+	ended map[string]store.EndedSession
 }
 
 // seenEvery is how often a session's last-seen time is written to the
@@ -72,7 +76,11 @@ func loadSessions(ctx context.Context, st store.Store, now time.Time) (*liveSess
 	if err != nil {
 		return nil, err
 	}
-	l := &liveSessions{byHash: map[string]*store.Session{}, byID: map[int64]*store.Session{}, groupsChangedAt: cut[groupsKey], cutoffs: cut, refused: map[string]time.Time{}}
+	ended, err := st.ListEndedSessions(ctx, now)
+	if err != nil {
+		return nil, err
+	}
+	l := &liveSessions{byHash: map[string]*store.Session{}, byID: map[int64]*store.Session{}, groupsChangedAt: cut[groupsKey], cutoffs: cut, refused: map[string]time.Time{}, ended: ended}
 	for i := range rows {
 		x := rows[i]
 		l.byHash[string(x.Hash)], l.byID[x.ID] = &x, &x
@@ -297,6 +305,9 @@ func (s *Server) endOthersAndRotate(w http.ResponseWriter, r *http.Request, id *
 		return nil, false, nil
 	}
 	if err = s.grantStillValid(r.Context(), *id); err == nil {
+		// The request's own session is given a new token, not ended, so
+		// only the others are recorded as ended.
+		s.recordEnded(r.Context(), ended, now)
 		x.ID, err = s.store.CreateSession(r.Context(), x)
 		if err == nil {
 			slices.Sort(ids[1:])

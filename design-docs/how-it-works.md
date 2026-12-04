@@ -59,6 +59,16 @@ identity, their email address and, in `Remote-Roles`, the roles they hold in
 that tool, such as `user,admin`. A request admitted because it comes from the
 hospital network, with no session, carries the roles and no identity.
 
+A static site is told one thing more: which kind of reader it has. Its gate
+adds a header to the page the browser receives, saying `person` for someone
+signed in as themselves, `network` for a request let in by the hospital
+network with nobody named, or `card` for a break-glass card. The site uses it
+to decide what it may keep on the device. The header names nobody.
+
+A static site can also keep some pages for people signed in as themselves.
+Its gate then asks the gateway for a person, and the gateway lets in neither
+the hospital network nor a break-glass card on those pages.
+
 No tool is told which lists the person is on. The gateway still sends the
 older groups header, empty, because one route on another server copies it;
 the header will be dropped once no route copies it.

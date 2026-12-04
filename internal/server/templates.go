@@ -39,6 +39,9 @@ type pageData struct {
 	LoginURL   string
 	LogoutURL  string
 	BreakGlass bool
+	// PersonOnly marks the denial of a break-glass card by a person guard
+	// (role_gate_person), which has a line of its own.
+	PersonOnly bool
 	Guest      bool
 	// EmergencyOffer drives the one-tap "Use emergency access" button on the
 	// denial page: it appears only when the visitor arrived carrying a valid

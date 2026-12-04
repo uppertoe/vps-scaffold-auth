@@ -27,6 +27,13 @@ const (
 	headerApp   = "X-Auth-App"
 	headerRole  = "X-Auth-Role"
 	headerRoles = "Remote-Roles"
+	// headerReader says which kind of reader /verify admitted: person (a
+	// session of the person's own, a guest's included), network (a request
+	// admitted by a network, with nobody named, and a card answered in an app
+	// that is not its own) or card (a break-glass card in its own app). The
+	// static-site gates copy it to the browser as X-Reader, so that a page can
+	// decide what it may keep on the device; it names nobody.
+	headerReader = "Remote-Reader"
 )
 
 // roleCacheTTL is how long /verify trusts its in-memory copy of the role
@@ -380,6 +387,12 @@ func (s *Server) heldRoles(r *http.Request, id *session.Identity, app string) []
 		Lists:      sessionLists(id),
 		Addr:       clientAddr(r),
 	}
+	if requiresPerson(r) {
+		// A person guard admits a person by what they hold themselves: a
+		// role given to the network they are inside is left out, so a guest,
+		// or staff without the role, cannot borrow it from the network.
+		sub.Addr = netip.Addr{}
+	}
 	if sub.BreakGlass {
 		if c, ok := st.cards[id.Card]; ok && c.Status == store.BreakGlassActive && cardIssuedAsNow(id) {
 			sub.CardApp, sub.CardRole = c.App, c.Role
@@ -473,6 +486,11 @@ func (s *Server) verifyByRole(w http.ResponseWriter, r *http.Request, id *sessio
 	w.Header().Set("Remote-User", id.Email)
 	w.Header().Set("Remote-Email", id.Email)
 	w.Header().Set(headerRoles, strings.Join(held, ","))
+	reader := "person"
+	if id.Kind == session.KindBreakGlass {
+		reader = "card"
+	}
+	w.Header().Set(headerReader, reader)
 	blankIdentity(w, "Remote-Groups")
 	w.WriteHeader(http.StatusOK)
 }
@@ -512,6 +530,7 @@ func (s *Server) verifyByNetwork(w http.ResponseWriter, r *http.Request) bool {
 	// No identity: the app sees an empty Remote-User and the roles the
 	// network holds.
 	w.Header().Set(headerRoles, strings.Join(held, ","))
+	w.Header().Set(headerReader, "network")
 	blankIdentity(w, "Remote-User", "Remote-Email", "Remote-Groups")
 	w.WriteHeader(http.StatusOK)
 	return true
