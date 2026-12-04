@@ -44,7 +44,8 @@ import (
 //
 // A role note is plain text, at most MaxRoleNoteLen characters, with no
 // control characters; a longer or malformed note, a note for an undeclared
-// role and a second note for one role are each logged and skipped.
+// role or a card role, and a second note for one role are each logged and
+// skipped.
 //
 // paths is one or more space-separated patterns. A pattern is an exact path
 // ("/faq") or a prefix ending in "*" ("/admin/*"); a lone "*" stands for
@@ -462,6 +463,10 @@ func parseKeyword(apps map[string]*App, k keywordLine, logf func(string, ...any)
 		role, note := f[2], f[3]
 		if _, ok := a.Roles[role]; !ok {
 			logf("app roles: line %d: %s does not declare role %q", k.n, a.Name, role)
+			return
+		}
+		if a.CardRole(role) {
+			logf("app roles: line %d: %q is a card role, which no administrator gives, so its note is never shown", k.n, role)
 			return
 		}
 		if !validNote(note) {
