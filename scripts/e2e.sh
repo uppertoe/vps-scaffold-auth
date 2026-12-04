@@ -43,7 +43,7 @@ trap cleanup EXIT
 # renamed to the test domain, and a guard for a feature the server does not use
 # is taken from the reference copy, with a notice. A missing security snippet
 # fails the run.
-OPTIONAL_SNIPPETS="role_gate role_redir"
+OPTIONAL_SNIPPETS="auth_gate_static uncacheable_gated role_gate role_gate_person role_redir"
 REQUIRED_SNIPPETS="auth_gate_role role strip_client_identity strip_auth_cookie strip_public"
 if [ -n "${E2E_AUTH_CADDY:-}" ]; then
   src="$E2E_AUTH_CADDY"

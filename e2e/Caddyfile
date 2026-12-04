@@ -53,6 +53,31 @@ static.{$DOMAIN} {
 	file_server
 }
 
+# The person gate for a static site: the Manager role, held by a person signed
+# in as themselves; never a network or a break-glass card.
+person.{$DOMAIN} {
+	vars scaffold_gateway auth:8080
+	import role_gate_person "e2e" "manager"
+	root * /usr/share/caddy
+	file_server
+}
+
+# The ward as a static site, by its User role, through each static gate: a
+# card with the User role passes the role gate and is refused by the person
+# gate.
+wardstatic.{$DOMAIN} {
+	vars scaffold_gateway auth:8080
+	import role_gate "e2e-ward" "user"
+	root * /usr/share/caddy
+	file_server
+}
+wardperson.{$DOMAIN} {
+	vars scaffold_gateway auth:8080
+	import role_gate_person "e2e-ward" "user"
+	root * /usr/share/caddy
+	file_server
+}
+
 # The role gate for a site that only redirects, by the Manager role.
 go.{$DOMAIN} {
 	vars scaffold_gateway auth:8080

@@ -69,6 +69,7 @@
 		request_header -Remote-Roles
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
+		request_header -X-Auth-Require
 		import auth_gate_role "{args[0]}" "{args[1]}"
 		reverse_proxy {args[2]} {
 			import strip_auth_cookie
@@ -127,6 +128,11 @@
 	# guard: an app that reads Remote-Roles must never believe one a client
 	# sent through an older guard.
 	request_header -Remote-Roles
+	# The kind of reader and the request for a person are the gateway's and
+	# the guard's alone; see deploy/auth.caddy.
+	request_header -Remote-Reader
+	request_header -X-Reader
+	request_header -X-Auth-Require
 }
 
 # The login site. No auth in front of this — it IS the login. Overwrite

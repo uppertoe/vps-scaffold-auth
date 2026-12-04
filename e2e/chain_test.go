@@ -889,6 +889,27 @@ func TestChain(t *testing.T) {
 		}
 	})
 
+	t.Run("the static gates tell the browser the kind of reader, and ignore a client's say", func(t *testing.T) {
+		forged := map[string]string{"X-Reader": "network", "Remote-Reader": "card", "X-Auth-Require": "", "Remote-User": ""}
+		for _, host := range []string{"static", "person"} {
+			r := alice.get("https://"+host+"."+domain+"/", forged)
+			if r.status != http.StatusOK {
+				t.Fatalf("%s for alice, who holds the Manager role: %d to %q", host, r.status, r.location())
+			}
+			if got := r.header.Values("X-Reader"); len(got) != 1 || got[0] != "person" {
+				t.Errorf("%s: X-Reader %q, want exactly [person]", host, got)
+			}
+		}
+		// The role guard for an app sends no X-Reader to the browser.
+		if got := alice.get("https://roles."+domain+"/", nil).header.Values("X-Reader"); len(got) != 0 {
+			t.Errorf("the role guard sent X-Reader %q to the browser", got)
+		}
+		// No session: the person gate sends the visitor to sign in.
+		if r := newBrowser(t).get("https://person."+domain+"/", map[string]string{"X-Auth-Require": "nobody"}); !strings.HasPrefix(r.location(), authHost+"/login?") {
+			t.Errorf("the person gate without a session: %d to %q, want sign-in", r.status, r.location())
+		}
+	})
+
 	t.Run("a card that holds a role kept for cards reaches only that role's paths", func(t *testing.T) {
 		if secret == "" {
 			t.Skip("no authenticator was set up")
@@ -964,6 +985,18 @@ func TestChain(t *testing.T) {
 		for _, target := range []string{"https://ward." + domain + "/home", "https://ward." + domain + "/emergency/start"} {
 			if got := appSees(t, desk.get(target, nil))["Remote-Roles"]; len(got) != 1 || got[0] != "user" {
 				t.Errorf("a card with the User role at %s: Remote-Roles %q, want [user]", target, got)
+			}
+		}
+
+		// Through the static gates: a card is a card to the role gate, and
+		// the person gate refuses it, whatever the client sends.
+		r := desk.get("https://wardstatic."+domain+"/", map[string]string{"X-Reader": "person"})
+		if got := r.header.Values("X-Reader"); r.status != http.StatusOK || len(got) != 1 || got[0] != "card" {
+			t.Errorf("a card with the User role at the role gate: %d, X-Reader %q, want 200 and exactly [card]", r.status, got)
+		}
+		for _, hdr := range []map[string]string{nil, {"X-Auth-Require": ""}, {"Remote-Reader": "person"}} {
+			if r := desk.get("https://wardperson."+domain+"/", hdr); !strings.HasPrefix(r.location(), authHost+"/denied?") {
+				t.Errorf("a card at the person gate (client sent %v): %d to %q, want no access", hdr, r.status, r.location())
 			}
 		}
 
