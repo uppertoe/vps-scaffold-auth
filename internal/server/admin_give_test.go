@@ -28,6 +28,7 @@ const testGiveRoles = "planka\tuser\tUser\tplanka.{$DOMAIN}\n" +
 	"@path\tplanka\t/projects/*\towner\n" +
 	"@path\tplanka\t/emergency\temergency\n" +
 	"@path\tplanka\t*\tuser\n" +
+	"@role-note\tplanka\tadmin\tManages every board & every <b>user</b>.\n" +
 	"other\tuser\tUser\tother.{$DOMAIN}\n" +
 	"@label\tother\tOther app\n" +
 	"@path\tother\t*\tuser\n"
@@ -156,6 +157,11 @@ func TestGivePersonEndToEnd(t *testing.T) {
 		fmt.Sprintf(msgGiveUserExcept, "Planka", "Administrator or Owner"),
 		"new@partner.org will have the Owner role in Planka.", msgGiveNextLong)
 	wantOut(t, page, "the roles", "Emergency")
+	// The app's own note for a role is shown, escaped; a role without one
+	// is shown by its label alone.
+	raw := c.get(givePath+"?"+q.Encode(), nil).Body.String()
+	wantIn(t, raw, "the admin role's note", "Manages every board &amp; every &lt;b&gt;user&lt;/b&gt;.")
+	wantOut(t, raw, "the admin role's note", "<b>user</b>")
 
 	q.Set("role", "owner")
 	page = givePage(t, c, q)
