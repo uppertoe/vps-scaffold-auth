@@ -186,15 +186,22 @@ the browser which kind of reader they let in, in a response header:
 break-glass card answered in an app other than its own), and `card` for a
 break-glass card in its own app. The gateway decides the value and sends it to
 Caddy as `Remote-Reader`; every guard deletes a client's copy of either name.
-A static site reads it in its service worker to decide what it may keep on the
+The gates send `X-Reader` only when the gateway's value is one of those three,
+so in front of an older gateway it is absent, which a site reads as unknown. A
+static site reads it in its service worker to decide what it may keep on the
 device. The header names nobody, but it does tell the browser how its request
 was let in: a deliberate, minor disclosure.
 
 `role_gate_person` sends the gateway `X-Auth-Require: person`, which every
 guard deletes from the client first. With it, the gateway never admits a
-request through a network, and sends a break-glass card to the no-access page,
-which offers sign-in. Use it for pages that a hospital computer nobody has
-signed in to must not show, such as rosters or staff phone numbers.
+request through a network, judges a signed-in person only by the roles they
+hold themselves (never one the network they are inside holds), and sends a
+break-glass card to the no-access page, which tells the holder to sign in. Use
+it for pages that a hospital computer nobody has signed in to must not show,
+such as rosters or staff phone numbers. The gate opens only when the gateway
+answers `Remote-Reader: person`, so in front of an older gateway it stays
+shut. **Release order:** ship the gateway before any server's `auth.caddy`
+uses `role_gate_person`.
 
 When a person signs out, the gateway also sets `vps_signed_out`, a cookie on
 the shared cookie domain that holds only the time of the sign-out (Unix
@@ -202,7 +209,9 @@ seconds) and lasts 30 days. Unlike the gateway's other cookies it is not
 HttpOnly, because a static site's own script reads it to delete the staff
 pages it saved for offline use and its list of pages recently viewed. Only a
 sign-out in that browser sets it: a session ended by an administrator, or by
-"Sign out on every device" on another device, does not.
+"Sign out on every device" on another device, does not, and nor does a
+session that simply expires. Any host or script on the cookie domain can set
+or overwrite it, so a site takes the latest of every value it sees.
 
 An app may also keep a role for break-glass cards, so that a card can open a
 few emergency pages without the rest of the app (see
