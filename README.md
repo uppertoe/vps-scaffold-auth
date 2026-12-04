@@ -176,7 +176,33 @@ argument):
 |---|---|
 | `import role "<app>" "<role>" <up>` | a person who holds the role in the app; `user`, and a role kept for cards, are also admitted by any ordinary role in the app |
 | `import role_gate "<app>" "<role>"` | the same, for a site with no upstream, such as a static `file_server` |
+| `import role_gate_person "<app>" "<role>"` | `role_gate` for a person signed in as themselves: never a network the role is given to, and never a break-glass card |
 | `import role_redir "<app>" "<role>" "<url>"` | the same, for a site that only redirects |
+
+The two static-site gates, `role_gate` and `role_gate_person`, also tell
+the browser which kind of reader they let in, in a response header:
+`X-Reader: person` for someone signed in as themselves (a guest included),
+`network` for a request let in by a network with nobody named (and a
+break-glass card answered in an app other than its own), and `card` for a
+break-glass card in its own app. The gateway decides the value and sends it to
+Caddy as `Remote-Reader`; every guard deletes a client's copy of either name.
+A static site reads it in its service worker to decide what it may keep on the
+device. The header names nobody, but it does tell the browser how its request
+was let in: a deliberate, minor disclosure.
+
+`role_gate_person` sends the gateway `X-Auth-Require: person`, which every
+guard deletes from the client first. With it, the gateway never admits a
+request through a network, and sends a break-glass card to the no-access page,
+which offers sign-in. Use it for pages that a hospital computer nobody has
+signed in to must not show, such as rosters or staff phone numbers.
+
+When a person signs out, the gateway also sets `vps_signed_out`, a cookie on
+the shared cookie domain that holds only the time of the sign-out (Unix
+seconds) and lasts 30 days. Unlike the gateway's other cookies it is not
+HttpOnly, because a static site's own script reads it to delete the staff
+pages it saved for offline use and its list of pages recently viewed. Only a
+sign-out in that browser sets it: a session ended by an administrator, or by
+"Sign out on every device" on another device, does not.
 
 An app may also keep a role for break-glass cards, so that a card can open a
 few emergency pages without the rest of the app (see
