@@ -42,7 +42,11 @@ func (s *Server) renewSessionWith(w http.ResponseWriter, r *http.Request, id *se
 		return false
 	}
 	if role == authz.RoleDeny {
+		// The person no longer holds a role or is no longer admitted by the
+		// policy: the session is ended, and the sites are asked to delete
+		// what they saved for it (signed_out_mark.go).
 		s.endThisSession(w, r, id)
+		s.markIfEnded(w, r, now)
 		s.redirectToLogin(w, r)
 		return false
 	}
@@ -66,7 +70,9 @@ func (s *Server) renewSessionWith(w http.ResponseWriter, r *http.Request, id *se
 		kind = ""
 	}
 	if !s.renewSessionRow(w, r, id, kind, *groups, now) {
+		// Ended while this request was on its way.
 		s.sessions.ClearSession(w)
+		s.markIfEnded(w, r, now)
 		s.redirectToLogin(w, r)
 		return false
 	}
@@ -116,6 +122,7 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 		// session is ended and sent to sign in.
 		if !knownSessionKind(id.Kind) {
 			s.endThisSession(w, r, id)
+			s.markIfEnded(w, r, now)
 			s.redirectToLogin(w, r)
 			return
 		}

@@ -211,7 +211,8 @@ pages it saved for offline use and its list of pages recently viewed. A
 sign-out in that browser sets it at once. A session ended elsewhere, by an
 administrator, by "Sign out on every device" on another device, or by the
 removal of the passkey or card behind it, sets it with the time of the ending
-the next time that browser is sent to sign in. A session that simply expires
+the next time that browser is sent to sign in, as does a session the gateway
+ends because the person no longer holds a role. A session that simply expires
 never sets it, so the saved pages stay readable offline. Any host or script on
 the cookie domain can set or overwrite it, so a site takes the latest of every
 value it sees.

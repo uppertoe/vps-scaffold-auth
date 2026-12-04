@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 )
 
@@ -208,5 +209,65 @@ func TestExpiryIsNotMarked(t *testing.T) {
 	}
 	if markOn(t, verifyAny(t, srv, d)) != -1 {
 		t.Error("a session past its expiry was still marked")
+	}
+}
+
+// A person whose access is withdrawn has their session ended at its next
+// renewal, and that browser is marked as it is sent to sign in.
+func TestWithdrawnAccessIsMarked(t *testing.T) {
+	srv, sender := testServer(t)
+	c := newClient(t, srv.Handler())
+	loginAs(t, c, sender, "user@example.com", nil)
+	unseedStaff(t, srv)
+	srv.policy = authz.NewPolicy(nil)
+	at := time.Now().Add(45 * time.Minute)
+	srv.now = func() time.Time { return at }
+	rec := c.get("/verify", anyGuard(t, srv))
+	if rec.Code == http.StatusOK {
+		t.Fatal("withdrawn access still admitted")
+	}
+	if got := markOn(t, rec); got != at.Unix() {
+		t.Errorf("mark = %d, want the moment the session was ended (%d)", got, at.Unix())
+	}
+}
+
+// If an ending is recorded but the session cannot then be deleted, the
+// session goes on and is not marked, even at the sign-in page. Ended later,
+// it is marked at the later time.
+func TestFailedEndingIsNotMarked(t *testing.T) {
+	srv, sender := testServer(t)
+	anyGuard(t, srv)
+	c := newClient(t, srv.Handler())
+	loginAs(t, c, sender, "amy@example.com", nil)
+	first := time.Now().Add(time.Minute).Truncate(time.Second)
+	srv.now = func() time.Time { return first }
+	real := srv.store
+	srv.store = &rotationFailStore{Store: real, failDelete: true}
+	if err := srv.endSessions(context.Background(), "amy@example.com", first); err == nil {
+		t.Fatal("the failed ending reported success")
+	}
+	srv.store = real
+	if rec := c.get("/login", nil); markOn(t, rec) != -1 {
+		t.Error("a live session was marked at the sign-in page")
+	}
+	if rec := verifyAny(t, srv, c); rec.Code != http.StatusOK || markOn(t, rec) != -1 {
+		t.Errorf("the live session: %d", rec.Code)
+	}
+	second := first.Add(time.Minute)
+	srv.now = func() time.Time { return second }
+	if err := srv.endSessions(context.Background(), "amy@example.com", second); err != nil {
+		t.Fatal(err)
+	}
+	if got := markOn(t, verifyAny(t, srv, c)); got != second.Unix() {
+		t.Errorf("mark = %d, want the later ending (%d)", got, second.Unix())
+	}
+	if got, _ := srv.store.ListEndedSessions(context.Background(), second); len(got) != 1 {
+		t.Fatalf("%d records", len(got))
+	} else {
+		for _, x := range got {
+			if x.At.Unix() != second.Unix() {
+				t.Errorf("stored ending = %d, want the later %d", x.At.Unix(), second.Unix())
+			}
+		}
 	}
 }

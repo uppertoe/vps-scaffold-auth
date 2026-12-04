@@ -42,7 +42,10 @@ func (s *Server) recordEnded(ctx context.Context, rows []store.Session, now time
 	l := s.live
 	l.mu.Lock()
 	for _, x := range xs {
-		if _, ok := l.ended[string(x.Hash)]; !ok {
+		// The latest ending wins: a session recorded as ended whose deletion
+		// failed, and that is ended again later, is marked at the later
+		// time, so the sites delete everything saved before it.
+		if cur, ok := l.ended[string(x.Hash)]; !ok || x.At.After(cur.At) {
 			l.ended[string(x.Hash)] = x
 		}
 	}
@@ -57,11 +60,15 @@ func (s *Server) endedAt(r *http.Request, now time.Time) (time.Time, bool) {
 	if !ok || session.IsLegacy(value) {
 		return time.Time{}, false
 	}
+	h := string(session.TokenHash(value))
 	l := s.live
 	l.mu.RLock()
-	x, found := l.ended[string(session.TokenHash(value))]
+	x, found := l.ended[h]
+	// A session recorded as ended whose deletion then failed is still live,
+	// and is not marked.
+	_, live := l.byHash[h]
 	l.mu.RUnlock()
-	if !found || !now.Before(x.Until) {
+	if !found || live || !now.Before(x.Until) {
 		return time.Time{}, false
 	}
 	return x.At, true

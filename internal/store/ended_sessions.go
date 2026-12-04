@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS ended_sessions (
 );`
 
 // RecordEndedSessions records the sessions in xs as ended, in one
-// transaction. A session recorded before keeps its first record.
+// transaction. A session recorded before keeps the later of the two times.
 func (s *SQLite) RecordEndedSessions(ctx context.Context, xs []EndedSession) error {
 	if len(xs) == 0 {
 		return nil
@@ -38,7 +38,7 @@ func (s *SQLite) RecordEndedSessions(ctx context.Context, xs []EndedSession) err
 	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
 	for _, x := range xs {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO ended_sessions (hash, ended_at, until) VALUES (?, ?, ?)
-			ON CONFLICT(hash) DO NOTHING`, x.Hash, x.At.Unix(), x.Until.Unix()); err != nil {
+			ON CONFLICT(hash) DO UPDATE SET ended_at = MAX(ended_at, excluded.ended_at), until = MAX(until, excluded.until)`, x.Hash, x.At.Unix(), x.Until.Unix()); err != nil {
 			return err
 		}
 	}
