@@ -156,3 +156,48 @@ func TestManifestPendingIsUnknown(t *testing.T) {
 		t.Errorf("@pending is not logged as unknown:\n%s", joined)
 	}
 }
+
+// A role note is one plain sentence per declared role; anything else is
+// logged and skipped.
+func TestManifestRoleNotes(t *testing.T) {
+	long := strings.Repeat("a", MaxRoleNoteLen+1)
+	m, logs := parseLogged(t,
+		"@role-note\tpl\towner\tCreates projects and manages their own boards.",
+		"pl\tuser\tUser\tpl.{$DOMAIN}",
+		"pl\towner\tOwner\tpl.{$DOMAIN}",
+		"pl\tadmin\tAdministrator\tpl.{$DOMAIN}",
+		"pl\temergency\tEmergency\tpl.{$DOMAIN}",
+		"@card-role\tpl\temergency",
+		"@path\tpl\t*\tuser",
+		"@role-note\tpl\towner\tA second note.",
+		"@role-note\tpl\tadmin\t"+long,
+		"@role-note\tpl\tadmin\tBad\u0007bell",
+		"@role-note\tpl\tadmin\tHidden\u200bjoin",
+		"@role-note\tpl\tadmin\tLine\u2028break",
+		"@role-note\tpl\tadmin\tPara\u2029break",
+		"@role-note\tpl\tadmin\tBad \xff byte",
+		"@role-note\tpl\tadmin\t   ",
+		"@role-note\tpl\temergency\tA card role's note is never shown.",
+		"@role-note\tpl\tghost\tNo such role.",
+		"@role-note\tpl\tuser\t"+strings.Repeat("é", MaxRoleNoteLen),
+	)
+	a := m.Apps["pl"]
+	if a == nil {
+		t.Fatal("app missing")
+	}
+	if got := a.RoleNotes["owner"]; got != "Creates projects and manages their own boards." {
+		t.Errorf("owner note = %q", got)
+	}
+	if _, ok := a.RoleNotes["admin"]; ok {
+		t.Errorf("a malformed note was kept: %q", a.RoleNotes["admin"])
+	}
+	if got := a.RoleNotes["user"]; got != strings.Repeat("é", MaxRoleNoteLen) {
+		t.Error("a note of exactly the limit in characters was refused")
+	}
+	if _, ok := a.RoleNotes["emergency"]; ok {
+		t.Error("a card role's note was kept, though no page shows it")
+	}
+	if len(logs) != 10 {
+		t.Errorf("logged %d lines, want 10 (a duplicate, too long, a control character, a format character, U+2028, U+2029, invalid UTF-8, blank, a card role, an undeclared role): %q", len(logs), logs)
+	}
+}

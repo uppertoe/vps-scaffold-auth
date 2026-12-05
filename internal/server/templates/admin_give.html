@@ -61,6 +61,8 @@
   label.fl-card .tx { min-width: 0; flex: 1 1 auto; }
   label.fl-card b { font-weight: 800; }
   label.fl-card .tx span { display: block; color: var(--muted); font-size: 14px; }
+  /* A role note is the app's own text: stacked marks cannot draw outside it. */
+  label.fl-card .tx { overflow: hidden; }
   label.fl-card.off { cursor: default; background: var(--surface-2); color: var(--muted); }
   label.fl-card.off:hover { border-color: var(--border); }
   label.fl-card.off .why { color: var(--off-fg); }
