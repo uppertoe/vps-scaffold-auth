@@ -3,6 +3,8 @@
 package server
 
 import (
+	"encoding/base64"
+	"encoding/binary"
 	"fmt"
 	"html"
 	"net/http"
@@ -153,12 +155,13 @@ func TestSiteBudgetPausesNewDevicesOnly(t *testing.T) {
 	if rec := hosp.postWith("/verify-code", url.Values{"code": {code}}, fromIP(hospitalIP)); code == "" || rec.Code != http.StatusFound {
 		t.Errorf("the hospital network while paused: code %q, %d", code, rec.Code)
 	}
-	// The device that signed in with the address before.
+	// The browser that signed in with the address before, after signing
+	// out.
+	known.postForm("/logout", url.Values{})
 	tick(2 * time.Second)
-	again := newClient(t, srv.Handler())
-	code = codeFrom(t, again, sender, "known@example.com", "198.51.100.20")
-	if rec := again.postWith("/verify-code", url.Values{"code": {code}}, fromIP("198.51.100.20")); code == "" || rec.Code != http.StatusFound {
-		t.Errorf("a known device while paused: code %q, %d", code, rec.Code)
+	code = codeFrom(t, known, sender, "known@example.com", "198.51.100.20")
+	if rec := known.postWith("/verify-code", url.Values{"code": {code}}, fromIP("198.51.100.20")); code == "" || rec.Code != http.StatusFound {
+		t.Errorf("a known browser while paused: code %q, %d", code, rec.Code)
 	}
 	// A passkey.
 	if c, rec := passkeySignIn(t, srv, a, ""); rec.Code >= 400 || c.cookies[session.SessionCookie] == nil {
@@ -269,5 +272,119 @@ func TestSiteBudgetOnAnInvitation(t *testing.T) {
 	}
 	if p.cookies[session.SessionCookie] != nil {
 		t.Fatal("the invitation was accepted while paused")
+	}
+}
+
+// While paused, what exempts a browser is its own record of having signed in
+// with the address, never the client address: another browser behind the
+// same address (a NAT, public wifi) is answered the same for an address that
+// has signed in there and for one that never could. The record vouches only
+// for its own address, cannot be forged or extended, and lasts 30 days.
+func TestSiteBudgetKnownDeviceIsTheBrowserNotTheIP(t *testing.T) {
+	srv, sender, tick := siteServer(t)
+	const shared = "198.51.100.80"
+	known := newClient(t, srv.Handler())
+	tick(2 * time.Second)
+	code := codeFrom(t, known, sender, "known@example.com", shared)
+	if rec := known.postWith("/verify-code", url.Values{"code": {code}}, fromIP(shared)); rec.Code != http.StatusFound {
+		t.Fatalf("first sign-in = %d", rec.Code)
+	}
+	mark := known.cookies[knownDeviceCookie]
+	if mark == nil || !mark.HttpOnly || mark.SameSite != http.SameSiteLaxMode || mark.MaxAge != int(knownDeviceTTL.Seconds()) {
+		t.Fatalf("known-device cookie = %+v", mark)
+	}
+	if strings.Contains(mark.Value, "known") {
+		t.Error("the cookie names the address")
+	}
+	spendSiteBudget(t, srv, tick)
+
+	// Another browser on the same address, with no cookie.
+	answer := func(c *client, addr, guess string) (int, string) {
+		tick(2 * time.Second)
+		c.postWith("/request", url.Values{"email": {addr}}, fromIP(shared))
+		rec := c.postWith("/verify-code", url.Values{"code": {guess}}, fromIP(shared))
+		return rec.Code, strings.ReplaceAll(rec.Body.String(), addr, "ADDR")
+	}
+	ks, kb := answer(newClient(t, srv.Handler()), "known@example.com", "000000")
+	ds, db := answer(newClient(t, srv.Handler()), "nobody@outsider.com", "000000")
+	if ks != http.StatusTooManyRequests || ks != ds || kb != db || !strings.Contains(html.UnescapeString(kb), msgSitePaused) {
+		t.Errorf("same address, no cookie: known %d, decoy %d; pages equal %v", ks, ds, kb == db)
+	}
+
+	// The browser that signed in: its address is checked, another is not.
+	if st, _ := answer(known, "known@example.com", "nope"); st != http.StatusUnauthorized {
+		t.Errorf("the known browser with its own address = %d, want 401 (compared)", st)
+	}
+	if st, _ := answer(known, "other@example.com", "nope"); st != http.StatusTooManyRequests {
+		t.Errorf("the known browser with another address = %d, want 429", st)
+	}
+
+	// A tampered, re-dated or expired entry vouches for nothing.
+	try := func(name, value string) {
+		t.Helper()
+		c := newClient(t, srv.Handler())
+		c.cookies[knownDeviceCookie] = &http.Cookie{Name: knownDeviceCookie, Value: value}
+		if st, _ := answer(c, "known@example.com", "nope"); st != http.StatusTooManyRequests {
+			t.Errorf("%s: %d, want 429", name, st)
+		}
+	}
+	raw, _ := base64.RawURLEncoding.DecodeString(mark.Value)
+	flip := append([]byte(nil), raw...)
+	flip[len(flip)-1] ^= 1
+	try("a changed MAC", base64.RawURLEncoding.EncodeToString(flip))
+	later := append([]byte(nil), raw...)
+	// Later, but still in the past: only the MAC can tell.
+	binary.BigEndian.PutUint64(later, binary.BigEndian.Uint64(raw)+4)
+	try("a changed issue time", base64.RawURLEncoding.EncodeToString(later))
+	try("an entry from 31 days ago", srv.knownDeviceEntry("known@example.com", srv.now().Add(-31*24*time.Hour).Unix()))
+	try("an entry from the future", srv.knownDeviceEntry("known@example.com", srv.now().Add(time.Hour).Unix()))
+	try("an entry made with another key", func() string {
+		key := srv.cfg.SessionSecret
+		defer func() { srv.cfg.SessionSecret = key }()
+		srv.cfg.SessionSecret = []byte("another-secret-another-secret-00")
+		return srv.knownDeviceEntry("known@example.com", srv.now().Unix())
+	}())
+	// A copy of the real entry still works: the cookie is the browser's.
+	c := newClient(t, srv.Handler())
+	c.cookies[knownDeviceCookie] = &http.Cookie{Name: knownDeviceCookie, Value: mark.Value}
+	if st, _ := answer(c, "known@example.com", "nope"); st != http.StatusUnauthorized {
+		t.Errorf("an untouched copy of the entry = %d, want 401", st)
+	}
+	// The listed network still works without a cookie.
+	h := newClient(t, srv.Handler())
+	tick(2 * time.Second)
+	code = codeFrom(t, h, sender, "nocookie@example.com", hospitalIP)
+	if rec := h.postWith("/verify-code", url.Values{"code": {code}}, fromIP(hospitalIP)); code == "" || rec.Code != http.StatusFound {
+		t.Errorf("the listed network while paused: code %q, %d", code, rec.Code)
+	}
+}
+
+// A browser keeps the newest few addresses, one entry each, and a guest's
+// sign-in marks nothing.
+func TestKnownDeviceCookieKeepsTheNewestAddresses(t *testing.T) {
+	srv, sender, tick := siteServer(t)
+	c := newClient(t, srv.Handler())
+	addrs := []string{"a1@example.com", "a2@example.com", "a3@example.com", "a4@example.com", "a5@example.com", "a6@example.com", "a2@example.com"}
+	for _, a := range addrs {
+		tick(2 * time.Second)
+		code := codeFrom(t, c, sender, a, "198.51.100.90")
+		c.postWith("/verify-code", url.Values{"code": {code}}, fromIP("198.51.100.90"))
+	}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(c.cookies[knownDeviceCookie])
+	if n := strings.Count(c.cookies[knownDeviceCookie].Value, ".") + 1; n != knownDeviceMax {
+		t.Errorf("%d entries, want %d", n, knownDeviceMax)
+	}
+	for a, want := range map[string]bool{"a1@example.com": false, "a2@example.com": true, "a3@example.com": true, "a6@example.com": true} {
+		if got := srv.knownDevice(req, a, srv.now()); got != want {
+			t.Errorf("knownDevice(%s) = %v, want %v", a, got, want)
+		}
+	}
+
+	g, gsender := guestServer(t)
+	gc := newClient(t, g.Handler())
+	loginGuest(t, gc, gsender, strangerAddr)
+	if gc.cookies[knownDeviceCookie] != nil {
+		t.Error("a guest's sign-in set the known-device cookie")
 	}
 }

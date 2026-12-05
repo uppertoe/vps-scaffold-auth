@@ -929,14 +929,23 @@ as a second address.
     the wrong codes for all addresses together, so a campaign spread over many
     addresses is bounded too. Once it is spent, until the day ends, codes are
     sent and checked only for a request from a network in `NETWORK_RANGES` or
-    from a client address that has signed in with that address in the past 30
-    days; anyone else is told that codes are paused for new devices and that
-    they can sign in with a passkey or from the hospital network. Passkeys,
-    authenticator codes and break-glass cards are unaffected, and the
-    administrators are emailed once that day. A six-digit code with these two
-    limits gives a campaign against every address at most 200 guesses a day
-    in a million, about 2 in 10,000, of succeeding once; one address gets at
-    most 20 in a million a day. Break-glass scans use a separate,
+    from a browser that has signed in with that address in the past 30 days,
+    which the browser's own `__Host-vps_auth_device` cookie records (an HMAC
+    of the address and the time, never the address itself; signing out keeps
+    it). The client address plays no part, so another browser behind the same
+    address learns nothing. Anyone else is told that codes are paused for new
+    devices and that they can sign in with a passkey or from their
+    organisation's network. Passkeys, authenticator codes and break-glass cards are
+    unaffected, and the administrators are emailed once that day. From
+    outside the exempt sources, a six-digit code with these two limits gives
+    a campaign against every address at most 200 guesses a day in a million,
+    about 2 in 10,000, of succeeding once; one address gets at most 20 in a
+    million a day. Guesses from an exempt source count towards the budget but
+    are not stopped by it, so from the listed networks, or from a browser
+    that has signed in with the address, only the per-address cap and the
+    per-network limits apply. An attacker can trigger both the per-address
+    lockout and the site pause again each day; neither touches passkeys,
+    authenticator codes or cards. Break-glass scans use a separate,
   more permissive per-IP limit (`RATELIMIT_BREAKGLASS_PER_IP`) since the 128-bit
   token — not the IP throttle — is the real boundary there.
 - Six digits is the supported production default. Each code accepts at most

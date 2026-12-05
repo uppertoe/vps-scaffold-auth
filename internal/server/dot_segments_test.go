@@ -17,12 +17,16 @@ func TestHasDotSegment(t *testing.T) {
 		"/emergency%2f..%2fhome", "/emergency%2F..;%2Fhome", "/emergency/..%3b/home",
 		"/emergency/..\\home", "/emergency\\..\\home",
 		"/emergency/%zz/%2e%2e;/home", "/emergency/%/../home",
+		"/emergency/%c0%ae%c0%ae;/home", "/emergency/%C0%AE%c0%ae/home", "/emergency/%u002e%u002e;/home",
+		"/emergency/%U002E%u002e/home", "/emergency/\uff0e\uff0e;/home", "/emergency/%ef%bc%8e%ef%bc%8e/home",
+		"/emergency/%25c0%25ae%25c0%25ae;/home",
 	}
 	keep := []string{
 		"/", "", "/home", "/emergency/start", "/.well-known/acme-challenge/x",
 		"/a/...", "/a/..b", "/a/b..", "/a/.hidden", "/file.tar.gz", "/a;b/c",
 		"/search?q=../x", "/search?q=%2e%2e;", "/a/%2e%2ex", "/100%25", "/a%20b",
 		"/emergency/%zz", "/a/%2", "/a/%",
+		"/a/%c0%aex", "/a/x\uff0e\uff0e", "/a/%u002ex", "/caf%c3%a9", "/a/%u0041",
 	}
 	for _, u := range refuse {
 		if !hasDotSegment(u) {

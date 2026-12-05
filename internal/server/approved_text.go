@@ -66,4 +66,4 @@ const msgDailyWrongCodes = "This address has had too many wrong codes today. You
 
 // The site's daily budget of wrong codes, once spent, on the sign-in code page
 // and the invitation's code page. Approved by the owner on 5 December 2026.
-const msgSitePaused = "Sign-in codes are paused for new devices. You can sign in with a passkey, or from the hospital network."
+const msgSitePaused = "Sign-in codes are paused for new devices. You can sign in with a passkey, or from your organisation's network."

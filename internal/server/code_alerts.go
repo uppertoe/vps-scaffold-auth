@@ -122,7 +122,7 @@ const sitePausedKey = "site paused"
 
 // alertSitePaused emails the administrators, at most once a day, that the
 // wrong codes for all addresses together have spent the day's budget, so
-// that codes are now checked and sent only on a hospital network or a known
+// that codes are now checked and sent only on a listed network or a known
 // device. It is not held to maxCodeAlertsPerDay, which a campaign on many
 // addresses would have spent first.
 func (s *Server) alertSitePaused(now time.Time) {
@@ -137,7 +137,7 @@ func (s *Server) alertSitePaused(now time.Time) {
 func (s *Server) sitePausedEmail(to string, now time.Time) email.Message {
 	when := now.In(s.loc)
 	stamp := strings.ToLower(when.Format("3:04 pm")) + " on " + when.Format("2 January 2006")
-	text := fmt.Sprintf("At %s, the wrong sign-in codes for all addresses together reached the daily limit of %d. Until the end of the day, the gateway will send and check codes only for people on the hospital network or on a device they have signed in from in the past 30 days. Passkeys still work.\n\n", stamp, s.maxSiteDailyWrong()) +
+	text := fmt.Sprintf("At %s, the wrong sign-in codes for all addresses together reached the daily limit of %d. Until the end of the day, the gateway will send and check codes only for people on the organisation's network or on a device they have signed in from in the past 30 days. Passkeys still work.\n\n", stamp, s.maxSiteDailyWrong()) +
 		"This may be a scripted attempt to guess codes for many addresses.\n\n" +
 		"The access log shows each attempt: " + s.cfg.PublicURL + "/admin/access\n"
 	return email.Message{To: to, Subject: "Sign-in codes are paused for new devices today", Text: text}

@@ -155,9 +155,10 @@ func (s *Server) issueCode(r *http.Request, emailAddr string, permitted bool, no
 		if err := s.storeDecoyCode(r.Context(), emailAddr, now); err != nil {
 			log.Printf("store decoy code for %s: %v", emailAddr, err)
 		}
-	case s.sitePausedFor(r.Context(), emailAddr, clientIP(r), now):
+	case s.sitePausedFor(r, emailAddr, now):
 		// The site's budget of wrong codes is spent and the request is from
-		// neither a hospital network nor a known device: as above.
+		// neither a listed network nor a browser that has signed in with the
+		// address: as above.
 		if err := s.storeDecoyCode(r.Context(), emailAddr, now); err != nil {
 			log.Printf("store decoy code for %s: %v", emailAddr, err)
 		}
@@ -229,35 +230,29 @@ func (s *Server) maxSiteDailyWrong() int {
 
 // exemptFromSitePause reports whether a request has its code checked, and is
 // sent codes, while the site's budget of wrong codes is spent: it comes from
-// a network in NETWORK_RANGES, or from a client address the address has
-// signed in from in the past 30 days (the known-device rule of allowSend).
-// Both depend only on the request and the address's own history, so an
-// address that may not sign in, which has no history, is treated as any
-// address that has never signed in. An unknown answer is not exempt.
-func (s *Server) exemptFromSitePause(ctx context.Context, emailAddr, ip string, now time.Time) bool {
-	if s.onListedNetwork(ip) {
-		return true
-	}
-	known, err := s.store.HasRecentLogin(ctx, emailAddr, ip, now.Add(-knownDeviceWindow))
-	if err != nil {
-		log.Printf("recent-login check for %s: %v (treating as unknown)", emailAddr, err)
-		return false
-	}
-	return known
+// a network in NETWORK_RANGES, or the browser carries a known-device entry
+// for exactly this address (known_device.go), set when it last signed in
+// with it. Neither reads anything another browser could see: the
+// (address, client IP) history that allowSend uses is not consulted, since
+// anyone sharing the client address (a carrier NAT, public wifi) could tell
+// an address with history from one without. Neither reads the store, so the
+// answer takes the same time for every kind of address.
+func (s *Server) exemptFromSitePause(r *http.Request, emailAddr string, now time.Time) bool {
+	return s.onListedNetwork(clientIP(r)) || s.knownDevice(r, emailAddr, now)
 }
 
 // sitePausedFor reports whether the site's budget of wrong codes is spent and
 // the request is not exempt (exemptFromSitePause). The count is read for
-// every request, and the exemption only once it is spent, the same for
-// every kind of address. An unknown count is taken as spent.
-func (s *Server) sitePausedFor(ctx context.Context, emailAddr, ip string, now time.Time) bool {
-	n, err := s.store.WrongCodesToday(ctx, store.SiteWrongCodes, s.codeDay(now))
+// every request, the same for every kind of address. An unknown count is
+// taken as spent.
+func (s *Server) sitePausedFor(r *http.Request, emailAddr string, now time.Time) bool {
+	n, err := s.store.WrongCodesToday(r.Context(), store.SiteWrongCodes, s.codeDay(now))
 	if err != nil {
 		log.Printf("site wrong-code count: %v (treating as spent)", err)
 	} else if n < s.maxSiteDailyWrong() {
 		return false
 	}
-	return !s.exemptFromSitePause(ctx, emailAddr, ip, now)
+	return !s.exemptFromSitePause(r, emailAddr, now)
 }
 
 // onListedNetwork reports whether ip is inside a network in NETWORK_RANGES.
@@ -512,9 +507,9 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 
 	code := strings.TrimSpace(r.PostFormValue("code"))
 	// Once the site's budget of wrong codes is spent, only a request from a
-	// hospital network or a known device has its code compared (siteBudget).
+	// listed network or a known browser has its code compared (siteBudget).
 	siteBudget := s.maxSiteDailyWrong()
-	if s.exemptFromSitePause(r.Context(), st.Email, clientIP(r), now) {
+	if s.exemptFromSitePause(r, st.Email, now) {
 		siteBudget = 0
 	}
 	res, counts, err := s.store.ConsumeCode(r.Context(), st.Email, clientIP(r), s.hashCode(code), s.cfg.OTPMaxAttempts, s.cfg.OTPMaxTotalAttempts,
@@ -525,10 +520,12 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 	}
 	// The wrong code that reaches the address's daily cap tells the
 	// administrators, once. The count is kept in the database, so a restart
-	// neither repeats the alert nor misses it; alertAboutCodes reports only
-	// an address that may sign in, after the response, so a decoy's alert
-	// cannot be seen. The wrong code that spends the site's budget tells
-	// them, once, in the same way.
+	// neither repeats the alert nor misses it. alertAboutCodes reports only
+	// an address that may sign in: its role lookup runs here, before the page
+	// is written, and only the mail is sent after the response. The lookup
+	// runs for any address on the one wrong code that reaches its cap, at
+	// most once a day each. The wrong code that spends the site's budget
+	// tells them, once, in the same way.
 	if res != store.ConsumeDailyCap && res != store.ConsumeSitePaused {
 		if counts.Address == s.maxDailyWrong() {
 			s.alertAboutCodes(st.Email, codeAlertDailyWrong, now)
@@ -601,9 +598,10 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 		})
 	case store.ConsumeSitePaused:
 		// The site's budget is spent, and the request is from neither a
-		// hospital network nor a known device: the code was not compared.
-		// A decoy address never has a known device, as an address that has
-		// never signed in has none, so it is answered as such an address is.
+		// listed network nor a browser that has signed in with this address:
+		// the code was not compared. Whether a browser has signed in with an
+		// address is in that browser's own cookie, so this answer is the same
+		// for every kind of address to anyone without it.
 		s.recordAuth(r, st.Email, store.AuthEventVerify, store.AuthOutcomeLockedOut)
 		if st.Invite != 0 && s.renderInviteCodeError(w, r, http.StatusTooManyRequests, st, rd, msgSitePaused, false) {
 			return
@@ -666,6 +664,12 @@ func (s *Server) completeLogin(w http.ResponseWriter, r *http.Request, emailAddr
 	// TOTP-completed); break-glass grants issue their session separately and are
 	// audited in break_glass_events instead.
 	s.recordAuth(r, emailAddr, store.AuthEventLogin, store.AuthOutcomeOK)
+	// A person's sign-in marks this browser as one that has signed in with
+	// the address (known_device.go); a guest's does not, and a card never
+	// comes through here.
+	if kind != session.KindGuest {
+		s.rememberKnownDevice(w, r, emailAddr, now)
+	}
 	s.sessions.ClearState(w)
 	s.sessions.ClearPending(w)
 	// After a passkey, an address that has the address-form notice stops

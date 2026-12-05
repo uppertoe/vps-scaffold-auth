@@ -227,8 +227,9 @@ func (s *Server) checkCSRF(w http.ResponseWriter, r *http.Request) bool {
 	// The post must also come from the gateway's own pages (sameOrigin), so
 	// that a form token that has leaked cannot be used from a sibling app's
 	// page in the administrator's browser. sameOrigin admits Origin "null"
-	// only with Sec-Fetch-Site same-origin or none, which is what a browser
-	// sends for the admin pages' own forms under their no-referrer policy.
+	// only with Sec-Fetch-Site same-origin, none or absent: a browser sends
+	// "null" for the admin pages' own forms under their no-referrer policy,
+	// and an older browser sends no Sec-Fetch-Site at all.
 	// The refusal is the token's, so that no new wording is shown.
 	if !s.sameOrigin(r) || !s.sessions.VerifyCSRF(r, r.PostFormValue("csrf"), s.now()) {
 		s.renderAdmin(w, r, http.StatusForbidden, "admin_message", adminData{

@@ -55,7 +55,7 @@ type Store interface {
 	// Every wrong code is also counted for all addresses together, under
 	// SiteWrongCodes. Once siteDailyWrong are counted on day, no code is
 	// compared (ConsumeSitePaused); the caller passes zero or less for a
-	// request it exempts (from a hospital network or a known device), which
+	// request it exempts (from a listed network or a known browser), which
 	// is still counted. The address's cap is checked first. counts are the
 	// day's counts after this call.
 	ConsumeCode(ctx context.Context, email, clientIP, candidateHash string, maxAttempts, maxTotalAttempts int, day string, maxDailyWrong, siteDailyWrong int, now time.Time) (res ConsumeResult, counts CodeCounts, err error)

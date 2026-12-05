@@ -36,9 +36,19 @@ func hasDotSegment(uri string) bool {
 	return false
 }
 
+// otherDots are spellings of "." that some servers read as one: the overlong
+// UTF-8 form (%c0%ae once decoded), IIS's %u002e, and the fullwidth full stop
+// U+FF0E, which some decoders fold to ".". Each is read as "." before the
+// segments are checked. No ordinary path has a segment made only of these.
+var otherDots = strings.NewReplacer(
+	"\xc0\xae", ".", "\uff0e", ".",
+	"%u002e", ".", "%u002E", ".", "%U002e", ".", "%U002E", ".",
+)
+
 // dotSegmentIn checks the segments of an already decoded path. A backslash
 // separates segments as well as a slash, since some servers read it as one.
 func dotSegmentIn(path string) bool {
+	path = otherDots.Replace(path)
 	for _, seg := range strings.FieldsFunc(path, func(r rune) bool { return r == '/' || r == '\\' }) {
 		if seg == "." || seg == ".." || strings.HasPrefix(seg, "..;") || strings.HasPrefix(seg, ".;") {
 			return true

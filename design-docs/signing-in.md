@@ -29,10 +29,14 @@ still sign in with a passkey. The gateway keeps that count in its database,
 so a restart does not reset it, whereas the limits on sending are kept in
 memory. Two hundred wrong codes in a day across all addresses pause codes
 for new devices until the next day: codes are then sent and checked only on
-the hospital network, or on a device that has signed in with that address in
+the hospital network, or in a browser that has signed in with that address in
 the past thirty days, and passkeys work as usual. With six digits, these two
-limits give an attacker who tries every address at most about two chances in
-ten thousand a day of guessing one code. The administrators are emailed when
+limits give an attacker outside the hospital network who tries every address
+at most about two chances in ten thousand a day of guessing one code. Guesses
+from the hospital network still count towards the two hundred, but are not
+stopped by it, so there only the limit for each address and each network
+applies. An attacker can cause either pause again each day, and passkeys,
+authenticator codes and cards are never affected. The administrators are emailed when
 an address reaches either daily limit, when codes are paused, or when a code
 is destroyed. The other limits stop one network or one attacker from
 wearing down the defences or flooding an inbox.
