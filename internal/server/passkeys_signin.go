@@ -327,15 +327,16 @@ func renewWithin(d time.Duration) string {
 }
 
 // passkeyOnOwnDevice reports whether a passkey sign-in is kept as if "Keep me
-// signed in" were ticked: the passkey is on the device itself (the browser
-// reports the authenticator as "platform"), and the device is not on a
-// network the gateway knows, such as a hospital's. A passkey on a phone held
-// up to a shared computer is reported as "cross-platform", so the shared
-// computer's session stays short; so does any sign-in from a hospital
-// network. The browser's report is not checked, but a false one only
-// lengthens the reporting browser's own session.
+// signed in" were ticked: on a phone, with the passkey on the phone itself
+// (the browser reports the authenticator as "platform"), and not on a network
+// the gateway knows, such as a hospital's. A computer is left to the box,
+// because a synced passkey (a password manager, iCloud Keychain, Windows
+// Hello) also reports "platform" on a computer others may use. A phone held
+// up to a computer is reported as "cross-platform". The browser's report is
+// not checked, but a false one only lengthens the reporting browser's own
+// session, as ticking the box would.
 func (s *Server) passkeyOnOwnDevice(r *http.Request) bool {
-	if r.PostFormValue("attachment") != "platform" {
+	if !isPhone(r) || r.PostFormValue("attachment") != "platform" {
 		return false
 	}
 	_, onNetwork := s.passkeyBlockedNetwork(r)

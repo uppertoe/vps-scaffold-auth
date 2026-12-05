@@ -209,10 +209,11 @@ func TestAdminComputerOnTheNetworkSpendsNoCode(t *testing.T) {
 	}
 }
 
-// A passkey sign-in on the device that holds the passkey, away from a known
+// A passkey sign-in on a phone that holds the passkey, away from a known
 // network, keeps the person signed in as "Keep me signed in" would. A phone
-// held up to a computer ("cross-platform"), a browser that does not say, and
-// any sign-in from a known network get the ordinary session.
+// held up to a computer ("cross-platform"), a browser that does not say, a
+// computer (whose passkey may be a synced one on a shared machine) and any
+// sign-in from a known network get the ordinary session.
 func TestPasskeyOnOwnDeviceIsRemembered(t *testing.T) {
 	srv, sender := pkNetworkServer(t, func(c *config.Config) { c.SessionRememberTTL = 720 * time.Hour })
 	setup := newClient(t, srv.Handler())
@@ -230,6 +231,7 @@ func TestPasskeyOnOwnDeviceIsRemembered(t *testing.T) {
 		{"a phone held up to a computer", "cross-platform", phone, false},
 		{"a browser that does not say", "", phone, false},
 		{"on the phone, on the hospital network", "platform", phoneOnNet, false},
+		{"on a computer", "platform", computer, false},
 	}
 	for _, c := range cases {
 		cl := newClient(t, srv.Handler())
