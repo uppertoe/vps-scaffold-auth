@@ -93,7 +93,7 @@ func TestRoleAssignments(t *testing.T) {
 		{App: "caffeine", Role: "user", Kind: AssignDomainGroup, Ref: "staff"},
 		{App: "caffeine", Role: "user", Kind: AssignNetwork, Ref: "rdh"},
 		{App: "roster", Role: "user", Kind: AssignList, Ref: "advisers"},
-		{App: "roster", Role: "admin", Kind: AssignPerson, Ref: "A.Nguyen@RDH.org.example", How: AssignedByAdmin, CreatedBy: "boss@x"},
+		{App: "roster", Role: "admin", Kind: AssignPerson, Ref: "A.Citizen@RDH.org.example", How: AssignedByAdmin, CreatedBy: "boss@x"},
 		{App: "enquiries", Role: "user", Kind: AssignGuests},
 		{App: "enquiries", Role: "admin", Kind: AssignPerson, Ref: "p@gov.example", How: AssignedByInvite, Until: until},
 	}
@@ -137,7 +137,7 @@ func TestRoleAssignments(t *testing.T) {
 		t.Errorf("enquiries = %+v", enq)
 	}
 	roster, _ := s.ListRoleAssignments(ctx, "roster")
-	if roster[0].Ref != "a.nguyen@rdh.org.example" || roster[0].CreatedBy != "boss@x" {
+	if roster[0].Ref != "a.citizen@rdh.org.example" || roster[0].CreatedBy != "boss@x" {
 		t.Errorf("person ref not lowered or created_by lost: %+v", roster[0])
 	}
 	// Adding again replaces until and how.
@@ -148,7 +148,7 @@ func TestRoleAssignments(t *testing.T) {
 	if !enq[0].Until.IsZero() || enq[0].How != AssignedByAdmin {
 		t.Errorf("replace did not take: %+v", enq[0])
 	}
-	if err := s.RemoveRoleAssignment(ctx, "roster", "admin", AssignPerson, "A.NGUYEN@rdh.org.example"); err != nil {
+	if err := s.RemoveRoleAssignment(ctx, "roster", "admin", AssignPerson, "A.CITIZEN@rdh.org.example"); err != nil {
 		t.Fatal(err)
 	}
 	if roster, _ := s.ListRoleAssignments(ctx, "roster"); len(roster) != 1 {

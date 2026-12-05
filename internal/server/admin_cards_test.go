@@ -444,12 +444,12 @@ func TestGroupCardListedForWithdrawal(t *testing.T) {
 	srv, _, c := cardsAdmin(t)
 	ctx := context.Background()
 	newCard(t, srv, c, "Lab bench 4", "/search")
-	token := mintGroupCode(t, srv, "Luke Perry - MDH")
+	token := mintGroupCode(t, srv, "Alex Morgan - Store 3")
 	code, _, _ := srv.store.LookupBreakGlassByTokenHash(ctx, otp.Hash(token))
 	page := "/admin/break/" + strconv.FormatInt(code.ID, 10)
 
 	body := c.get("/admin/break", nil).Body.String()
-	for _, want := range []string{msgLegacyHeading, html.EscapeString(msgLegacyNote), html.EscapeString("Luke Perry - MDH")} {
+	for _, want := range []string{msgLegacyHeading, html.EscapeString(msgLegacyNote), html.EscapeString("Alex Morgan - Store 3")} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the cards list lacks %q", want)
 		}
@@ -511,7 +511,7 @@ func TestRemintRefusesAWithdrawnCard(t *testing.T) {
 func TestCardThatOpensNothingIsNotReplaced(t *testing.T) {
 	srv, sender, c := cardsAdmin(t)
 	ctx := context.Background()
-	token := mintGroupCode(t, srv, "Luke Perry - MDH")
+	token := mintGroupCode(t, srv, "Alex Morgan - Store 3")
 	code, _, _ := srv.store.LookupBreakGlassByTokenHash(ctx, otp.Hash(token))
 	page := "/admin/break/" + strconv.FormatInt(code.ID, 10)
 	for _, q := range []string{"", "?confirm=replace"} {
@@ -537,7 +537,7 @@ func TestCardThatOpensNothingIsNotReplaced(t *testing.T) {
 	if events, _ := srv.store.ListAdminEvents(ctx, 10, 0); len(events) > 0 && events[0].Action == store.AdminActionBreakRemint {
 		t.Errorf("a refused re-mint was audited: %+v", events[0])
 	}
-	if len(mailWithSubject(sender, "The break-glass card for Luke Perry - MDH has been replaced.")) != 0 {
+	if len(mailWithSubject(sender, "The break-glass card for Alex Morgan - Store 3 has been replaced.")) != 0 {
 		t.Error("a refused re-mint was emailed")
 	}
 }

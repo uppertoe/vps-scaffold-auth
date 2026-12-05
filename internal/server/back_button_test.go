@@ -204,7 +204,7 @@ func TestLogoutStillRefusesSignedInForeignPost(t *testing.T) {
 func TestBackToPasskeyForm(t *testing.T) {
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")
-	a, _ := addPasskeyFromPage(t, srv, sender, "upperteam@example.com")
+	a, _ := addPasskeyFromPage(t, srv, sender, "smithteam@example.com")
 	c, first := passkeySignIn(t, srv, a, appRD)
 	if first.Code != http.StatusSeeOther {
 		t.Fatalf("passkey sign-in: %d", first.Code)

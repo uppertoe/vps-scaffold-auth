@@ -437,7 +437,7 @@ writes a pattern; a new form is one entry in `internal/server/address_form.go`.
 
 Lists such as a department's rosters hold people by their personal address. A
 person who signs in with an alias at the same domain, such as
-`upperteam@example.org`, is staff but on none of their lists, so they hold
+`smithteam@example.org`, is staff but on none of their lists, so they hold
 fewer roles. When an address at a staff domain is not in the form its domain
 group expects, the code page (in each state it is shown in) and the signed-in
 page say "Some Example Health apps need your firstname.lastname@example.org address. Sign

@@ -315,7 +315,7 @@ func feedSetHash(emails []string) string {
 // count of entries skipped as not addresses. The body may be a JSON array of
 // strings or an object with an "emails" array and, optionally, an
 // "added_from" object mapping a listed address to the address the feed made
-// it from (a roster app lists tom.darling for a roster's tom.darling2).
+// it from (a roster app lists jo.bloggs for a roster's jo.bloggs2).
 // The labels only describe members; they never add one.
 func (s *Server) fetchFeed(ctx context.Context, feed config.GroupFeed) ([]string, map[string]string, int, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, feed.URL, nil)

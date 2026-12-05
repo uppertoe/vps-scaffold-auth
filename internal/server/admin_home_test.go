@@ -51,15 +51,15 @@ func homeCount(body string) int {
 // letters, is no name.
 func TestHomeGreetingName(t *testing.T) {
 	for addr, want := range map[string]string{
-		"eamonn.upperton@rdh.org.example": "Eamonn",
-		"admin@example.com":               "Admin",
-		"j.chen@rdh.org.example":          "",
-		"7.chen@rdh.org.example":          "",
-		"42@example.com":                  "",
-		"jo.chen@rdh.org.example":         "Jo",
-		"sam_lee@rdh.org.example":         "Sam_lee",
-		".odd@example.com":                ".odd",
-		"émile.z@example.fr":              "Émile",
+		"jane.citizen@example.org": "Jane",
+		"admin@example.com":        "Admin",
+		"j.chen@rdh.org.example":   "",
+		"7.chen@rdh.org.example":   "",
+		"42@example.com":           "",
+		"jo.chen@rdh.org.example":  "Jo",
+		"sam_lee@rdh.org.example":  "Sam_lee",
+		".odd@example.com":         ".odd",
+		"émile.z@example.fr":       "Émile",
 	} {
 		if got := greetingName(addr); got != want {
 			t.Errorf("greetingName(%q) = %q, want %q", addr, got, want)
@@ -67,10 +67,10 @@ func TestHomeGreetingName(t *testing.T) {
 	}
 	at := func(h int) time.Time { return time.Date(2026, 12, 3, h, 30, 0, 0, time.UTC) }
 	for h, want := range map[int]string{
-		4: "Evening, Eamonn.", 5: "Morning, Eamonn.", 11: "Morning, Eamonn.", 12: "Afternoon, Eamonn.",
-		17: "Afternoon, Eamonn.", 18: "Evening, Eamonn.", 23: "Evening, Eamonn.",
+		4: "Evening, Jane.", 5: "Morning, Jane.", 11: "Morning, Jane.", 12: "Afternoon, Jane.",
+		17: "Afternoon, Jane.", 18: "Evening, Jane.", 23: "Evening, Jane.",
 	} {
-		if got := greeting(at(h), "Eamonn"); got != want {
+		if got := greeting(at(h), "Jane"); got != want {
 			t.Errorf("greeting at %d:30 = %q, want %q", h, got, want)
 		}
 	}

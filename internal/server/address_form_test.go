@@ -24,7 +24,7 @@ func TestMatchFirstLast(t *testing.T) {
 		"zoë.müller":        true, // letters in any script
 		"José.garcía":       true, // case does not matter
 		"FIRST.LAST":        true,
-		"upperteam":         false, // no dot
+		"smithteam":         false, // no dot
 		"john.smith2":       true,  // a number for a shared name
 		"john.smith12":      true,
 		"john.smith٢":       false, // digits other than ASCII
@@ -108,14 +108,14 @@ func TestAddressNoticeOnTheCodePage(t *testing.T) {
 	setForm(t, srv, staffHarnessGroup, "first.last")
 
 	for addr, want := range map[string]bool{
-		"upperteam@example.com":         true,
-		"UPPERTEAM@Example.com":         true,
+		"smithteam@example.com":         true,
+		"SMITHTEAM@Example.com":         true,
 		"john.smith2@example.com":       false, // a number for a shared name
 		"john2.smith@example.com":       true,
 		"first.last@example.com":        false,
 		"Mary-Jane.O'Brien@example.com": false,
-		"upperteam@other.org":           false, // a domain with no form
-		"upperteam@elsewhere.net":       false, // no domain group
+		"smithteam@other.org":           false, // a domain with no form
+		"smithteam@elsewhere.net":       false, // no domain group
 	} {
 		code, body := requestPage(t, srv, addr)
 		if code != http.StatusOK {
@@ -131,7 +131,7 @@ func TestAddressNoticeOnTheCodePage(t *testing.T) {
 
 	// No check takes the notice away.
 	setForm(t, srv, staffHarnessGroup, "")
-	if _, body := requestPage(t, srv, "upperteam@example.com"); strings.Contains(body, codeNotice("example.com")) {
+	if _, body := requestPage(t, srv, "smithteam@example.com"); strings.Contains(body, codeNotice("example.com")) {
 		t.Error("the notice is shown after the form was removed")
 	}
 }
@@ -234,12 +234,12 @@ func TestAddressNoticeIsTheSameWhetherOrNotACodeWasSent(t *testing.T) {
 	setForm(t, srv, staffHarnessGroup, "first.last")
 
 	sender.reset()
-	sentCode, sentBody := requestPage(t, srv, "upperteam@example.com")
+	sentCode, sentBody := requestPage(t, srv, "smithteam@example.com")
 	if sender.code() == "" {
 		t.Fatal("no code was sent the first time")
 	}
 	sender.reset()
-	againCode, againBody := requestPage(t, srv, "upperteam@example.com") // over the send limit: a decoy, nothing sent
+	againCode, againBody := requestPage(t, srv, "smithteam@example.com") // over the send limit: a decoy, nothing sent
 	if sender.code() != "" {
 		t.Fatal("a code was sent the second time")
 	}
@@ -293,14 +293,14 @@ func TestAddressNoticeAfterAWrongCodeAndOnTheWelcomePage(t *testing.T) {
 	setForm(t, srv, staffHarnessGroup, "first.last")
 
 	c := newClient(t, srv.Handler())
-	c.postForm("/request", url.Values{"email": {"upperteam@example.com"}})
+	c.postForm("/request", url.Values{"email": {"smithteam@example.com"}})
 	rec := c.postForm("/verify-code", url.Values{"code": {"000000"}})
 	if body := html.UnescapeString(rec.Body.String()); rec.Code != http.StatusUnauthorized || !strings.Contains(body, codeNotice("example.com")) {
 		t.Errorf("wrong code: %d, notice shown = %v", rec.Code, strings.Contains(body, codeNotice("example.com")))
 	}
 
 	c = newClient(t, srv.Handler())
-	loginAs(t, c, sender, "upperteam@example.com", nil)
+	loginAs(t, c, sender, "smithteam@example.com", nil)
 	body := html.UnescapeString(c.get("/welcome", nil).Body.String())
 	if !strings.Contains(body, welcomeNotice("example.com")) {
 		t.Errorf("the welcome page lacks the notice:\n%s", body)
@@ -422,7 +422,7 @@ func TestAddressFormSetting(t *testing.T) {
 // letters, dots, hyphens and apostrophes, with a letter on each side of
 // every dot.
 func FuzzMatchFirstLast(f *testing.F) {
-	for _, s := range []string{"first.last", "mary-jane.o'brien", "upperteam", "a.b.c", "john.smith2", "zoë.müller", "a..b", "<b>.x"} {
+	for _, s := range []string{"first.last", "mary-jane.o'brien", "smithteam", "a.b.c", "john.smith2", "zoë.müller", "a..b", "<b>.x"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, local string) {
@@ -456,7 +456,7 @@ func TestAddressNoticeWordingAndLink(t *testing.T) {
 	}
 	srv.forgetRoles()
 	rd := "https://app.example.com/rosters?week=2"
-	rec := newClient(t, srv.Handler()).postForm("/request", url.Values{"email": {"upperteam@example.com"}, "rd": {rd}})
+	rec := newClient(t, srv.Handler()).postForm("/request", url.Values{"email": {"smithteam@example.com"}, "rd": {rd}})
 	body := html.UnescapeString(rec.Body.String())
 	want := `<p class="sub notice">Some apps at RDH need your firstname.lastname@example.com address. <a href="/login?rd=` + url.QueryEscape(rd) + `"><strong>` +
 		msgAddressNoticeLink + `</strong></a> ` + msgAddressNoticeTail + `</p>`
@@ -468,7 +468,7 @@ func TestAddressNoticeWordingAndLink(t *testing.T) {
 	}
 
 	c := newClient(t, srv.Handler())
-	loginAs(t, c, sender, "upperteam@example.com", nil)
+	loginAs(t, c, sender, "smithteam@example.com", nil)
 	body = html.UnescapeString(c.get("/welcome", nil).Body.String())
 	if !strings.Contains(body, "Some apps at RDH need your firstname.lastname@example.com address.") ||
 		!strings.Contains(body, `href="https://auth.example.com/login?rd=`+url.QueryEscape("https://app.example.com/")+`"`) {
@@ -487,7 +487,7 @@ func TestAddressNoticeOnTheWrongCodeLimitPage(t *testing.T) {
 	srv.cfg.OTPMaxDailyWrong = 1000 // so the per-IP limit is reached first
 	setForm(t, srv, staffHarnessGroup, "first.last")
 	c := newClient(t, srv.Handler())
-	c.postForm("/request", url.Values{"email": {"upperteam@example.com"}})
+	c.postForm("/request", url.Values{"email": {"smithteam@example.com"}})
 	for i := 0; i < 500; i++ {
 		rec := c.postForm("/verify-code", url.Values{"code": {"000000"}})
 		switch rec.Code {
@@ -500,10 +500,10 @@ func TestAddressNoticeOnTheWrongCodeLimitPage(t *testing.T) {
 		case http.StatusUnauthorized:
 			if !strings.Contains(rec.Body.String(), `name="code"`) {
 				// The code's own cap ended the sign-in: ask again.
-				c.postForm("/request", url.Values{"email": {"upperteam@example.com"}})
+				c.postForm("/request", url.Values{"email": {"smithteam@example.com"}})
 			}
 		default:
-			c.postForm("/request", url.Values{"email": {"upperteam@example.com"}})
+			c.postForm("/request", url.Values{"email": {"smithteam@example.com"}})
 		}
 	}
 	t.Fatal("the per-IP wrong-code limit was never reached")
