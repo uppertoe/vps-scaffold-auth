@@ -342,12 +342,15 @@ func (s *Server) sendCode(r *http.Request, emailAddr string, now time.Time) erro
 		return err
 	}
 	origin := s.publicOrigin()
+	// Only the bounded summary of the attacker-influenced User-Agent goes
+	// into the email, never the header itself.
+	device := deviceSummary(r.UserAgent())
 	s.sendMail("code to "+emailAddr, func(ctx context.Context) error {
 		// The message is built here, not before the response: building it
 		// reads branding from the store, and a read that only the permitted
 		// path performed would be a (small) timing difference from the decoy
 		// path.
-		return s.sender.Send(ctx, s.buildCodeEmailAt(ctx, emailAddr, code, origin, now))
+		return s.sender.Send(ctx, s.buildCodeEmailAt(ctx, emailAddr, code, origin, device, now))
 	})
 	return nil
 }
