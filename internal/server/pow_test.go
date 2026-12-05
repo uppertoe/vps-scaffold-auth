@@ -379,11 +379,17 @@ func TestPoWMatchesForDecoy(t *testing.T) {
 		tick(2 * time.Second)
 		note("request", c.postWith("/request", url.Values{"email": {addr}}, fromIP(ip)))
 		held := challengesIn(last)
-		note("auto send", c.postWith("/resend-code", url.Values{"pow": {solve(t, held[len(held)-1])}}, fromIP(ip)))
+		note("auto send", c.postWith("/resend-code", url.Values{"pow": {solve(t, held[len(held)-1])}, "auto": {"1"}}, fromIP(ip)))
+		if strings.Contains(last, "We have sent a new code") {
+			t.Errorf("%s: the automatic send says a new code was sent", addr)
+		}
 		note("guess with a proof", c.postWith("/verify-code", url.Values{"code": {"nope"}, "pow": {solve(t, challengeIn(t, last))}}, fromIP(ip)))
 		note("guess without", c.postWith("/verify-code", url.Values{"code": {"000000"}}, fromIP(ip)))
 		tick(2 * time.Second)
 		note("resend without", c.postWith("/resend-code", url.Values{}, fromIP(ip)))
+		if !strings.Contains(last, "We have sent a new code") {
+			t.Errorf("%s: a press of Send a new code does not say a new code was sent", addr)
+		}
 		note("guess with a proof", c.postWith("/verify-code", url.Values{"code": {"000000"}, "pow": {solve(t, challengeIn(t, last))}}, fromIP(ip)))
 		return out
 	}

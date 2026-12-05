@@ -30,7 +30,8 @@
 //     code has been typed, and the counter is appended to the field. A form
 //     sent before then waits for it, with the button already showing
 //     "Verifying…". When the page's code was held for the pause, "Send a new
-//     code" is sent with the proof as soon as it is ready. If the browser
+//     code" is sent with the proof as soon as it is ready, marked auto=1 so
+//     that the next page does not say a new code was sent. If the browser
 //     cannot solve it, the forms are sent without it, as without this
 //     script, and the page says that codes are paused.
 (function () {
@@ -262,7 +263,17 @@
       if (run.length) { run.forEach(function (fn) { fn(); }); return; }
       if (!solved) return;
       for (var j = 0; j < fields.length; j++) {
-        if (fields[j].hasAttribute("data-pow-auto") && fields[j].form) { fields[j].form.submit(); return; }
+        if (fields[j].hasAttribute("data-pow-auto") && fields[j].form) {
+          // Marked as sent by the page, so the response does not say that a
+          // new code was sent: the page already says that one was emailed.
+          var mark = document.createElement("input");
+          mark.type = "hidden";
+          mark.name = "auto";
+          mark.value = "1";
+          fields[j].form.appendChild(mark);
+          fields[j].form.submit();
+          return;
+        }
       }
     }
 

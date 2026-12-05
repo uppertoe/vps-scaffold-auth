@@ -87,7 +87,10 @@ func (s *Server) handleResendCode(w http.ResponseWriter, r *http.Request) {
 			s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong", Redirect: rd})
 			return
 		}
-		resent = true
+		// The send code.js makes by itself for a held code (auto) is not
+		// announced: the page already says that a code was emailed. The
+		// marker changes nothing else.
+		resent = r.PostFormValue("auto") == ""
 	}
 	s.render(w, http.StatusOK, "code", pageData{Email: st.Email, Redirect: rd, Remember: st.Remember, Resent: resent,
 		ResendWait:    s.resendWait(sent, now),
