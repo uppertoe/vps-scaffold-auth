@@ -2,7 +2,7 @@
 title: Who can reach what
 summary: The roles each tool declares, who the gateway gives each role to, who may sign in, and how guests from the public are kept to the one tool meant for them.
 weight: 3
-lastmod: 2026-11-28
+lastmod: 2026-12-05
 ---
 
 ## What a tool declares
@@ -51,10 +51,14 @@ pages. A role can be given to any of the following.
 | The hospital network | Every request from the network's address ranges, whether or not the person has signed in |
 | Guests | Anyone signed in with a verified address, on a tool that admits the public |
 
-A card, the hospital network and guests identify nobody, so each can be given
-only the User role. The gateway refuses any other role for them, so no one
-becomes a tool's administrator by carrying a card, by being on the network or
-by confirming an address.
+A card, the hospital network and guests identify nobody, so the gateway
+limits the roles each can hold. The hospital network and guests can be given
+only the User role. A card can hold the User role or one of the roles that the
+tool keeps for cards, as [Break-glass cards](break-glass-cards.md) describes,
+and only a card can hold a role kept for cards. The gateway refuses any
+ordinary role other than User for all three, so no one becomes a tool's
+administrator by carrying a card, by being on the network or by confirming an
+address.
 
 Before a change is saved, the page lists it for review. The review warns when
 the change would leave a role with nobody, and when it would open a role to
