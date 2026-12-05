@@ -45,8 +45,9 @@ services:
     networks:
       - caddy
     read_only: true
+    # A small /tmp that holds no programs, as on the scaffold's servers.
     tmpfs:
-      - /tmp
+      - /tmp:size=16m,noexec,nosuid,nodev
     mem_limit: 128m
     pids_limit: 128
     healthcheck:
