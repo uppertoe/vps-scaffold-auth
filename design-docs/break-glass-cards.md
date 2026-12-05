@@ -16,7 +16,7 @@ with no email and no second factor.
 ## The accepted risk
 
 The QR code is the only credential, and the card sits in the open. Anyone who
-photographs a card can use it. The department accepts this risk because the
+photographs a card can use it. The organisation accepts this risk because the
 alternative is a member of staff locked out during an emergency. The risk is limited
 by the controls on the rest of this page: each card opens one app, either as
 an ordinary user or with a narrower role that the app keeps for cards, its

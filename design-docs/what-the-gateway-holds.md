@@ -49,9 +49,8 @@ only a hash of each session's token.
 
 ## Backups and the server's logs
 
-The department's server backs the database up with its other data, encrypted
-and off the server, as the server's page on
-[data, backups and logs](../server/data-backups-and-logs.md) describes.
+The database file belongs in the server's own backups, encrypted and kept off
+the server.
 
 The gateway writes no codes, cookies, card codes or invitation links to its
 own log. The server's access log never records the session cookie, and it

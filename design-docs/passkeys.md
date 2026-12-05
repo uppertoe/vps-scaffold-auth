@@ -13,8 +13,8 @@ checking the person's face, fingerprint or PIN. The gateway keeps only the
 matching public key. A passkey cannot be guessed, phished or replayed, and the
 face, fingerprint and PIN never leave the phone.
 
-The department's computers cannot hold passkeys, so the gateway never offers
-one on a computer after an emailed code. A computer continues to use the emailed code, and
+A computer may be shared, so the gateway never offers a passkey on a
+computer after an emailed code. A computer continues to use the emailed code, and
 the sign-in page shows nothing new there.
 
 A person may add a passkey on their own computer, held by the computer itself
@@ -46,8 +46,7 @@ The rule also covers only the addresses the server lists, so if the organisation
 reaches the gateway over IPv6 as well as IPv4, the server must list the
 organisation's ranges in both.
 
-Each server turns passkeys on with one setting. The department's server has
-them on.
+Each server turns passkeys on with one setting.
 
 ## Adding a passkey
 

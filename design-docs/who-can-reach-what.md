@@ -96,9 +96,7 @@ tool, such as an Administrator or Board owner role, is staff only. The
 gateway does not add someone who is not staff to a staff-only list, never
 counts them as its member, and removes the list from their session at their
 next request. Any other list takes any address. A list becomes staff only as
-soon as it is given such a role. On the department's server the staff-only
-lists include the administrators lists of the airway database, the enquiries
-page, the project boards and the roster insights, and the prototypes list. An
+soon as it is given such a role. An
 administrator can still give someone who is not staff a role by name.
 
 ## Signing in for a domain
@@ -112,9 +110,8 @@ page names the domains but declines no address.
 
 ## Guests
 
-One tool on the department's server, the fellowship enquiries page, is for
-members of the public, and its User role is given to guests. A person who
-signs in on the way to that tool, with an address the gateway would not
+A tool for members of the public gives its User role to guests. A person who
+signs in on the way to such a tool, with an address the gateway would not
 otherwise admit, is signed in as a guest. Giving guests a tool's User role
 opens a guest sign-in on that tool's addresses, and on no other. The page that
 gives the role says so before it is saved. A sign-in that names no tool is

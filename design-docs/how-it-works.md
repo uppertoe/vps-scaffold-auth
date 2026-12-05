@@ -90,10 +90,10 @@ roles and imports the gateway's role guard on each guarded path, as
 
 ## Why it was built
 
-The department's rule for most tools is simple: a person may sign in if they
+The organisation's rule for most tools is simple: a person may sign in if they
 control an email address at an allowed domain. No existing product matched
 that rule with a small footprint. The lightweight proxies do not sign people in
 by email, and the products that do are full identity providers, with password
-stores and federation protocols the department does not need. An emailed code
+stores and federation protocols the organisation does not need. An emailed code
 and a session the gateway keeps give a surface small enough for one person to read from
 end to end.
