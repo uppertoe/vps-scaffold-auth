@@ -431,3 +431,25 @@ func TestLoadValidatesPublicURL(t *testing.T) {
 		}
 	}
 }
+
+// A DATA_ENCRYPTION_KEY that is not hex is refused with a message naming the
+// setting, and the message carries no character of the key: hex's own error
+// would quote the offending one.
+func TestDataEncryptionKeyNotHexQuotesNothing(t *testing.T) {
+	for _, key := range []string{
+		strings.Repeat("97", 31) + "9Z",      // an invalid character at the end
+		"Z" + strings.Repeat("79", 31) + "7", // at the start
+		strings.Repeat("9", 31) + "#" + strings.Repeat("7", 32),
+		strings.Repeat("9", 63), // odd length
+	} {
+		setValid(t)
+		t.Setenv("DATA_ENCRYPTION_KEY", key)
+		_, err := Load()
+		if err == nil || !strings.Contains(err.Error(), "DATA_ENCRYPTION_KEY must be written in hex") {
+			t.Fatalf("Load with a key that is not hex: %v, want the hex refusal", err)
+		}
+		if i := strings.IndexAny(err.Error(), key); i >= 0 {
+			t.Errorf("the refusal %q quotes %q, a character of the key", err, err.Error()[i:i+1])
+		}
+	}
+}
