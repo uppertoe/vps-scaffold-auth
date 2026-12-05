@@ -368,19 +368,36 @@ func TestMalformedBooleanRefused(t *testing.T) {
 	}
 }
 
-func TestLoadBreakGlassRefusedGroups(t *testing.T) {
+// A retired setting left in place is reported for the start-up warning and
+// otherwise ignored: the gateway starts, with the same configuration as
+// without it.
+func TestRetiredSettingsAreReportedAndIgnored(t *testing.T) {
 	setValid(t)
-	t.Setenv("BREAKGLASS_REFUSED_GROUPS", "airdb_admin, Planka-Admins insights-admins,,")
-	c, err := Load()
+	without, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(c.BreakGlassRefusedGroups, " "); got != "airdb_admin planka-admins insights-admins" {
-		t.Errorf("BreakGlassRefusedGroups = %q", got)
+	if len(without.RetiredSet) != 0 {
+		t.Errorf("RetiredSet = %v, want none", without.RetiredSet)
 	}
-	t.Setenv("BREAKGLASS_REFUSED_GROUPS", "")
-	if c, err = Load(); err != nil || len(c.BreakGlassRefusedGroups) != 0 {
-		t.Errorf("empty list: %v, %v", c.BreakGlassRefusedGroups, err)
+	var names []string
+	for _, r := range RetiredSettings {
+		t.Setenv(r.Name, "airdb_admin, planka-admins")
+		names = append(names, r.Name)
+		if r.Warning == "" || !strings.Contains(r.Warning, r.Name) {
+			t.Errorf("the warning for %s does not name it: %q", r.Name, r.Warning)
+		}
+	}
+	with, err := Load()
+	if err != nil {
+		t.Fatalf("Load with retired settings: %v", err)
+	}
+	if !reflect.DeepEqual(with.RetiredSet, names) {
+		t.Errorf("RetiredSet = %v, want %v", with.RetiredSet, names)
+	}
+	with.RetiredSet = nil
+	if !reflect.DeepEqual(with, without) {
+		t.Error("a retired setting changed the configuration")
 	}
 }
 

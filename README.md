@@ -401,7 +401,6 @@ for the annotated list. Key ones:
 | `MEMBER_READERS_FILE` | The scaffold-rendered list of the groups each app may read (`.generated/caddy/member-readers.tsv`, mounted read-only at `/etc/vps-auth/member-readers.tsv`); see [Group members for apps](#group-members-for-apps) |
 | `MEMBER_READERS` | The same list written as `app=group,group` entries, for a deployment without the renderer; used together with the file |
 | `MEMBER_READER_TOKEN_<APP>` | Each reading app's own bearer token, from `openssl rand -hex 32` |
-| `BREAKGLASS_REFUSED_GROUPS` | **Deprecated; read for one release only.** Lists to make staff only as well as those the role rule makes staff only (space or comma separated). The gateway logs at start that the setting is deprecated, and names each list that only the setting makes staff only. Remove it once that line names nothing you need closed |
 | `DOMAIN` | The server domain (provided by the server `.env`) |
 
 The gateway refuses to start without `ADMIN_EMAILS` or `APP_ROLES_FILE`, with

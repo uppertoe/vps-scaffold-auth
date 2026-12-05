@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	texttemplate "text/template"
@@ -146,11 +147,21 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 	s.logWhoSignsIn(context.Background())
 	s.warnCardRoleAssignments(context.Background(), logPrintf)
 	s.logFirstCode(context.Background())
-	s.logRefusedGroupsDeprecated(context.Background())
+	s.logRetiredSettings(logPrintf)
 	s.logDomainGroupReads(context.Background())
 	s.clearStaleReaderApprovals(context.Background())
 	s.handler = s.routes()
 	return s, nil
+}
+
+// logRetiredSettings warns at start about each retired setting that is still
+// set (config.RetiredSettings). The gateway ignores the setting and starts.
+func (s *Server) logRetiredSettings(logf func(string, ...any)) {
+	for _, r := range config.RetiredSettings {
+		if slices.Contains(s.cfg.RetiredSet, r.Name) {
+			logf("config: WARNING: %s", r.Warning)
+		}
+	}
 }
 
 // newBreakLimiter builds the per-IP limiter for break-glass scans. It uses the

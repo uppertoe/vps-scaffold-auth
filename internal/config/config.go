@@ -23,6 +23,14 @@ type RateLimit struct {
 // docs/security-assumptions.md).
 const DefaultOTPPoWBits = 17
 
+// RetiredSettings are the settings this release no longer reads, each with
+// the warning the gateway logs at start while one is still set. A retired
+// setting never stops the gateway starting. Each entry goes one release after
+// it was added, once no server sets the setting.
+var RetiredSettings = []struct{ Name, Warning string }{
+	{"BREAKGLASS_REFUSED_GROUPS", "BREAKGLASS_REFUSED_GROUPS is no longer read, so remove it from the environment. A list is staff only when it holds an app role other than User."},
+}
+
 // Config holds every runtime setting. All fields are derived from environment
 // variables documented in .env.example.
 type Config struct {
@@ -33,6 +41,11 @@ type Config struct {
 	OTPEmailSubject string // OTP email subject template; {code}/{brand} are substituted
 	AdminEmails     []string
 	DefaultRedirect string
+
+	// RetiredSet names the retired settings (RetiredSettings) that are still
+	// set. None is read: the gateway logs a warning for each at start and
+	// otherwise ignores it.
+	RetiredSet []string
 
 	// AllowApexRedirect permits the bare server domain as a post-login
 	// destination. Default off: on a subdomain-only deployment the apex
@@ -189,12 +202,6 @@ type Config struct {
 	BreakGlassWebhookURL     string // optional notification webhook
 	BreakGlassWebhookTimeout time.Duration
 	BreakGlassNotifyEmails   []string // recipients of use-notifications
-	// BreakGlassRefusedGroups (BREAKGLASS_REFUSED_GROUPS, space or comma
-	// separated) is deprecated and read for one release only. A list that
-	// holds any app role other than User is staff only (staffOnlyLists); the
-	// lists named here are staff only as well, and the gateway logs at start
-	// that the setting is deprecated.
-	BreakGlassRefusedGroups []string
 
 	// RateLimitPerEmail caps the codes sent to one address from one client IP,
 	// so a stranger elsewhere cannot spend the owner's own allowance.
@@ -308,7 +315,11 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 		return nil, err
 	}
 	c.DisplayTimezone = strings.TrimSpace(getenv("DISPLAY_TIMEZONE", ""))
-	c.BreakGlassRefusedGroups = splitLowerList(getenv("BREAKGLASS_REFUSED_GROUPS", ""))
+	for _, r := range RetiredSettings {
+		if strings.TrimSpace(getenv(r.Name, "")) != "" {
+			c.RetiredSet = append(c.RetiredSet, r.Name)
+		}
+	}
 	c.RouteAccessFile = strings.TrimSpace(getenv("ROUTE_ACCESS_FILE", ""))
 	c.AppRolesFile = strings.TrimSpace(getenv("APP_ROLES_FILE", ""))
 	if c.NetworkRanges, err = ParseNetworkRanges(getenv("NETWORK_RANGES", "")); err != nil {
