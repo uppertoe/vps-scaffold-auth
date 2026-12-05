@@ -57,7 +57,7 @@ type Server struct {
 	groupRecheck *groupRecheck // refusal-path group re-reads (group_recheck.go)
 	feeds        *feedSyncer   // groups filled from endpoints (group_feeds.go)
 	csp          string        // precomputed Content-Security-Policy (see cspPolicy)
-	adminOrigin  string        // AUTH_PUBLIC_URL's origin, for the admin pages' policy (adminCSP)
+	origin       string        // AUTH_PUBLIC_URL's origin (publicOrigin)
 	pages        pages
 	adminPages   pages
 	emailTmpl    *texttemplate.Template
@@ -111,7 +111,7 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 		noticeSlots:   make(chan struct{}, maxMailSends),
 		feeds:         newFeedSyncer(cfg.GroupFeeds),
 		csp:           cspPolicy(cfg.Domain, cfg.AllowApexRedirect),
-		adminOrigin:   p.adminOrigin,
+		origin:        p.origin,
 		pages:         p.pages,
 		adminPages:    p.adminPages,
 		emailTmpl:     p.emailTmpl,
