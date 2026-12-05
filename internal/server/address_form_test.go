@@ -457,6 +457,10 @@ func TestAddressNoticeWordingAndLink(t *testing.T) {
 	srv.forgetRoles()
 	rd := "https://app.example.com/rosters?week=2"
 	rec := newClient(t, srv.Handler()).postForm("/request", url.Values{"email": {"smithteam@example.com"}, "rd": {rd}})
+	// Wait for this request's code, which is sent on its own goroutine, so
+	// that it cannot arrive during the sign-in below and be taken for that
+	// sign-in's code.
+	sender.code()
 	body := html.UnescapeString(rec.Body.String())
 	want := `<p class="sub notice">Some apps at RDH need your firstname.lastname@example.com address. <a href="/login?rd=` + url.QueryEscape(rd) + `"><strong>` +
 		msgAddressNoticeLink + `</strong></a> ` + msgAddressNoticeTail + `</p>`
