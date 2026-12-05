@@ -24,7 +24,7 @@ func TestParseManifest(t *testing.T) {
 		"",
 	}, "\n")
 	var logs []string
-	m := ParseManifest(strings.NewReader(in), "rch-anaesthesia.org", func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) })
+	m := ParseManifest(strings.NewReader(in), "example.org", func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) })
 	if len(m.Apps) != 2 {
 		t.Fatalf("apps = %v", m.Apps)
 	}
@@ -40,7 +40,7 @@ func TestParseManifest(t *testing.T) {
 	if m.Apps["caffeine"].Roles["user"] != "user" {
 		t.Errorf("empty label not defaulted: %q", m.Apps["caffeine"].Roles["user"])
 	}
-	if want := []string{"caffeine.rch-anaesthesia.org"}; !reflect.DeepEqual(m.Apps["caffeine"].Hosts, want) {
+	if want := []string{"caffeine.example.org"}; !reflect.DeepEqual(m.Apps["caffeine"].Hosts, want) {
 		t.Errorf("hosts = %v, want %v", m.Apps["caffeine"].Hosts, want)
 	}
 	if len(logs) != 4 {
@@ -51,17 +51,17 @@ func TestParseManifest(t *testing.T) {
 func TestHeld(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
 	env := Env{
-		Networks: map[string][]netip.Prefix{"rch": {netip.MustParsePrefix("10.40.0.0/16")}},
-		Domains:  map[string][]string{"staff": {"rch.org.au", "mcri.edu.au"}},
+		Networks: map[string][]netip.Prefix{"rdh": {netip.MustParsePrefix("10.40.0.0/16")}},
+		Domains:  map[string][]string{"staff": {"rdh.org.example", "mdri.edu.example"}},
 		Now:      now,
 	}
 	as := []store.RoleAssignment{
 		{App: "nd", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"},
-		{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rch"},
+		{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"},
 		{App: "enq", Role: "user", Kind: store.AssignGuests},
 		{App: "enq", Role: "admin", Kind: store.AssignList, Ref: "exec"},
-		{App: "enq", Role: "admin", Kind: store.AssignPerson, Ref: "p@nsw.gov.au", Until: now.Add(time.Hour)},
-		{App: "enq", Role: "admin", Kind: store.AssignPerson, Ref: "old@nsw.gov.au", Until: now.Add(-time.Second)},
+		{App: "enq", Role: "admin", Kind: store.AssignPerson, Ref: "p@gov.example", Until: now.Add(time.Hour)},
+		{App: "enq", Role: "admin", Kind: store.AssignPerson, Ref: "old@gov.example", Until: now.Add(-time.Second)},
 		{App: "other", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"},
 	}
 	inside := netip.MustParseAddr("10.40.12.8")
@@ -72,14 +72,14 @@ func TestHeld(t *testing.T) {
 		s    Subject
 		want []string
 	}{
-		{"staff by domain", "nd", Subject{Session: true, Email: "A@RCH.org.au", Addr: outside}, []string{"user"}},
+		{"staff by domain", "nd", Subject{Session: true, Email: "A@RDH.org.example", Addr: outside}, []string{"user"}},
 		{"other domain refused", "nd", Subject{Session: true, Email: "a@gmail.com", Addr: outside}, []string{}},
 		{"no session inside the network", "nd", Subject{Addr: inside}, []string{"user"}},
 		{"no session outside the network", "nd", Subject{Addr: outside}, []string{}},
-		{"no session does not match a domain", "nd", Subject{Email: "a@rch.org.au", Addr: outside}, []string{}},
+		{"no session does not match a domain", "nd", Subject{Email: "a@rdh.org.example", Addr: outside}, []string{}},
 		{"mapped IPv4 inside the network", "nd", Subject{Addr: netip.MustParseAddr("::ffff:10.40.1.1")}, []string{"user"}},
-		{"guest never matches a domain", "nd", Subject{Session: true, Guest: true, Email: "a@rch.org.au", Addr: outside}, []string{}},
-		{"break-glass never matches a domain", "nd", Subject{Session: true, BreakGlass: true, Email: "breakglass:ops@rch.org.au", Addr: outside}, []string{}},
+		{"guest never matches a domain", "nd", Subject{Session: true, Guest: true, Email: "a@rdh.org.example", Addr: outside}, []string{}},
+		{"break-glass never matches a domain", "nd", Subject{Session: true, BreakGlass: true, Email: "breakglass:ops@rdh.org.example", Addr: outside}, []string{}},
 		{"card for this app", "nd", Subject{Session: true, BreakGlass: true, Email: "breakglass:Lab 1", CardApp: "nd", CardRole: "user", Addr: outside}, []string{"user"}},
 		{"card for another app", "enq", Subject{Session: true, BreakGlass: true, Email: "breakglass:Lab 1", CardApp: "nd", CardRole: "user"}, []string{}},
 		{"card naming a non-user role holds nothing", "enq", Subject{Session: true, BreakGlass: true, CardApp: "enq", CardRole: "admin"}, []string{}},
@@ -88,10 +88,10 @@ func TestHeld(t *testing.T) {
 		{"card for another app is admitted by a network like any visitor", "nd", Subject{Session: true, BreakGlass: true, CardApp: "enq", CardRole: "user", Addr: inside}, []string{"user"}},
 		{"User card inside a network holds user once", "nd", Subject{Session: true, BreakGlass: true, CardApp: "nd", CardRole: "user", Addr: inside}, []string{"user"}},
 		{"guest holds a guests role", "enq", Subject{Session: true, Guest: true, Email: "x@gmail.com"}, []string{"user"}},
-		{"staff hold a guests role", "enq", Subject{Session: true, Email: "a@rch.org.au"}, []string{"user"}},
+		{"staff hold a guests role", "enq", Subject{Session: true, Email: "a@rdh.org.example"}, []string{"user"}},
 		{"guest on a list", "enq", Subject{Session: true, Guest: true, Email: "x@gmail.com", Lists: map[string]bool{"exec": true}}, []string{"admin", "user"}},
-		{"current person", "enq", Subject{Session: true, Email: "P@nsw.gov.au"}, []string{"admin", "user"}},
-		{"expired person", "enq", Subject{Session: true, Email: "old@nsw.gov.au"}, []string{"user"}},
+		{"current person", "enq", Subject{Session: true, Email: "P@gov.example"}, []string{"admin", "user"}},
+		{"expired person", "enq", Subject{Session: true, Email: "old@gov.example"}, []string{"user"}},
 		{"no session holds no guests role", "enq", Subject{}, []string{}},
 	}
 	for _, c := range cases {
@@ -127,24 +127,24 @@ func TestAdmits(t *testing.T) {
 
 func TestMaySignIn(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
-	env := Env{Domains: map[string][]string{"staff": {"rch.org.au"}}, Now: now}
+	env := Env{Domains: map[string][]string{"staff": {"rdh.org.example"}}, Now: now}
 	as := []store.RoleAssignment{
 		{App: "a", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"},
 		{App: "a", Role: "user", Kind: store.AssignList, Ref: "exec"},
-		{App: "a", Role: "user", Kind: store.AssignPerson, Ref: "p@nsw.gov.au", Until: now.Add(time.Hour)},
-		{App: "a", Role: "user", Kind: store.AssignPerson, Ref: "old@nsw.gov.au", Until: now.Add(-time.Hour)},
+		{App: "a", Role: "user", Kind: store.AssignPerson, Ref: "p@gov.example", Until: now.Add(time.Hour)},
+		{App: "a", Role: "user", Kind: store.AssignPerson, Ref: "old@gov.example", Until: now.Add(-time.Hour)},
 		{App: "a", Role: "user", Kind: store.AssignGuests},
-		{App: "a", Role: "user", Kind: store.AssignNetwork, Ref: "rch"},
+		{App: "a", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"},
 	}
 	cases := []struct {
 		email string
 		lists map[string]bool
 		want  bool
 	}{
-		{"a@rch.org.au", nil, true},
+		{"a@rdh.org.example", nil, true},
 		{"x@gmail.com", map[string]bool{"exec": true}, true},
-		{"P@NSW.gov.au", nil, true},
-		{"old@nsw.gov.au", nil, false},
+		{"P@GOV.example", nil, true},
+		{"old@gov.example", nil, false},
 		{"x@gmail.com", nil, false}, // guests and networks do not let an address sign in
 		{"not-an-address", nil, false},
 	}
@@ -158,10 +158,10 @@ func TestMaySignIn(t *testing.T) {
 // An older assignment of a network or guests to a role other than user
 // gives nothing, and does not count against a sign-in hint's domains.
 func TestNetworkAndGuestsIgnoredOnOtherRoles(t *testing.T) {
-	env := Env{Networks: map[string][]netip.Prefix{"rch": {netip.MustParsePrefix("10.40.0.0/16")}},
-		Domains: map[string][]string{"staff": {"rch.org.au"}}, Now: time.Unix(1_800_000_000, 0)}
+	env := Env{Networks: map[string][]netip.Prefix{"rdh": {netip.MustParsePrefix("10.40.0.0/16")}},
+		Domains: map[string][]string{"staff": {"rdh.org.example"}}, Now: time.Unix(1_800_000_000, 0)}
 	as := []store.RoleAssignment{
-		{App: "enq", Role: "admin", Kind: store.AssignNetwork, Ref: "rch"},
+		{App: "enq", Role: "admin", Kind: store.AssignNetwork, Ref: "rdh"},
 		{App: "enq", Role: "admin", Kind: store.AssignGuests},
 		{App: "enq", Role: "admin", Kind: store.AssignDomainGroup, Ref: "staff"},
 	}

@@ -60,7 +60,7 @@ The gateway relies on three things that Caddy guarantees on every request.
 - Caddy records the visitor's real network address, and the gateway reads
   only the entry that Caddy wrote. A visitor therefore cannot pose as a new
   address on every request to escape the limits, or pose as a visitor on the
-  hospital network. That holds only while Caddy faces the internet directly,
+  organisation's network. That holds only while Caddy faces the internet directly,
   with no other proxy in front of it.
 
 A public route has no guard, so the snippets include one for public routes
@@ -143,7 +143,7 @@ change. Each server pins the image it runs by digest.
   member, because ordinary staff have no second factor.
 - A stolen session cookie works until it expires, until the person may no
   longer sign in, or until the person or an administrator ends the session.
-- Anyone on the hospital network reaches, without signing in, the User role
+- Anyone on the organisation's network reaches, without signing in, the User role
   of each tool that gives that role to the network.
 - Anyone who photographs a break-glass card can use it within the limits
   [Break-glass cards](break-glass-cards.md) describes.

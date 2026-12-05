@@ -10,13 +10,13 @@ import (
 // The login page shows the expected domain and carries it as a hidden field.
 func TestLoginPageShowsDomainHint(t *testing.T) {
 	srv, _ := testServer(t)
-	hintDomains(t, srv, "rch.org.au")
+	hintDomains(t, srv, "rdh.org.example")
 	c := newClient(t, srv.Handler())
-	body := c.get("/login?rd=&rqd=rch.org.au", nil).Body.String()
-	if !strings.Contains(body, "rch.org.au") {
+	body := c.get("/login?rd=&rqd=rdh.org.example", nil).Body.String()
+	if !strings.Contains(body, "rdh.org.example") {
 		t.Error("login page does not show the domain hint")
 	}
-	if !strings.Contains(body, `name="rqd" value="rch.org.au"`) {
+	if !strings.Contains(body, `name="rqd" value="rdh.org.example"`) {
 		t.Error("login page does not carry rqd as a hidden field")
 	}
 }
@@ -64,7 +64,7 @@ func hintDomains(t *testing.T, srv *Server, domains ...string) {
 // without a word, so a crafted link cannot make the page say what it likes.
 func TestLoginHintShowsOnlyOrganisationDomains(t *testing.T) {
 	srv, sender := testServer(t)
-	hintDomains(t, srv, "rch.org.au")
+	hintDomains(t, srv, "rdh.org.example")
 	c := newClient(t, srv.Handler())
 	const crafted = "Your account is locked. Call 0400 000 000 to unlock it"
 	for name, q := range map[string]url.Values{
@@ -76,12 +76,12 @@ func TestLoginHintShowsOnlyOrganisationDomains(t *testing.T) {
 			t.Errorf("%s: the page shows the link's text:\n%s", name, body)
 		}
 	}
-	body := c.get("/login?rqd="+url.QueryEscape("evil.example rch.org.au phish.test"), nil).Body.String()
-	if !strings.Contains(body, `name="rqd" value="rch.org.au"`) || strings.Contains(body, "evil.example") || strings.Contains(body, "phish.test") {
+	body := c.get("/login?rqd="+url.QueryEscape("evil.example rdh.org.example phish.test"), nil).Body.String()
+	if !strings.Contains(body, `name="rqd" value="rdh.org.example"`) || strings.Contains(body, "evil.example") || strings.Contains(body, "phish.test") {
 		t.Errorf("a mixed hint kept other than the organisation's domain:\n%s", body)
 	}
-	body = c.get("/login?rqr=1&rhd="+url.QueryEscape("RCH.org.au, evil.example"), nil).Body.String()
-	if !strings.Contains(body, "rch.org.au") || strings.Contains(body, "evil.example") {
+	body = c.get("/login?rqr=1&rhd="+url.QueryEscape("RDH.org.example, evil.example"), nil).Body.String()
+	if !strings.Contains(body, "rdh.org.example") || strings.Contains(body, "evil.example") {
 		t.Errorf("a role hint kept other than the organisation's domain:\n%s", body)
 	}
 	// The posted copy is filtered as well: a domain that is no

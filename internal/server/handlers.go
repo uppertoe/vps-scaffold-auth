@@ -98,7 +98,7 @@ func (s *Server) sameOrigin(r *http.Request) bool {
 // empty, so it is "null"; and it computes Sec-Fetch-Site against the page
 // being left, the app, so it is "same-site". That is exactly the shape of a
 // sibling host's forged post, and was refused with "Please start from the
-// sign-in page" (iPhone Safari, RCH, December 2026). The two cannot be told
+// sign-in page" (iPhone Safari, December 2026). The two cannot be told
 // apart by their headers, so they are told apart by what is done: nothing
 // is posted, issued or changed, and a signed-in browser is only sent where
 // a signed-in browser could go anyway.

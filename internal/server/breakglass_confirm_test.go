@@ -94,7 +94,7 @@ func TestGroupCardOpensNothing(t *testing.T) {
 	ctx := context.Background()
 	// A list that would admit its members to an app, had the card's session
 	// carried it.
-	groupGuard(t, srv, "bg_ward")
+	groupGuard(t, srv, "bg_warehouse")
 	token := mintGroupCode(t, srv, "Lab 1")
 	code, _, err := srv.store.LookupBreakGlassByTokenHash(ctx, otp.Hash(token))
 	if err != nil {
@@ -158,15 +158,15 @@ func TestGroupCardOpensNothing(t *testing.T) {
 // as a scan issues one today, with no groups, holds the app's User role.
 func TestOldGroupCardSessionHoldsNothing(t *testing.T) {
 	srv, _ := testServer(t)
-	guard := groupGuard(t, srv, "bg_ward")
-	token := mintCode(t, srv, "Ward", "bg_ward")
+	guard := groupGuard(t, srv, "bg_warehouse")
+	token := mintCode(t, srv, "Warehouse", "bg_warehouse")
 	code, _, err := srv.store.LookupBreakGlassByTokenHash(context.Background(), otp.Hash(token))
 	if err != nil {
 		t.Fatal(err)
 	}
-	card := session.Identity{Email: "breakglass:Ward", Kind: session.KindBreakGlass, Card: code.ID, CardCode: code.TokenHash}
+	card := session.Identity{Email: "breakglass:Warehouse", Kind: session.KindBreakGlass, Card: code.ID, CardCode: code.TokenHash}
 	old := card
-	old.Groups = "bg_ward"
+	old.Groups = "bg_warehouse"
 	if rec := mintSession(t, srv, old, time.Hour).get("/verify", guard); rec.Code == http.StatusOK {
 		t.Error("a card session that carries a group was admitted")
 	}
@@ -222,11 +222,11 @@ func assertCardRefused(t *testing.T, srv *Server, token string) {
 // holds only the User role, whatever its row says.
 func TestCardForAnotherRoleIsRefused(t *testing.T) {
 	srv, _, _ := cardsAdmin(t)
-	assertCardRefused(t, srv, mintCardAs(t, srv, "Pharmacy", "neverdrugs", "editor"))
+	assertCardRefused(t, srv, mintCardAs(t, srv, "Stores", "notebook", "editor"))
 }
 
 // A card with the User role but no app is refused.
 func TestCardForUserWithNoAppIsRefused(t *testing.T) {
 	srv, _, _ := cardsAdmin(t)
-	assertCardRefused(t, srv, mintCardAs(t, srv, "Pharmacy", "", store.RoleUser))
+	assertCardRefused(t, srv, mintCardAs(t, srv, "Stores", "", store.RoleUser))
 }

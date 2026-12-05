@@ -185,7 +185,7 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 	// A single session cookie that is present but names no session (expired,
 	// ended, or minted by an earlier build) is cleared on the way to login. Otherwise it
 	// lingers, and an app route that treats "has a session cookie" as "signed
-	// in" (p.stonn.org sends such visitors from / to the gated schedule) keeps
+	// in" (one app sends such visitors from / to a gated page) keeps
 	// bouncing a returning visitor to login instead of showing them the
 	// landing page. The clearing Set-Cookie rides on this 302, which the Caddy
 	// gate copies to the browser unchanged. Two cookies by this name (one
@@ -380,11 +380,11 @@ func (s *Server) renewalRole(id *session.Identity) string {
 const guestsFromRolesRelease = "guests-from-roles"
 
 // carriedOverAsGuest is a transitional rule, to be removed 90 days after the
-// release first ran on the last server (SESSION_MAX_AGE on markbot; remove
+// release first ran on the last server (SESSION_MAX_AGE; remove
 // it, and guestsReleasedAt, after 1 March 2027). Under ALLOWED_EMAIL_DOMAINS,
 // an address at any listed domain, or with "*" any address, signed in as
 // staff. Without the setting, such a session would end at its next request,
-// signing out every p.stonn user. Instead, a staff session that began before
+// signing out every user of an app open to anyone. Instead, a staff session that began before
 // the release (an old signed cookie keeps its sign-in time when it is
 // converted, so it counts too), whose address is no longer staff and holds no
 // role through a list or a person assignment, becomes a guest's while some

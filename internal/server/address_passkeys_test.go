@@ -150,7 +150,7 @@ func TestSignedInStopWithoutANotice(t *testing.T) {
 		}
 	}
 	card := newClient(t, srv.Handler())
-	card.scan(mintCardAs(t, srv, "Ward", staffHarnessApp, "user"))
+	card.scan(mintCardAs(t, srv, "Warehouse", staffHarnessApp, "user"))
 	if rec := card.get(target, nil); rec.Code != http.StatusFound || rec.Header().Get("Location") != appRD {
 		t.Errorf("card: %d to %q, want straight on", rec.Code, rec.Header().Get("Location"))
 	}

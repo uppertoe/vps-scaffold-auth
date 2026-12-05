@@ -29,11 +29,11 @@ still sign in with a passkey. The gateway keeps that count in its database,
 so a restart does not reset it, whereas the limits on sending are kept in
 memory. Two hundred wrong codes in a day across all addresses pause codes
 for new devices until the next day: codes are then sent and checked only on
-the hospital network, or in a browser that has signed in with that address in
+the organisation's network, or in a browser that has signed in with that address in
 the past thirty days, and passkeys work as usual. With six digits, these two
-limits give an attacker outside the hospital network who tries every address
+limits give an attacker outside the organisation's network who tries every address
 at most about two chances in ten thousand a day of guessing one code. Guesses
-from the hospital network still count towards the two hundred, but are not
+from the organisation's network still count towards the two hundred, but are not
 stopped by it, so there only the limit for each address and each network
 applies. An attacker can cause either pause again each day, and passkeys,
 authenticator codes and cards are never affected. The administrators are emailed when
@@ -54,7 +54,7 @@ wearing down the defences or flooding an inbox.
 | Wrong codes for all addresses, in a day, before codes pause for new devices | 200 | A guesser who tries many addresses |
 | Codes sent from one network, across all addresses | 60 an hour (120 on the department's server) | Mail that would damage the sending account's reputation |
 
-The limits are shaped around the hospital's network. Many staff reach the
+The limits are shaped around the organisation's network. Many staff reach the
 server from one public address, so the limits per network are generous and a
 correct code costs nothing against them. An address that has signed in
 successfully from the same network in the past thirty days passes the three

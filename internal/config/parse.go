@@ -136,7 +136,7 @@ func splitLowerCSV(s string) []string {
 }
 
 // NetworkNamesAsWritten returns each network's name in NETWORK_RANGES as
-// written, by its lower-case name: "RCH=10.0.0.0/8" names "rch" "RCH". It
+// written, by its lower-case name: "North=10.0.0.0/8" names "north" "North". It
 // reads only the names; ParseNetworkRanges checks the value.
 func NetworkNamesAsWritten(v string) map[string]string {
 	out := map[string]string{}

@@ -33,7 +33,7 @@ const testGiveRoles = "planka\tuser\tUser\tplanka.{$DOMAIN}\n" +
 	"@label\tother\tOther app\n" +
 	"@path\tother\t*\tuser\n"
 
-// giveServer is a server with that manifest, the RCH network, two
+// giveServer is a server with that manifest, the RDH network, two
 // administrators and a client signed in as the first. example.com is staff
 // through the domain group "staff", which holds User in the other app.
 // "team" is a list of two staff, "fellows" a list of two staff and one
@@ -45,14 +45,14 @@ func giveServer(t *testing.T) (*Server, *captureSender, *client) {
 	if err := os.WriteFile(path, []byte(testGiveRoles), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	ranges, err := config.ParseNetworkRanges("RCH=10.0.0.0/8")
+	ranges, err := config.ParseNetworkRanges("RDH=10.0.0.0/8")
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv, sender := testServerNoStaff(t, func(c *config.Config) {
 		c.AppRolesFile = path
 		c.NetworkRanges = ranges
-		c.NetworkNames = config.NetworkNamesAsWritten("RCH=10.0.0.0/8")
+		c.NetworkNames = config.NetworkNamesAsWritten("RDH=10.0.0.0/8")
 		c.AdminEmails = []string{"admin@example.com", "boss@example.com"}
 	})
 	ctx := context.Background()
@@ -291,9 +291,9 @@ func TestGiveRefusals(t *testing.T) {
 	}{
 		{"a card role", url.Values{"kind": {"person"}, "ref": {"amy@example.com"}, "app": {"planka"}, "role": {"emergency"}, "end": {"none"}}, fmt.Sprintf(msgCardRoleNotGiven, "Emergency")},
 		{"a card role for a list", url.Values{"kind": {"list"}, "ref": {"team"}, "app": {"planka"}, "role": {"emergency"}}, fmt.Sprintf(msgCardRoleNotGiven, "Emergency")},
-		{"a network, as Administrator", url.Values{"kind": {"network"}, "ref": {"rch"}, "app": {"planka"}, "role": {"admin"}}, msgGiveNoSuchHolder},
+		{"a network, as Administrator", url.Values{"kind": {"network"}, "ref": {"rdh"}, "app": {"planka"}, "role": {"admin"}}, msgGiveNoSuchHolder},
 		{"guests, as Owner", url.Values{"kind": {"guests"}, "app": {"planka"}, "role": {"owner"}}, msgGiveNotSaved},
-		{"a network, as User", url.Values{"kind": {"network"}, "ref": {"rch"}, "app": {"planka"}, "role": {"user"}}, msgGiveNoSuchHolder},
+		{"a network, as User", url.Values{"kind": {"network"}, "ref": {"rdh"}, "app": {"planka"}, "role": {"user"}}, msgGiveNoSuchHolder},
 		{"a staff-only role for a list with an outsider", url.Values{"kind": {"list"}, "ref": {"fellows"}, "app": {"planka"}, "role": {"owner"}}, fmt.Sprintf(msgGiveListOutsiders, "Fellows")},
 		{"a role the app does not declare", url.Values{"kind": {"list"}, "ref": {"team"}, "app": {"planka"}, "role": {"editor"}}, msgGiveNoSuchRole},
 		{"an app nobody declares", url.Values{"kind": {"list"}, "ref": {"team"}, "app": {"nope"}, "role": {"user"}}, msgGiveNoSuchApp},

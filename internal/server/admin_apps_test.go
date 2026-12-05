@@ -28,7 +28,7 @@ const testAppRolesWithPaths = "enquiries\tuser\tUser\tenquiries.{$DOMAIN}\n" +
 	"caffeine\tuser\tUser\tcaffeine.{$DOMAIN}\n" +
 	"@path\tcaffeine\t*\tuser\n"
 
-// appsAdmin is a server with the manifest above, a network "RCH", two
+// appsAdmin is a server with the manifest above, a network "RDH", two
 // administrators, and a client signed in as the first.
 func appsAdmin(t *testing.T) (*Server, *captureSender, *client) {
 	t.Helper()
@@ -36,14 +36,14 @@ func appsAdmin(t *testing.T) (*Server, *captureSender, *client) {
 	if err := os.WriteFile(path, []byte(testAppRolesWithPaths), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	ranges, err := config.ParseNetworkRanges("RCH=10.0.0.0/8")
+	ranges, err := config.ParseNetworkRanges("RDH=10.0.0.0/8")
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv, sender := testServerNoStaff(t, func(c *config.Config) {
 		c.AppRolesFile = path
 		c.NetworkRanges = ranges
-		c.NetworkNames = config.NetworkNamesAsWritten("RCH=10.0.0.0/8")
+		c.NetworkNames = config.NetworkNamesAsWritten("RDH=10.0.0.0/8")
 		c.AdminEmails = []string{"admin@example.com", "boss@example.com"}
 	})
 	c := newClient(t, srv.Handler())
@@ -87,7 +87,7 @@ func TestAppsOverview(t *testing.T) {
 		"Nobody holds the User role in ", ">caffeine</a>, so nobody can reach it.",
 		"Nobody holds this role.", "Closed", "Everything else", "/admin/*", "One open to everyone",
 		"Amber tokens admit strangers, or people who have not signed in.",
-		"Reach, from the most people to the fewest", "Anyone on the RCH network",
+		"Reach, from the most people to the fewest", "Anyone on the RDH network",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("overview lacks %q", want)
@@ -122,12 +122,12 @@ func TestReviewWarnings(t *testing.T) {
 	// giving the user role to a network and to guests opens every other path.
 	page := reviewOf(t, c, "enquiries", url.Values{
 		"roles":  {"user", "admin"},
-		"r.user": {"network:rch", "guests:"},
+		"r.user": {"network:rdh", "guests:"},
 	})
 	for _, want := range []string{
 		"Review the changes",
 		"Nobody will hold Administrator once this is saved, so /admin/* will be closed to everyone.",
-		"Anyone on the RCH network will reach every other path without signing in.",
+		"Anyone on the RDH network will reach every other path without signing in.",
 		"Anyone who confirms an email address will reach every other path.",
 		"Once this is saved, anyone who confirms an email address at enquiries.example.com will be signed in as a guest.",
 		msgSaveNote, "Keep editing", "Save the changes", "Give to", "Take from",
@@ -268,15 +268,15 @@ func TestAppPageListsPeopleGroupsPathsAndOrphans(t *testing.T) {
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignPerson, Ref: "p@example.org", How: store.AssignedByAdmin, CreatedBy: "upperteam@example.com"})
 	mustDomainGroup(t, srv, "staff", "example.com")
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "editor", Kind: store.AssignDomainGroup, Ref: "staff"})
-	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignNetwork, Ref: "rch"})
+	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
 	body := html.UnescapeString(c.get("/admin/apps/enquiries", nil).Body.String())
 	for _, want := range []string{
 		"User and Administrator", "One path, listed below",
 		"People given a role directly", "p@example.org", "By upperteam, ", "No end date",
-		"Groups and settings", "Anyone on the RCH network, without signing in",
+		"Groups and settings", "Anyone on the RDH network, without signing in",
 		msgLeftoverHeading, msgLeftoverNote, "editor",
 		"Nothing: open to everyone", "Read before signing in", "The Administrator role", "The User role, or any other",
-		`name="r.user" value="network:rch" checked data-held="1"`,
+		`name="r.user" value="network:rdh" checked data-held="1"`,
 		`href="#pick-admin"`, "Give this role",
 	} {
 		if !strings.Contains(body, want) {
@@ -324,50 +324,50 @@ func TestDomainGroupPages(t *testing.T) {
 		}
 	}
 	// A webmail domain is refused before the group is made.
-	rec := c.postForm("/admin/groups", url.Values{"csrf": {tok}, "from": {"new"}, "kind": {"domain"}, "label": {"Monash staff"}, "domains": {"monashhealth.org, gmail.com"}})
+	rec := c.postForm("/admin/groups", url.Values{"csrf": {tok}, "from": {"new"}, "kind": {"domain"}, "label": {"Metro staff"}, "domains": {"metrohealth.example, gmail.com"}})
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "gmail.com is a public email service, so anyone could sign in with it. An organisation cannot include it.") {
 		t.Errorf("webmail on create = %d", rec.Code)
 	}
 	if gs, _ := srv.store.ListGroups(ctx); len(gs) != 0 {
 		t.Fatalf("groups after a refused create = %+v", gs)
 	}
-	rec = c.postForm("/admin/groups", url.Values{"csrf": {tok}, "from": {"new"}, "kind": {"domain"}, "label": {"Monash staff"}, "domains": {"@MonashHealth.org"}})
-	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/admin/groups/monash-staff" {
+	rec = c.postForm("/admin/groups", url.Values{"csrf": {tok}, "from": {"new"}, "kind": {"domain"}, "label": {"Metro staff"}, "domains": {"@metrohealth.example"}})
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/admin/groups/metro-staff" {
 		t.Fatalf("create = %d to %q", rec.Code, rec.Header().Get("Location"))
 	}
 	gs, _ := srv.store.ListGroups(ctx)
-	if len(gs) != 1 || gs[0].Kind != store.GroupKindDomain || gs[0].Label != "Monash staff" {
+	if len(gs) != 1 || gs[0].Kind != store.GroupKindDomain || gs[0].Label != "Metro staff" {
 		t.Fatalf("groups = %+v", gs)
 	}
 	// The same name again is refused.
-	rec = c.postForm("/admin/groups", url.Values{"csrf": {tok}, "from": {"new"}, "kind": {"list"}, "label": {"Monash staff"}})
+	rec = c.postForm("/admin/groups", url.Values{"csrf": {tok}, "from": {"new"}, "kind": {"list"}, "label": {"Metro staff"}})
 	if rec.Code != http.StatusConflict {
 		t.Errorf("duplicate create = %d", rec.Code)
 	}
 
 	// Adding a domain: webmail refused, then a real one, which drops the
 	// role cache and emails the other administrator.
-	rec = c.postForm("/admin/groups/monash-staff/domains", url.Values{"csrf": {tok}, "domain": {"hotmail.com"}})
+	rec = c.postForm("/admin/groups/metro-staff/domains", url.Values{"csrf": {tok}, "domain": {"hotmail.com"}})
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "hotmail.com is a public email service") {
 		t.Errorf("webmail domain = %d", rec.Code)
 	}
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "monash-staff"})
+	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "metro-staff"})
 	srv.roleData(ctx)
 	sender.reset()
 	clearNotices(sender, 1) // the email about creating the group
-	rec = c.postForm("/admin/groups/monash-staff/domains", url.Values{"csrf": {tok}, "domain": {"monash.edu"}})
+	rec = c.postForm("/admin/groups/metro-staff/domains", url.Values{"csrf": {tok}, "domain": {"metro.edu.example"}})
 	if rec.Code != http.StatusFound {
 		t.Fatalf("add domain = %d", rec.Code)
 	}
-	if st := srv.roleData(ctx); len(st.domains["monash-staff"]) != 2 {
+	if st := srv.roleData(ctx); len(st.domains["metro-staff"]) != 2 {
 		t.Errorf("cached domains = %v", st.domains)
 	}
 	mail := noticesAfter(sender, 1)
-	if len(mail) != 1 || mail[0].To != "boss@example.com" || mail[0].Subject != "Access through Monash staff has changed." || !strings.Contains(mail[0].Text, "Added the domain @monash.edu") {
+	if len(mail) != 1 || mail[0].To != "boss@example.com" || mail[0].Subject != "Access through Metro staff has changed." || !strings.Contains(mail[0].Text, "Added the domain @metro.edu.example") {
 		t.Errorf("emails = %+v", mail)
 	}
-	page = html.UnescapeString(c.get("/admin/groups/monash-staff", nil).Body.String())
-	for _, want := range []string{"Organisation", "@monash.edu", "@monashhealth.org", "Add the domain", "caffeine: User"} {
+	page = html.UnescapeString(c.get("/admin/groups/metro-staff", nil).Body.String())
+	for _, want := range []string{"Organisation", "@metro.edu.example", "@metrohealth.example", "Add the domain", "caffeine: User"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("domain group page lacks %q", want)
 		}
@@ -375,8 +375,8 @@ func TestDomainGroupPages(t *testing.T) {
 	if strings.Contains(page, "Add members") {
 		t.Error("a domain group offers to add members")
 	}
-	rec = c.postForm("/admin/groups/monash-staff/domains/delete", url.Values{"csrf": {tok}, "domain": {"monash.edu"}})
-	if d, _ := srv.store.ListGroupDomains(ctx); rec.Code != http.StatusFound || len(d["monash-staff"]) != 1 {
+	rec = c.postForm("/admin/groups/metro-staff/domains/delete", url.Values{"csrf": {tok}, "domain": {"metro.edu.example"}})
+	if d, _ := srv.store.ListGroupDomains(ctx); rec.Code != http.StatusFound || len(d["metro-staff"]) != 1 {
 		t.Errorf("remove domain = %d, domains %v", rec.Code, d)
 	}
 
@@ -390,7 +390,7 @@ func TestDomainGroupPages(t *testing.T) {
 	}
 	page = c.get("/admin/groups", nil).Body.String()
 	dom, lists := strings.Index(page, "<h2>Organisations</h2>"), strings.Index(page, "<h2>Lists</h2>")
-	if dom < 0 || lists < dom || !strings.Contains(page[dom:lists], "Monash staff") || !strings.Contains(page[lists:], ">exec<") {
+	if dom < 0 || lists < dom || !strings.Contains(page[dom:lists], "Metro staff") || !strings.Contains(page[lists:], ">exec<") {
 		t.Error("groups page does not list domain groups and lists apart")
 	}
 }
@@ -425,7 +425,7 @@ func TestDomainGroupOrganisationName(t *testing.T) {
 			t.Errorf("new group page lacks %q", want)
 		}
 	}
-	rec := c.postForm("/admin/groups", url.Values{"csrf": {tok}, "from": {"new"}, "kind": {"domain"}, "label": {"Monash staff"}, "domains": {"monashhealth.org"}, "org": {"  Monash Health "}})
+	rec := c.postForm("/admin/groups", url.Values{"csrf": {tok}, "from": {"new"}, "kind": {"domain"}, "label": {"Metro staff"}, "domains": {"metrohealth.example"}, "org": {"  Metro Health "}})
 	if rec.Code != http.StatusFound {
 		t.Fatalf("create = %d", rec.Code)
 	}
@@ -436,12 +436,12 @@ func TestDomainGroupOrganisationName(t *testing.T) {
 	for _, g := range gs {
 		orgs[g.Name] = g.Org
 	}
-	if orgs["monash-staff"] != "Monash Health" || orgs["exec"] != "" {
+	if orgs["metro-staff"] != "Metro Health" || orgs["exec"] != "" {
 		t.Fatalf("organisation names = %v", orgs)
 	}
 
-	page = html.UnescapeString(c.get("/admin/groups/monash-staff", nil).Body.String())
-	for _, want := range []string{msgOrgLabel, msgOrgHint, msgOrgButton, `value="Monash Health"`} {
+	page = html.UnescapeString(c.get("/admin/groups/metro-staff", nil).Body.String())
+	for _, want := range []string{msgOrgLabel, msgOrgHint, msgOrgButton, `value="Metro Health"`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("domain group page lacks %q", want)
 		}
@@ -452,18 +452,18 @@ func TestDomainGroupOrganisationName(t *testing.T) {
 
 	sender.reset()
 	clearNotices(sender, 1) // the email about creating the group
-	rec = c.postForm("/admin/groups/monash-staff/org", url.Values{"csrf": {tok}, "org": {"MHS"}})
-	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/admin/groups/monash-staff" {
+	rec = c.postForm("/admin/groups/metro-staff/org", url.Values{"csrf": {tok}, "org": {"MHS"}})
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/admin/groups/metro-staff" {
 		t.Fatalf("save = %d to %q", rec.Code, rec.Header().Get("Location"))
 	}
-	if page := html.UnescapeString(c.get("/admin/groups/monash-staff", nil).Body.String()); !strings.Contains(page, msgOrgSaved) || !strings.Contains(page, `value="MHS"`) {
+	if page := html.UnescapeString(c.get("/admin/groups/metro-staff", nil).Body.String()); !strings.Contains(page, msgOrgSaved) || !strings.Contains(page, `value="MHS"`) {
 		t.Error("the saved name or the notice is missing")
 	}
 	if mail := noticesAfter(sender, 0); len(mail) != 0 {
 		t.Errorf("saving the name emailed %+v", mail)
 	}
 	// Emptying it stores no name; a list cannot be given one.
-	c.postForm("/admin/groups/monash-staff/org", url.Values{"csrf": {tok}, "org": {"  "}})
+	c.postForm("/admin/groups/metro-staff/org", url.Values{"csrf": {tok}, "org": {"  "}})
 	if rec := c.postForm("/admin/groups/exec/org", url.Values{"csrf": {tok}, "org": {"Exec"}}); rec.Code != http.StatusNotFound {
 		t.Errorf("a list's name = %d", rec.Code)
 	}
@@ -480,7 +480,7 @@ func TestDomainGroupOrganisationName(t *testing.T) {
 			details = append(details, e.Target+"="+e.Detail)
 		}
 	}
-	if strings.Join(details, ",") != "monash-staff=,monash-staff=MHS,monash-staff=Monash Health" {
+	if strings.Join(details, ",") != "metro-staff=,metro-staff=MHS,metro-staff=Metro Health" {
 		t.Errorf("audited = %v", details)
 	}
 	if audit := html.UnescapeString(c.get("/admin/audit", nil).Body.String()); !strings.Contains(audit, msgOrgAudit) {

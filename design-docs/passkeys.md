@@ -29,22 +29,22 @@ when the person presses "Sign in with a passkey". The email field on a
 computer never offers a passkey, because some browsers would list a passkey
 from another device there.
 
-A computer on the hospital's network cannot add a passkey, because the
+A computer on the organisation's network cannot add a passkey, because the
 computers there are shared. The gateway knows the network by the address
 ranges the server lists for it, which are the same ranges it uses when an app
-gives a role to the hospital network. The gateway checks the address both when
+gives a role to the organisation's network. The gateway checks the address both when
 the passkeys page starts the ceremony and when the passkey comes back. On that network, the passkeys page says why it
 offers nothing. A person can still sign in there with a passkey that their
-computer already holds, and phones on the hospital's Wi-Fi are offered a
+computer already holds, and phones on the organisation's Wi-Fi are offered a
 passkey as before.
 
 The gateway tells a computer from a phone by what the browser says it is, and
 learns where a passkey was saved from what the browser reports. Neither is
 signed. The network rule therefore stops a person who follows the pages, not
 a determined one: a computer that claims to be a phone is treated as a phone.
-The rule also covers only the addresses the server lists, so if the hospital
+The rule also covers only the addresses the server lists, so if the organisation
 reaches the gateway over IPv6 as well as IPv4, the server must list the
-hospital's ranges in both.
+organisation's ranges in both.
 
 Each server turns passkeys on with one setting. The department's server has
 them on.
@@ -85,7 +85,7 @@ The offer comes at the admin door, straight after the code, rather than after
 signing in, on a phone and on the administrator's own computer alike. On a
 computer, the offer carries the same warning as the passkeys page, and the
 gateway makes it only when the computer holds no admin passkey of the
-administrator's and is not on the hospital's network. An administrator whose second step is not recent enters an
+administrator's and is not on the organisation's network. An administrator whose second step is not recent enters an
 authenticator code on the passkeys page first, and the phone makes the
 passkey only once the code has been accepted.
 
@@ -117,7 +117,7 @@ page, as [Signing in](signing-in.md) describes.
 ## The rules the gateway enforces
 
 - **A passkey belongs to the sign-in host alone.** It is bound to
-  `auth.rch-anaesthesia.org`, not to the whole domain, so another tool on the
+  `auth.example.org`, not to the whole domain, so another tool on the
   domain cannot ask the phone to use it.
 - **Each sign-in answers a fresh challenge.** The challenge expires after ten
   minutes and can be used once.

@@ -13,13 +13,13 @@ import (
 // user which domain to use.
 func TestDirectVisitHintsConfiguredDomain(t *testing.T) {
 	srv, _ := testServerNoStaff(t, nil)
-	seedStaff(t, srv, "monashhealth.org")
+	seedStaff(t, srv, "metrohealth.example")
 	c := newClient(t, srv.Handler())
 	body := c.get("/login", nil).Body.String()
-	if !strings.Contains(body, "This page is for") || !strings.Contains(body, "monashhealth.org") {
+	if !strings.Contains(body, "This page is for") || !strings.Contains(body, "metrohealth.example") {
 		t.Errorf("direct login page did not hint the configured domain:\n%s", body)
 	}
-	if !strings.Contains(body, `placeholder="you@monashhealth.org"`) {
+	if !strings.Contains(body, `placeholder="you@metrohealth.example"`) {
 		t.Errorf("email placeholder not derived from the configured domain:\n%s", body)
 	}
 }
@@ -28,10 +28,10 @@ func TestDirectVisitHintsConfiguredDomain(t *testing.T) {
 // route's domain is what's hinted and drives the placeholder.
 func TestRouteDomainWinsOverConfiguredFallback(t *testing.T) {
 	srv, _ := testServer(t)
-	hintDomains(t, srv, "rch.org.au")
+	hintDomains(t, srv, "rdh.org.example")
 	c := newClient(t, srv.Handler())
-	body := c.get("/login?rd=&rqd=rch.org.au", nil).Body.String()
-	if !strings.Contains(body, `placeholder="you@rch.org.au"`) {
+	body := c.get("/login?rd=&rqd=rdh.org.example", nil).Body.String()
+	if !strings.Contains(body, `placeholder="you@rdh.org.example"`) {
 		t.Errorf("placeholder should follow the route requirement, not the staff domains:\n%s", body)
 	}
 }
@@ -41,10 +41,10 @@ func TestRouteDomainWinsOverConfiguredFallback(t *testing.T) {
 func TestOTPSubjectBrandedOverride(t *testing.T) {
 	srv, _ := testServer(t)
 	srv.cfg.OTPEmailSubject = "Login - {brand}"
-	srv.cfg.BrandName = "MCH Anaesthesia"
+	srv.cfg.BrandName = "MDH Operations"
 	msg := srv.buildCodeEmail(context.Background(), "user@example.com", "123456")
-	if msg.Subject != "Login - MCH Anaesthesia" {
-		t.Errorf("subject = %q, want %q", msg.Subject, "Login - MCH Anaesthesia")
+	if msg.Subject != "Login - MDH Operations" {
+		t.Errorf("subject = %q, want %q", msg.Subject, "Login - MDH Operations")
 	}
 }
 
@@ -73,9 +73,9 @@ func TestOTPSubjectEmptyFallsBack(t *testing.T) {
 // the code and the sign-in origin for the OTP-Token header.
 func TestCodeEmailLeadsWithTheCode(t *testing.T) {
 	srv, _ := testServer(t)
-	srv.cfg.BrandName = "RCH Anaesthesia"
+	srv.cfg.BrandName = "RDH Operations"
 	msg := srv.buildCodeEmail(context.Background(), "user@example.com", "282397")
-	if !strings.HasPrefix(msg.Text, "282397 is your RCH Anaesthesia sign-in code.\n\n") {
+	if !strings.HasPrefix(msg.Text, "282397 is your RDH Operations sign-in code.\n\n") {
 		t.Fatalf("text = %q", msg.Text)
 	}
 	if msg.OTPCode != "282397" || msg.OTPOrigin != "https://auth.example.com" {

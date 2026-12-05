@@ -21,11 +21,11 @@ e2e-reports	user	User	reports.{$DOMAIN}
 
 # A role kept for break-glass cards: a card with the Emergency role reaches
 # only /emergency/*, and staff given the User role reach it too.
-e2e-ward	user	User	ward.{$DOMAIN},wardstatic.{$DOMAIN},wardperson.{$DOMAIN}
-e2e-ward	emergency	Emergency	ward.{$DOMAIN}
-@label	e2e-ward	Ward
-@card-role	e2e-ward	emergency
-@path	e2e-ward	/emergency/*	emergency
-@path	e2e-ward	*	user
-@card-page	e2e-ward	/emergency/start	Emergency start
-@card-page	e2e-ward	/home	Ward home
+e2e-warehouse	user	User	warehouse.{$DOMAIN},warehousestatic.{$DOMAIN},warehouseperson.{$DOMAIN}
+e2e-warehouse	emergency	Emergency	warehouse.{$DOMAIN}
+@label	e2e-warehouse	Warehouse
+@card-role	e2e-warehouse	emergency
+@path	e2e-warehouse	/emergency/*	emergency
+@path	e2e-warehouse	*	user
+@card-page	e2e-warehouse	/emergency/start	Emergency start
+@card-page	e2e-warehouse	/home	Warehouse home

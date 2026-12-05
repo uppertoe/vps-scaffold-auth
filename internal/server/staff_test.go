@@ -42,9 +42,9 @@ func staffServer(t *testing.T, feedURL string) (*Server, *captureSender) {
 	rolesFile := write("app-roles.tsv", testAppRoles)
 	srv, sender := testServerNoStaff(t, func(c *config.Config) {
 		c.AppRolesFile = rolesFile
-		c.BreakGlassRefusedGroups = []string{"insights-admins", "rch-consultants"}
+		c.BreakGlassRefusedGroups = []string{"insights-admins", "rdh-advisers"}
 		if feedURL != "" {
-			c.GroupFeeds = []config.GroupFeed{{Group: "rch-consultants", URL: feedURL, Token: testFeedToken}}
+			c.GroupFeeds = []config.GroupFeed{{Group: "rdh-advisers", URL: feedURL, Token: testFeedToken}}
 		}
 	})
 	openToGuestsForTest(t, srv, "apply")
@@ -158,7 +158,7 @@ func TestFeedKeepsStaff(t *testing.T) {
 	body.Store(`["a@example.com","B@example.com","` + strangerAddr + `","not-an-email","admin@example.com"]`)
 	ts := feedEndpoint(t, &body, &hits)
 	srv, _ := staffServer(t, ts.URL)
-	st, err := srv.syncFeed(context.Background(), "rch-consultants", "group feed", "")
+	st, err := srv.syncFeed(context.Background(), "rdh-advisers", "group feed", "")
 	if err != nil || st.Status != store.GroupSyncOK {
 		t.Fatalf("sync = %+v, %v", st, err)
 	}
@@ -335,10 +335,10 @@ func TestFeedListStrippedAfterItsDomainGoes(t *testing.T) {
 	ts := feedEndpoint(t, &body, &hits)
 	srv, _ := staffServer(t, ts.URL)
 	ctx := context.Background()
-	if st, err := srv.syncFeed(ctx, "rch-consultants", "group feed", ""); err != nil || st.Status != store.GroupSyncOK {
+	if st, err := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); err != nil || st.Status != store.GroupSyncOK {
 		t.Fatalf("sync = %+v, %v", st, err)
 	}
-	if got := srv.computeGroups(ctx, "amy@example.com", authz.RoleUser); got != "user,rch-consultants" {
+	if got := srv.computeGroups(ctx, "amy@example.com", authz.RoleUser); got != "user,rdh-advisers" {
 		t.Fatalf("staff groups = %q", got)
 	}
 	if got := srv.computeGroups(ctx, "amy@example.com", authz.RoleGuest); got != "guest" {
@@ -359,27 +359,27 @@ func TestFeedListStrippedAfterItsDomainGoes(t *testing.T) {
 func TestStaffFromGroupsOrder(t *testing.T) {
 	at := func(sec int64) time.Time { return time.Unix(sec, 0) }
 	groups := []store.Group{
-		{Name: "mcri-staff", Kind: store.GroupKindDomain, CreatedAt: at(200)},
-		{Name: "rch-staff", Kind: store.GroupKindDomain, CreatedAt: at(100)},
+		{Name: "mdri-staff", Kind: store.GroupKindDomain, CreatedAt: at(200)},
+		{Name: "rdh-staff", Kind: store.GroupKindDomain, CreatedAt: at(100)},
 		{Name: "idle", Kind: store.GroupKindDomain, CreatedAt: at(50)},
 		{Name: "exec", Kind: store.GroupKindList, CreatedAt: at(10)},
 	}
-	domains := map[string][]string{"mcri-staff": {"mcri.edu.au"}, "rch-staff": {"rch.org.au", "rch.vic.gov.au"}, "idle": {"idle.org"}}
+	domains := map[string][]string{"mdri-staff": {"mdri.edu.example"}, "rdh-staff": {"rdh.org.example", "rdh.state.example"}, "idle": {"idle.org"}}
 	as := []store.RoleAssignment{
-		{App: "a", Role: "user", Kind: store.AssignDomainGroup, Ref: "mcri-staff"},
-		{App: "b", Role: "admin", Kind: store.AssignDomainGroup, Ref: "rch-staff"},
+		{App: "a", Role: "user", Kind: store.AssignDomainGroup, Ref: "mdri-staff"},
+		{App: "b", Role: "admin", Kind: store.AssignDomainGroup, Ref: "rdh-staff"},
 		{App: "a", Role: "user", Kind: store.AssignList, Ref: "exec"},
 		{App: "gone", Role: "user", Kind: store.AssignDomainGroup, Ref: "idle"},
 	}
 	declared := func(app, role string) bool { return app == "a" || app == "b" }
 	staff, order, rank := staffFromGroups(groups, domains, as, declared)
-	if want := []string{"rch.org.au", "rch.vic.gov.au", "mcri.edu.au"}; !reflect.DeepEqual(order, want) {
+	if want := []string{"rdh.org.example", "rdh.state.example", "mdri.edu.example"}; !reflect.DeepEqual(order, want) {
 		t.Errorf("order = %v, want %v", order, want)
 	}
 	if staff["idle.org"] {
 		t.Error("a domain group with no role makes its domain staff")
 	}
-	if rank["idle.org"] != 0 || rank["mcri.edu.au"] != 3 {
+	if rank["idle.org"] != 0 || rank["mdri.edu.example"] != 3 {
 		t.Errorf("rank = %v", rank)
 	}
 }
@@ -404,50 +404,50 @@ func TestDomainGroupChangesApplyAtOnce(t *testing.T) {
 
 	prime()
 	sender.reset()
-	rec := c.postForm("/admin/groups", url.Values{"csrf": {tok}, "from": {"new"}, "kind": {"domain"}, "label": {"Monash staff"}, "domains": {"monash.edu"}})
+	rec := c.postForm("/admin/groups", url.Values{"csrf": {tok}, "from": {"new"}, "kind": {"domain"}, "label": {"Metro staff"}, "domains": {"metro.edu.example"}})
 	if rec.Code != http.StatusFound {
 		t.Fatalf("create = %d", rec.Code)
 	}
-	if st := srv.roleData(ctx); len(st.domains["monash-staff"]) != 1 {
+	if st := srv.roleData(ctx); len(st.domains["metro-staff"]) != 1 {
 		t.Errorf("the new group is not in the role data at once: %v", st.domains)
 	}
 	mail := noticesAfter(sender, 1)
-	if len(mail) != 1 || mail[0].To != "boss@example.com" || !strings.Contains(mail[0].Text, "Added the domain @monash.edu") {
+	if len(mail) != 1 || mail[0].To != "boss@example.com" || !strings.Contains(mail[0].Text, "Added the domain @metro.edu.example") {
 		t.Errorf("create emails = %+v", mail)
 	}
-	if srv.known(ctx, "x@monash.edu") {
+	if srv.known(ctx, "x@metro.edu.example") {
 		t.Error("a domain group with no role makes its domain staff")
 	}
 
 	clearNotices(sender, 0)
 	prime()
-	rec = c.postForm("/admin/apps/enquiries/save", url.Values{"csrf": {csrfOf(t, c, "/admin/apps/enquiries")}, "c": {"give|user|domain_group|monash-staff|0"}})
+	rec = c.postForm("/admin/apps/enquiries/save", url.Values{"csrf": {csrfOf(t, c, "/admin/apps/enquiries")}, "c": {"give|user|domain_group|metro-staff|0"}})
 	if rec.Code != http.StatusFound {
 		t.Fatalf("give = %d", rec.Code)
 	}
-	if !srv.known(ctx, "x@monash.edu") {
+	if !srv.known(ctx, "x@metro.edu.example") {
 		t.Error("giving the group a role did not make its domain staff at once")
 	}
 	prime()
-	rec = c.postForm("/admin/apps/enquiries/save", url.Values{"csrf": {csrfOf(t, c, "/admin/apps/enquiries")}, "c": {"take|user|domain_group|monash-staff|0"}})
+	rec = c.postForm("/admin/apps/enquiries/save", url.Values{"csrf": {csrfOf(t, c, "/admin/apps/enquiries")}, "c": {"take|user|domain_group|metro-staff|0"}})
 	if rec.Code != http.StatusFound {
 		t.Fatalf("take = %d", rec.Code)
 	}
-	if srv.known(ctx, "x@monash.edu") {
+	if srv.known(ctx, "x@metro.edu.example") {
 		t.Error("taking the role away did not end staff status at once")
 	}
 
 	prime()
 	clearNotices(sender, 2)
-	rec = c.postForm("/admin/groups/monash-staff/delete", url.Values{"csrf": {tok}})
+	rec = c.postForm("/admin/groups/metro-staff/delete", url.Values{"csrf": {tok}})
 	if rec.Code != http.StatusFound {
 		t.Fatalf("delete = %d", rec.Code)
 	}
-	if st := srv.roleData(ctx); st.domains["monash-staff"] != nil {
+	if st := srv.roleData(ctx); st.domains["metro-staff"] != nil {
 		t.Errorf("the deleted group is still in the role data: %v", st.domains)
 	}
 	mail = noticesAfter(sender, 1)
-	if len(mail) != 1 || !strings.Contains(mail[0].Text, "Deleted the group, which included @monash.edu") {
+	if len(mail) != 1 || !strings.Contains(mail[0].Text, "Deleted the group, which included @metro.edu.example") {
 		t.Errorf("delete emails = %+v", mail)
 	}
 }
@@ -477,7 +477,7 @@ func TestRoleDataNeverLoaded(t *testing.T) {
 	if err := srv.store.AddGroupMember(ctx, "coordinators", "amy@example.com"); err != nil {
 		t.Fatal(err)
 	}
-	if st, err := srv.syncFeed(ctx, "rch-consultants", "group feed", ""); err != nil || st.Status != store.GroupSyncOK {
+	if st, err := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); err != nil || st.Status != store.GroupSyncOK {
 		t.Fatalf("sync = %+v, %v", st, err)
 	}
 	c := newClient(t, srv.Handler())
@@ -511,7 +511,7 @@ func TestRoleDataNeverLoaded(t *testing.T) {
 	if sent != nil {
 		t.Error("a code was sent while the gateway could not tell who is staff")
 	}
-	if st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", ""); st.Status == store.GroupSyncOK {
+	if st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); st.Status == store.GroupSyncOK {
 		t.Errorf("feed sync = %+v, want a failure", st)
 	}
 	if got := members(t, srv); !reflect.DeepEqual(got, []string{"amy@example.com"}) {

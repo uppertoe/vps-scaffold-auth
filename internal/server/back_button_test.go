@@ -133,7 +133,7 @@ func TestBackToSignInFormWithEndedSessionIsRefused(t *testing.T) {
 // shown the refusal as before, and its session is left alone.
 func TestBackToSignInFormWithCardSessionIsRefused(t *testing.T) {
 	srv, sender := testServer(t)
-	token := mintCardAs(t, srv, "Ward", staffHarnessApp, "user")
+	token := mintCardAs(t, srv, "Warehouse", staffHarnessApp, "user")
 	c := newClient(t, srv.Handler())
 	c.scan(token)
 	if id := sessionOf(t, srv, c); id.Kind != session.KindBreakGlass {
@@ -229,7 +229,7 @@ func TestBackToPasskeyForm(t *testing.T) {
 		t.Errorf("no session: %d, want the refusal page", rec.Code)
 	}
 	card := newClient(t, srv.Handler())
-	card.scan(mintCardAs(t, srv, "Ward", staffHarnessApp, "user"))
+	card.scan(mintCardAs(t, srv, "Warehouse", staffHarnessApp, "user"))
 	if rec := card.postWith("/passkey/login", spent, backFromApp); rec.Code != http.StatusForbidden {
 		t.Errorf("card session: %d, want the refusal page", rec.Code)
 	}

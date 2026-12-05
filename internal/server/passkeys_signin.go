@@ -329,7 +329,7 @@ func renewWithin(d time.Duration) string {
 // passkeyOnOwnDevice reports whether a passkey sign-in is kept as if "Keep me
 // signed in" were ticked: on a phone, with the passkey on the phone itself
 // (the browser reports the authenticator as "platform"), and not on a network
-// the gateway knows, such as a hospital's. A computer is left to the box,
+// the gateway knows, such as the organisation's. A computer is left to the box,
 // because a synced passkey (a password manager, iCloud Keychain, Windows
 // Hello) also reports "platform" on a computer others may use. A phone held
 // up to a computer is reported as "cross-platform". The browser's report is

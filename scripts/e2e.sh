@@ -111,5 +111,5 @@ run_pass() {
 
 export E2E_NETWORK_RANGES=
 run_pass --build
-export E2E_NETWORK_RANGES="hosp=0.0.0.0/1,128.0.0.0/1"
+export E2E_NETWORK_RANGES="org=0.0.0.0/1,128.0.0.0/1"
 run_pass ""

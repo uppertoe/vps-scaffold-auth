@@ -81,7 +81,7 @@ CREATE TABLE IF NOT EXISTS groups (
 	label      TEXT NOT NULL DEFAULT '',
 	created_at INTEGER NOT NULL,
 	kind       TEXT NOT NULL DEFAULT 'list',
-	-- A domain group's organisation name, such as RCH, which a withdrawn
+	-- A domain group's organisation name, such as Example Health, which a withdrawn
 	-- card's page names. NULL for none.
 	org        TEXT
 );

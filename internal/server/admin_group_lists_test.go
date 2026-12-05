@@ -92,12 +92,12 @@ func TestGroupListRoutesNeedCSRFAndRealGroups(t *testing.T) {
 }
 
 func TestIncludedGroupAdmitsThroughGate(t *testing.T) {
-	srv, admin, tok := adminWithGroups(t, "planka-users", "rch-consultants")
+	srv, admin, tok := adminWithGroups(t, "planka-users", "rdh-advisers")
 	ctx := context.Background()
-	if err := srv.store.AddGroupMember(ctx, "rch-consultants", "user@example.com"); err != nil {
+	if err := srv.store.AddGroupMember(ctx, "rdh-advisers", "user@example.com"); err != nil {
 		t.Fatal(err)
 	}
-	if rec := admin.postForm("/admin/groups/planka-users/includes", url.Values{"csrf": {tok}, "included": {"rch-consultants"}}); rec.Code != http.StatusFound {
+	if rec := admin.postForm("/admin/groups/planka-users/includes", url.Values{"csrf": {tok}, "included": {"rdh-advisers"}}); rec.Code != http.StatusFound {
 		t.Fatalf("include = %d", rec.Code)
 	}
 	// The user signs in afterwards and reaches a route that needs planka-users.
@@ -107,11 +107,11 @@ func TestIncludedGroupAdmitsThroughGate(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("member of an included group = %d, want 200", rec.Code)
 	}
-	if g := sessionOf(t, srv, u).Groups; !strings.Contains(g, "planka-users") || !strings.Contains(g, "rch-consultants") {
+	if g := sessionOf(t, srv, u).Groups; !strings.Contains(g, "planka-users") || !strings.Contains(g, "rdh-advisers") {
 		t.Errorf("groups = %q", g)
 	}
 	// A cycle is refused with a warning.
-	if rec := admin.postForm("/admin/groups/rch-consultants/includes", url.Values{"csrf": {tok}, "included": {"planka-users"}}); rec.Code != http.StatusFound {
+	if rec := admin.postForm("/admin/groups/rdh-advisers/includes", url.Values{"csrf": {tok}, "included": {"planka-users"}}); rec.Code != http.StatusFound {
 		t.Fatalf("cycle include = %d", rec.Code)
 	}
 	if body := admin.get("/admin/groups", nil).Body.String(); !strings.Contains(body, "would make a group include itself") {

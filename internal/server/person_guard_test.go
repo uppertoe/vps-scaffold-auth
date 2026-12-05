@@ -31,8 +31,8 @@ func wantLogin(t *testing.T, what string, rec interface {
 // through the ordinary guard, never through the person guard, which sends it
 // to sign in. A value other than "person" is ignored.
 func TestPersonGuardIsNotAnsweredByANetwork(t *testing.T) {
-	srv, _ := rolesServer(t, "rch=10.0.0.0/8")
-	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rch"})
+	srv, _ := rolesServer(t, "rdh=10.0.0.0/8")
+	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
 	c := newClient(t, srv.Handler()) // connects from 10.0.0.1, inside the network
 	if rec := c.get("/verify", roleGuard("nd", "")); rec.Code != http.StatusOK {
 		t.Fatalf("ordinary guard inside the network = %d, want 200", rec.Code)
@@ -50,10 +50,10 @@ func TestPersonGuardIsNotAnsweredByANetwork(t *testing.T) {
 // A person signed in as themselves passes the person guard exactly as the
 // ordinary guard, inside or outside a network.
 func TestPersonGuardAdmitsAPerson(t *testing.T) {
-	srv, sender := rolesServer(t, "rch=10.0.0.0/8")
+	srv, sender := rolesServer(t, "rdh=10.0.0.0/8")
 	mustDomainGroup(t, srv, "staff", "example.com")
 	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
-	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rch"})
+	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
 	rec := c.get("/verify", personGuard("nd", ""))
@@ -69,24 +69,24 @@ func TestPersonGuardAdmitsAPerson(t *testing.T) {
 // page, which offers sign-in; the ordinary guard still admits it.
 func TestPersonGuardRefusesACard(t *testing.T) {
 	srv, _, admin := cardRolesAdmin(t, "")
-	_, token := newWardCard(t, srv, admin, "Bed 21", "user", "/home")
+	_, token := newWarehouseCard(t, srv, admin, "Desk 21", "user", "/home")
 	c := newClient(t, srv.Handler())
 	c.scan(token)
-	if rec := c.get("/verify", wardGuard("")); rec.Code != http.StatusOK {
+	if rec := c.get("/verify", warehouseGuard("")); rec.Code != http.StatusOK {
 		t.Fatalf("ordinary guard with a User card = %d, want 200", rec.Code)
 	}
-	wantDenied(t, "person guard with a User card", c.get("/verify", personGuard("ward", "")))
+	wantDenied(t, "person guard with a User card", c.get("/verify", personGuard("warehouse", "")))
 }
 
 // A card scanned inside a network that holds the User role is refused by the
 // person guard too: the card's fallback to the network does not apply.
 func TestPersonGuardRefusesACardInsideANetwork(t *testing.T) {
-	srv, _, admin := cardRolesAdmin(t, "RCH=10.0.0.0/8")
-	mustAssign(t, srv, store.RoleAssignment{App: "ward", Role: "user", Kind: store.AssignNetwork, Ref: "rch"})
-	_, token := newWardCard(t, srv, admin, "Bed 22", "emergency", "/emergency/start")
+	srv, _, admin := cardRolesAdmin(t, "RDH=10.0.0.0/8")
+	mustAssign(t, srv, store.RoleAssignment{App: "warehouse", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
+	_, token := newWarehouseCard(t, srv, admin, "Desk 22", "emergency", "/emergency/start")
 	c := newClient(t, srv.Handler())
 	c.scan(token)
-	wantDenied(t, "person guard with an Emergency card inside the network", c.get("/verify", personGuard("ward", "")))
+	wantDenied(t, "person guard with an Emergency card inside the network", c.get("/verify", personGuard("warehouse", "")))
 }
 
 func wantReader(t *testing.T, what string, rec interface {
@@ -106,10 +106,10 @@ func wantReader(t *testing.T, what string, rec interface {
 // Every admission says which kind of reader it admitted, and nothing else
 // about them.
 func TestVerifyNamesTheKindOfReader(t *testing.T) {
-	srv, sender := rolesServer(t, "rch=10.0.0.0/8")
+	srv, sender := rolesServer(t, "rdh=10.0.0.0/8")
 	mustDomainGroup(t, srv, "staff", "example.com")
 	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
-	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rch"})
+	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
 	wantReader(t, "no session inside the network", newClient(t, srv.Handler()).get("/verify", roleGuard("nd", "")), "network")
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
@@ -120,14 +120,14 @@ func TestVerifyNamesTheKindOfReader(t *testing.T) {
 // A card is a card in its own app, and is answered as the network it is
 // inside in any other app.
 func TestVerifyNamesACardReader(t *testing.T) {
-	srv, _, admin := cardRolesAdmin(t, "RCH=10.0.0.0/8")
+	srv, _, admin := cardRolesAdmin(t, "RDH=10.0.0.0/8")
 	srv.appRoles = roles.ParseManifest(strings.NewReader(testCardRoleManifest+"nd\tuser\tUser\tnd.{$DOMAIN}\n"), "example.com", nil)
 	srv.forgetRoles()
-	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rch"})
-	_, token := newWardCard(t, srv, admin, "Bed 23", "user", "/home")
+	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
+	_, token := newWarehouseCard(t, srv, admin, "Desk 23", "user", "/home")
 	c := newClient(t, srv.Handler())
 	c.scan(token)
-	wantReader(t, "a card in its own app", c.get("/verify", wardGuard("")), "card")
+	wantReader(t, "a card in its own app", c.get("/verify", warehouseGuard("")), "card")
 	wantReader(t, "a card in another app, inside its network", c.get("/verify", roleGuard("nd", "")), "network")
 	wantDenied(t, "a card in another app, person guard", c.get("/verify", personGuard("nd", "")))
 }
@@ -135,11 +135,11 @@ func TestVerifyNamesACardReader(t *testing.T) {
 // The person guard judges a signed-in person by what they hold themselves: a
 // role given to the network they are inside does not count.
 func TestPersonGuardIgnoresTheNetworkForASession(t *testing.T) {
-	srv, sender := rolesServer(t, "rch=10.0.0.0/8")
+	srv, sender := rolesServer(t, "rdh=10.0.0.0/8")
 	mustDomainGroup(t, srv, "staff", "example.com")
 	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignGuests})
 	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
-	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rch"})
+	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
 
 	guest := newClient(t, srv.Handler()) // inside the network
 	loginAs(t, guest, sender, "stranger@gmail.com", url.Values{"rd": {"https://caffeine.example.com/"}})
@@ -160,10 +160,10 @@ func TestPersonGuardIgnoresTheNetworkForASession(t *testing.T) {
 // that the card opens another app; the page still offers sign-in.
 func TestPersonGuardTellsACardToSignIn(t *testing.T) {
 	srv, _, admin := cardRolesAdmin(t, "")
-	_, token := newWardCard(t, srv, admin, "Bed 24", "user", "/home")
+	_, token := newWarehouseCard(t, srv, admin, "Desk 24", "user", "/home")
 	c := newClient(t, srv.Handler())
 	c.scan(token)
-	loc := c.get("/verify", personGuard("ward", "")).Header().Get("Location")
+	loc := c.get("/verify", personGuard("warehouse", "")).Header().Get("Location")
 	u, err := url.Parse(loc)
 	if err != nil || u.Path != "/denied" || u.Query().Get("rp") != "1" {
 		t.Fatalf("person guard with a card sent it to %q, want /denied marked rp=1", loc)

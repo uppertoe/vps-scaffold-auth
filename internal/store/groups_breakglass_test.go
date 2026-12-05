@@ -61,7 +61,7 @@ func TestBreakGlassLifecycle(t *testing.T) {
 	ctx := context.Background()
 
 	id, err := s.CreateBreakGlassCode(ctx, BreakGlassCode{
-		Label:     "Angiography Lab 1",
+		Label:     "Assembly Lab 1",
 		Note:      "By the workstation",
 		App:       "handbook",
 		Role:      RoleUser,
@@ -113,7 +113,7 @@ func TestBreakGlassLifecycle(t *testing.T) {
 
 	// Duplicate label is rejected by the UNIQUE constraint.
 	if _, err := s.CreateBreakGlassCode(ctx, BreakGlassCode{
-		Label: "Angiography Lab 1", App: "handbook", Role: RoleUser, TokenEnc: "x", TokenHash: "h2",
+		Label: "Assembly Lab 1", App: "handbook", Role: RoleUser, TokenEnc: "x", TokenHash: "h2",
 	}); err == nil {
 		t.Error("expected duplicate-label error")
 	}
@@ -121,7 +121,7 @@ func TestBreakGlassLifecycle(t *testing.T) {
 	// Events: record then list.
 	for _, outcome := range []string{OutcomeGranted, OutcomeUnknown} {
 		if err := s.RecordBreakGlassEvent(ctx, BreakGlassEvent{
-			CodeID: id, Label: "Angiography Lab 1", ClientIP: "10.0.0.1", Outcome: outcome,
+			CodeID: id, Label: "Assembly Lab 1", ClientIP: "10.0.0.1", Outcome: outcome,
 		}); err != nil {
 			t.Fatal(err)
 		}

@@ -53,12 +53,12 @@ func checkFits(t *testing.T, name string, d Drawing) {
 // into the footer.
 func TestLayoutFitsEverySize(t *testing.T) {
 	logo := testLogo(t)
-	long := strings.Repeat("Paediatric intensive care unit bed ", 6)
+	long := strings.Repeat("Northside research laboratory desk ", 6)
 	many := strings.Repeat("Open your phone's camera and point it at the code, then wait for the link to appear before you tap it.\n", 12)
 	cases := []Card{
-		{Location: "Angiography Lab 1", App: "NeverDrugs"},
+		{Location: "Assembly Lab 1", App: "Notebook"},
 		{Location: long, App: long},
-		{Location: "Theatre 6", App: "Handbook", Design: Design{Steps: many, Title: long}},
+		{Location: "Workshop 6", App: "Handbook", Design: Design{Steps: many, Title: long}},
 		{Location: "Supercalifragilisticexpialidociousandmorewordswithoutspaces", App: "x"},
 	}
 	for _, size := range SizeOrder {
@@ -94,7 +94,7 @@ func TestLayoutFitsEverySize(t *testing.T) {
 // TestPDFAndSVGFromOneLayout draws one layout both ways: every line of text
 // the layout placed is in the PDF and in the SVG, at the same size of page.
 func TestPDFAndSVGFromOneLayout(t *testing.T) {
-	c := Card{Location: "Angiography Lab 1", App: "NeverDrugs", QR: "https://auth.example.com/break/abc",
+	c := Card{Location: "Assembly Lab 1", App: "Notebook", QR: "https://auth.example.com/break/abc",
 		Design: Design{Size: "A5", Stripe: true, Logo: testLogo(t), LogoType: "image/png", LogoMode: LogoWhite}}
 	d := c.Layout()
 	pdf, err := d.PDF(false)
@@ -127,7 +127,7 @@ func TestPDFAndSVGFromOneLayout(t *testing.T) {
 	if strings.Count(svg, "<image ") != 1 || bytes.Count(pdf, []byte("/Subtype /Image")) < 2 {
 		t.Errorf("want the logo once in the SVG, and the logo and the code in the PDF")
 	}
-	for _, want := range []string{HowToUse, RecordedLine, "Opens NeverDrugs", "Press Continue to open the app."} {
+	for _, want := range []string{HowToUse, RecordedLine, "Opens Notebook", "Press Continue to open the app."} {
 		if !strings.Contains(svg, want) && !strings.Contains(svg, xmlEscape(want)) {
 			t.Errorf("the card lacks the fixed line %q", want)
 		}

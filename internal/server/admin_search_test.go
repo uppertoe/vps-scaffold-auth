@@ -35,16 +35,16 @@ func searchWorld(t *testing.T) (*Server, *client, *captureSender, int64) {
 	if _, err := st.AddGroupMembers(ctx, "fellows", []string{"fellow.one@example.org"}); err != nil {
 		t.Fatal(err)
 	}
-	mustAssign(t, srv, store.RoleAssignment{App: staffHarnessApp, Role: "user", Kind: store.AssignPerson, Ref: "direct.person@uq.edu.au", How: store.AssignedByAdmin})
+	mustAssign(t, srv, store.RoleAssignment{App: staffHarnessApp, Role: "user", Kind: store.AssignPerson, Ref: "direct.person@ux.edu.example", How: store.AssignedByAdmin})
 	now := srv.now()
-	if _, err := st.CreateInvitations(ctx, []store.Invitation{{Email: "invitee@uq.edu.au", App: staffHarnessApp, Role: "user", TokenHash: "h1",
+	if _, err := st.CreateInvitations(ctx, []store.Invitation{{Email: "invitee@ux.edu.example", App: staffHarnessApp, Role: "user", TokenHash: "h1",
 		CreatedBy: "admin@example.com", CreatedAt: now, SentAt: now, ExpiresAt: now.Add(14 * 24 * time.Hour)}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := st.RecordAppAccess(ctx, store.AppAccess{Email: "seen.person@example.net", Host: "harness.example.com", Bucket: now.Unix() / 3600, CreatedAt: now.Add(-time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
-	card, err := st.CreateBreakGlassCode(ctx, store.BreakGlassCode{Label: "Theatre 3 resus trolley", App: staffHarnessApp, Role: "user", TokenEnc: "e1", TokenHash: "t1"})
+	card, err := st.CreateBreakGlassCode(ctx, store.BreakGlassCode{Label: "Workshop 3 first-aid kit", App: staffHarnessApp, Role: "user", TokenEnc: "e1", TokenHash: "t1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,13 +105,13 @@ func TestSearchFindsEachKind(t *testing.T) {
 	}{
 		{"FELLOW", searchPeople, "fellow.one@example.org", "On the list Fellows", "/admin/people?email=fellow.one%40example.org"},
 		{"fell", searchGroups, "Fellows", msgSearchListOne, "/admin/groups/fellows"},
-		{"direct", searchPeople, "direct.person@uq.edu.au", "Given a role in harness directly", "/admin/people?email=direct.person%40uq.edu.au"},
-		{"invitee", searchPeople, "invitee@uq.edu.au", "Invited to harness", "/admin/people?email=invitee%40uq.edu.au"},
+		{"direct", searchPeople, "direct.person@ux.edu.example", "Given a role in harness directly", "/admin/people?email=direct.person%40ux.edu.example"},
+		{"invitee", searchPeople, "invitee@ux.edu.example", "Invited to harness", "/admin/people?email=invitee%40ux.edu.example"},
 		{"someone", searchPeople, "someone.here@example.com", msgSearchSignedIn, "/admin/people?email=someone.here%40example.com"},
 		{"seen.per", searchPeople, "seen.person@example.net", fmt.Sprintf(msgSearchLastUsed, srv.longDate(srv.now().Add(-time.Hour))), "/admin/people?email=seen.person%40example.net"},
 		{"Harn", searchApps, "harness", "harness.example.com", "/admin/apps/harness"},
 		{"harness", searchGroups, staffHarnessGroup, "Everyone at @example.com", "/admin/groups/" + staffHarnessGroup},
-		{"theatre 3", searchCards, "Theatre 3 resus trolley", "Opens harness", fmt.Sprintf("/admin/break/%d", card)},
+		{"workshop 3", searchCards, "Workshop 3 first-aid kit", "Opens harness", fmt.Sprintf("/admin/break/%d", card)},
 	} {
 		res := searchJSON(t, c, tc.q)
 		if !searchHas(searchFind(res, tc.kind), tc.name, tc.context, tc.href) {

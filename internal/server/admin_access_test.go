@@ -109,7 +109,7 @@ func TestAccessLogAddressOpensThePersonAndFilters(t *testing.T) {
 	at := time.Now().Add(-time.Hour)
 	for _, a := range []store.AppAccess{
 		{Email: "amy@example.com", Host: "planka.example.com"},
-		{Email: "breakglass:Ward 4", Host: "planka.example.com", Kind: session.KindBreakGlass},
+		{Email: "breakglass:Warehouse 4", Host: "planka.example.com", Kind: session.KindBreakGlass},
 	} {
 		a.Bucket, a.CreatedAt = at.Unix()/3600, at
 		if err := srv.store.RecordAppAccess(ctx, a); err != nil {
@@ -122,15 +122,15 @@ func TestAccessLogAddressOpensThePersonAndFilters(t *testing.T) {
 	for _, want := range []string{
 		`<a class="who" href="/admin/people?email=amy%40example.com">amy@example.com</a>`,
 		`<a class="filt" href="/admin/access?email=amy%40example.com&amp;show=problems&amp;site=planka.example.com">Filter`,
-		`breakglass:Ward 4 <a class="filt" href="/admin/access?email=breakglass%3AWard&#43;4&amp;show=problems&amp;site=planka.example.com">Filter`,
+		`breakglass:Warehouse 4 <a class="filt" href="/admin/access?email=breakglass%3AWarehouse&#43;4&amp;show=problems&amp;site=planka.example.com">Filter`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the access log lacks %s", want)
 		}
 	}
 	// The card's filter narrows the log to the card.
-	page = c.get("/admin/access?email=breakglass%3Award+4", nil).Body.String()
-	if !strings.Contains(page, "breakglass:Ward 4") || strings.Contains(page, "amy@example.com") {
+	page = c.get("/admin/access?email=breakglass%3Awarehouse+4", nil).Body.String()
+	if !strings.Contains(page, "breakglass:Warehouse 4") || strings.Contains(page, "amy@example.com") {
 		t.Error("filtering by a card does not narrow the log to the card")
 	}
 	// Narrowed to exactly one person, their rows carry no Filter link.

@@ -32,7 +32,7 @@ func TestValidGroupName(t *testing.T) {
 		want bool
 	}{
 		{"reports_team", true},
-		{"bg-stroke", true},
+		{"bg-plant", true},
 		{"abc123", true},
 		{"", false},
 		{"x,admin", false}, // comma would inject a role token into Remote-Groups
@@ -108,7 +108,7 @@ func TestGuestEligible(t *testing.T) {
 		"@gmail.com":               false, // no local part
 		"x@":                       false,
 		"no-at-sign":               false,
-		"breakglass:ops@rch.org.a": false, // one-letter TLD
+		"breakglass:ops@rdh.org.a": false, // one-letter TLD
 		"x@internal":               false, // bare host
 		"x@a..b.com":               false, // empty label
 		"x@example.com.":           false, // trailing dot
@@ -141,12 +141,12 @@ func TestDomainIn(t *testing.T) {
 		email, list string
 		want        bool
 	}{
-		{"a@rch.org.au", "rch.org.au", true},
-		{"A@RCH.ORG.AU", "mcri.edu.au rch.org.au", true},
-		{"a@rch.org.au", "mcri.edu.au,monashhealth.org", false},
-		{"a@sub.rch.org.au", "rch.org.au", false},
-		{"breakglass:Lab", "rch.org.au", false},
-		{"a@rch.org.au", "", false},
+		{"a@rdh.org.example", "rdh.org.example", true},
+		{"A@RDH.ORG.EXAMPLE", "mdri.edu.example rdh.org.example", true},
+		{"a@rdh.org.example", "mdri.edu.example,metrohealth.example", false},
+		{"a@sub.rdh.org.example", "rdh.org.example", false},
+		{"breakglass:Lab", "rdh.org.example", false},
+		{"a@rdh.org.example", "", false},
 	}
 	for _, c := range cases {
 		if got := DomainIn(c.email, c.list); got != c.want {

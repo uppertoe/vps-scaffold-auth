@@ -49,17 +49,17 @@ func TestRoleGuardLoginHint(t *testing.T) {
 			name: "domain groups only", app: "enquiries", role: "admin",
 			setup: func(t *testing.T, srv *Server) {
 				// Groups are ordered oldest first, then by name within a
-				// second; creating mch first gives the same order whether or
+				// second; creating mdh first gives the same order whether or
 				// not the two creations fall in the same second.
-				assignDomains(t, srv, "enquiries", "admin", "mch", "monashhealth.org", "rch.org.au")
-				assignDomains(t, srv, "enquiries", "admin", "rch", "rch.org.au", "rchvic.org")
+				assignDomains(t, srv, "enquiries", "admin", "mdh", "metrohealth.example", "rdh.org.example")
+				assignDomains(t, srv, "enquiries", "admin", "rdh", "rdh.org.example", "rdhalt.example")
 			},
-			want: hint{rqd: "monashhealth.org rch.org.au rchvic.org"},
+			want: hint{rqd: "metrohealth.example rdh.org.example rdhalt.example"},
 		},
 		{
 			name: "a domain group and a list", app: "enquiries", role: "admin",
 			setup: func(t *testing.T, srv *Server) {
-				assignDomains(t, srv, "enquiries", "admin", "rch", "rch.org.au")
+				assignDomains(t, srv, "enquiries", "admin", "rdh", "rdh.org.example")
 				mustListGroup(t, srv, "exec")
 				mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignList, Ref: "exec"})
 			},
@@ -68,7 +68,7 @@ func TestRoleGuardLoginHint(t *testing.T) {
 		{
 			name: "a domain group and a current person", app: "enquiries", role: "admin",
 			setup: func(t *testing.T, srv *Server) {
-				assignDomains(t, srv, "enquiries", "admin", "rch", "rch.org.au")
+				assignDomains(t, srv, "enquiries", "admin", "rdh", "rdh.org.example")
 				mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignPerson, Ref: "p@partner.org", How: store.AssignedByAdmin})
 			},
 			want: hint{rqr: "1"},
@@ -76,15 +76,15 @@ func TestRoleGuardLoginHint(t *testing.T) {
 		{
 			name: "a domain group and an ended person", app: "enquiries", role: "admin",
 			setup: func(t *testing.T, srv *Server) {
-				assignDomains(t, srv, "enquiries", "admin", "rch", "rch.org.au")
+				assignDomains(t, srv, "enquiries", "admin", "rdh", "rdh.org.example")
 				mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignPerson, Ref: "old@partner.org", How: store.AssignedByAdmin, Until: time.Now().Add(-time.Hour)})
 			},
-			want: hint{rqd: "rch.org.au"},
+			want: hint{rqd: "rdh.org.example"},
 		},
 		{
 			name: "a domain group and guests", app: "caffeine", role: "user",
 			setup: func(t *testing.T, srv *Server) {
-				assignDomains(t, srv, "caffeine", "user", "rch", "rch.org.au")
+				assignDomains(t, srv, "caffeine", "user", "rdh", "rdh.org.example")
 				mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignGuests})
 			},
 			want: hint{rqr: "1"},
@@ -92,23 +92,23 @@ func TestRoleGuardLoginHint(t *testing.T) {
 		{
 			name: "a domain group and a network", app: "caffeine", role: "user",
 			setup: func(t *testing.T, srv *Server) {
-				assignDomains(t, srv, "caffeine", "user", "rch", "rch.org.au")
-				mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignNetwork, Ref: "theatre"})
+				assignDomains(t, srv, "caffeine", "user", "rdh", "rdh.org.example")
+				mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignNetwork, Ref: "workshop"})
 			},
 			want: hint{rqr: "1"},
 		},
 		{
 			name: "the user role counts every role in the app", app: "enquiries", role: "user",
 			setup: func(t *testing.T, srv *Server) {
-				assignDomains(t, srv, "enquiries", "admin", "rch", "rch.org.au")
-				assignDomains(t, srv, "enquiries", "user", "mch", "monashhealth.org")
+				assignDomains(t, srv, "enquiries", "admin", "rdh", "rdh.org.example")
+				assignDomains(t, srv, "enquiries", "user", "mdh", "metrohealth.example")
 			},
-			want: hint{rqd: "monashhealth.org rch.org.au"},
+			want: hint{rqd: "metrohealth.example rdh.org.example"},
 		},
 		{
 			name: "the user role is not declined when a list holds another role", app: "enquiries", role: "user",
 			setup: func(t *testing.T, srv *Server) {
-				assignDomains(t, srv, "enquiries", "user", "rch", "rch.org.au")
+				assignDomains(t, srv, "enquiries", "user", "rdh", "rdh.org.example")
 				mustListGroup(t, srv, "exec")
 				mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignList, Ref: "exec"})
 			},
@@ -117,44 +117,44 @@ func TestRoleGuardLoginHint(t *testing.T) {
 		{
 			name: "another role's holders do not count for a role other than user", app: "enquiries", role: "admin",
 			setup: func(t *testing.T, srv *Server) {
-				assignDomains(t, srv, "enquiries", "admin", "rch", "rch.org.au")
+				assignDomains(t, srv, "enquiries", "admin", "rdh", "rdh.org.example")
 				mustListGroup(t, srv, "exec")
 				mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignList, Ref: "exec"})
 				mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "admin", Kind: store.AssignList, Ref: "exec"})
 			},
-			want: hint{rqd: "rch.org.au"},
+			want: hint{rqd: "rdh.org.example"},
 		},
 		{
 			name: "a card on the app's user role", app: "nd", role: "user",
 			setup: func(t *testing.T, srv *Server) {
-				assignDomains(t, srv, "nd", "user", "rch", "rch.org.au")
+				assignDomains(t, srv, "nd", "user", "rdh", "rdh.org.example")
 				cardFor(t, srv, "nd")
 			},
-			want: hint{rqr: "1", rhd: "rch.org.au"},
+			want: hint{rqr: "1", rhd: "rdh.org.example"},
 		},
 		{
 			name: "a card does not hold a role other than user", app: "enquiries", role: "admin",
 			setup: func(t *testing.T, srv *Server) {
-				assignDomains(t, srv, "enquiries", "admin", "rch", "rch.org.au")
+				assignDomains(t, srv, "enquiries", "admin", "rdh", "rdh.org.example")
 				cardFor(t, srv, "enquiries")
 			},
-			want: hint{rqd: "rch.org.au"},
+			want: hint{rqd: "rdh.org.example"},
 		},
 		{
 			name: "an open invitation for the role", app: "enquiries", role: "admin",
 			setup: func(t *testing.T, srv *Server) {
-				assignDomains(t, srv, "enquiries", "admin", "rch", "rch.org.au")
+				assignDomains(t, srv, "enquiries", "admin", "rdh", "rdh.org.example")
 				inviteTo(t, srv, "enquiries", "admin")
 			},
-			want: hint{rqr: "1", rhd: "rch.org.au"},
+			want: hint{rqr: "1", rhd: "rdh.org.example"},
 		},
 		{
 			name: "an open invitation for any role, at the user role", app: "enquiries", role: "user",
 			setup: func(t *testing.T, srv *Server) {
-				assignDomains(t, srv, "enquiries", "user", "rch", "rch.org.au")
+				assignDomains(t, srv, "enquiries", "user", "rdh", "rdh.org.example")
 				inviteTo(t, srv, "enquiries", "admin")
 			},
-			want: hint{rqr: "1", rhd: "rch.org.au"},
+			want: hint{rqr: "1", rhd: "rdh.org.example"},
 		},
 		{
 			name: "no domain group", app: "enquiries", role: "admin",
@@ -171,7 +171,7 @@ func TestRoleGuardLoginHint(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			srv, _ := rolesServer(t, "theatre=192.0.2.0/24")
+			srv, _ := rolesServer(t, "workshop=192.0.2.0/24")
 			c.setup(t, srv)
 			q := roleLoginURL(t, srv, c.app, c.role)
 			got := hint{rqd: q.Get("rqd"), rqr: q.Get("rqr"), rhd: q.Get("rhd")}
@@ -190,27 +190,27 @@ func TestRoleGuardLoginHint(t *testing.T) {
 // an address at one of them is sent a code.
 func TestRoleGuardDeclinesEarlyForDomainGroupsOnly(t *testing.T) {
 	srv, sender := rolesServer(t, "")
-	assignDomains(t, srv, "enquiries", "admin", "rch", "rch.org.au")
+	assignDomains(t, srv, "enquiries", "admin", "rdh", "rdh.org.example")
 	q := roleLoginURL(t, srv, "enquiries", "admin")
 	c := newClient(t, srv.Handler())
 
 	page := c.get("/login?"+q.Encode(), nil).Body.String()
-	if !strings.Contains(page, "This page is for <strong>rch.org.au</strong> email addresses.") {
+	if !strings.Contains(page, "This page is for <strong>rdh.org.example</strong> email addresses.") {
 		t.Errorf("the login page does not hint the role's domain:\n%s", page)
 	}
-	if !strings.Contains(page, `name="rqd" value="rch.org.au"`) || strings.Contains(page, `name="rqr"`) {
+	if !strings.Contains(page, `name="rqd" value="rdh.org.example"`) || strings.Contains(page, `name="rqr"`) {
 		t.Errorf("the login page does not carry the decline as rqd:\n%s", page)
 	}
 
 	rec := c.postForm("/request", url.Values{"email": {"someone@outside.org"}, "rqd": {q.Get("rqd")}})
-	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "This app admits only rch.org.au email addresses. If you have an rch.org.au address, sign in with that address.") {
+	if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "This app admits only rdh.org.example email addresses. If you have an rdh.org.example address, sign in with that address.") {
 		t.Fatalf("an address outside the domain: %d:\n%s", rec.Code, rec.Body.String())
 	}
 	if sentCount(sender) != 0 {
 		t.Error("a code was sent to an address the role guard declines")
 	}
 
-	rec = c.postForm("/request", url.Values{"email": {"j.smith@rch.org.au"}, "rqd": {q.Get("rqd")}})
+	rec = c.postForm("/request", url.Values{"email": {"j.smith@rdh.org.example"}, "rqd": {q.Get("rqd")}})
 	if rec.Code != http.StatusOK || sender.code() == "" {
 		t.Errorf("an address at the role's domain: %d, code %q; want the code page and a code", rec.Code, sender.code())
 	}
@@ -224,7 +224,7 @@ func TestRoleGuardWithOtherHoldersDoesNotDecline(t *testing.T) {
 	srv, sender := rolesServer(t, "")
 	// The list holds User: a list that holds any other role is closed to an
 	// outsider such as x@partner.org, who would then hold no role at all.
-	assignDomains(t, srv, "enquiries", "user", "rch", "rch.org.au")
+	assignDomains(t, srv, "enquiries", "user", "rdh", "rdh.org.example")
 	mustListGroup(t, srv, "exec")
 	if err := srv.store.AddGroupMember(context.Background(), "exec", "x@partner.org"); err != nil {
 		t.Fatal(err)
@@ -234,7 +234,7 @@ func TestRoleGuardWithOtherHoldersDoesNotDecline(t *testing.T) {
 	c := newClient(t, srv.Handler())
 
 	page := c.get("/login?"+q.Encode(), nil).Body.String()
-	if strings.Contains(page, "rch.org.au") {
+	if strings.Contains(page, "rdh.org.example") {
 		t.Errorf("the login page reveals the domain group's domain:\n%s", page)
 	}
 	if !strings.Contains(page, `name="rqr" value="1"`) || strings.Contains(page, `name="rhd"`) || strings.Contains(page, `name="rqd"`) {
@@ -315,7 +315,7 @@ func inviteTo(t *testing.T, srv *Server, app, role string) {
 	t.Helper()
 	now := time.Now()
 	if _, err := srv.store.CreateInvitations(context.Background(), []store.Invitation{{
-		Email: "k.lee@monash.org", App: app, Role: role, TokenHash: "h", CreatedBy: "admin@example.com",
+		Email: "k.lee@metro.example", App: app, Role: role, TokenHash: "h", CreatedBy: "admin@example.com",
 		CreatedAt: now, SentAt: now, ExpiresAt: now.Add(inviteTTL),
 	}}, nil); err != nil {
 		t.Fatal(err)

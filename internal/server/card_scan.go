@@ -44,7 +44,7 @@ type scanView struct {
 	AppURL   string
 	Token    string
 	Replaced bool
-	SignIn   string // "If you have an RCH or MCRI email address, ..."
+	SignIn   string // "If you have a Northside or Example Health email address, ..."
 	LoginURL string
 	CardURL  string
 }
@@ -214,7 +214,7 @@ func (s *Server) handleCardLogo(w http.ResponseWriter, r *http.Request) {
 }
 
 // msgSignInInstead is the withdrawn or replaced card's offer to sign in,
-// naming organisations: "If you have an RCH or MCRI email address, you can
+// naming organisations: "If you have a Northside or Example Health email address, you can
 // sign in with it instead."
 const msgSignInInstead = "If you have %s %s email address, you can sign in with it instead."
 
@@ -250,8 +250,8 @@ func (s *Server) signInSentence(ctx context.Context, c store.BreakGlassCode) str
 }
 
 // articleFor is "a" or "an" before a name: by the sound of its first letter
-// for an initialism such as RCH or MCRI ("an RCH"), and by its first vowel
-// for a word such as Monash ("a Monash").
+// for an initialism such as RDH or MDRI ("an RDH"), and by its first vowel
+// for a word such as Northside ("a Northside").
 func articleFor(name string) string {
 	word, _, _ := strings.Cut(name, " ")
 	if word == "" {

@@ -45,7 +45,7 @@ func (s *Server) adminDest(rd string) string {
 // handleStepUp is the admin door: the second step an administrator takes
 // before the admin pages or an admin-only route, with a passkey that can
 // stand in for it or with the authenticator code. Signing in never asks for
-// it, so the clinical sites open on the first factor alone.
+// it, so the organisation's sites open on the first factor alone.
 //
 // An administrator with no authenticator is asked here for a setup code that
 // another administrator created, or the first-administrator code, never for
@@ -207,7 +207,7 @@ func (s *Server) handleTOTP(w http.ResponseWriter, r *http.Request) {
 const totpLockoutWindow = 15 * time.Minute
 
 // adminStepMaxAge is how long the admin second step lasts. An administrator's
-// session may last much longer (a remembered one, 30 days on RCH); the admin
+// session may last much longer (a remembered one, up to 30 days); the admin
 // tier inside it lasts this long from the last authenticator code or admin
 // passkey, then the admin door asks again.
 const adminStepMaxAge = 12 * time.Hour
