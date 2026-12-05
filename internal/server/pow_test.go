@@ -446,3 +446,12 @@ func TestPoWOnAnInvitation(t *testing.T) {
 		t.Fatalf("the right code with a proof = %d:\n%s", rec.Code, rec.Body.String())
 	}
 }
+
+// The worker runs under its own response's policy, which allows nothing.
+func TestPowWorkerHasItsOwnPolicy(t *testing.T) {
+	srv, _ := testServer(t)
+	rec := newClient(t, srv.Handler()).get("/pow-worker.js", nil)
+	if rec.Header().Get("Content-Security-Policy") != "default-src 'none'" || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+		t.Errorf("worker headers: CSP %q, nosniff %q", rec.Header().Get("Content-Security-Policy"), rec.Header().Get("X-Content-Type-Options"))
+	}
+}

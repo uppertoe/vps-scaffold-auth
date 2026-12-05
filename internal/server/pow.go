@@ -68,6 +68,10 @@ var powWorkerScript []byte
 func (s *Server) handlePowWorker(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
+	// A worker runs under its own response's policy: this one may load and
+	// run nothing else.
+	w.Header().Set("Content-Security-Policy", "default-src 'none'")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Write(powWorkerScript)
 }
 
@@ -200,6 +204,8 @@ type powGuard struct {
 	mu        sync.Mutex
 	used      map[[powSaltLen]byte]int64
 	nextSweep time.Time
+	// fullLogged says the full guard has been logged since it last had room.
+	fullLogged bool
 }
 
 func newPowGuard() *powGuard {
@@ -220,9 +226,19 @@ func (g *powGuard) use(salt []byte, exp int64, now time.Time) bool {
 		}
 		g.nextSweep = now.Add(time.Minute)
 	}
-	if _, spent := g.used[k]; spent || len(g.used) >= powGuardMax {
+	if _, spent := g.used[k]; spent {
 		return false
 	}
+	if len(g.used) >= powGuardMax {
+		// Full: every proof is refused, which is the hard pause. Said once
+		// per filling, so an operator sees it.
+		if !g.fullLogged {
+			g.fullLogged = true
+			log.Printf("warning: proof of work: %d proofs spent in the last %s, so every proof is refused until some expire; sign-in codes are paused for new devices", powGuardMax, powTTL)
+		}
+		return false
+	}
+	g.fullLogged = false
 	g.used[k] = exp
 	return true
 }
