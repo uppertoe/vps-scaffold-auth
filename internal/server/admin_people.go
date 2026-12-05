@@ -60,7 +60,7 @@ const (
 	// address before the "@", the apps they can open and the apps declared.
 	msgPersonCanOpen = "%s can open %d of %d apps"
 	// msgPersonOnNet follows it when some apps open only on a network: their
-	// number and the network's name ("RCH network"), or msgPersonOnNets when
+	// number and the network's name ("North network"), or msgPersonOnNets when
 	// they are on more than one.
 	msgPersonOnNet   = " and %d more on the %s"
 	msgPersonOnNets  = "organisation networks"

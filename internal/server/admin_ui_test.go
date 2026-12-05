@@ -214,12 +214,12 @@ func TestGroupRecheckIgnoresStaleRead(t *testing.T) {
 }
 
 func TestPlainAddress(t *testing.T) {
-	for _, ok := range []string{"a@example.com", "jane.citizen+x@rch.org.au"} {
+	for _, ok := range []string{"a@example.com", "jane.citizen+x@rdh.org.example"} {
 		if !plainAddress(ok) {
 			t.Errorf("refused %q", ok)
 		}
 	}
-	for _, bad := range []string{"a‮@x.org", "a@x.org​", "а@rch.org.au", "a@ｘ.org", "a@[127.0.0.1]", "a@localhost"} {
+	for _, bad := range []string{"a‮@x.org", "a@x.org​", "а@rdh.org.example", "a@ｘ.org", "a@[127.0.0.1]", "a@localhost"} {
 		if plainAddress(bad) {
 			t.Errorf("accepted %q", bad)
 		}

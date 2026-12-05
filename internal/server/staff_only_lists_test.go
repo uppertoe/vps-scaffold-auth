@@ -18,15 +18,13 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
-// The lists BREAKGLASS_REFUSED_GROUPS names on RCH and MCH in November 2026,
-// with the roles each holds as the servers' snippets and design documents
-// describe them (rch-server-image apps/air-db, apps/fellows; mch-server-image
-// design-docs/the-login-wall.md). cms-editors holds the CMS's Editor role,
-// which the owner decided to add (a separate change); until that change
-// ships it holds the CMS's User role, and the setting keeps it staff only.
-// Every list the setting names stays staff only, because the setting is
-// still read; the role rule alone makes every RCH list staff only, and on MCH
-// every list but planka-users, which holds only User.
+// The lists BREAKGLASS_REFUSED_GROUPS named on two servers in November 2026,
+// RDH and MDH, with the roles each holds. cms-editors holds the CMS's Editor
+// role once a separate change ships; until then it holds the CMS's User role,
+// and the setting keeps it staff only. Every list the setting names stays
+// staff only, because the setting is still read; the role rule alone makes
+// every RDH list staff only, and on MDH every list but planka-users, which
+// holds only User.
 var serverLists = []struct {
 	server  string
 	setting []string
@@ -35,7 +33,7 @@ var serverLists = []struct {
 	byRoles []string
 }{
 	{
-		server:  "RCH",
+		server:  "RDH",
 		setting: []string{"airdb_admin", "prototypes", "fellowship_admin", "planka-admins", "insights-admins"},
 		holds: []store.RoleAssignment{
 			{App: "air-db", Role: "admin", Ref: "airdb_admin"},
@@ -43,12 +41,12 @@ var serverLists = []struct {
 			{App: "narrator", Role: "user", Ref: "prototypes"},
 			{App: "enquiries", Role: "admin", Ref: "fellowship_admin"},
 			{App: "planka", Role: "admin", Ref: "planka-admins"},
-			{App: "roster-insights", Role: "admin", Ref: "insights-admins"},
+			{App: "roster", Role: "admin", Ref: "insights-admins"},
 		},
 		byRoles: []string{"airdb_admin", "fellowship_admin", "insights-admins", "planka-admins", "prototypes"},
 	},
 	{
-		server:  "MCH",
+		server:  "MDH",
 		setting: []string{"planka-admins", "planka-owners", "planka-users", "cms-editors"},
 		holds: []store.RoleAssignment{
 			{App: "planka", Role: "admin", Ref: "planka-admins"},
@@ -83,10 +81,10 @@ func serverListsServer(t *testing.T, i int, withSetting bool) *Server {
 	return srv
 }
 
-// Every list the setting names on RCH and MCH today is staff only under the new
+// Every list the setting names on RDH and MDH today is staff only under the new
 // rule with the setting still read, and the role rule alone makes the lists
 // in byRoles staff only.
-func TestRefusedGroupsSettingStillStaffOnlyOnRCHAndMCH(t *testing.T) {
+func TestRefusedGroupsSettingStillStaffOnlyOnBothServerShapes(t *testing.T) {
 	for i, sl := range serverLists {
 		t.Run(sl.server, func(t *testing.T) {
 			ctx := context.Background()
@@ -118,7 +116,7 @@ func TestRefusedGroupsSettingStillStaffOnlyOnRCHAndMCH(t *testing.T) {
 }
 
 // The start log says the setting is deprecated and names each list that only
-// the setting makes staff only: on MCH, planka-users.
+// the setting makes staff only: on MDH, planka-users.
 func TestRefusedGroupsSettingLogsDeprecation(t *testing.T) {
 	srv := serverListsServer(t, 1, true)
 	var buf bytes.Buffer
@@ -131,13 +129,13 @@ func TestRefusedGroupsSettingLogsDeprecation(t *testing.T) {
 			t.Errorf("start log lacks %q:\n%s", want, out)
 		}
 	}
-	rch := serverListsServer(t, 0, true)
+	rdh := serverListsServer(t, 0, true)
 	buf.Reset()
 	log.SetOutput(&buf)
-	rch.logRefusedGroupsDeprecated(context.Background())
+	rdh.logRefusedGroupsDeprecated(context.Background())
 	log.SetOutput(os.Stderr)
 	if strings.Contains(buf.String(), "alone makes") {
-		t.Errorf("RCH's start log names a list the role rule leaves open to any address:\n%s", buf.String())
+		t.Errorf("RDH's start log names a list the role rule leaves open to any address:\n%s", buf.String())
 	}
 	none, _ := testServer(t)
 	buf.Reset()
@@ -282,7 +280,7 @@ func TestOutsiderRefusedOnAListAStaffOnlyListIncludes(t *testing.T) {
 			t.Errorf("%s: refusal %q %v, want %q", g, r, refused, refusedIncluded)
 		}
 	}
-	if _, refused := srv.targetRefusal(ctx, "bg_ward"); refused {
+	if _, refused := srv.targetRefusal(ctx, "bg_warehouse"); refused {
 		t.Error("a list no staff-only list includes is refused")
 	}
 	c := newClient(t, srv.Handler())
@@ -327,16 +325,16 @@ func TestNeverLoadedRefusesTargetsOutsidersAndIncludes(t *testing.T) {
 	tok := extractCSRF(t, c.get("/admin/groups/new", nil).Body.String())
 	neverLoaded(srv)
 
-	for _, g := range []string{"bg_ward", "planka-users"} {
+	for _, g := range []string{"bg_warehouse", "planka-users"} {
 		if r, refused := srv.targetRefusal(ctx, g); !refused || r != refusedUnreadable {
 			t.Errorf("%s: refusal %q %v, want %q", g, r, refused, refusedUnreadable)
 		}
 	}
-	c.postForm("/admin/groups/bg_ward/members/confirm", url.Values{"csrf": {tok}, "add": {strangerAddr, "staff@example.com"}})
+	c.postForm("/admin/groups/bg_warehouse/members/confirm", url.Values{"csrf": {tok}, "add": {strangerAddr, "staff@example.com"}})
 	// Staff are told apart by the domain groups, which cannot be read, so
 	// nobody is taken as staff and nobody is added.
-	if m, _ := srv.store.ListGroupMembers(ctx, "bg_ward"); len(m) != 0 {
-		t.Errorf("bg_ward members = %v, want none while staff cannot be told apart", m)
+	if m, _ := srv.store.ListGroupMembers(ctx, "bg_warehouse"); len(m) != 0 {
+		t.Errorf("bg_warehouse members = %v, want none while staff cannot be told apart", m)
 	}
 	c.postForm("/admin/groups/staff-list/includes", url.Values{"csrf": {tok}, "included": {"collaborators"}})
 	if inc, _ := srv.store.ListGroupIncludes(ctx); len(inc["staff-list"]) != 0 {

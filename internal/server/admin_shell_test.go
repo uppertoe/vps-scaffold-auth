@@ -41,11 +41,11 @@ func TestEveryAdminPageIsInTheShell(t *testing.T) {
 		cfg.MemberReaders = []config.MemberReader{{App: "digest", Token: digestToken, Groups: []string{"coordinators"}, FromFile: true}}
 	})
 	mustDomainGroup(t, srv, "staff", "example.com")
-	mustAssign(t, srv, store.RoleAssignment{App: "neverdrugs", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
+	mustAssign(t, srv, store.RoleAssignment{App: "notebook", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
 	if err := srv.store.CreateGroup(t.Context(), "coordinators", ""); err != nil {
 		t.Fatal(err)
 	}
-	card, _ := newCard(t, srv, c, "Theatre 3", "/")
+	card, _ := newCard(t, srv, c, "Workshop 3", "/")
 	design := strconv.FormatInt(firstDesign(t, srv).ID, 10)
 
 	sections := []struct{ label, href string }{
@@ -66,7 +66,7 @@ func TestEveryAdminPageIsInTheShell(t *testing.T) {
 		{"/admin/invitations/new", "/admin/people", "/admin/invitations"},
 		{"/admin/sessions", "/admin/people", "/admin/sessions"},
 		{"/admin/apps", "/admin/apps", ""},
-		{"/admin/apps/neverdrugs", "/admin/apps", ""},
+		{"/admin/apps/notebook", "/admin/apps", ""},
 		{"/admin/groups", "/admin/groups", "/admin/groups"},
 		{"/admin/groups/new", "/admin/groups", "/admin/groups/new"},
 		{"/admin/groups/staff", "/admin/groups", "/admin/groups"},
@@ -166,7 +166,7 @@ func TestAdminFontsServedFromSelf(t *testing.T) {
 
 func TestTileLettersAndInitials(t *testing.T) {
 	for in, want := range map[string]string{
-		"Roster insights": "Ri", "NeverDrugs": "Nd", "Planka": "Pl", "AIR-DB": "Ad", "X": "X", "": "?", "handbook": "Ha",
+		"Roster insights": "Ri", "NoteBook": "Nb", "Planka": "Pl", "AIR-DB": "Ad", "X": "X", "": "?", "handbook": "Ha",
 	} {
 		if got := tileLetters(in); got != want {
 			t.Errorf("tileLetters(%q) = %q, want %q", in, got, want)

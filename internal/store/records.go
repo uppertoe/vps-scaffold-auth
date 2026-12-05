@@ -205,8 +205,8 @@ type GroupSyncState struct {
 	// administrator chose not to have applied automatically.
 	HeldSince time.Time
 	KeptHash  string
-	// AddedFrom maps an address the feed made from another (tom.darling
-	// listed for a roster's tom.darling2) to that address, from the last
+	// AddedFrom maps an address the feed made from another (jo.bloggs
+	// listed for a roster's jo.bloggs2) to that address, from the last
 	// feed answer, so the Groups page can label it.
 	AddedFrom map[string]string
 }
@@ -273,7 +273,7 @@ type Group struct {
 	Name  string
 	Label string
 	Kind  string // GroupKindList or GroupKindDomain
-	// Org is a domain group's organisation name, such as RCH; empty for
+	// Org is a domain group's organisation name, such as Example Health; empty for
 	// none.
 	Org string
 	// AddressForm is a domain group's expected address form, such as
@@ -287,8 +287,8 @@ type Group struct {
 // and TokenHash is the one-way lookup key used at scan time.
 //
 // Deliberately multi-use and NEVER expiring: these are printed QR cards posted
-// at clinical locations for emergency access to critical information, so an
-// expiring or single-use card could deny care during an emergency. Containment
+// at fixed locations for emergency access to critical information, so an
+// expiring or single-use card could deny access during an emergency. Containment
 // of a lost card is by admin *revoke* (Status), not by timeout — do not add
 // per-code expiry. (A 2026-07 audit suggested it; rejected on safety grounds.)
 type BreakGlassCode struct {

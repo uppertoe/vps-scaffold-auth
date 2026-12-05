@@ -676,9 +676,9 @@ func TestRemovingAPasskeySendsANotice(t *testing.T) {
 // name with markup in it is shown as text.
 func TestPasskeyNoticeEscapesTheBrandName(t *testing.T) {
 	srv, _ := pkServer(t, nil)
-	srv.cfg.BrandName = `<b>RCH</b> & co`
+	srv.cfg.BrandName = `<b>RDH</b> & co`
 	msg := srv.passkeyAddedEmail("user@example.com", "an iPhone", time.Unix(1_700_000_000, 0))
-	if strings.Contains(msg.HTML, "<b>RCH</b>") || !strings.Contains(msg.HTML, "&lt;b&gt;RCH&lt;/b&gt; &amp; co") {
+	if strings.Contains(msg.HTML, "<b>RDH</b>") || !strings.Contains(msg.HTML, "&lt;b&gt;RDH&lt;/b&gt; &amp; co") {
 		t.Fatalf("brand name not escaped in the notice:\n%s", msg.HTML)
 	}
 }

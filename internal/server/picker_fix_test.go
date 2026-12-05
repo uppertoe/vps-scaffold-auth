@@ -44,7 +44,7 @@ func TestPickerGroupsLine(t *testing.T) {
 	}
 
 	ctx := context.Background()
-	if err := srv.store.CreateGroupOfKind(ctx, "rch-staff", "RCH staff", store.GroupKindDomain); err != nil {
+	if err := srv.store.CreateGroupOfKind(ctx, "rdh-staff", "RDH staff", store.GroupKindDomain); err != nil {
 		t.Fatal(err)
 	}
 	page = html.UnescapeString(c.get("/admin/apps/enquiries", nil).Body.String())
@@ -56,13 +56,13 @@ func TestPickerGroupsLine(t *testing.T) {
 		if strings.Contains(p, "No group can be chosen yet") {
 			t.Errorf("with a group, the %s picker still says none can be chosen", role)
 		}
-		if strings.Index(p, newGroup) < strings.Index(p, "RCH staff") {
+		if strings.Index(p, newGroup) < strings.Index(p, "RDH staff") {
 			t.Errorf("the %s picker's New group link is not at the foot of its groups", role)
 		}
 	}
 
 	// Once the only group holds the role, the picker has no group to offer.
-	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignDomainGroup, Ref: "rch-staff"})
+	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignDomainGroup, Ref: "rdh-staff"})
 	page = html.UnescapeString(c.get("/admin/apps/enquiries", nil).Body.String())
 	if !strings.Contains(pickerOf(t, page, "admin"), noGroups) {
 		t.Error("a picker whose only group already holds the role does not say that none can be chosen")

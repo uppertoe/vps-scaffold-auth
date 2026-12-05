@@ -14,20 +14,20 @@ import (
 func cardApp(t *testing.T) (*App, []string) {
 	t.Helper()
 	m, logs := parseLogged(t,
-		"ward\tuser\tUser\tward.{$DOMAIN}",
-		"ward\tadmin\tAdministrator\tward.{$DOMAIN}",
-		"ward\temergency\tEmergency\tward.{$DOMAIN}",
-		"ward\tdrills\tDrills\tward.{$DOMAIN}",
-		"@card-role\tward\temergency",
-		"@card-role\tward\tdrills",
-		"@path\tward\t/admin/*\tadmin",
-		"@path\tward\t/emergency/*\temergency",
-		"@path\tward\t/drills/*\tdrills",
-		"@path\tward\t*\tuser",
-		"@card-page\tward\t/emergency/start\tEmergency start",
-		"@card-page\tward\t/home\tHome",
+		"warehouse\tuser\tUser\twarehouse.{$DOMAIN}",
+		"warehouse\tadmin\tAdministrator\twarehouse.{$DOMAIN}",
+		"warehouse\temergency\tEmergency\twarehouse.{$DOMAIN}",
+		"warehouse\tdrills\tDrills\twarehouse.{$DOMAIN}",
+		"@card-role\twarehouse\temergency",
+		"@card-role\twarehouse\tdrills",
+		"@path\twarehouse\t/admin/*\tadmin",
+		"@path\twarehouse\t/emergency/*\temergency",
+		"@path\twarehouse\t/drills/*\tdrills",
+		"@path\twarehouse\t*\tuser",
+		"@card-page\twarehouse\t/emergency/start\tEmergency start",
+		"@card-page\twarehouse\t/home\tHome",
 	)
-	return m.Apps["ward"], logs
+	return m.Apps["warehouse"], logs
 }
 
 func TestManifestCardRoles(t *testing.T) {
@@ -132,32 +132,32 @@ func TestAdmitsLadder(t *testing.T) {
 
 func TestHeldCardRoles(t *testing.T) {
 	a, _ := cardApp(t)
-	env := Env{Networks: map[string][]netip.Prefix{"rch": {netip.MustParsePrefix("10.40.0.0/16")}},
-		Domains: map[string][]string{"staff": {"rch.org.au"}}, Now: time.Unix(1_800_000_000, 0)}
+	env := Env{Networks: map[string][]netip.Prefix{"rdh": {netip.MustParsePrefix("10.40.0.0/16")}},
+		Domains: map[string][]string{"staff": {"rdh.org.example"}}, Now: time.Unix(1_800_000_000, 0)}
 	// Leftover assignments of a card role, from before it became one.
 	as := []store.RoleAssignment{
-		{App: "ward", Role: "emergency", Kind: store.AssignPerson, Ref: "p@rch.org.au"},
-		{App: "ward", Role: "emergency", Kind: store.AssignList, Ref: "exec"},
-		{App: "ward", Role: "emergency", Kind: store.AssignDomainGroup, Ref: "staff"},
-		{App: "ward", Role: "emergency", Kind: store.AssignNetwork, Ref: "rch"},
-		{App: "ward", Role: "emergency", Kind: store.AssignGuests},
-		{App: "ward", Role: "user", Kind: store.AssignNetwork, Ref: "rch"},
+		{App: "warehouse", Role: "emergency", Kind: store.AssignPerson, Ref: "p@rdh.org.example"},
+		{App: "warehouse", Role: "emergency", Kind: store.AssignList, Ref: "exec"},
+		{App: "warehouse", Role: "emergency", Kind: store.AssignDomainGroup, Ref: "staff"},
+		{App: "warehouse", Role: "emergency", Kind: store.AssignNetwork, Ref: "rdh"},
+		{App: "warehouse", Role: "emergency", Kind: store.AssignGuests},
+		{App: "warehouse", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"},
 	}
 	outside := netip.MustParseAddr("203.0.113.4")
 	card := func(app, role string) Subject {
-		return Subject{Session: true, BreakGlass: true, Email: "breakglass:Bed 7", CardApp: app, CardRole: role, Addr: outside}
+		return Subject{Session: true, BreakGlass: true, Email: "breakglass:Desk 7", CardApp: app, CardRole: role, Addr: outside}
 	}
 	cases := []struct {
 		name string
 		s    Subject
 		want []string
 	}{
-		{"card holding a card role", card("ward", "emergency"), []string{"emergency"}},
-		{"card holding the user role", card("ward", "user"), []string{"user"}},
-		{"card holding an ordinary role holds nothing", card("ward", "admin"), []string{}},
-		{"card holding an undeclared role holds nothing", card("ward", "ghost"), []string{}},
+		{"card holding a card role", card("warehouse", "emergency"), []string{"emergency"}},
+		{"card holding the user role", card("warehouse", "user"), []string{"user"}},
+		{"card holding an ordinary role holds nothing", card("warehouse", "admin"), []string{}},
+		{"card holding an undeclared role holds nothing", card("warehouse", "ghost"), []string{}},
 		{"card for another app", card("other", "emergency"), []string{}},
-		{"a person given a card role holds nothing", Subject{Session: true, Email: "p@rch.org.au", Lists: map[string]bool{"exec": true}, Addr: outside}, []string{}},
+		{"a person given a card role holds nothing", Subject{Session: true, Email: "p@rdh.org.example", Lists: map[string]bool{"exec": true}, Addr: outside}, []string{}},
 		{"a guest holds no card role", Subject{Session: true, Guest: true, Email: "x@gmail.com", Addr: outside}, []string{}},
 		{"a network holds only user", Subject{Addr: netip.MustParseAddr("10.40.1.1")}, []string{"user"}},
 	}
@@ -166,7 +166,7 @@ func TestHeldCardRoles(t *testing.T) {
 			t.Errorf("%s: Held = %v, want %v", c.name, got, c.want)
 		}
 	}
-	if got := Held(nil, card("ward", "user"), as, env); len(got) != 0 {
+	if got := Held(nil, card("warehouse", "user"), as, env); len(got) != 0 {
 		t.Errorf("a nil app holds %v", got)
 	}
 
@@ -175,31 +175,31 @@ func TestHeldCardRoles(t *testing.T) {
 	if !Admits(a, Held(a, Subject{Addr: netip.MustParseAddr("10.40.1.1")}, as, env), "emergency") {
 		t.Error("a network visitor is refused on a card-role path")
 	}
-	if Admits(a, Held(a, card("ward", "emergency"), as, env), "user") {
+	if Admits(a, Held(a, card("warehouse", "emergency"), as, env), "user") {
 		t.Error("a card-role card reaches a user path")
 	}
 }
 
 func TestSignInCardRoles(t *testing.T) {
 	a, _ := cardApp(t)
-	m := Manifest{Apps: map[string]*App{"ward": a}}
-	env := Env{Domains: map[string][]string{"staff": {"rch.org.au"}, "other": {"mcri.edu.au"}}, Now: time.Unix(1_800_000_000, 0)}
+	m := Manifest{Apps: map[string]*App{"warehouse": a}}
+	env := Env{Domains: map[string][]string{"staff": {"rdh.org.example"}, "other": {"mdri.edu.example"}}, Now: time.Unix(1_800_000_000, 0)}
 	as := []store.RoleAssignment{
-		{App: "ward", Role: "emergency", Kind: store.AssignPerson, Ref: "p@nsw.gov.au"},
-		{App: "ward", Role: "emergency", Kind: store.AssignList, Ref: "exec"},
-		{App: "ward", Role: "emergency", Kind: store.AssignDomainGroup, Ref: "other"},
-		{App: "ward", Role: "admin", Kind: store.AssignDomainGroup, Ref: "staff"},
+		{App: "warehouse", Role: "emergency", Kind: store.AssignPerson, Ref: "p@gov.example"},
+		{App: "warehouse", Role: "emergency", Kind: store.AssignList, Ref: "exec"},
+		{App: "warehouse", Role: "emergency", Kind: store.AssignDomainGroup, Ref: "other"},
+		{App: "warehouse", Role: "admin", Kind: store.AssignDomainGroup, Ref: "staff"},
 	}
-	if MaySignIn(m, "p@nsw.gov.au", nil, as, env) || MaySignIn(m, "x@gmail.com", map[string]bool{"exec": true}, as, env) || MaySignIn(m, "a@mcri.edu.au", nil, as, env) {
+	if MaySignIn(m, "p@gov.example", nil, as, env) || MaySignIn(m, "x@gmail.com", map[string]bool{"exec": true}, as, env) || MaySignIn(m, "a@mdri.edu.example", nil, as, env) {
 		t.Error("an assignment of a card role lets an address sign in")
 	}
-	if !MaySignIn(m, "a@rch.org.au", nil, as, env) {
+	if !MaySignIn(m, "a@rdh.org.example", nil, as, env) {
 		t.Error("an ordinary role does not let an address sign in")
 	}
 	for _, role := range []string{"user", "emergency"} {
 		ds, only := SignInDomains(a, role, as, env)
-		if !reflect.DeepEqual(ds, []string{"rch.org.au"}) || !only {
-			t.Errorf("SignInDomains(%s) = %v, %v; want rch.org.au alone", role, ds, only)
+		if !reflect.DeepEqual(ds, []string{"rdh.org.example"}) || !only {
+			t.Errorf("SignInDomains(%s) = %v, %v; want rdh.org.example alone", role, ds, only)
 		}
 	}
 	if ds, _ := SignInDomains(nil, "user", as, env); ds != nil {

@@ -44,15 +44,15 @@ pages. A role can be given to any of the following.
 
 | Given to | Who it covers |
 |---|---|
-| A domain group | Every address at the group's domains, such as `rch.org.au` |
+| A domain group | Every address at the group's domains, such as `example.org` |
 | A list | The members of a list, kept by hand or filled from a feed such as the roster |
 | A person | One address, added by hand or by invitation, until an end date or permanently |
 | A break-glass card | Whoever scans the card, as [Break-glass cards](break-glass-cards.md) describes |
-| The hospital network | Every request from the network's address ranges, whether or not the person has signed in |
+| The organisation's network | Every request from the network's address ranges, whether or not the person has signed in |
 | Guests | Anyone signed in with a verified address, on a tool that admits the public |
 
-A card, the hospital network and guests identify nobody, so the gateway
-limits the roles each can hold. The hospital network and guests can be given
+A card, the organisation's network and guests identify nobody, so the gateway
+limits the roles each can hold. The organisation's network and guests can be given
 only the User role. A card can hold the User role or one of the roles that the
 tool keeps for cards, as [Break-glass cards](break-glass-cards.md) describes,
 and only a card can hold a role kept for cards. The gateway refuses any
@@ -84,7 +84,7 @@ invitation signs in through the invitation's link and code. On a tool that
 admits the public, any other verified address signs in as a guest, as
 described below.
 
-The hospital network and guests give nobody a reason to sign in, because they
+The organisation's network and guests give nobody a reason to sign in, because they
 admit people without naming them. An address that may not sign in is sent no
 code and sees the same page as any other address, so the sign-in page does
 not reveal who holds a role.
@@ -96,9 +96,7 @@ tool, such as an Administrator or Board owner role, is staff only. The
 gateway does not add someone who is not staff to a staff-only list, never
 counts them as its member, and removes the list from their session at their
 next request. Any other list takes any address. A list becomes staff only as
-soon as it is given such a role. On the department's server the staff-only
-lists include the administrators lists of the airway database, the enquiries
-page, the project boards and the roster insights, and the prototypes list. An
+soon as it is given such a role. An
 administrator can still give someone who is not staff a role by name.
 
 ## Signing in for a domain
@@ -112,9 +110,8 @@ page names the domains but declines no address.
 
 ## Guests
 
-One tool on the department's server, the fellowship enquiries page, is for
-members of the public, and its User role is given to guests. A person who
-signs in on the way to that tool, with an address the gateway would not
+A tool for members of the public gives its User role to guests. A person who
+signs in on the way to such a tool, with an address the gateway would not
 otherwise admit, is signed in as a guest. Giving guests a tool's User role
 opens a guest sign-in on that tool's addresses, and on no other. The page that
 gives the role says so before it is saved. A sign-in that names no tool is

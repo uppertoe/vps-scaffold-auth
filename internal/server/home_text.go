@@ -21,7 +21,7 @@ const (
 	msgTaskInvite      = "Invite someone"
 	msgTaskInviteDtl   = "Invite someone from outside to one app."
 	msgTaskCard        = "New card"
-	msgTaskCardDetail  = "Make a break-glass card for a theatre or lab."
+	msgTaskCardDetail  = "Make a break-glass card for a room or a laboratory."
 )
 
 // The sections.

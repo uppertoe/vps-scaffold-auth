@@ -43,7 +43,7 @@ func syncState(t *testing.T, srv *Server) store.GroupSyncState {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return states["rch-consultants"]
+	return states["rdh-advisers"]
 }
 
 func attention(alerts []capturedAlert) int {
@@ -57,7 +57,7 @@ func attention(alerts []capturedAlert) int {
 }
 
 func retrying(srv *Server) bool {
-	_, ok := srv.feeds.retryFor("rch-consultants")
+	_, ok := srv.feeds.retryFor("rdh-advisers")
 	return ok
 }
 
@@ -67,7 +67,7 @@ func TestFeedRetriesBeforeRecordingAFailure(t *testing.T) {
 	srv, body, hits, cap := retryServer(t, 200*time.Millisecond)
 	before, hit0 := syncState(t, srv), hits.Load()
 	body.Store("500")
-	srv.scheduledSync(context.Background(), "rch-consultants")
+	srv.scheduledSync(context.Background(), "rdh-advisers")
 	if !retrying(srv) {
 		t.Fatal("a 500 from the feed did not start a retry")
 	}
@@ -99,7 +99,7 @@ func TestFeedRecoveringDuringRetriesSendsNoAlert(t *testing.T) {
 	srv, body, hits, cap := retryServer(t, 30*time.Millisecond)
 	hit0 := hits.Load()
 	body.Store("500")
-	srv.scheduledSync(context.Background(), "rch-consultants")
+	srv.scheduledSync(context.Background(), "rdh-advisers")
 	body.Store(emailsJSON(20, "m"))
 	waitFor(t, func() bool { return !retrying(srv) })
 	if st := syncState(t, srv); st.Status != store.GroupSyncOK {
@@ -127,7 +127,7 @@ func TestFeedContentProblemsAreReportedAtOnce(t *testing.T) {
 			srv, body, hits, _ := retryServer(t, time.Hour)
 			hit0 := hits.Load()
 			body.Store(tc.body)
-			srv.scheduledSync(context.Background(), "rch-consultants")
+			srv.scheduledSync(context.Background(), "rdh-advisers")
 			if retrying(srv) {
 				t.Fatal("a content problem started a retry")
 			}
@@ -146,19 +146,19 @@ func TestFeedContentProblemsAreReportedAtOnce(t *testing.T) {
 func TestFeedRetriesKeepAHeldChange(t *testing.T) {
 	srv, body, _, _ := retryServer(t, time.Hour)
 	body.Store(emailsJSON(20, "z"))
-	srv.syncFeed(context.Background(), "rch-consultants", "group feed", "")
+	srv.syncFeed(context.Background(), "rdh-advisers", "group feed", "")
 	held := syncState(t, srv)
 	if held.Status != store.GroupSyncHeld {
 		t.Fatalf("setup: %+v", held)
 	}
 	body.Store("500")
-	srv.scheduledSync(context.Background(), "rch-consultants")
+	srv.scheduledSync(context.Background(), "rdh-advisers")
 	if got := syncState(t, srv); !reflect.DeepEqual(got, held) {
 		t.Fatalf("the held change was rewritten during a retry: %+v", got)
 	}
 	// The administrator can still accept it, once the feed answers.
 	body.Store(emailsJSON(20, "z"))
-	if st, err := srv.syncFeed(context.Background(), "rch-consultants", "admin@example.com", held.PendingHash); err != nil || st.Status != store.GroupSyncOK {
+	if st, err := srv.syncFeed(context.Background(), "rdh-advisers", "admin@example.com", held.PendingHash); err != nil || st.Status != store.GroupSyncOK {
 		t.Fatalf("accept during a retry: %+v %v", st, err)
 	}
 	if retrying(srv) {
@@ -170,8 +170,8 @@ func TestFeedRetriesKeepAHeldChange(t *testing.T) {
 func TestSyncNowDoesNotWaitAndEndsRetries(t *testing.T) {
 	srv, body, hits, cap := retryServer(t, 150*time.Millisecond)
 	body.Store("500")
-	srv.scheduledSync(context.Background(), "rch-consultants")
-	if st, _ := srv.syncFeed(context.Background(), "rch-consultants", "admin@example.com", ""); st.Status != store.GroupSyncFailed {
+	srv.scheduledSync(context.Background(), "rdh-advisers")
+	if st, _ := srv.syncFeed(context.Background(), "rdh-advisers", "admin@example.com", ""); st.Status != store.GroupSyncFailed {
 		t.Fatalf("Sync now did not record its attempt: %+v", st)
 	}
 	if retrying(srv) {
@@ -193,9 +193,9 @@ func TestSyncNowDoesNotWaitAndEndsRetries(t *testing.T) {
 func TestRoundSkipsAGroupStillRetrying(t *testing.T) {
 	srv, body, hits, _ := retryServer(t, time.Hour)
 	body.Store("500")
-	srv.scheduledSync(context.Background(), "rch-consultants")
+	srv.scheduledSync(context.Background(), "rdh-advisers")
 	hit := hits.Load()
-	srv.scheduledSync(context.Background(), "rch-consultants")
+	srv.scheduledSync(context.Background(), "rdh-advisers")
 	if hits.Load() != hit {
 		t.Error("a second round fetched a feed that was still being retried")
 	}
@@ -206,9 +206,9 @@ func TestRoundSkipsAGroupStillRetrying(t *testing.T) {
 func TestRetriedFailureOfAFailedFeedIsNotAlertedAgain(t *testing.T) {
 	srv, body, _, cap := retryServer(t, 10*time.Millisecond)
 	body.Store("500")
-	srv.syncFeed(context.Background(), "rch-consultants", "group feed", "")
+	srv.syncFeed(context.Background(), "rdh-advisers", "group feed", "")
 	waitFor(t, func() bool { return attention(cap.all()) == 1 })
-	srv.scheduledSync(context.Background(), "rch-consultants")
+	srv.scheduledSync(context.Background(), "rdh-advisers")
 	waitFor(t, func() bool { return !retrying(srv) })
 	time.Sleep(50 * time.Millisecond)
 	if n := attention(cap.all()); n != 1 {
@@ -222,7 +222,7 @@ func TestRetriesStopWithTheGateway(t *testing.T) {
 	before := syncState(t, srv)
 	body.Store("500")
 	ctx, cancel := context.WithCancel(context.Background())
-	srv.scheduledSync(ctx, "rch-consultants")
+	srv.scheduledSync(ctx, "rdh-advisers")
 	cancel()
 	waitFor(t, func() bool { return !retrying(srv) })
 	hit := hits.Load()
@@ -244,10 +244,10 @@ func TestGroupsPageShowsAWaitingRetry(t *testing.T) {
 	ts := feedEndpoint(t, &body, &hits)
 	srv, sender := feedServer(t, ts.URL, "")
 	srv.feeds.retryDelay = time.Hour
-	srv.scheduledSync(context.Background(), "rch-consultants")
+	srv.scheduledSync(context.Background(), "rdh-advisers")
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
-	page := c.get("/admin/groups/rch-consultants", nil).Body.String()
+	page := c.get("/admin/groups/rdh-advisers", nil).Body.String()
 	for _, want := range []string{"did not succeed. The feed could not be used: the feed answered 500.", "The gateway will try again at", "3 more times, before it records the failure."} {
 		if !strings.Contains(page, want) {
 			t.Errorf("groups page lacks %q", want)
@@ -262,9 +262,9 @@ func TestSyncNowThenRoundRunsOneSequence(t *testing.T) {
 	srv, body, hits, _ := retryServer(t, 100*time.Millisecond)
 	body.Store("500")
 	h0 := hits.Load()
-	srv.scheduledSync(context.Background(), "rch-consultants")                     // first sequence
-	srv.syncFeed(context.Background(), "rch-consultants", "admin@example.com", "") // Sync now ends it
-	srv.scheduledSync(context.Background(), "rch-consultants")                     // a new one
+	srv.scheduledSync(context.Background(), "rdh-advisers")                     // first sequence
+	srv.syncFeed(context.Background(), "rdh-advisers", "admin@example.com", "") // Sync now ends it
+	srv.scheduledSync(context.Background(), "rdh-advisers")                     // a new one
 	waitFor(t, func() bool { return !retrying(srv) })
 	time.Sleep(300 * time.Millisecond)
 	// One attempt, Sync now, then one full sequence.
@@ -287,7 +287,7 @@ func TestFeedRefusalsAreReportedAtOnce(t *testing.T) {
 			t.Cleanup(ts.Close)
 			srv, _ := feedServer(t, ts.URL, "")
 			srv.feeds.retryDelay = time.Hour
-			srv.scheduledSync(context.Background(), "rch-consultants")
+			srv.scheduledSync(context.Background(), "rdh-advisers")
 			if retrying(srv) {
 				t.Fatalf("a %d was retried", code)
 			}
@@ -302,7 +302,7 @@ func TestFeedRefusalsAreReportedAtOnce(t *testing.T) {
 			t.Cleanup(ts.Close)
 			srv, _ := feedServer(t, ts.URL, "")
 			srv.feeds.retryDelay = time.Hour
-			srv.scheduledSync(context.Background(), "rch-consultants")
+			srv.scheduledSync(context.Background(), "rdh-advisers")
 			if !retrying(srv) {
 				t.Fatalf("a %d was not retried", code)
 			}

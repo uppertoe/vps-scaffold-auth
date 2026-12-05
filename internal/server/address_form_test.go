@@ -24,7 +24,7 @@ func TestMatchFirstLast(t *testing.T) {
 		"zoë.müller":        true, // letters in any script
 		"José.garcía":       true, // case does not matter
 		"FIRST.LAST":        true,
-		"upperteam":         false, // no dot
+		"smithteam":         false, // no dot
 		"john.smith2":       true,  // a number for a shared name
 		"john.smith12":      true,
 		"john.smith٢":       false, // digits other than ASCII
@@ -108,14 +108,14 @@ func TestAddressNoticeOnTheCodePage(t *testing.T) {
 	setForm(t, srv, staffHarnessGroup, "first.last")
 
 	for addr, want := range map[string]bool{
-		"upperteam@example.com":         true,
-		"UPPERTEAM@Example.com":         true,
+		"smithteam@example.com":         true,
+		"SMITHTEAM@Example.com":         true,
 		"john.smith2@example.com":       false, // a number for a shared name
 		"john2.smith@example.com":       true,
 		"first.last@example.com":        false,
 		"Mary-Jane.O'Brien@example.com": false,
-		"upperteam@other.org":           false, // a domain with no form
-		"upperteam@elsewhere.net":       false, // no domain group
+		"smithteam@other.org":           false, // a domain with no form
+		"smithteam@elsewhere.net":       false, // no domain group
 	} {
 		code, body := requestPage(t, srv, addr)
 		if code != http.StatusOK {
@@ -131,7 +131,7 @@ func TestAddressNoticeOnTheCodePage(t *testing.T) {
 
 	// No check takes the notice away.
 	setForm(t, srv, staffHarnessGroup, "")
-	if _, body := requestPage(t, srv, "upperteam@example.com"); strings.Contains(body, codeNotice("example.com")) {
+	if _, body := requestPage(t, srv, "smithteam@example.com"); strings.Contains(body, codeNotice("example.com")) {
 		t.Error("the notice is shown after the form was removed")
 	}
 }
@@ -234,12 +234,12 @@ func TestAddressNoticeIsTheSameWhetherOrNotACodeWasSent(t *testing.T) {
 	setForm(t, srv, staffHarnessGroup, "first.last")
 
 	sender.reset()
-	sentCode, sentBody := requestPage(t, srv, "upperteam@example.com")
+	sentCode, sentBody := requestPage(t, srv, "smithteam@example.com")
 	if sender.code() == "" {
 		t.Fatal("no code was sent the first time")
 	}
 	sender.reset()
-	againCode, againBody := requestPage(t, srv, "upperteam@example.com") // over the send limit: a decoy, nothing sent
+	againCode, againBody := requestPage(t, srv, "smithteam@example.com") // over the send limit: a decoy, nothing sent
 	if sender.code() != "" {
 		t.Fatal("a code was sent the second time")
 	}
@@ -293,14 +293,14 @@ func TestAddressNoticeAfterAWrongCodeAndOnTheWelcomePage(t *testing.T) {
 	setForm(t, srv, staffHarnessGroup, "first.last")
 
 	c := newClient(t, srv.Handler())
-	c.postForm("/request", url.Values{"email": {"upperteam@example.com"}})
+	c.postForm("/request", url.Values{"email": {"smithteam@example.com"}})
 	rec := c.postForm("/verify-code", url.Values{"code": {"000000"}})
 	if body := html.UnescapeString(rec.Body.String()); rec.Code != http.StatusUnauthorized || !strings.Contains(body, codeNotice("example.com")) {
 		t.Errorf("wrong code: %d, notice shown = %v", rec.Code, strings.Contains(body, codeNotice("example.com")))
 	}
 
 	c = newClient(t, srv.Handler())
-	loginAs(t, c, sender, "upperteam@example.com", nil)
+	loginAs(t, c, sender, "smithteam@example.com", nil)
 	body := html.UnescapeString(c.get("/welcome", nil).Body.String())
 	if !strings.Contains(body, welcomeNotice("example.com")) {
 		t.Errorf("the welcome page lacks the notice:\n%s", body)
@@ -332,55 +332,55 @@ func withCookies(c *client) *http.Request {
 func TestAddressFormSetting(t *testing.T) {
 	srv, sender, c := appsAdmin(t)
 	ctx := context.Background()
-	mustDomainGroup(t, srv, "rch", "rch.org.au")
-	if _, err := srv.store.UpdateGroupLabel(ctx, "rch", "RCH Staff"); err != nil {
+	mustDomainGroup(t, srv, "rdh", "rdh.org.example")
+	if _, err := srv.store.UpdateGroupLabel(ctx, "rdh", "RDH Staff"); err != nil {
 		t.Fatal(err)
 	}
-	mustListWith(t, srv, "rch-registrars")
-	tok := csrfOf(t, c, "/admin/groups/rch")
+	mustListWith(t, srv, "rdh-relievers")
+	tok := csrfOf(t, c, "/admin/groups/rdh")
 
-	page := html.UnescapeString(c.get("/admin/groups/rch", nil).Body.String())
+	page := html.UnescapeString(c.get("/admin/groups/rdh", nil).Body.String())
 	for _, want := range []string{msgAddressFormLabel, msgAddressFormHint, msgAddressFormButton,
 		`<option value="" selected>` + msgAddressFormNone, `<option value="first.last">` + msgAddressFormFirstLast} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the group page lacks %q", want)
 		}
 	}
-	if list := c.get("/admin/groups/rch-registrars", nil).Body.String(); strings.Contains(list, msgAddressFormLabel) {
+	if list := c.get("/admin/groups/rdh-relievers", nil).Body.String(); strings.Contains(list, msgAddressFormLabel) {
 		t.Error("a list offers the setting")
 	}
 
 	form := func() string {
 		gs, _ := srv.store.ListGroups(ctx)
 		for _, g := range gs {
-			if g.Name == "rch" {
+			if g.Name == "rdh" {
 				return g.AddressForm
 			}
 		}
 		return "?"
 	}
-	if rec := c.postForm("/admin/groups/rch/address-form", url.Values{"form": {"first.last"}}); rec.Code != http.StatusForbidden || form() != "" {
+	if rec := c.postForm("/admin/groups/rdh/address-form", url.Values{"form": {"first.last"}}); rec.Code != http.StatusForbidden || form() != "" {
 		t.Errorf("without CSRF: %d, form %q", rec.Code, form())
 	}
-	if rec := c.postForm("/admin/groups/rch/address-form", url.Values{"csrf": {tok}, "form": {"^.*$"}}); rec.Code != http.StatusBadRequest || form() != "" {
+	if rec := c.postForm("/admin/groups/rdh/address-form", url.Values{"csrf": {tok}, "form": {"^.*$"}}); rec.Code != http.StatusBadRequest || form() != "" {
 		t.Errorf("a pattern: %d, form %q", rec.Code, form())
 	}
-	if rec := c.postForm("/admin/groups/rch-registrars/address-form", url.Values{"csrf": {tok}, "form": {"first.last"}}); rec.Code != http.StatusNotFound {
+	if rec := c.postForm("/admin/groups/rdh-relievers/address-form", url.Values{"csrf": {tok}, "form": {"first.last"}}); rec.Code != http.StatusNotFound {
 		t.Errorf("a list: %d", rec.Code)
 	}
 
 	clearNotices(sender, 0)
-	rec := c.postForm("/admin/groups/rch/address-form", url.Values{"csrf": {tok}, "form": {"first.last"}})
-	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/admin/groups/rch" || form() != "first.last" {
+	rec := c.postForm("/admin/groups/rdh/address-form", url.Values{"csrf": {tok}, "form": {"first.last"}})
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/admin/groups/rdh" || form() != "first.last" {
 		t.Fatalf("save: %d to %q, form %q", rec.Code, rec.Header().Get("Location"), form())
 	}
-	page = html.UnescapeString(c.get("/admin/groups/rch", nil).Body.String())
+	page = html.UnescapeString(c.get("/admin/groups/rdh", nil).Body.String())
 	if !strings.Contains(page, msgAddressFormSaved) || !strings.Contains(page, `<option value="first.last" selected>`) {
 		t.Error("the saved form or the notice is missing")
 	}
 	mail := noticesAfter(sender, 1)
 	if len(mail) != 1 || mail[0].To != "boss@example.com" ||
-		mail[0].Subject != fmt.Sprintf(msgAddressFormSubject, "RCH Staff") ||
+		mail[0].Subject != fmt.Sprintf(msgAddressFormSubject, "RDH Staff") ||
 		!strings.Contains(mail[0].Text, "- "+fmt.Sprintf(msgAddressFormLine, msgAddressFormFirstLast)) {
 		t.Fatalf("mail = %+v", mail)
 	}
@@ -388,13 +388,13 @@ func TestAddressFormSetting(t *testing.T) {
 	// Saving the same form again changes nothing, records nothing and emails
 	// nobody.
 	clearNotices(sender, 0)
-	c.postForm("/admin/groups/rch/address-form", url.Values{"csrf": {tok}, "form": {"first.last"}})
+	c.postForm("/admin/groups/rdh/address-form", url.Values{"csrf": {tok}, "form": {"first.last"}})
 	if mail := noticesAfter(sender, 0); len(mail) != 0 {
 		t.Errorf("an unchanged save emailed %+v", mail)
 	}
 
 	clearNotices(sender, 0)
-	c.postForm("/admin/groups/rch/address-form", url.Values{"csrf": {tok}, "form": {""}})
+	c.postForm("/admin/groups/rdh/address-form", url.Values{"csrf": {tok}, "form": {""}})
 	if form() != "" {
 		t.Errorf("no check left %q", form())
 	}
@@ -409,7 +409,7 @@ func TestAddressFormSetting(t *testing.T) {
 			details = append(details, e.Target+"="+e.Detail)
 		}
 	}
-	if strings.Join(details, ",") != "rch=,rch=first.last" {
+	if strings.Join(details, ",") != "rdh=,rdh=first.last" {
 		t.Errorf("audited = %v", details)
 	}
 	if audit := html.UnescapeString(c.get("/admin/audit", nil).Body.String()); !strings.Contains(audit, msgAddressFormAudit) {
@@ -422,7 +422,7 @@ func TestAddressFormSetting(t *testing.T) {
 // letters, dots, hyphens and apostrophes, with a letter on each side of
 // every dot.
 func FuzzMatchFirstLast(f *testing.F) {
-	for _, s := range []string{"first.last", "mary-jane.o'brien", "upperteam", "a.b.c", "john.smith2", "zoë.müller", "a..b", "<b>.x"} {
+	for _, s := range []string{"first.last", "mary-jane.o'brien", "smithteam", "a.b.c", "john.smith2", "zoë.müller", "a..b", "<b>.x"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, local string) {
@@ -451,14 +451,14 @@ func FuzzMatchFirstLast(f *testing.F) {
 func TestAddressNoticeWordingAndLink(t *testing.T) {
 	srv, sender := testServer(t)
 	setForm(t, srv, staffHarnessGroup, "first.last")
-	if ok, err := srv.store.SetGroupOrg(context.Background(), staffHarnessGroup, "RCH"); err != nil || !ok {
+	if ok, err := srv.store.SetGroupOrg(context.Background(), staffHarnessGroup, "RDH"); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
 	srv.forgetRoles()
 	rd := "https://app.example.com/rosters?week=2"
-	rec := newClient(t, srv.Handler()).postForm("/request", url.Values{"email": {"upperteam@example.com"}, "rd": {rd}})
+	rec := newClient(t, srv.Handler()).postForm("/request", url.Values{"email": {"smithteam@example.com"}, "rd": {rd}})
 	body := html.UnescapeString(rec.Body.String())
-	want := `<p class="sub notice">Some apps at RCH need your firstname.lastname@example.com address. <a href="/login?rd=` + url.QueryEscape(rd) + `"><strong>` +
+	want := `<p class="sub notice">Some apps at RDH need your firstname.lastname@example.com address. <a href="/login?rd=` + url.QueryEscape(rd) + `"><strong>` +
 		msgAddressNoticeLink + `</strong></a> ` + msgAddressNoticeTail + `</p>`
 	// The template writes the URL's & as &amp;; unescaping the body above
 	// turns it back.
@@ -468,9 +468,9 @@ func TestAddressNoticeWordingAndLink(t *testing.T) {
 	}
 
 	c := newClient(t, srv.Handler())
-	loginAs(t, c, sender, "upperteam@example.com", nil)
+	loginAs(t, c, sender, "smithteam@example.com", nil)
 	body = html.UnescapeString(c.get("/welcome", nil).Body.String())
-	if !strings.Contains(body, "Some apps at RCH need your firstname.lastname@example.com address.") ||
+	if !strings.Contains(body, "Some apps at RDH need your firstname.lastname@example.com address.") ||
 		!strings.Contains(body, `href="https://auth.example.com/login?rd=`+url.QueryEscape("https://app.example.com/")+`"`) {
 		t.Errorf("the welcome notice or its link is wrong:\n%s", body)
 	}
@@ -487,7 +487,7 @@ func TestAddressNoticeOnTheWrongCodeLimitPage(t *testing.T) {
 	srv.cfg.OTPMaxDailyWrong = 1000 // so the per-IP limit is reached first
 	setForm(t, srv, staffHarnessGroup, "first.last")
 	c := newClient(t, srv.Handler())
-	c.postForm("/request", url.Values{"email": {"upperteam@example.com"}})
+	c.postForm("/request", url.Values{"email": {"smithteam@example.com"}})
 	for i := 0; i < 500; i++ {
 		rec := c.postForm("/verify-code", url.Values{"code": {"000000"}})
 		switch rec.Code {
@@ -500,10 +500,10 @@ func TestAddressNoticeOnTheWrongCodeLimitPage(t *testing.T) {
 		case http.StatusUnauthorized:
 			if !strings.Contains(rec.Body.String(), `name="code"`) {
 				// The code's own cap ended the sign-in: ask again.
-				c.postForm("/request", url.Values{"email": {"upperteam@example.com"}})
+				c.postForm("/request", url.Values{"email": {"smithteam@example.com"}})
 			}
 		default:
-			c.postForm("/request", url.Values{"email": {"upperteam@example.com"}})
+			c.postForm("/request", url.Values{"email": {"smithteam@example.com"}})
 		}
 	}
 	t.Fatal("the per-IP wrong-code limit was never reached")
@@ -513,26 +513,26 @@ func TestAddressNoticeOnTheWrongCodeLimitPage(t *testing.T) {
 // once on the code page, without waiting for the role data to be read again.
 func TestAddressFormSavesClearTheRoleData(t *testing.T) {
 	srv, _, c := appsAdmin(t)
-	mustDomainGroup(t, srv, "rch", "rch.org.au")
-	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignDomainGroup, Ref: "rch"})
+	mustDomainGroup(t, srv, "rdh", "rdh.org.example")
+	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignDomainGroup, Ref: "rdh"})
 	srv.forgetRoles()
-	if _, body := requestPage(t, srv, "alias@rch.org.au"); strings.Contains(body, `class="sub notice"`) {
+	if _, body := requestPage(t, srv, "alias@rdh.org.example"); strings.Contains(body, `class="sub notice"`) {
 		t.Fatal("a notice before any form is set")
 	} // the role data is now cached
-	tok := csrfOf(t, c, "/admin/groups/rch")
+	tok := csrfOf(t, c, "/admin/groups/rdh")
 
-	if rec := c.postForm("/admin/groups/rch/address-form", url.Values{"csrf": {tok}, "form": {"first.last"}}); rec.Code != http.StatusFound {
+	if rec := c.postForm("/admin/groups/rdh/address-form", url.Values{"csrf": {tok}, "form": {"first.last"}}); rec.Code != http.StatusFound {
 		t.Fatalf("form save %d", rec.Code)
 	}
-	if _, body := requestPage(t, srv, "alias@rch.org.au"); !strings.Contains(body, codeNotice("rch.org.au")) {
+	if _, body := requestPage(t, srv, "alias@rdh.org.example"); !strings.Contains(body, codeNotice("rdh.org.example")) {
 		t.Errorf("the saved form is not shown at once:\n%s", body)
 	}
 
-	if rec := c.postForm("/admin/groups/rch/org", url.Values{"csrf": {tok}, "org": {"<b>RCH</b>"}}); rec.Code != http.StatusFound {
+	if rec := c.postForm("/admin/groups/rdh/org", url.Values{"csrf": {tok}, "org": {"<b>RDH</b>"}}); rec.Code != http.StatusFound {
 		t.Fatalf("org save %d", rec.Code)
 	}
-	rec := newClient(t, srv.Handler()).postForm("/request", url.Values{"email": {"alias@rch.org.au"}})
-	if raw := rec.Body.String(); !strings.Contains(raw, "Some apps at &lt;b&gt;RCH&lt;/b&gt; need your") {
+	rec := newClient(t, srv.Handler()).postForm("/request", url.Values{"email": {"alias@rdh.org.example"}})
+	if raw := rec.Body.String(); !strings.Contains(raw, "Some apps at &lt;b&gt;RDH&lt;/b&gt; need your") {
 		t.Errorf("the saved name is not shown at once, or not escaped:\n%s", raw)
 	}
 }
@@ -541,12 +541,12 @@ func TestAddressFormSavesClearTheRoleData(t *testing.T) {
 // override, which could reorder the sentence it is shown in.
 func TestClampOrgDropsFormatCharacters(t *testing.T) {
 	for in, want := range map[string]string{
-		"RCH\u202e":                 "RCH",
-		"\u202eHCR":                 "HCR",
-		"R\u200bC\u2066H\u2069":     "RCH",
-		"R\u0085CH\tx":              "RCHx",
-		"  Royal Children\u2019s  ": "Royal Children\u2019s",
-		"\ufeffMonash Health":       "Monash Health",
+		"RDH\u202e":                    "RDH",
+		"\u202eHCR":                    "HCR",
+		"R\u200bD\u2066H\u2069":        "RDH",
+		"R\u0085DH\tx":                 "RDHx",
+		"  Riverdale Builder\u2019s  ": "Riverdale Builder\u2019s",
+		"\ufeffMetro Health":           "Metro Health",
 	} {
 		if got := clampOrg(in); got != want {
 			t.Errorf("clampOrg(%q) = %q, want %q", in, got, want)

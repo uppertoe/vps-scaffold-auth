@@ -173,17 +173,17 @@ func TestRevokingACardEndsItsSessions(t *testing.T) {
 		t.Run(action, func(t *testing.T) {
 			srv, sender := testServer(t)
 			ctx := context.Background()
-			tokA, tokB := mintCode(t, srv, "Ward A", "ward_a"), mintCode(t, srv, "Ward B", "ward_b")
+			tokA, tokB := mintCode(t, srv, "Warehouse A", "warehouse_a"), mintCode(t, srv, "Warehouse B", "warehouse_b")
 			a, b := newClient(t, srv.Handler()), newClient(t, srv.Handler())
 			a.scan(tokA)
 			b.scan(tokB)
-			if a.get("/verify", groupGuard(t, srv, "ward_a")).Code != http.StatusOK || b.get("/verify", groupGuard(t, srv, "ward_b")).Code != http.StatusOK {
+			if a.get("/verify", groupGuard(t, srv, "warehouse_a")).Code != http.StatusOK || b.get("/verify", groupGuard(t, srv, "warehouse_b")).Code != http.StatusOK {
 				t.Fatal("the cards did not grant sessions")
 			}
 			codes, _ := srv.store.ListBreakGlassCodes(ctx)
 			var idA int64
 			for _, c := range codes {
-				if c.Label == "Ward A" {
+				if c.Label == "Warehouse A" {
 					idA = c.ID
 				}
 			}
@@ -194,10 +194,10 @@ func TestRevokingACardEndsItsSessions(t *testing.T) {
 			if rec := admin.postForm(path+"/"+action, url.Values{"csrf": {adminCSRF(t, admin, path)}}); rec.Code != http.StatusFound {
 				t.Fatalf("%s = %d", action, rec.Code)
 			}
-			if rec := a.get("/verify", groupGuard(t, srv, "ward_a")); rec.Code == http.StatusOK {
+			if rec := a.get("/verify", groupGuard(t, srv, "warehouse_a")); rec.Code == http.StatusOK {
 				t.Errorf("the card's session survived %s", action)
 			}
-			if rec := b.get("/verify", groupGuard(t, srv, "ward_b")); rec.Code != http.StatusOK {
+			if rec := b.get("/verify", groupGuard(t, srv, "warehouse_b")); rec.Code != http.StatusOK {
 				t.Errorf("another card's session ended: %d", rec.Code)
 			}
 		})

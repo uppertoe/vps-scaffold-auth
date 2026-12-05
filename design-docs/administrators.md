@@ -17,16 +17,13 @@ session or a member's session is never treated as an administrator, whatever
 lists it carries.
 
 Being a gateway administrator gives no role in any app. An app's roles are
-given on its page, to administrators as to anyone else. On the department's
-server, the administrators hold each app's Administrator role through the
-Server Administrators list.
+given on its page, to administrators as to anyone else.
 
 ## The second factor
 
 An emailed code is only as safe as the inbox it is sent to, so the gateway
 can require administrators to take a second step as well: a six-digit code
-from an authenticator app, or a passkey that stands in for one. The second
-factor is on for the department's server.
+from an authenticator app, or a passkey that stands in for one.
 
 Administrators sign in exactly as staff do, with an emailed code or a
 passkey. The second step is asked for only at the admin door, which an

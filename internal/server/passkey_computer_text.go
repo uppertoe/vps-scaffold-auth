@@ -18,7 +18,7 @@ const (
 
 // A computer on a network in NETWORK_RANGES may not add a passkey. This is
 // shown in place of the offer and as the refusal; %s is the network as
-// NETWORK_RANGES names it ("RCH network"). The rule is the owner's, 18
+// NETWORK_RANGES names it ("North network"). The rule is the owner's, 18
 // November 2026; the wording awaits approval.
 const msgPkComputerOnNetwork = "A passkey cannot be added on a computer on the %s. You can add one on your own computer when it is not connected to that network."
 

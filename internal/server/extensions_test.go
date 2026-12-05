@@ -126,7 +126,7 @@ func mintCode(t *testing.T, srv *Server, label, group string) string {
 
 func TestBreakGlassGrantsAndLogs(t *testing.T) {
 	srv, _ := testServer(t)
-	token := mintCode(t, srv, "Angiography Lab 1", "code_stroke_break_glass")
+	token := mintCode(t, srv, "Assembly Lab 1", "plant_room_break_glass")
 	c := newClient(t, srv.Handler())
 
 	rec := c.scan(token)
@@ -135,7 +135,7 @@ func TestBreakGlassGrantsAndLogs(t *testing.T) {
 	}
 	// Session granted, but only on a route that requires this code's group
 	// (break-glass is deny-by-default elsewhere).
-	rec = c.get("/verify", groupGuard(t, srv, "code_stroke_break_glass"))
+	rec = c.get("/verify", groupGuard(t, srv, "plant_room_break_glass"))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("/verify after scan = %d, want 200", rec.Code)
 	}
@@ -215,7 +215,7 @@ func TestAdminCreateCodeCSRF(t *testing.T) {
 	srv, _, c := cardsAdmin(t)
 
 	// Missing token → 403.
-	if rec := c.postForm("/admin/break", url.Values{"label": {"L"}, "app": {"neverdrugs"}, "page.neverdrugs": {"/search"}}); rec.Code != http.StatusForbidden {
+	if rec := c.postForm("/admin/break", url.Values{"label": {"L"}, "app": {"notebook"}, "page.notebook": {"/search"}}); rec.Code != http.StatusForbidden {
 		t.Fatalf("no-CSRF create = %d, want 403", rec.Code)
 	}
 

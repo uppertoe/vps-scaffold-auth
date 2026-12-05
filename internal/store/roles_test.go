@@ -11,8 +11,8 @@ import (
 func TestGroupKindsAndDomainRules(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
-	mustGroups(t, s, "consultants")
-	if err := s.CreateGroupOfKind(ctx, "staff", "RCH and MCRI staff", GroupKindDomain); err != nil {
+	mustGroups(t, s, "advisers")
+	if err := s.CreateGroupOfKind(ctx, "staff", "RDH and MDRI staff", GroupKindDomain); err != nil {
 		t.Fatal(err)
 	}
 	groups, err := s.ListGroups(ctx)
@@ -23,14 +23,14 @@ func TestGroupKindsAndDomainRules(t *testing.T) {
 	for _, g := range groups {
 		kinds[g.Name] = g.Kind
 	}
-	if kinds["consultants"] != GroupKindList || kinds["staff"] != GroupKindDomain {
+	if kinds["advisers"] != GroupKindList || kinds["staff"] != GroupKindDomain {
 		t.Fatalf("kinds = %v", kinds)
 	}
 	// The kind of an existing group cannot change.
-	if err := s.CreateGroupOfKind(ctx, "consultants", "", GroupKindDomain); !errors.Is(err, ErrGroupKind) {
+	if err := s.CreateGroupOfKind(ctx, "advisers", "", GroupKindDomain); !errors.Is(err, ErrGroupKind) {
 		t.Errorf("changing kind: err = %v, want ErrGroupKind", err)
 	}
-	for _, d := range []string{"@RCH.org.au", "mcri.edu.au", "rch.org.au"} {
+	for _, d := range []string{"@RDH.org.example", "mdri.edu.example", "rdh.org.example"} {
 		if err := s.AddGroupDomain(ctx, "staff", d); err != nil {
 			t.Fatalf("AddGroupDomain(%q): %v", d, err)
 		}
@@ -44,8 +44,8 @@ func TestGroupKindsAndDomainRules(t *testing.T) {
 		{"staff", "localhost", ErrInvalidDomain},
 		{"staff", "a..b", ErrInvalidDomain},
 		{"staff", "x y.org", ErrInvalidDomain},
-		{"consultants", "rch.org.au", ErrGroupKind},
-		{"missing", "rch.org.au", ErrNoSuchGroup},
+		{"advisers", "rdh.org.example", ErrGroupKind},
+		{"missing", "rdh.org.example", ErrNoSuchGroup},
 	}
 	for _, c := range cases {
 		if err := s.AddGroupDomain(ctx, c.group, c.domain); !errors.Is(err, c.want) {
@@ -56,20 +56,20 @@ func TestGroupKindsAndDomainRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := map[string][]string{"staff": {"mcri.edu.au", "rch.org.au"}}; !reflect.DeepEqual(got, want) {
+	if want := map[string][]string{"staff": {"mdri.edu.example", "rdh.org.example"}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("domains = %v, want %v", got, want)
 	}
 	// A domain group has no members.
-	if err := s.AddGroupMember(ctx, "staff", "a@rch.org.au"); !errors.Is(err, ErrGroupKind) {
+	if err := s.AddGroupMember(ctx, "staff", "a@rdh.org.example"); !errors.Is(err, ErrGroupKind) {
 		t.Errorf("AddGroupMember on a domain group = %v, want ErrGroupKind", err)
 	}
-	if _, err := s.AddGroupMembers(ctx, "staff", []string{"a@rch.org.au"}); !errors.Is(err, ErrGroupKind) {
+	if _, err := s.AddGroupMembers(ctx, "staff", []string{"a@rdh.org.example"}); !errors.Is(err, ErrGroupKind) {
 		t.Errorf("AddGroupMembers on a domain group = %v, want ErrGroupKind", err)
 	}
-	if err := s.RemoveGroupDomain(ctx, "staff", "@MCRI.edu.au"); err != nil {
+	if err := s.RemoveGroupDomain(ctx, "staff", "@MDRI.edu.example"); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := s.ListGroupDomains(ctx); !reflect.DeepEqual(got["staff"], []string{"rch.org.au"}) {
+	if got, _ := s.ListGroupDomains(ctx); !reflect.DeepEqual(got["staff"], []string{"rdh.org.example"}) {
 		t.Errorf("after remove: %v", got)
 	}
 	// Deleting the group removes its rules.
@@ -84,18 +84,18 @@ func TestGroupKindsAndDomainRules(t *testing.T) {
 func TestRoleAssignments(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
-	mustGroups(t, s, "consultants")
+	mustGroups(t, s, "advisers")
 	if err := s.CreateGroupOfKind(ctx, "staff", "", GroupKindDomain); err != nil {
 		t.Fatal(err)
 	}
 	until := time.Unix(1_900_000_000, 0)
 	ok := []RoleAssignment{
 		{App: "caffeine", Role: "user", Kind: AssignDomainGroup, Ref: "staff"},
-		{App: "caffeine", Role: "user", Kind: AssignNetwork, Ref: "rch"},
-		{App: "roster", Role: "user", Kind: AssignList, Ref: "consultants"},
-		{App: "roster", Role: "admin", Kind: AssignPerson, Ref: "A.Nguyen@RCH.org.au", How: AssignedByAdmin, CreatedBy: "boss@x"},
+		{App: "caffeine", Role: "user", Kind: AssignNetwork, Ref: "rdh"},
+		{App: "roster", Role: "user", Kind: AssignList, Ref: "advisers"},
+		{App: "roster", Role: "admin", Kind: AssignPerson, Ref: "A.Citizen@RDH.org.example", How: AssignedByAdmin, CreatedBy: "boss@x"},
 		{App: "enquiries", Role: "user", Kind: AssignGuests},
-		{App: "enquiries", Role: "admin", Kind: AssignPerson, Ref: "p@nsw.gov.au", How: AssignedByInvite, Until: until},
+		{App: "enquiries", Role: "admin", Kind: AssignPerson, Ref: "p@gov.example", How: AssignedByInvite, Until: until},
 	}
 	for _, a := range ok {
 		if err := s.AddRoleAssignment(ctx, a); err != nil {
@@ -107,13 +107,13 @@ func TestRoleAssignments(t *testing.T) {
 		want error
 	}{
 		{RoleAssignment{App: "x", Role: "user", Kind: AssignList, Ref: "staff"}, ErrGroupKind},
-		{RoleAssignment{App: "x", Role: "user", Kind: AssignDomainGroup, Ref: "consultants"}, ErrGroupKind},
+		{RoleAssignment{App: "x", Role: "user", Kind: AssignDomainGroup, Ref: "advisers"}, ErrGroupKind},
 		{RoleAssignment{App: "x", Role: "user", Kind: AssignList, Ref: "missing"}, ErrNoSuchGroup},
 		{RoleAssignment{App: "x", Role: "user", Kind: AssignPerson, Ref: "not-an-address", How: AssignedByAdmin}, ErrInvalidAssignment},
 		{RoleAssignment{App: "x", Role: "user", Kind: AssignPerson, Ref: "a@x.org"}, ErrInvalidAssignment},
 		{RoleAssignment{App: "x", Role: "user", Kind: AssignGuests, Ref: "someone"}, ErrInvalidAssignment},
 		{RoleAssignment{App: "x", Role: "user", Kind: AssignNetwork}, ErrInvalidAssignment},
-		{RoleAssignment{App: "x", Role: "user", Kind: AssignList, Ref: "consultants", Until: until}, ErrInvalidAssignment},
+		{RoleAssignment{App: "x", Role: "user", Kind: AssignList, Ref: "advisers", Until: until}, ErrInvalidAssignment},
 		{RoleAssignment{App: "", Role: "user", Kind: AssignGuests}, ErrInvalidAssignment},
 		{RoleAssignment{App: "x", Role: "user", Kind: "everyone"}, ErrInvalidAssignment},
 	}
@@ -137,18 +137,18 @@ func TestRoleAssignments(t *testing.T) {
 		t.Errorf("enquiries = %+v", enq)
 	}
 	roster, _ := s.ListRoleAssignments(ctx, "roster")
-	if roster[0].Ref != "a.nguyen@rch.org.au" || roster[0].CreatedBy != "boss@x" {
+	if roster[0].Ref != "a.citizen@rdh.org.example" || roster[0].CreatedBy != "boss@x" {
 		t.Errorf("person ref not lowered or created_by lost: %+v", roster[0])
 	}
 	// Adding again replaces until and how.
-	if err := s.AddRoleAssignment(ctx, RoleAssignment{App: "enquiries", Role: "admin", Kind: AssignPerson, Ref: "p@nsw.gov.au", How: AssignedByAdmin}); err != nil {
+	if err := s.AddRoleAssignment(ctx, RoleAssignment{App: "enquiries", Role: "admin", Kind: AssignPerson, Ref: "p@gov.example", How: AssignedByAdmin}); err != nil {
 		t.Fatal(err)
 	}
 	enq, _ = s.ListRoleAssignments(ctx, "enquiries")
 	if !enq[0].Until.IsZero() || enq[0].How != AssignedByAdmin {
 		t.Errorf("replace did not take: %+v", enq[0])
 	}
-	if err := s.RemoveRoleAssignment(ctx, "roster", "admin", AssignPerson, "A.NGUYEN@rch.org.au"); err != nil {
+	if err := s.RemoveRoleAssignment(ctx, "roster", "admin", AssignPerson, "A.CITIZEN@rdh.org.example"); err != nil {
 		t.Fatal(err)
 	}
 	if roster, _ := s.ListRoleAssignments(ctx, "roster"); len(roster) != 1 {
@@ -170,14 +170,14 @@ func TestBreakGlassRole(t *testing.T) {
 	if c.App != "" || c.Role != "" {
 		t.Errorf("a card with no app has app/role %q/%q", c.App, c.Role)
 	}
-	if err := s.SetBreakGlassRole(ctx, id, "neverdrugs", "admin"); !errors.Is(err, ErrCardRole) {
+	if err := s.SetBreakGlassRole(ctx, id, "notebook", "admin"); !errors.Is(err, ErrCardRole) {
 		t.Errorf("admin role on a card = %v, want ErrCardRole", err)
 	}
-	if err := s.SetBreakGlassRole(ctx, id, "neverdrugs", RoleUser); err != nil {
+	if err := s.SetBreakGlassRole(ctx, id, "notebook", RoleUser); err != nil {
 		t.Fatal(err)
 	}
 	c, _, _ = s.LookupBreakGlassByTokenHash(ctx, "h")
-	if c.App != "neverdrugs" || c.Role != RoleUser {
+	if c.App != "notebook" || c.Role != RoleUser {
 		t.Errorf("card = %+v", c)
 	}
 	id2, err := s.CreateBreakGlassCode(ctx, BreakGlassCode{Label: "Lab 2", App: "handbook", Role: RoleUser, TokenEnc: "e2", TokenHash: "h2"})
@@ -214,7 +214,7 @@ func TestNetworkAndGuestsHoldOnlyTheUserRole(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
 	for _, a := range []RoleAssignment{
-		{App: "enquiries", Role: "admin", Kind: AssignNetwork, Ref: "rch"},
+		{App: "enquiries", Role: "admin", Kind: AssignNetwork, Ref: "rdh"},
 		{App: "enquiries", Role: "admin", Kind: AssignGuests},
 	} {
 		if err := s.AddRoleAssignment(ctx, a); !errors.Is(err, ErrInvalidAssignment) {
@@ -243,7 +243,7 @@ func TestWebmailDomainsIncludeRegionalVariants(t *testing.T) {
 			t.Errorf("%s is not refused", d)
 		}
 	}
-	for _, d := range []string{"rch.org.au", "mcri.edu.au", "monashhealth.org", "telstra.com"} {
+	for _, d := range []string{"rdh.org.example", "mdri.edu.example", "metrohealth.example", "telstra.com"} {
 		if IsWebmailDomain(d) {
 			t.Errorf("%s is refused", d)
 		}

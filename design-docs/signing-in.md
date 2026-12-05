@@ -19,9 +19,9 @@ hash without the gateway's key.
 
 ## Limits on guessing
 
-On the department's server, ten wrong guesses at one code, from anywhere,
-destroy the code, so an attacker's chance of guessing a given code is about one
-in a hundred thousand. Four codes an hour, and twenty a day, can be sent to one
+By default, fifty wrong guesses at one code, from anywhere, destroy the code,
+so an attacker's chance of guessing a given code is about one in twenty
+thousand. Twelve codes an hour, and twenty a day, can be sent to one
 address from an unfamiliar network, and each one reaches the person's inbox.
 Twenty wrong codes for one address in a day, across all its codes and all
 networks, stop codes for that address until the next day; the person can
@@ -29,11 +29,11 @@ still sign in with a passkey. The gateway keeps that count in its database,
 so a restart does not reset it, whereas the limits on sending are kept in
 memory. Two hundred wrong codes in a day across all addresses pause codes
 for new devices until the next day: codes are then sent and checked only on
-the hospital network, or in a browser that has signed in with that address in
+the organisation's network, or in a browser that has signed in with that address in
 the past thirty days, and passkeys work as usual. With six digits, these two
-limits give an attacker outside the hospital network who tries every address
+limits give an attacker outside the organisation's network who tries every address
 at most about two chances in ten thousand a day of guessing one code. Guesses
-from the hospital network still count towards the two hundred, but are not
+from the organisation's network still count towards the two hundred, but are not
 stopped by it, so there only the limit for each address and each network
 applies. An attacker can cause either pause again each day, and passkeys,
 authenticator codes and cards are never affected. The administrators are emailed when
@@ -44,17 +44,17 @@ wearing down the defences or flooding an inbox.
 | Limit | Gateway default | What it prevents |
 |---|---|---|
 | Wrong guesses at one code from one network | 5 | One network guessing at a code until it is destroyed for its owner |
-| Wrong guesses at one code from all networks | 50 (10 on the department's server) | Many networks sharing out the guessing |
+| Wrong guesses at one code from all networks | 50 | Many networks sharing out the guessing |
 | Wrong codes from one network, across all addresses | 60 in 15 minutes | Guessing spread across many people's codes |
-| Code requests from one network | 60 in 15 minutes (300 on the department's server) | Scripted requests from one place |
+| Code requests from one network | 60 in 15 minutes | Scripted requests from one place |
 | Codes sent to one address from one network | 5 in 15 minutes | A stranger spending the owner's allowance |
-| Codes sent to one address from all networks | 12 an hour (4 on the department's server) | A distributed flood of one inbox |
+| Codes sent to one address from all networks | 12 an hour | A distributed flood of one inbox |
 | Codes sent to one address from all networks, in a day | 20 | A guesser who is in no hurry |
 | Wrong codes for one address from all networks, in a day | 20 | A guesser who asks for a new code from a new network each time |
 | Wrong codes for all addresses, in a day, before codes pause for new devices | 200 | A guesser who tries many addresses |
-| Codes sent from one network, across all addresses | 60 an hour (120 on the department's server) | Mail that would damage the sending account's reputation |
+| Codes sent from one network, across all addresses | 60 an hour | Mail that would damage the sending account's reputation |
 
-The limits are shaped around the hospital's network. Many staff reach the
+The limits are shaped around the organisation's network. Many staff reach the
 server from one public address, so the limits per network are generous and a
 correct code costs nothing against them. An address that has signed in
 successfully from the same network in the past thirty days passes the three
@@ -82,7 +82,7 @@ and the role itself is checked afterwards on every request.
 ## The sign-in forms
 
 The gateway accepts the sign-in forms only from its own page. Every tool on
-the department's domain counts as the same site, and browser cookie rules do
+the organisation's domain counts as the same site, and browser cookie rules do
 not separate one site's hosts from each other. Without this check, a
 compromised tool could drive a visitor's browser through the sign-in steps
 with a code its operator had requested, leaving the visitor signed in as
@@ -91,8 +91,8 @@ as coming from another host.
 
 The first version of this check refused the literal origin `null`, which
 mobile browsers send for the sign-in page's own forms under its privacy
-settings. On 11 October 2026 it stopped every mobile sign-in on two of the
-data lab's servers until the release was rolled back. The check now relies on
+settings. On 11 October 2026 it stopped every mobile sign-in on two
+servers until the release was rolled back. The check now relies on
 the browser's separate report of whether a request is from the same host,
 and every change is tested against nine recorded header patterns from real
 desktop and mobile browsers. Older versions of Safari do not send that
@@ -102,11 +102,9 @@ such a browser sign out or start a sign-in, but cannot complete one.
 ## How long a session lasts
 
 A session lasts two hours by default, or twenty-four hours if the person ticks
-"Keep me signed in". On the department's server the two lifetimes are twelve
-hours and thirty days.
+"Keep me signed in".
 
-A session in use renews itself, every hour by default and every six hours on
-the department's server. A change to the rules takes effect at each person's
+A session in use renews itself every hour by default. A change to the rules takes effect at each person's
 next request. A person who may no longer sign in is signed out, a person
 removed from the admin listing loses the admin pages, and a change to a
 person's roles or lists applies straight away. A person whose domain leaves
@@ -115,7 +113,7 @@ a role.
 
 However often it renews, no session lasts longer than a fixed time from the
 moment the person signed in: seven days by default, or the "Keep me signed in"
-lifetime if that is longer. On the department's server that is thirty days.
+lifetime if that is longer.
 The person then signs in again with an emailed code or a passkey.
 
 A guest is never given the longer lifetime, and a break-glass session never

@@ -4,15 +4,15 @@ import "testing"
 
 func TestWithArticle(t *testing.T) {
 	for domain, want := range map[string]string{
-		"rch.org.au":        "an rch.org.au",
-		"mcri.edu.au":       "an mcri.edu.au",
-		"monashhealth.org":  "a monashhealth.org",
-		"health.nsw.gov.au": "a health.nsw.gov.au",
-		"alfred.org.au":     "an alfred.org.au",
-		"svha.org.au":       "an svha.org.au",
-		"unimelb.edu.au":    "a unimelb.edu.au",
-		"petermac.org":      "a petermac.org",
-		"uq.edu.au":         "a uq.edu.au",
+		"rdh.org.example":     "an rdh.org.example",
+		"mdri.edu.example":    "an mdri.edu.example",
+		"metrohealth.example": "a metrohealth.example",
+		"health.gov.example":  "a health.gov.example",
+		"alder.org.example":   "an alder.org.example",
+		"slh.org.example":     "an slh.org.example",
+		"unicity.edu.example": "a unicity.edu.example",
+		"pinehill.example":    "a pinehill.example",
+		"ux.edu.example":      "a ux.edu.example",
 	} {
 		if got := withArticle(domain); got != want {
 			t.Errorf("withArticle(%q) = %q, want %q", domain, got, want)

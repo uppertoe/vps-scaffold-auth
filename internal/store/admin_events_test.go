@@ -12,8 +12,8 @@ func TestAdminEventsRoundTripAndOrder(t *testing.T) {
 	t0 := time.Unix(1_700_000_000, 0)
 
 	events := []AdminEvent{
-		{Actor: "admin@x", Action: AdminActionBreakCreate, Target: "ward-a", Detail: "group=ward", ClientIP: "1.2.3.4", UserAgent: "ua", CreatedAt: t0},
-		{Actor: "admin@x", Action: AdminActionGroupAddMember, Target: "ward", Detail: "nurse@x", ClientIP: "1.2.3.4", CreatedAt: t0.Add(time.Minute)},
+		{Actor: "admin@x", Action: AdminActionBreakCreate, Target: "warehouse-a", Detail: "group=warehouse", ClientIP: "1.2.3.4", UserAgent: "ua", CreatedAt: t0},
+		{Actor: "admin@x", Action: AdminActionGroupAddMember, Target: "warehouse", Detail: "worker@x", ClientIP: "1.2.3.4", CreatedAt: t0.Add(time.Minute)},
 		{Actor: "other@x", Action: AdminActionTOTPRemove, Target: "admin@x", CreatedAt: t0.Add(2 * time.Minute)},
 	}
 	for _, e := range events {
@@ -34,7 +34,7 @@ func TestAdminEventsRoundTripAndOrder(t *testing.T) {
 		t.Errorf("wrong order: %s ... %s", got[0].Action, got[2].Action)
 	}
 	// Attribution + fields preserved.
-	if got[2].Actor != "admin@x" || got[2].Target != "ward-a" || got[2].Detail != "group=ward" || got[2].ClientIP != "1.2.3.4" {
+	if got[2].Actor != "admin@x" || got[2].Target != "warehouse-a" || got[2].Detail != "group=warehouse" || got[2].ClientIP != "1.2.3.4" {
 		t.Errorf("fields not preserved: %+v", got[2])
 	}
 	if !got[2].CreatedAt.Equal(t0) {

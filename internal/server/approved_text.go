@@ -15,7 +15,7 @@ const (
 // The sign-in page at a role guard: the hint from the role's domain groups,
 // and the early decline where those groups are its only holders. Each %s is
 // the domains joined with "or"; the decline's second names them with their
-// article ("an rch.org.au").
+// article ("an rdh.org.example").
 const (
 	msgRoleHint      = "If you have %s email address, sign in with that address."
 	msgDeclineDomain = "This app admits only %s email addresses. If you have %s address, sign in with that address."
@@ -38,7 +38,7 @@ const (
 	msgCardPagesHint       = "The app names the pages a scan can open. A card holds the User role in %s, so whoever carries it can reach every page that role reaches, but never an administrator's page or another app."
 )
 
-// withArticle is "an rch.org.au" or "a gosh.nhs.uk": the article as the
+// withArticle is "an rdh.org.example" or "a gsh.example": the article as the
 // first letter of a domain is read aloud, by its letter name.
 func withArticle(domain string) string {
 	label := strings.ToLower(domain)
@@ -48,10 +48,10 @@ func withArticle(domain string) string {
 	if label == "" {
 		return "a " + domain
 	}
-	// A first label of four letters or fewer, such as rch, mcri or svha, is
+	// A first label of four letters or fewer, such as rdh, mdri or slh, is
 	// read letter by letter, so its article follows the first letter's name
-	// ("an rch.org.au", "a uq.edu.au"). A longer one is read as a word: "an"
-	// before a vowel sound, which a leading u rarely is ("a unimelb.edu.au").
+	// ("an rdh.org.example", "a ux.edu.example"). A longer one is read as a word: "an"
+	// before a vowel sound, which a leading u rarely is ("a unicity.edu.example").
 	initialism := len(label) <= 4
 	if initialism && strings.ContainsRune("aefhilmnorsx", rune(label[0])) ||
 		!initialism && strings.ContainsRune("aeio", rune(label[0])) {

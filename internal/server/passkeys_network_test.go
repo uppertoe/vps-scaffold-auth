@@ -18,14 +18,14 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 )
 
-// The hospital network, as NETWORK_RANGES names it, and an address in it as
+// The organisation's network, as NETWORK_RANGES names it, and an address in it as
 // Caddy forwards it.
-const pkNetworks = "RCH=192.168.0.0/16"
+const pkNetworks = "RDH=192.168.0.0/16"
 
 var (
 	computerOnNet  = map[string]string{"User-Agent": desktopUA, "X-Forwarded-For": "192.168.4.20"}
 	phoneOnNet     = map[string]string{"User-Agent": iphoneUA, "X-Forwarded-For": "192.168.4.20"}
-	networkRefusal = html.EscapeString(fmt.Sprintf(msgPkComputerOnNetwork, "RCH network"))
+	networkRefusal = html.EscapeString(fmt.Sprintf(msgPkComputerOnNetwork, "RDH network"))
 )
 
 func pkNetworkServer(t *testing.T, adjust func(*config.Config)) (*Server, *captureSender) {
@@ -46,12 +46,12 @@ func pkNetworkServer(t *testing.T, adjust func(*config.Config)) (*Server, *captu
 // A network written as an IPv4-mapped range refuses a computer at the IPv4
 // address it names.
 func TestComputerOnAMappedNetworkRange(t *testing.T) {
-	ranges, err := config.ParseNetworkRanges("RCH=::ffff:192.168.0.0/112")
+	ranges, err := config.ParseNetworkRanges("RDH=::ffff:192.168.0.0/112")
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv, sender := pkServer(t, func(c *config.Config) {
-		c.NetworkRanges, c.NetworkNames = ranges, config.NetworkNamesAsWritten("RCH=x")
+		c.NetworkRanges, c.NetworkNames = ranges, config.NetworkNamesAsWritten("RDH=x")
 	})
 	c := newClient(t, srv.Handler())
 	computerSignIn(t, c, sender, "user@example.com")
@@ -230,7 +230,7 @@ func TestPasskeyOnOwnDeviceIsRemembered(t *testing.T) {
 		{"on the phone itself", "platform", phone, true},
 		{"a phone held up to a computer", "cross-platform", phone, false},
 		{"a browser that does not say", "", phone, false},
-		{"on the phone, on the hospital network", "platform", phoneOnNet, false},
+		{"on the phone, on the organisation's network", "platform", phoneOnNet, false},
 		{"on a computer", "platform", computer, false},
 	}
 	for _, c := range cases {

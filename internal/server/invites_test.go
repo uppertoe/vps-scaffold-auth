@@ -110,9 +110,9 @@ func adminInviteForm(addrs string) url.Values {
 
 func TestInvitationAcceptedByLinkAndCode(t *testing.T) {
 	srv, sender, ml, c := inviteAdmin(t)
-	invite(t, c, adminInviteForm("k.lee@monash.org"))
+	invite(t, c, adminInviteForm("k.lee@metro.example"))
 
-	mail := ml.waitFor(1, invitationsTo("k.lee@monash.org"))
+	mail := ml.waitFor(1, invitationsTo("k.lee@metro.example"))
 	if len(mail) != 1 {
 		t.Fatalf("invitation emails = %d, want 1", len(mail))
 	}
@@ -121,7 +121,7 @@ func TestInvitationAcceptedByLinkAndCode(t *testing.T) {
 		"admin@example.com has invited you to use Fellowship enquiries as an administrator. Your access lasts until 31 January 2099.",
 		"Hi Kim, this is for the 2027 fellowship round.",
 		"To accept, open the link below. We will then send a code to this address to confirm it.",
-		"The link works only for k.lee@monash.org and expires on ",
+		"The link works only for k.lee@metro.example and expires on ",
 	} {
 		if !strings.Contains(m.Text, want) {
 			t.Errorf("invitation email lacks %q:\n%s", want, m.Text)
@@ -140,7 +140,7 @@ func TestInvitationAcceptedByLinkAndCode(t *testing.T) {
 	}
 	// The other administrator is emailed once, about the batch.
 	others := ml.waitFor(1, func(m email.Message) bool { return m.To == "boss@example.com" })
-	if len(others) != 1 || !strings.Contains(others[0].Text, "Administrator · Invite · k.lee@monash.org, until 31 January 2099") {
+	if len(others) != 1 || !strings.Contains(others[0].Text, "Administrator · Invite · k.lee@metro.example, until 31 January 2099") {
 		t.Errorf("admin emails = %+v", others)
 	}
 	// The app page lists the invitation, without the role.
@@ -155,7 +155,7 @@ func TestInvitationAcceptedByLinkAndCode(t *testing.T) {
 	// The invited person opens the link, sends the code and enters it.
 	p := newClient(t, srv.Handler())
 	body := html.UnescapeString(p.get(link, nil).Body.String())
-	for _, want := range []string{"Accept your invitation", "Fellowship enquiries", "As an administrator, until 31 January 2099", "We will send a code to k.lee@monash.org to confirm the address.", "Send the code"} {
+	for _, want := range []string{"Accept your invitation", "Fellowship enquiries", "As an administrator, until 31 January 2099", "We will send a code to k.lee@metro.example to confirm the address.", "Send the code"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("link page lacks %q", want)
 		}
@@ -180,7 +180,7 @@ func TestInvitationAcceptedByLinkAndCode(t *testing.T) {
 		t.Errorf("done page:\n%s", done)
 	}
 	as, _ := srv.store.ListRoleAssignments(context.Background(), "enquiries")
-	if len(as) != 1 || as[0].Ref != "k.lee@monash.org" || as[0].Role != "admin" || as[0].How != store.AssignedByInvite || as[0].CreatedBy != "admin@example.com" {
+	if len(as) != 1 || as[0].Ref != "k.lee@metro.example" || as[0].Role != "admin" || as[0].How != store.AssignedByInvite || as[0].CreatedBy != "admin@example.com" {
 		t.Fatalf("assignment = %+v", as)
 	}
 	// The new session reaches the administrator role.
@@ -214,8 +214,8 @@ func TestInvitationAcceptedByLinkAndCode(t *testing.T) {
 // page again with its own sentence; the right one lands on the accepted page.
 func TestInvitationCodePage(t *testing.T) {
 	srv, sender, ml, c := inviteAdmin(t)
-	invite(t, c, adminInviteForm("k.lee@monash.org"))
-	link := inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@monash.org"))[0])
+	invite(t, c, adminInviteForm("k.lee@metro.example"))
+	link := inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@metro.example"))[0])
 	token := strings.TrimPrefix(link, "/invite/")
 	p := newClient(t, srv.Handler())
 	p.get(link, nil)
@@ -228,7 +228,7 @@ func TestInvitationCodePage(t *testing.T) {
 	}
 	for _, want := range []string{
 		"<h1 id=\"invite-heading\">Enter the code</h1>",
-		"We have sent a code to k.lee@monash.org. Enter it here to accept your invitation to Fellowship enquiries.",
+		"We have sent a code to k.lee@metro.example. Enter it here to accept your invitation to Fellowship enquiries.",
 		"<b>Fellowship enquiries</b>As an administrator, until 31 January 2099",
 		`action="/verify-code"`, ">Accept the invitation</button>",
 		"If the code has not arrived after a few minutes, check your junk folder, then send a new code.",
@@ -288,8 +288,8 @@ func TestInvitationCodePage(t *testing.T) {
 // so, offers a new code and no longer shows the code form.
 func TestInvitationCodeLockedOut(t *testing.T) {
 	srv, sender, ml, c := inviteAdmin(t)
-	invite(t, c, adminInviteForm("k.lee@monash.org"))
-	token := strings.TrimPrefix(inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@monash.org"))[0]), "/invite/")
+	invite(t, c, adminInviteForm("k.lee@metro.example"))
+	token := strings.TrimPrefix(inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@metro.example"))[0]), "/invite/")
 	p := newClient(t, srv.Handler())
 	sender.reset()
 	p.postForm("/invite/send", url.Values{"token": {token}})
@@ -319,13 +319,13 @@ func withHost(h map[string]string, host string) map[string]string {
 // alone never makes a session.
 func TestOpenInvitationSignsInOnlyThroughItsCodeStep(t *testing.T) {
 	srv, sender, _, c := inviteAdmin(t)
-	invite(t, c, adminInviteForm("k.lee@monash.org"))
+	invite(t, c, adminInviteForm("k.lee@metro.example"))
 	sender.reset()
-	newClient(t, srv.Handler()).postForm("/request", url.Values{"email": {"k.lee@monash.org"}})
+	newClient(t, srv.Handler()).postForm("/request", url.Values{"email": {"k.lee@metro.example"}})
 	if code := sender.code(); code != "" {
 		t.Fatal("the ordinary sign-in sent a code to an address with only an open invitation")
 	}
-	if got := srv.loginRole(context.Background(), "k.lee@monash.org", false); got != "" {
+	if got := srv.loginRole(context.Background(), "k.lee@metro.example", false); got != "" {
 		t.Errorf("loginRole for an open invitation = %q, want deny", got)
 	}
 	if as, _ := srv.store.ListRoleAssignments(context.Background(), "enquiries"); len(as) != 0 {
@@ -335,13 +335,13 @@ func TestOpenInvitationSignsInOnlyThroughItsCodeStep(t *testing.T) {
 
 func TestInvitationLinkWrongAddress(t *testing.T) {
 	srv, sender, ml, c := inviteAdmin(t)
-	invite(t, c, adminInviteForm("k.lee@monash.org"))
-	link := inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@monash.org"))[0])
+	invite(t, c, adminInviteForm("k.lee@metro.example"))
+	link := inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@metro.example"))[0])
 	seedStaff(t, srv, "example.com")
 	other := newClient(t, srv.Handler())
 	loginAs(t, other, sender, "user@example.com", nil)
 	body := html.UnescapeString(other.get(link, nil).Body.String())
-	if !strings.Contains(body, "This invitation is for k.lee@monash.org, and you are signed in as user@example.com.") || strings.Contains(body, "Send the code") {
+	if !strings.Contains(body, "This invitation is for k.lee@metro.example, and you are signed in as user@example.com.") || strings.Contains(body, "Send the code") {
 		t.Errorf("wrong-address page:\n%s", body)
 	}
 	// A code step started as another address cannot accept it either.
@@ -352,14 +352,14 @@ func TestInvitationLinkWrongAddress(t *testing.T) {
 
 func TestResendAndWithdrawEndTheOldLink(t *testing.T) {
 	srv, _, ml, c := inviteAdmin(t)
-	invite(t, c, adminInviteForm("k.lee@monash.org"))
-	old := inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@monash.org"))[0])
+	invite(t, c, adminInviteForm("k.lee@metro.example"))
+	old := inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@metro.example"))[0])
 
 	rec := c.postForm("/admin/invitations/1/resend", url.Values{"csrf": {csrfOf(t, c, "/admin/invitations/new")}})
 	if rec.Code != http.StatusFound {
 		t.Fatalf("resend = %d", rec.Code)
 	}
-	mail := ml.waitFor(2, invitationsTo("k.lee@monash.org"))
+	mail := ml.waitFor(2, invitationsTo("k.lee@metro.example"))
 	if len(mail) != 2 {
 		t.Fatalf("emails after resend = %d", len(mail))
 	}
@@ -394,15 +394,15 @@ func TestResendAndWithdrawEndTheOldLink(t *testing.T) {
 		t.Error("a second withdrawal was not refused")
 	}
 	// A withdrawn invitation no longer counts for the address at all.
-	if srv.mayHoldRoleNow(context.Background(), "k.lee@monash.org", true) {
+	if srv.mayHoldRoleNow(context.Background(), "k.lee@metro.example", true) {
 		t.Error("a withdrawn invitation still counts for the address")
 	}
 }
 
 func TestExpiredInvitation(t *testing.T) {
 	srv, _, ml, c := inviteAdmin(t)
-	invite(t, c, adminInviteForm("k.lee@monash.org"))
-	link := inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@monash.org"))[0])
+	invite(t, c, adminInviteForm("k.lee@metro.example"))
+	link := inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@metro.example"))[0])
 	start := time.Now()
 	srv.now = func() time.Time { return start.Add(15 * 24 * time.Hour) }
 	srv.forgetRoles()
@@ -410,7 +410,7 @@ func TestExpiredInvitation(t *testing.T) {
 	if !strings.Contains(body, "This invitation has expired") || !strings.Contains(body, "If you still need access, you can ask admin@example.com to send a new invitation.") {
 		t.Errorf("expired page:\n%s", body)
 	}
-	if srv.mayHoldRoleNow(context.Background(), "k.lee@monash.org", true) {
+	if srv.mayHoldRoleNow(context.Background(), "k.lee@metro.example", true) {
 		t.Error("an expired invitation still counts for the address")
 	}
 	srv.now = time.Now
@@ -423,13 +423,13 @@ func TestExpiredInvitation(t *testing.T) {
 
 func TestInvitationCheckStep(t *testing.T) {
 	srv, _, ml, c := inviteAdmin(t)
-	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignPerson, Ref: "has@monash.org", How: store.AssignedByAdmin})
+	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignPerson, Ref: "has@metro.example", How: store.AssignedByAdmin})
 	mustDomainGroup(t, srv, "staff", "example.com")
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignDomainGroup, Ref: "staff"})
-	invite(t, c, adminInviteForm("waiting@monash.org"))
-	ml.waitFor(1, invitationsTo("waiting@monash.org"))
+	invite(t, c, adminInviteForm("waiting@metro.example"))
+	ml.waitFor(1, invitationsTo("waiting@metro.example"))
 
-	form := adminInviteForm("new@monash.org, someone@gmail.com\nnot-an-address; has@monash.org staff@example.com waiting@monash.org new@monash.org")
+	form := adminInviteForm("new@metro.example, someone@gmail.com\nnot-an-address; has@metro.example staff@example.com waiting@metro.example new@metro.example")
 	form.Set("csrf", csrfOf(t, c, "/admin/invitations/new"))
 	page := html.UnescapeString(c.postForm("/admin/invitations/check", form).Body.String())
 	for _, want := range []string{
@@ -442,7 +442,7 @@ func TestInvitationCheckStep(t *testing.T) {
 			t.Errorf("check step lacks %q", want)
 		}
 	}
-	if n := strings.Count(page, ">new@monash.org<"); n != 1 {
+	if n := strings.Count(page, ">new@metro.example<"); n != 1 {
 		t.Errorf("a repeated address is listed %d times", n)
 	}
 	if rec := c.postForm("/admin/invitations", form); rec.Code != http.StatusFound {
@@ -453,11 +453,11 @@ func TestInvitationCheckStep(t *testing.T) {
 	for _, v := range invs {
 		got[v.Email] = true
 	}
-	if len(invs) != 3 || !got["new@monash.org"] || !got["someone@gmail.com"] {
+	if len(invs) != 3 || !got["new@metro.example"] || !got["someone@gmail.com"] {
 		t.Errorf("invitations = %v", got)
 	}
 	// A form with a past date or no role is refused before any check.
-	bad := adminInviteForm("x@monash.org")
+	bad := adminInviteForm("x@metro.example")
 	bad.Set("until", "2001-01-01")
 	bad.Set("csrf", csrfOf(t, c, "/admin/invitations/new"))
 	if body := html.UnescapeString(c.postForm("/admin/invitations/check", bad).Body.String()); !strings.Contains(body, msgInviteDatePassed) {
@@ -471,12 +471,12 @@ func TestInvitationCheckStep(t *testing.T) {
 
 func TestUndeliveredInvitation(t *testing.T) {
 	_, _, ml, c := inviteAdmin(t)
-	ml.fail = "bounce@monash.org"
-	invite(t, c, adminInviteForm("bounce@monash.org"))
-	ml.waitFor(1, invitationsTo("bounce@monash.org"))
+	ml.fail = "bounce@metro.example"
+	invite(t, c, adminInviteForm("bounce@metro.example"))
+	ml.waitFor(1, invitationsTo("bounce@metro.example"))
 	time.Sleep(50 * time.Millisecond)
 	body := html.UnescapeString(c.get("/admin/invitations", nil).Body.String())
-	if !strings.Contains(body, ">Not delivered<") || !strings.Contains(body, "The invitation to bounce@monash.org could not be delivered, so its link no longer works. Check the address, then send it again or withdraw it.") {
+	if !strings.Contains(body, ">Not delivered<") || !strings.Contains(body, "The invitation to bounce@metro.example could not be delivered, so its link no longer works. Check the address, then send it again or withdraw it.") {
 		t.Errorf("Invitations page:\n%s", body)
 	}
 	if strings.Contains(body, ">Resend<") || !strings.Contains(body, ">Send again<") || !strings.Contains(body, ">Withdraw<") {
@@ -490,26 +490,26 @@ func TestUndeliveredInvitation(t *testing.T) {
 func TestFailedDeliveryClosesTheInvitation(t *testing.T) {
 	srv, sender, ml, c := inviteAdmin(t)
 	ctx := context.Background()
-	invite(t, c, adminInviteForm("k.lee@monash.org"))
-	first := inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@monash.org"))[0])
-	if !srv.mayHoldRoleNow(ctx, "k.lee@monash.org", true) {
+	invite(t, c, adminInviteForm("k.lee@metro.example"))
+	first := inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@metro.example"))[0])
+	if !srv.mayHoldRoleNow(ctx, "k.lee@metro.example", true) {
 		t.Fatal("an open invitation does not count for the address")
 	}
 
 	// The resend's email is refused.
 	ml.mu.Lock()
-	ml.fail = "k.lee@monash.org"
+	ml.fail = "k.lee@metro.example"
 	ml.mu.Unlock()
 	if rec := c.postForm("/admin/invitations/1/resend", url.Values{"csrf": {csrfOf(t, c, "/admin/invitations/new")}}); rec.Code != http.StatusFound {
 		t.Fatalf("resend = %d", rec.Code)
 	}
-	failed := inviteLinkIn(t, ml.waitFor(2, invitationsTo("k.lee@monash.org"))[1])
+	failed := inviteLinkIn(t, ml.waitFor(2, invitationsTo("k.lee@metro.example"))[1])
 	for deadline := time.Now().Add(time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		if v, _, _ := srv.store.GetInvitation(ctx, 1); v.Undelivered {
 			break
 		}
 	}
-	if srv.mayHoldRoleNow(ctx, "k.lee@monash.org", true) {
+	if srv.mayHoldRoleNow(ctx, "k.lee@metro.example", true) {
 		t.Error("an undelivered invitation still counts for the address")
 	}
 	anon := newClient(t, srv.Handler())
@@ -522,7 +522,7 @@ func TestFailedDeliveryClosesTheInvitation(t *testing.T) {
 	if rec := anon.postForm("/invite/send", url.Values{"token": {strings.TrimPrefix(failed, "/invite/")}}); strings.Contains(rec.Body.String(), "Enter the code") || sender.code() != "" {
 		t.Error("an undelivered invitation still sends a code")
 	}
-	if _, err := srv.store.AcceptInvitation(ctx, 1, "k.lee@monash.org", srv.now(), store.AdminEvent{CreatedAt: srv.now()}); !errors.Is(err, store.ErrInvitationClosed) {
+	if _, err := srv.store.AcceptInvitation(ctx, 1, "k.lee@metro.example", srv.now(), store.AdminEvent{CreatedAt: srv.now()}); !errors.Is(err, store.ErrInvitationClosed) {
 		t.Errorf("accepting an undelivered invitation: %v", err)
 	}
 
@@ -534,7 +534,7 @@ func TestFailedDeliveryClosesTheInvitation(t *testing.T) {
 	if rec := c.postForm("/admin/invitations/1/resend", url.Values{"csrf": {csrfOf(t, c, "/admin/invitations/new")}}); rec.Code != http.StatusFound {
 		t.Fatalf("send again = %d", rec.Code)
 	}
-	fresh := inviteLinkIn(t, ml.waitFor(3, invitationsTo("k.lee@monash.org"))[2])
+	fresh := inviteLinkIn(t, ml.waitFor(3, invitationsTo("k.lee@metro.example"))[2])
 	for deadline := time.Now().Add(time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
 		if v, _, _ := srv.store.GetInvitation(ctx, 1); !v.Undelivered {
 			break
@@ -550,7 +550,7 @@ func TestFailedDeliveryClosesTheInvitation(t *testing.T) {
 	if body := html.UnescapeString(anon.get(failed, nil).Body.String()); !strings.Contains(body, msgInviteBadTitle) {
 		t.Error("the undelivered link works again")
 	}
-	if !srv.mayHoldRoleNow(ctx, "k.lee@monash.org", true) {
+	if !srv.mayHoldRoleNow(ctx, "k.lee@metro.example", true) {
 		t.Error("the delivered invitation does not count for the address")
 	}
 	if list := html.UnescapeString(c.get("/admin/invitations", nil).Body.String()); !strings.Contains(list, ">Waiting for a reply<") || strings.Contains(list, "could not be delivered") {
@@ -562,17 +562,17 @@ func TestInvitationWaitingAWeek(t *testing.T) {
 	srv, _, _, c := inviteAdmin(t)
 	sent := time.Now().Add(-8 * 24 * time.Hour)
 	if _, err := srv.store.CreateInvitations(context.Background(), []store.Invitation{{
-		Email: "k.lee@monash.org", App: "enquiries", Role: "admin", TokenHash: "h", CreatedBy: "admin@example.com",
+		Email: "k.lee@metro.example", App: "enquiries", Role: "admin", TokenHash: "h", CreatedBy: "admin@example.com",
 		CreatedAt: sent, SentAt: sent, ExpiresAt: sent.Add(inviteTTL),
 	}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	srv.forgetRoles()
 	body := html.UnescapeString(c.get("/admin/apps", nil).Body.String())
-	if !strings.Contains(body, "The invitation to k.lee@monash.org for Fellowship enquiries has not been accepted after a week.") {
+	if !strings.Contains(body, "The invitation to k.lee@metro.example for Fellowship enquiries has not been accepted after a week.") {
 		t.Error("the overview does not name the invitation waiting a week")
 	}
-	if page := html.UnescapeString(c.get("/admin/people?email=k.lee%40monash.org", nil).Body.String()); !strings.Contains(page, "Fellowship enquiries: Administrator") || !strings.Contains(page, inviteWaiting) {
+	if page := html.UnescapeString(c.get("/admin/people?email=k.lee%40metro.example", nil).Body.String()); !strings.Contains(page, "Fellowship enquiries: Administrator") || !strings.Contains(page, inviteWaiting) {
 		t.Error("the person view does not list the invitation")
 	}
 }
@@ -581,8 +581,8 @@ func TestRemindersSentOnce(t *testing.T) {
 	srv, _, ml, _ := inviteAdmin(t)
 	now := time.Now()
 	srv.now = func() time.Time { return now }
-	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignPerson, Ref: "p@monash.org", How: store.AssignedByAdmin, CreatedBy: "boss@example.com", Until: now.Add(5 * 24 * time.Hour)})
-	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignPerson, Ref: "later@monash.org", How: store.AssignedByAdmin, CreatedBy: "boss@example.com", Until: now.Add(30 * 24 * time.Hour)})
+	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignPerson, Ref: "p@metro.example", How: store.AssignedByAdmin, CreatedBy: "boss@example.com", Until: now.Add(5 * 24 * time.Hour)})
+	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignPerson, Ref: "later@metro.example", How: store.AssignedByAdmin, CreatedBy: "boss@example.com", Until: now.Add(30 * 24 * time.Hour)})
 	srv.sendReminders(context.Background())
 	srv.sendReminders(context.Background())
 	mail := ml.waitFor(2, func(m email.Message) bool { return strings.Contains(m.Subject, " ends on ") })
@@ -592,12 +592,12 @@ func TestRemindersSentOnce(t *testing.T) {
 	ends := srv.longDate(now.Add(5*24*time.Hour - time.Second))
 	for _, m := range mail {
 		switch m.To {
-		case "p@monash.org":
+		case "p@metro.example":
 			if m.Subject != "Your access to Fellowship enquiries ends on "+ends+"." || !strings.Contains(m.Text, "you can ask boss@example.com to extend it") {
 				t.Errorf("person's reminder = %+v", m)
 			}
 		case "boss@example.com":
-			if m.Subject != "Access for p@monash.org ends on "+ends+"." || !strings.Contains(m.Text, "p@monash.org holds Administrator in Fellowship enquiries until "+ends+".") {
+			if m.Subject != "Access for p@metro.example ends on "+ends+"." || !strings.Contains(m.Text, "p@metro.example holds Administrator in Fellowship enquiries until "+ends+".") {
 				t.Errorf("admin's reminder = %+v", m)
 			}
 		default:

@@ -167,18 +167,18 @@ func TestPickerAddWithoutScript(t *testing.T) {
 func TestNetworkRefusalHoldsWithPeople(t *testing.T) {
 	srv, _, c := appsAdmin(t)
 	for _, action := range []string{"review", "edit"} {
-		code, page := postApp(t, c, action, url.Values{"roles": {"user", "admin"}, "r.admin": {"network:rch", "guests:"}, "pa.admin": {"a@example.org"}})
+		code, page := postApp(t, c, action, url.Values{"roles": {"user", "admin"}, "r.admin": {"network:rdh", "guests:"}, "pa.admin": {"a@example.org"}})
 		if code != http.StatusBadRequest || !strings.Contains(page, msgNetworkUserOnly) {
 			t.Errorf("%s = %d, without the refusal", action, code)
 		}
-		if strings.Contains(page, `value="network:rch" checked`) || strings.Contains(page, `name="c"`) {
+		if strings.Contains(page, `value="network:rdh" checked`) || strings.Contains(page, `name="c"`) {
 			t.Errorf("%s kept the network on the Administrator role", action)
 		}
 		if !strings.Contains(page, `name="p.admin" value="a@example.org|"`) {
 			t.Errorf("%s lost the person", action)
 		}
 	}
-	c.postForm("/admin/apps/enquiries/save", url.Values{"csrf": {csrfOf(t, c, "/admin/apps/enquiries")}, "c": {"give|admin|network|rch|0", "give|admin|guests||0", "give|admin|person|not-an-address|0"}})
+	c.postForm("/admin/apps/enquiries/save", url.Values{"csrf": {csrfOf(t, c, "/admin/apps/enquiries")}, "c": {"give|admin|network|rdh|0", "give|admin|guests||0", "give|admin|person|not-an-address|0"}})
 	if as, _ := srv.store.ListRoleAssignments(context.Background(), "enquiries"); len(as) != 0 {
 		t.Errorf("the save stored %+v", as)
 	}

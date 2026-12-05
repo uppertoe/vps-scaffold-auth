@@ -13,17 +13,17 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
-// staffOnlyListServer builds a server whose lists hold the roles of an RCH-like
+// staffOnlyListServer builds a server whose lists hold the roles of an RDH-like
 // deployment: airdb_admin holds AIR-DB's Administrator role, prototypes
 // holds AIR-DB's Administrator and Narrator's User, planka-admins holds
-// Planka's Administrator, and planka-users holds Planka's User only. bg_ward
+// Planka's Administrator, and planka-users holds Planka's User only. bg_warehouse
 // holds no role. The first three are staff only; planka-users and
-// bg_ward are not. adjust is applied to the settings (nil for none).
+// bg_warehouse are not. adjust is applied to the settings (nil for none).
 func staffOnlyListServer(t *testing.T, adjust func(*config.Config)) (*Server, *captureSender) {
 	t.Helper()
 	srv, sender := testServerWith(t, adjust)
 	ctx := context.Background()
-	for _, g := range []string{"airdb_admin", "prototypes", "planka-admins", "planka-users", "bg_ward"} {
+	for _, g := range []string{"airdb_admin", "prototypes", "planka-admins", "planka-users", "bg_warehouse"} {
 		if err := srv.store.CreateGroupOfKind(ctx, g, "", store.GroupKindList); err != nil {
 			t.Fatal(err)
 		}
@@ -54,7 +54,7 @@ func TestStaffOnlyListsFromRolesAndSetting(t *testing.T) {
 			t.Errorf("%s: reason %q, want %q", g, r, refusedAppRole)
 		}
 	}
-	for _, g := range []string{"planka-users", "bg_ward", "admin"} {
+	for _, g := range []string{"planka-users", "bg_warehouse", "admin"} {
 		if _, refused := got.reason(g); refused {
 			t.Errorf("%s should not be a refused target (reserved roles have their own check)", g)
 		}
@@ -89,8 +89,8 @@ func TestListIsStaffOnlyWhileItHoldsSuchARole(t *testing.T) {
 	if isStaffOnly("planka-users") {
 		t.Error("planka-users is still staff only once Board owner is taken away")
 	}
-	mustAssign(t, srv, store.RoleAssignment{App: "gone-app", Role: "editor", Kind: store.AssignList, Ref: "bg_ward"})
-	if !isStaffOnly("bg_ward") {
+	mustAssign(t, srv, store.RoleAssignment{App: "gone-app", Role: "editor", Kind: store.AssignList, Ref: "bg_warehouse"})
+	if !isStaffOnly("bg_warehouse") {
 		t.Error("a role the manifest does not declare does not close its list")
 	}
 }
@@ -158,16 +158,16 @@ func TestGuestMembershipRefusedForAppRoleGroup(t *testing.T) {
 func TestFeedGroupTakesNoHandAddedMember(t *testing.T) {
 	srv, sender := feedServer(t, "https://feed.example.com/list", "")
 	ctx := context.Background()
-	if err := srv.store.CreateGroup(ctx, "rch-consultants", ""); err != nil {
+	if err := srv.store.CreateGroup(ctx, "rdh-advisers", ""); err != nil {
 		t.Fatal(err)
 	}
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
 	tok := extractCSRF(t, c.get("/admin/groups/new", nil).Body.String())
 
-	c.postForm("/admin/groups/rch-consultants/members", url.Values{"csrf": {tok}, "emails": {strangerAddr}})
-	c.postForm("/admin/groups/rch-consultants/members/confirm", url.Values{"csrf": {tok}, "add": {strangerAddr}})
-	if m, _ := srv.store.ListGroupMembers(ctx, "rch-consultants"); len(m) != 0 {
+	c.postForm("/admin/groups/rdh-advisers/members", url.Values{"csrf": {tok}, "emails": {strangerAddr}})
+	c.postForm("/admin/groups/rdh-advisers/members/confirm", url.Values{"csrf": {tok}, "add": {strangerAddr}})
+	if m, _ := srv.store.ListGroupMembers(ctx, "rdh-advisers"); len(m) != 0 {
 		t.Errorf("hand-added member in a feed group: %v", m)
 	}
 }
@@ -266,16 +266,16 @@ func TestIncludeBringingOutsidersIntoAppRoleRefused(t *testing.T) {
 func TestCardLabelRefusesAtCommaAndLineBreak(t *testing.T) {
 	srv, _, c := cardsAdmin(t)
 	form := func(label string) url.Values {
-		return url.Values{"csrf": {csrfOf(t, c, "/admin/break/new")}, "label": {label}, "app": {"neverdrugs"},
-			"page.neverdrugs": {"/search"}, "design": {strconv.FormatInt(firstDesign(t, srv).ID, 10)}}
+		return url.Values{"csrf": {csrfOf(t, c, "/admin/break/new")}, "label": {label}, "app": {"notebook"},
+			"page.notebook": {"/search"}, "design": {strconv.FormatInt(firstDesign(t, srv).ID, 10)}}
 	}
-	for _, label := range []string{"ops@example.com", "ED, Resus", "Ward\nB"} {
+	for _, label := range []string{"ops@example.com", "Ops, Desk", "Warehouse\nB"} {
 		rec := c.postForm("/admin/break", form(label))
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), html.EscapeString(msgCardBadLocation)) {
 			t.Errorf("label %q: %d, want 400 with the location message", label, rec.Code)
 		}
 	}
-	if rec := c.postForm("/admin/break", form("Children's ED/Resus (CCU)")); rec.Code != http.StatusFound {
+	if rec := c.postForm("/admin/break", form("Visitor's Ops/Desk (VOD)")); rec.Code != http.StatusFound {
 		t.Fatalf("an ordinary label was refused: %d %s", rec.Code, rec.Body.String())
 	}
 }

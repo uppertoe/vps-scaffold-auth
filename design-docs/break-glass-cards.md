@@ -7,8 +7,8 @@ lastmod: 2026-12-01
 
 ## What a card is for
 
-A break-glass card is a laminated QR code left in a known place, such as an
-angiography lab or a resuscitation bay. It lets someone who cannot otherwise
+A break-glass card is a laminated QR code left in a known place, such as a
+plant room or a first-aid station. It lets someone who cannot otherwise
 sign in reach a particular app during a time-critical event. Scanning the
 card opens a page with one button, and pressing it grants access at once,
 with no email and no second factor.
@@ -16,8 +16,8 @@ with no email and no second factor.
 ## The accepted risk
 
 The QR code is the only credential, and the card sits in the open. Anyone who
-photographs a card can use it. The department accepts this risk because the
-alternative is a clinician locked out during an emergency. The risk is limited
+photographs a card can use it. The organisation accepts this risk because the
+alternative is a member of staff locked out during an emergency. The risk is limited
 by the controls on the rest of this page: each card opens one app, either as
 an ordinary user or with a narrower role that the app keeps for cards, its
 sessions are short, every use is recorded and announced, and a card can be
@@ -84,7 +84,7 @@ names each card role, the paths it guards and any assignments it still has.
 A card can never grant the admin tier, because the admin pages refuse
 break-glass sessions outright. A card's label cannot pass for an email
 address at a domain either: the gateway never reads a domain from a
-break-glass session, so a label such as `ops@rch.org.au` satisfies no domain
+break-glass session, so a label such as `ops@example.org` satisfies no domain
 group.
 
 ## Cards made before app roles
@@ -112,7 +112,7 @@ allow more than twelve. It never renews, so it always ends at that time.
 | After granting | Sends the person to the card's page. |
 
 Scans are limited per network address, more generously than sign-ins, so that
-many staff behind one hospital address can scan at once. The limit is not what
+many staff behind one shared address can scan at once. The limit is not what
 protects a card. Each card's code is 128 random bits, so it cannot be guessed.
 
 The card's code travels in the scanned address, so the server leaves those

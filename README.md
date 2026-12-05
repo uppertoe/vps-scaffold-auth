@@ -48,8 +48,8 @@ decide the roles held through lists; they are computed at login and again when
 a session renews, and at a session's next request after any membership change,
 so a change (an addition or a removal) takes effect at the person's next
 request. Apps decide by `Remote-Roles` and never see the groups. The gateway
-still sends `Remote-Groups` empty, because one inline guard (markbot's
-`pstonn.caddy`) copies the header, and a copy of a header the gateway does not
+still sends `Remote-Groups` empty, because one inline guard on one
+deployment copies the header, and a copy of a header the gateway does not
 send would hand the app Caddy's placeholder text.
 
 **Staff-only lists.** A list that holds any app role other than User (an
@@ -197,7 +197,7 @@ guard deletes from the client first. With it, the gateway never admits a
 request through a network, judges a signed-in person only by the roles they
 hold themselves (never one the network they are inside holds), and sends a
 break-glass card to the no-access page, which tells the holder to sign in. Use
-it for pages that a hospital computer nobody has signed in to must not show,
+it for pages that a shared computer nobody has signed in to must not show,
 such as rosters or staff phone numbers. The gate opens only when the gateway
 answers `Remote-Reader: person`, so in front of an older gateway it stays
 shut. **Release order:** ship the gateway before any server's `auth.caddy`
@@ -222,15 +222,15 @@ few emergency pages without the rest of the app (see
 [Break-the-glass QR codes](#break-the-glass-qr-codes)):
 
 ```caddyfile
-# scaffold-app: ward
+# scaffold-app: warehouse
 # scaffold-roles: emergency "Emergency"
 # scaffold-card-roles: emergency
-ward.{$DOMAIN} {
+warehouse.{$DOMAIN} {
     handle /emergency* {
-        import role "ward" "emergency" ward:8080
+        import role "warehouse" "emergency" warehouse:8080
     }
     handle {
-        import role "ward" "user" ward:8080
+        import role "warehouse" "user" warehouse:8080
     }
 }
 ```
@@ -269,7 +269,7 @@ out at its original expiry. The gate adds the gateway's own cookie (matched by
 name) to the response the browser receives, alongside any cookie the app sets.
 
 **Early hint and decline.** When a role is held only by domain groups, the
-login page shows their domains ("This page is for `rch.org.au` email
+login page shows their domains ("This page is for `example.org` email
 addresses"), and an address at none of them is declined *before* a code is
 sent. When anyone else can hold the role, the page neither hints nor declines.
 This is a courtesy, **not** the security boundary: the hint rides in the
@@ -296,7 +296,7 @@ app role, the gateway sends them a code as usual and, once they enter it, signs
 them in as a **guest**. A sign-in that names no destination (a direct visit to
 the sign-in page), or names one of the gateway's own pages such as Your
 sessions, is decided as one to `DEFAULT_REDIRECT`. Where that address is not
-on a host open to guests (RCH's is the apex), a signed-out guest who follows a
+on a host open to guests (the apex, say), a signed-out guest who follows a
 Your sessions or passkey link is not sent a code, and must start from the
 app's own address. A member of staff,
 an administrator or a member signs in with their usual role on such a host as
@@ -437,10 +437,10 @@ writes a pattern; a new form is one entry in `internal/server/address_form.go`.
 
 Lists such as a department's rosters hold people by their personal address. A
 person who signs in with an alias at the same domain, such as
-`upperteam@rch.org.au`, is staff but on none of their lists, so they hold
+`smithteam@example.org`, is staff but on none of their lists, so they hold
 fewer roles. When an address at a staff domain is not in the form its domain
 group expects, the code page (in each state it is shown in) and the signed-in
-page say "Some RCH apps need your firstname.lastname@rch.org.au address. Sign
+page say "Some Example Health apps need your firstname.lastname@example.org address. Sign
 in again with that address for full access.", naming the group's organisation
 name, or the domain alone when it has none. The link opens the sign-in page
 with the same destination; signing in there replaces the session in that
@@ -460,7 +460,8 @@ format characters, such as bidi overrides, when it is saved.
 this release first ran on the server, and whose address is no longer staff and
 holds no role through a list or by name, becomes a guest session at its next
 request while some app's role is held by guests, instead of ending. This keeps
-p.stonn's users signed in when markbot drops `ALLOWED_EMAIL_DOMAINS=*`. The rule
+the users of an app open to anyone signed in when its server drops
+`ALLOWED_EMAIL_DOMAINS=*`. The rule
 applies only to sessions from before the release, so it lapses with them, and
 is to be removed after 1 March 2027. If a restart's manifest loses an app
 that the previous start declared and that guests hold a role in, guest
@@ -687,11 +688,11 @@ origin of `AUTH_PUBLIC_URL`, which must be a bare origin such as
 
 ### Break-the-glass QR codes
 
-For physical, emergency access — laminated QR cards left in known locations (an
-angiography lab, a resus bay) so that someone who **cannot otherwise log in** can
-still reach an app during a time-critical event (e.g. a code stroke).
+For physical, emergency access — laminated QR cards left in known locations (a
+plant room, a first-aid station) so that someone who **cannot otherwise log in** can
+still reach an app during a time-critical event.
 
-- Each code has a unique **label** (e.g. "Angiography Lab 1", up to 100
+- Each code has a unique **label** (e.g. "Plant Room 1", up to 100
   characters), a note, the **app** it opens, the **role** it holds there, and
   the page a scan lands on.
 - **A card holds one role in one app and nothing else.** The role is the
@@ -748,7 +749,7 @@ before ` -- ` and the reason after it. The route renderer writes every app's
 groups to `.generated/caddy/member-readers.tsv`:
 
 ```
-# scaffold-members: teaching_cases_coordinators, rch-consultants -- weekly digest to the coordinators
+# scaffold-members: teaching_cases_coordinators, rdh-advisers -- weekly digest to the coordinators
 ```
 
 Mount that file read-only at `/etc/vps-auth/member-readers.tsv` and set
@@ -906,7 +907,7 @@ as a second address.
   whether an address is permitted.
 - Rate limiting, shaped so that a stranger cannot spend a person's own sending
   allowance, a person can still get a code on the network they usually sign in
-  from, and a shared egress IP (e.g. a hospital NAT) doesn't throttle many
+  from, and a shared egress IP (e.g. an organisation's NAT) doesn't throttle many
   distinct users who type their codes correctly:
   - code sends are limited per (address, client IP) (`RATELIMIT_PER_EMAIL`), per
     address across all IPs in an hour (`RATELIMIT_PER_EMAIL_CEILING`) and in a

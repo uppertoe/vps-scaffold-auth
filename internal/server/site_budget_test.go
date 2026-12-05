@@ -19,15 +19,15 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 )
 
-// The hospital network in these tests. The test client's own address,
+// The organisation's network in these tests. The test client's own address,
 // 10.0.0.1, is outside it.
-const hospitalIP = "192.0.2.10"
+const orgNetIP = "192.0.2.10"
 
 // siteServer is a server whose site budget is four wrong codes a day, with
-// passkeys on, the hospital network set, and a clock the test moves.
+// passkeys on, the organisation's network set, and a clock the test moves.
 func siteServer(t *testing.T) (*Server, *captureSender, func(time.Duration)) {
 	t.Helper()
-	ranges, err := config.ParseNetworkRanges("hosp=192.0.2.0/24")
+	ranges, err := config.ParseNetworkRanges("org=192.0.2.0/24")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func siteServer(t *testing.T) (*Server, *captureSender, func(time.Duration)) {
 		c.OTPMaxDailyWrongSite = 4
 		c.OTPResendCooldown = time.Second
 		c.NetworkRanges = ranges
-		c.NetworkNames = config.NetworkNamesAsWritten("hosp=192.0.2.0/24")
+		c.NetworkNames = config.NetworkNamesAsWritten("org=192.0.2.0/24")
 		c.RateLimitPerEmailCeiling = config.RateLimit{Count: 100, Window: time.Hour}
 	})
 	clock := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
@@ -87,7 +87,7 @@ func codeFrom(t *testing.T, c *client, sender *captureSender, addr, ip string) s
 // Under the budget, a code works from any network.
 func TestSiteBudgetUnderBudgetCodesWorkEverywhere(t *testing.T) {
 	srv, sender, tick := siteServer(t)
-	for _, ip := range []string{"198.51.100.7", hospitalIP} {
+	for _, ip := range []string{"198.51.100.7", orgNetIP} {
 		tick(2 * time.Second)
 		c := newClient(t, srv.Handler())
 		code := codeFrom(t, c, sender, "user@example.com", ip)
@@ -100,9 +100,9 @@ func TestSiteBudgetUnderBudgetCodesWorkEverywhere(t *testing.T) {
 	}
 }
 
-// Once the budget is spent, a new device off the hospital network is sent no
+// Once the budget is spent, a new device off the organisation's network is sent no
 // code, and its right code is refused without a comparison, with the
-// owner's message. The hospital network, a device that has signed in with
+// owner's message. The organisation's network, a device that has signed in with
 // the address before, and a passkey all still sign in. The administrators
 // are told once, and a new Server on the same database is still paused.
 func TestSiteBudgetPausesNewDevicesOnly(t *testing.T) {
@@ -148,12 +148,12 @@ func TestSiteBudgetPausesNewDevicesOnly(t *testing.T) {
 		t.Error("Send a new code sent a code to a new device while paused")
 	}
 
-	// The hospital network.
+	// The organisation's network.
 	tick(2 * time.Second)
-	hosp := newClient(t, srv.Handler())
-	code = codeFrom(t, hosp, sender, "new@example.com", hospitalIP)
-	if rec := hosp.postWith("/verify-code", url.Values{"code": {code}}, fromIP(hospitalIP)); code == "" || rec.Code != http.StatusFound {
-		t.Errorf("the hospital network while paused: code %q, %d", code, rec.Code)
+	onNet := newClient(t, srv.Handler())
+	code = codeFrom(t, onNet, sender, "new@example.com", orgNetIP)
+	if rec := onNet.postWith("/verify-code", url.Values{"code": {code}}, fromIP(orgNetIP)); code == "" || rec.Code != http.StatusFound {
+		t.Errorf("the organisation's network while paused: code %q, %d", code, rec.Code)
 	}
 	// The browser that signed in with the address before, after signing
 	// out.
@@ -168,10 +168,10 @@ func TestSiteBudgetPausesNewDevicesOnly(t *testing.T) {
 		t.Errorf("a passkey while paused = %d", rec.Code)
 	}
 	// More wrong codes, which are still counted, do not alert again.
-	hosp2 := newClient(t, srv.Handler())
+	onNet2 := newClient(t, srv.Handler())
 	tick(2 * time.Second)
-	codeFrom(t, hosp2, sender, "x@example.com", hospitalIP)
-	hosp2.postWith("/verify-code", url.Values{"code": {"nope"}}, fromIP(hospitalIP))
+	codeFrom(t, onNet2, sender, "x@example.com", orgNetIP)
+	onNet2.postWith("/verify-code", url.Values{"code": {"nope"}}, fromIP(orgNetIP))
 	if got := pausedAlerts(sender); len(got) != 1 {
 		t.Errorf("alerts after more wrong codes = %d, want still 1", len(got))
 	}
@@ -256,8 +256,8 @@ func TestSiteBudgetMatchesForDecoy(t *testing.T) {
 func TestSiteBudgetOnAnInvitation(t *testing.T) {
 	srv, sender, ml, c := inviteAdmin(t)
 	srv.cfg.OTPMaxDailyWrongSite = 2
-	invite(t, c, adminInviteForm("k.lee@monash.org"))
-	token := strings.TrimPrefix(inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@monash.org"))[0]), "/invite/")
+	invite(t, c, adminInviteForm("k.lee@metro.example"))
+	token := strings.TrimPrefix(inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@metro.example"))[0]), "/invite/")
 	p := newClient(t, srv.Handler())
 	sender.reset()
 	p.postWith("/invite/send", url.Values{"token": {token}}, fromIP("198.51.100.70"))
@@ -353,8 +353,8 @@ func TestSiteBudgetKnownDeviceIsTheBrowserNotTheIP(t *testing.T) {
 	// The listed network still works without a cookie.
 	h := newClient(t, srv.Handler())
 	tick(2 * time.Second)
-	code = codeFrom(t, h, sender, "nocookie@example.com", hospitalIP)
-	if rec := h.postWith("/verify-code", url.Values{"code": {code}}, fromIP(hospitalIP)); code == "" || rec.Code != http.StatusFound {
+	code = codeFrom(t, h, sender, "nocookie@example.com", orgNetIP)
+	if rec := h.postWith("/verify-code", url.Values{"code": {code}}, fromIP(orgNetIP)); code == "" || rec.Code != http.StatusFound {
 		t.Errorf("the listed network while paused: code %q, %d", code, rec.Code)
 	}
 }

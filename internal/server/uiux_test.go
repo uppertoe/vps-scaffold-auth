@@ -74,7 +74,7 @@ func openInvitation(t *testing.T, srv *Server, addr string, sent time.Time) {
 // close control.
 func TestAppPageWithdrawIsConfirmed(t *testing.T) {
 	srv, _, c := appsAdmin(t)
-	openInvitation(t, srv, "k.lee@monash.org", srv.now())
+	openInvitation(t, srv, "k.lee@metro.example", srv.now())
 	page := html.UnescapeString(c.get("/admin/apps/enquiries", nil).Body.String())
 	for _, want := range []string{`href="/admin/apps/enquiries?withdraw=1#invite-1"`, `name="pa.user"`, `name="pa.admin"`, ">" + msgPickerDone + "<", `aria-modal="true"`} {
 		if !strings.Contains(page, want) {
@@ -85,7 +85,7 @@ func TestAppPageWithdrawIsConfirmed(t *testing.T) {
 		t.Error("Withdraw acts without a confirmation")
 	}
 	page = html.UnescapeString(c.get("/admin/apps/enquiries?withdraw=1", nil).Body.String())
-	if !strings.Contains(page, fmt.Sprintf(msgWithdrawConfirm, "k.lee@monash.org")) || !strings.Contains(page, `action="/admin/invitations/1/withdraw"`) {
+	if !strings.Contains(page, fmt.Sprintf(msgWithdrawConfirm, "k.lee@metro.example")) || !strings.Contains(page, `action="/admin/invitations/1/withdraw"`) {
 		t.Error("the confirmation does not name the address, or has no button")
 	}
 }
@@ -94,8 +94,8 @@ func TestAppPageWithdrawIsConfirmed(t *testing.T) {
 // and Resend and Withdraw are confirmed first.
 func TestInvitationsLinesAndConfirmations(t *testing.T) {
 	srv, _, c := appsAdmin(t)
-	openInvitation(t, srv, "k.lee@monash.org", srv.now().Add(-8*24*time.Hour))
-	week := "The invitation to k.lee@monash.org for Fellowship enquiries has not been accepted after a week."
+	openInvitation(t, srv, "k.lee@metro.example", srv.now().Add(-8*24*time.Hour))
+	week := "The invitation to k.lee@metro.example for Fellowship enquiries has not been accepted after a week."
 	for _, page := range []string{"/admin/apps", "/admin/invitations"} {
 		if !strings.Contains(html.UnescapeString(c.get(page, nil).Body.String()), week) {
 			t.Errorf("%s lacks the week-old invitation", page)
@@ -106,8 +106,8 @@ func TestInvitationsLinesAndConfirmations(t *testing.T) {
 		t.Error("Resend or Withdraw acts without a confirmation")
 	}
 	for action, want := range map[string]string{
-		"resend":   fmt.Sprintf(msgResendConfirm, "k.lee@monash.org"),
-		"withdraw": fmt.Sprintf(msgWithdrawConfirm, "k.lee@monash.org"),
+		"resend":   fmt.Sprintf(msgResendConfirm, "k.lee@metro.example"),
+		"withdraw": fmt.Sprintf(msgWithdrawConfirm, "k.lee@metro.example"),
 	} {
 		page := html.UnescapeString(c.get("/admin/invitations?"+action+"=1", nil).Body.String())
 		if !strings.Contains(page, want) || !strings.Contains(page, `action="/admin/invitations/1/`+action+`"`) {
@@ -120,11 +120,11 @@ func TestInvitationsLinesAndConfirmations(t *testing.T) {
 // leaves out the ROUTE_GROUPS_FILE note once app roles are on.
 func TestOverviewAgreesWithTheOtherPages(t *testing.T) {
 	srv, _, c := appsAdmin(t)
-	openInvitation(t, srv, "k.lee@monash.org", srv.now().Add(-8*24*time.Hour))
+	openInvitation(t, srv, "k.lee@metro.example", srv.now().Add(-8*24*time.Hour))
 	body := html.UnescapeString(c.get("/admin/", nil).Body.String())
 	for _, want := range []string{
 		"Nobody can reach caffeine.",
-		"k.lee@monash.org has not accepted the invitation to Fellowship enquiries.",
+		"k.lee@metro.example has not accepted the invitation to Fellowship enquiries.",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("overview lacks %q", want)
@@ -140,25 +140,25 @@ func TestOverviewAgreesWithTheOtherPages(t *testing.T) {
 func TestDomainRemovalAndDeleteConfirmations(t *testing.T) {
 	srv, _, c := appsAdmin(t)
 	ctx := context.Background()
-	if err := srv.store.CreateGroupOfKind(ctx, "rch-staff", "RCH staff", store.GroupKindDomain); err != nil {
+	if err := srv.store.CreateGroupOfKind(ctx, "rdh-staff", "RDH staff", store.GroupKindDomain); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.store.AddGroupDomain(ctx, "rch-staff", "rch.org.au"); err != nil {
+	if err := srv.store.AddGroupDomain(ctx, "rdh-staff", "rdh.org.example"); err != nil {
 		t.Fatal(err)
 	}
-	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignDomainGroup, Ref: "rch-staff"})
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "rch-staff"})
-	page := html.UnescapeString(c.get("/admin/groups/rch-staff", nil).Body.String())
-	if strings.Contains(page, `action="/admin/groups/rch-staff/domains/delete"`) {
+	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignDomainGroup, Ref: "rdh-staff"})
+	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "rdh-staff"})
+	page := html.UnescapeString(c.get("/admin/groups/rdh-staff", nil).Body.String())
+	if strings.Contains(page, `action="/admin/groups/rdh-staff/domains/delete"`) {
 		t.Error("Remove acts without a confirmation")
 	}
-	if !strings.Contains(page, fmt.Sprintf(msgGroupHolds, "RCH staff", "two roles")) || strings.Contains(page, `action="/admin/groups/rch-staff/delete"`) {
+	if !strings.Contains(page, fmt.Sprintf(msgGroupHolds, "RDH staff", "two roles")) || strings.Contains(page, `action="/admin/groups/rdh-staff/delete"`) {
 		t.Error("the delete confirmation does not say the group holds roles, or still offers to delete it")
 	}
-	page = html.UnescapeString(c.get("/admin/groups/rch-staff?remove=rch.org.au", nil).Body.String())
-	want := fmt.Sprintf(msgDomainRemoveHolds, "RCH staff", "two roles", "caffeine and Fellowship enquiries") + " " +
-		fmt.Sprintf(msgDomainRemoveLast, "rch.org.au", "rch.org.au", "RCH staff")
-	if !strings.Contains(page, want) || !strings.Contains(page, `action="/admin/groups/rch-staff/domains/delete"`) {
+	page = html.UnescapeString(c.get("/admin/groups/rdh-staff?remove=rdh.org.example", nil).Body.String())
+	want := fmt.Sprintf(msgDomainRemoveHolds, "RDH staff", "two roles", "caffeine and Fellowship enquiries") + " " +
+		fmt.Sprintf(msgDomainRemoveLast, "rdh.org.example", "rdh.org.example", "RDH staff")
+	if !strings.Contains(page, want) || !strings.Contains(page, `action="/admin/groups/rdh-staff/domains/delete"`) {
 		t.Errorf("the removal confirmation lacks %q, or its button", want)
 	}
 }
@@ -170,20 +170,20 @@ func TestDomainRemovalAndDeleteConfirmations(t *testing.T) {
 func TestOutsideListMemberIsMarkedEvenWithARole(t *testing.T) {
 	srv, _, c := appsAdmin(t)
 	ctx := context.Background()
-	if err := srv.store.CreateGroupOfKind(ctx, "registrars", "Registrars", store.GroupKindList); err != nil {
+	if err := srv.store.CreateGroupOfKind(ctx, "relievers", "Relievers", store.GroupKindList); err != nil {
 		t.Fatal(err)
 	}
 	for _, m := range []string{"jo@outside.example.org"} {
-		if err := srv.store.AddGroupMember(ctx, "registrars", m); err != nil {
+		if err := srv.store.AddGroupMember(ctx, "relievers", m); err != nil {
 			t.Fatal(err)
 		}
 	}
-	page := c.get("/admin/groups/registrars", nil).Body.String()
+	page := c.get("/admin/groups/relievers", nil).Body.String()
 	if !strings.Contains(page, "not staff") {
 		t.Error("a member of a list with no role is not marked")
 	}
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignList, Ref: "registrars"})
-	page = c.get("/admin/groups/registrars", nil).Body.String()
+	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignList, Ref: "relievers"})
+	page = c.get("/admin/groups/relievers", nil).Body.String()
 	// The person signs in as a member through the role, and older guards
 	// treat a member as a guest: this membership still admits them wherever
 	// the list guards an older app, so the warning stays.
@@ -202,15 +202,15 @@ func TestNetworkAndGuestsOnlyForUser(t *testing.T) {
 	page := c.get("/admin/apps/enquiries", nil).Body.String()
 	admin := page[strings.Index(page, `id="pick-admin"`):]
 	admin = admin[:strings.Index(admin, "</form>")]
-	if strings.Contains(admin, `value="network:rch"`) || strings.Contains(admin, `value="guests:"`) {
+	if strings.Contains(admin, `value="network:rdh"`) || strings.Contains(admin, `value="guests:"`) {
 		t.Error("the Administrator picker offers the network or guests")
 	}
-	form := map[string][]string{"roles": {"user", "admin"}, "r.admin": {"network:rch"}, "csrf": {csrfOf(t, c, "/admin/apps/enquiries")}}
+	form := map[string][]string{"roles": {"user", "admin"}, "r.admin": {"network:rdh"}, "csrf": {csrfOf(t, c, "/admin/apps/enquiries")}}
 	rec := c.postForm("/admin/apps/enquiries/review", form)
 	if body := html.UnescapeString(rec.Body.String()); rec.Code != 400 || !strings.Contains(body, msgNetworkUserOnly) {
 		t.Errorf("giving the admin role to a network = %d, without the refusal", rec.Code)
 	}
-	rec = c.postForm("/admin/apps/enquiries/save", map[string][]string{"c": {"give|admin|network|rch|0"}, "csrf": {csrfOf(t, c, "/admin/apps/enquiries")}})
+	rec = c.postForm("/admin/apps/enquiries/save", map[string][]string{"c": {"give|admin|network|rdh|0"}, "csrf": {csrfOf(t, c, "/admin/apps/enquiries")}})
 	if as, _ := srv.store.ListRoleAssignments(context.Background(), "enquiries"); len(as) != 0 {
 		t.Errorf("the save stored %+v", as)
 	}
@@ -221,7 +221,7 @@ func TestNetworkAndGuestsOnlyForUser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.as = append(w.as, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignNetwork, Ref: "rch"})
+	w.as = append(w.as, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignNetwork, Ref: "rdh"})
 	v := srv.appPage(w, srv.appRoles.Apps["enquiries"], nil)
 	if len(v.Ignored) != 1 || len(v.Groups) != 0 {
 		t.Errorf("ignored = %+v, groups = %+v", v.Ignored, v.Groups)
@@ -236,16 +236,16 @@ func TestNetworkAndGuestsOnlyForUser(t *testing.T) {
 // The sign-in hints join their domains with "or", and the decline names
 // them with their article.
 func TestDomainsJoinedWithOr(t *testing.T) {
-	if got := formatDomains("rch.org.au, mcri.edu.au"); got != "rch.org.au or mcri.edu.au" {
+	if got := formatDomains("rdh.org.example, mdri.edu.example"); got != "rdh.org.example or mdri.edu.example" {
 		t.Errorf("formatDomains = %q", got)
 	}
-	if got := fmt.Sprintf(msgRoleHint, withArticle(formatDomains("rch.org.au,mcri.edu.au"))); got != "If you have an rch.org.au or mcri.edu.au email address, sign in with that address." {
+	if got := fmt.Sprintf(msgRoleHint, withArticle(formatDomains("rdh.org.example,mdri.edu.example"))); got != "If you have an rdh.org.example or mdri.edu.example email address, sign in with that address." {
 		t.Errorf("role hint = %q", got)
 	}
-	if got := fmt.Sprintf(msgRoleHint, withArticle(formatDomains("uq.edu.au"))); got != "If you have a uq.edu.au email address, sign in with that address." {
+	if got := fmt.Sprintf(msgRoleHint, withArticle(formatDomains("ux.edu.example"))); got != "If you have a ux.edu.example email address, sign in with that address." {
 		t.Errorf("role hint = %q", got)
 	}
-	if withArticle("rch.org.au") != "an rch.org.au" || withArticle("gosh.nhs.uk") != "a gosh.nhs.uk" {
+	if withArticle("rdh.org.example") != "an rdh.org.example" || withArticle("gsh.example") != "a gsh.example" {
 		t.Error("withArticle chose the wrong article")
 	}
 }

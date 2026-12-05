@@ -130,7 +130,7 @@ func TestGroupNameWithSeparatorRejected(t *testing.T) {
 // the admin UI.
 func TestBreakGlassSessionRejectedFromAdminUI(t *testing.T) {
 	srv, _ := testServer(t)
-	token := mintCode(t, srv, "Sneaky", "ward")
+	token := mintCode(t, srv, "Sneaky", "warehouse")
 	c := newClient(t, srv.Handler())
 	if rec := c.scan(token); rec.Code != http.StatusFound {
 		t.Fatalf("scan = %d, want 302", rec.Code)
@@ -176,38 +176,38 @@ func TestBreakGlassTTLCapped(t *testing.T) {
 func TestBreakGlassSessionCannotActOutsideItsCard(t *testing.T) {
 	srv, _ := pkServer(t, nil)
 	ctx := context.Background()
-	srv.store.CreateGroup(ctx, "ward", "")
-	token := mintCode(t, srv, "Ward", "ward")
+	srv.store.CreateGroup(ctx, "warehouse", "")
+	token := mintCode(t, srv, "Warehouse", "warehouse")
 	c := newClient(t, srv.Handler())
 	if rec := c.scan(token); rec.Code != http.StatusFound {
 		t.Fatalf("scan = %d", rec.Code)
 	}
-	if rec := c.get("/verify", groupGuard(t, srv, "ward")); rec.Code != http.StatusOK {
+	if rec := c.get("/verify", groupGuard(t, srv, "warehouse")); rec.Code != http.StatusOK {
 		t.Fatalf("the card's own app = %d", rec.Code)
 	}
 	if rec := c.get("/verify", anyGuard(t, srv)); rec.Code == http.StatusOK {
 		t.Error("a role held by guests admitted a break-glass session")
 	}
-	for _, page := range []string{"/admin/", "/admin/groups", "/admin/groups/ward", "/admin/access", "/admin/app-feeds", "/admin/break", "/admin/totp", "/admin/settings", "/passkeys", "/passkeys/confirm"} {
+	for _, page := range []string{"/admin/", "/admin/groups", "/admin/groups/warehouse", "/admin/access", "/admin/app-feeds", "/admin/break", "/admin/totp", "/admin/settings", "/passkeys", "/passkeys/confirm"} {
 		if rec := c.get(page, phone); rec.Code == http.StatusOK {
 			t.Errorf("a break-glass session opened %s", page)
 		}
 	}
 	for path, form := range map[string]url.Values{
-		"/admin/groups/ward/members": {"emails": {"intruder@example.com"}},
-		"/admin/groups":              {"name": {"made-by-card"}},
-		"/admin/sessions/end":        {"email": {"admin@example.com"}},
-		"/passkeys/register":         {"id": {"x"}},
+		"/admin/groups/warehouse/members": {"emails": {"intruder@example.com"}},
+		"/admin/groups":                   {"name": {"made-by-card"}},
+		"/admin/sessions/end":             {"email": {"admin@example.com"}},
+		"/passkeys/register":              {"id": {"x"}},
 	} {
 		c.postWith(path, form, phone)
 	}
-	if members, _ := srv.store.ListGroupMembers(ctx, "ward"); len(members) != 0 {
+	if members, _ := srv.store.ListGroupMembers(ctx, "warehouse"); len(members) != 0 {
 		t.Errorf("a break-glass session changed membership: %v", members)
 	}
-	if groups, _ := srv.store.ListGroups(ctx); len(groups) != 2 { // ward and the harness's staff group
+	if groups, _ := srv.store.ListGroups(ctx); len(groups) != 2 { // warehouse and the harness's staff group
 		t.Errorf("a break-glass session created a group: %+v", groups)
 	}
-	if keys, _ := srv.store.ListPasskeys(ctx, "breakglass:Ward"); len(keys) != 0 {
+	if keys, _ := srv.store.ListPasskeys(ctx, "breakglass:Warehouse"); len(keys) != 0 {
 		t.Error("a break-glass session added a passkey")
 	}
 }

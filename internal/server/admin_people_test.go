@@ -18,18 +18,18 @@ import (
 // peopleServer is a server where each way of holding a role is used once:
 // staff at example.com (the harness's domain group), a domain group for
 // partner.org on "dom", the list "team" on "lst", the staff-only list
-// "seniors" and a person on "per", guests on "apply", the RCH network on
+// "seniors" and a person on "per", guests on "apply", the RDH network on
 // "net", and "shut", which nothing opens. It returns the server, the mail
 // sender, and an administrator's client.
 func peopleServer(t *testing.T) (*Server, *captureSender, *client) {
 	t.Helper()
-	ranges, err := config.ParseNetworkRanges("RCH=10.0.0.0/8")
+	ranges, err := config.ParseNetworkRanges("RDH=10.0.0.0/8")
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv, sender := guestServerWith(t, func(c *config.Config) {
 		c.NetworkRanges = ranges
-		c.NetworkNames = config.NetworkNamesAsWritten("RCH=10.0.0.0/8")
+		c.NetworkNames = config.NetworkNamesAsWritten("RDH=10.0.0.0/8")
 	})
 	ctx := context.Background()
 	for _, app := range []string{"dom", "lst", "per", "net", "shut"} {
@@ -53,7 +53,7 @@ func peopleServer(t *testing.T) (*Server, *captureSender, *client) {
 	// An Administrator role makes seniors staff only.
 	mustAssign(t, srv, store.RoleAssignment{App: "per", Role: "admin", Kind: store.AssignList, Ref: "seniors"})
 	mustAssign(t, srv, store.RoleAssignment{App: "per", Role: "user", Kind: store.AssignPerson, Ref: "amy@example.com", How: store.AssignedByAdmin, CreatedBy: "admin@example.com", Until: time.Now().Add(60 * 24 * time.Hour)})
-	mustAssign(t, srv, store.RoleAssignment{App: "net", Role: "user", Kind: store.AssignNetwork, Ref: "rch"})
+	mustAssign(t, srv, store.RoleAssignment{App: "net", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
 	srv.markGroupsChanged(srv.now())
 	srv.forgetRoles()
 	c := newClient(t, srv.Handler())
@@ -122,12 +122,12 @@ func TestPersonViewSaysWhy(t *testing.T) {
 	page := html.UnescapeString(c.get("/admin/people?email=AMY%40Example.com", nil).Body.String())
 	for _, want := range []string{
 		"<h1>amy@example.com</h1>",
-		"amy can open 4 of 7 apps and 1 more on the RCH network",
+		"amy can open 4 of 7 apps and 1 more on the RDH network",
 		"as everyone at @example.com",
 		`on the list <a href="/admin/groups/team">Team</a>`,
 		"given directly until ",
 		"because anyone may sign up",
-		"on the RCH network, only while they are on it",
+		"on the RDH network, only while they are on it",
 		"Nobody has been given a role in shut.",
 		">Staff<", `<a href="/admin/groups/` + staffHarnessGroup + `">`,
 		">Seniors<", ">Team<",
@@ -138,13 +138,13 @@ func TestPersonViewSaysWhy(t *testing.T) {
 		}
 	}
 	page = html.UnescapeString(c.get("/admin/people?email=outsider%40else.org", nil).Body.String())
-	for _, want := range []string{">Member<", "The list Seniors is for staff only.", ">Staff only<", "outsider can open 2 of 7 apps and 1 more on the RCH network"} {
+	for _, want := range []string{">Member<", "The list Seniors is for staff only.", ">Staff only<", "outsider can open 2 of 7 apps and 1 more on the RDH network"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the outsider's view lacks %q", want)
 		}
 	}
 	page = html.UnescapeString(c.get("/admin/people?email=nobody%40else.org", nil).Body.String())
-	for _, want := range []string{">Guest<", "nobody can open 1 of 7 apps and 1 more on the RCH network", "People on Team can open lst.", "This person is not on any list.", "This person is not signed in anywhere."} {
+	for _, want := range []string{">Guest<", "nobody can open 1 of 7 apps and 1 more on the RDH network", "People on Team can open lst.", "This person is not on any list.", "This person is not signed in anywhere."} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the guest's view lacks %q", want)
 		}
@@ -358,7 +358,7 @@ func TestPersonViewIgnoresALegacyNetworkRole(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.as = append(w.as, store.RoleAssignment{App: "shut", Role: "admin", Kind: store.AssignNetwork, Ref: "rch"})
+	w.as = append(w.as, store.RoleAssignment{App: "shut", Role: "admin", Kind: store.AssignNetwork, Ref: "rdh"})
 	sub, _, raw, err := srv.personSubject(ctx, "amy@example.com")
 	if err != nil {
 		t.Fatal(err)
@@ -379,8 +379,8 @@ func TestReachHeadCountsNetworkAppsApart(t *testing.T) {
 		want string
 	}{
 		{reachCount{Open: 3}, "amy can open 3 of 7 apps"},
-		{reachCount{Open: 3, OnNet: 1, Nets: []string{"RCH network"}}, "amy can open 3 of 7 apps and 1 more on the RCH network"},
-		{reachCount{Open: 0, OnNet: 2, Nets: []string{"RCH network", "MCH network"}}, "amy can open 0 of 7 apps and 2 more on the organisation networks"},
+		{reachCount{Open: 3, OnNet: 1, Nets: []string{"RDH network"}}, "amy can open 3 of 7 apps and 1 more on the RDH network"},
+		{reachCount{Open: 0, OnNet: 2, Nets: []string{"RDH network", "MDH network"}}, "amy can open 0 of 7 apps and 2 more on the organisation networks"},
 	} {
 		if got := c.n.head("amy", 7); got != c.want {
 			t.Errorf("head(%+v) = %q, want %q", c.n, got, c.want)

@@ -146,8 +146,8 @@ func TestAnyRoleAdmitsTheUserRole(t *testing.T) {
 }
 
 func TestRoleGuardNetworkWithoutSession(t *testing.T) {
-	srv, _ := rolesServer(t, "rch=10.0.0.0/8")
-	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rch"})
+	srv, _ := rolesServer(t, "rdh=10.0.0.0/8")
+	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
 	c := newClient(t, srv.Handler())
 
 	rec := c.get("/verify", roleGuard("nd", ""))
@@ -192,8 +192,8 @@ func TestRoleGuardNetworkWithoutSession(t *testing.T) {
 // A network written as an IPv4-mapped range admits the IPv4 addresses it
 // names, which is how the client address is read.
 func TestRoleGuardNetworkWrittenAsMappedRange(t *testing.T) {
-	srv, _ := rolesServer(t, "rch=::ffff:10.0.0.0/104")
-	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rch"})
+	srv, _ := rolesServer(t, "rdh=::ffff:10.0.0.0/104")
+	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
 	c := newClient(t, srv.Handler())
 	if rec := c.get("/verify", roleGuard("nd", "")); rec.Code != http.StatusOK || rec.Header().Get("Remote-Roles") != "user" {
 		t.Fatalf("inside a network written as a mapped range = %d %q, want 200 user", rec.Code, rec.Header().Get("Remote-Roles"))
@@ -330,8 +330,8 @@ func TestAppRolesIgnoreTheAdminStep(t *testing.T) {
 // session admits nobody through a network and is sent to sign in with the
 // role guard's mark alone, as for an undeclared app.
 func TestRoleGuardBoundToTheAppsHosts(t *testing.T) {
-	srv, sender := rolesServer(t, "rch=10.0.0.0/8")
-	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rch"})
+	srv, sender := rolesServer(t, "rdh=10.0.0.0/8")
+	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignPerson, Ref: "user@example.com", How: store.AssignedByAdmin})
 	anon := newClient(t, srv.Handler())
 	if rec := anon.get("/verify", roleGuard("nd", "")); rec.Code != http.StatusOK {

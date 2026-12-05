@@ -65,7 +65,7 @@ func (s *Server) networkNames() []string {
 }
 
 // networkLabel names a network for people, as NETWORK_RANGES writes its
-// name: "RCH=…" is "RCH network", and "hospital=…" is "hospital network".
+// name: "North=…" is "North network", and "office=…" is "office network".
 func (s *Server) networkLabel(name string) string {
 	if n, ok := s.cfg.NetworkNames[name]; ok {
 		name = n

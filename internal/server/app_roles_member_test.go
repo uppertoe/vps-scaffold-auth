@@ -57,8 +57,8 @@ func TestRoleOnlyPersonIsAMember(t *testing.T) {
 // An invitee who accepts through the invitation's code step is a member too.
 func TestInviteeIsAMember(t *testing.T) {
 	srv, sender, ml, c := inviteAdmin(t)
-	invite(t, c, adminInviteForm("k.lee@monash.org"))
-	link := inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@monash.org"))[0])
+	invite(t, c, adminInviteForm("k.lee@metro.example"))
+	link := inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@metro.example"))[0])
 	p := newClient(t, srv.Handler())
 	sender.reset()
 	p.postForm("/invite/send", url.Values{"token": {strings.TrimPrefix(link, "/invite/")}})

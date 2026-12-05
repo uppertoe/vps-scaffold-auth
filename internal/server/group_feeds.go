@@ -22,7 +22,7 @@ import (
 // of the members keeps the current members and raises an alert; a held change
 // is applied only when an administrator accepts it, or, when
 // GROUP_FEED_AUTO_APPLY_AFTER is set, once the same change has been held that
-// long without an administrator keeping the current members. A registrar or
+// long without an administrator keeping the current members. A trainee or
 // fellow changeover then applies itself, after the alert and the wait. A scheduled fetch that
 // cannot reach the feed, or gets an answer other than 200, is retried before
 // it counts as failed (feedRetries). Members of a feed-filled

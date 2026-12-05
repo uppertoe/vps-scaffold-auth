@@ -9,8 +9,8 @@ import "github.com/uppertoe/vps-scaffold-auth/internal/store"
 // domain group expects, on the code page and the signed-in page. The lead is
 // followed by the link, then the tail. In the lead, the %s are the domain
 // group's organisation name (or, without one, the domain), the form's
-// example and the domain: "Some apps at RCH need your
-// firstname.lastname@rch.org.au address."
+// example and the domain: "Some apps at Example Health need your
+// firstname.lastname@rdh.org.example address."
 const (
 	msgAddressNoticeOrg    = "Some apps at %s need your %s@%s address."
 	msgAddressNoticeDomain = "Some apps at %s need your %s@%s address."

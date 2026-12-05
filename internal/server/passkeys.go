@@ -89,7 +89,7 @@ import (
 //   - The cookie only steers what the browser is asked for and which row the
 //     passkeys page calls "This computer". Everything it names is checked as
 //     any other sign-in is, so a planted or stale cookie gains nothing.
-//   - No computer on a network in NETWORK_RANGES (the hospital's) may add a
+//   - No computer on a network in NETWORK_RANGES (the organisation's) may add a
 //     passkey: such a computer is shared, whatever the person says of it. The
 //     client address is the one the gateway already trusts (clientIP, the
 //     last X-Forwarded-For entry, which Caddy writes), and it is checked both
@@ -101,7 +101,7 @@ import (
 //     (isPhone) and the browser's unsigned report. It stops an honest choice
 //     on a shared computer, not a determined person: a computer that claims
 //     to be a phone is treated as one. It also covers only the address
-//     families listed, so where the hospital reaches the gateway over IPv6
+//     families listed, so where the organisation reaches the gateway over IPv6
 //     as well, NETWORK_RANGES must list its IPv6 ranges beside the IPv4.
 //   - The other rules hold on a computer as on a phone: the same host, the
 //     same recent sign-in and second factor to add one, the same admin grade,

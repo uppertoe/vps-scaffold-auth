@@ -61,7 +61,7 @@ func hasNotice(body string) bool {
 func TestAliasPasskeyStopsOnTheNotice(t *testing.T) {
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")
-	a, _ := addPasskeyFromPage(t, srv, sender, "upperteam@example.com")
+	a, _ := addPasskeyFromPage(t, srv, sender, "smithteam@example.com")
 
 	c, rec := passkeySignIn(t, srv, a, appRD)
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != srv.signedInURL(appRD) {
@@ -74,7 +74,7 @@ func TestAliasPasskeyStopsOnTheNotice(t *testing.T) {
 	if verifyAny(t, srv, c).Code != http.StatusOK {
 		t.Fatal("the session is not issued alongside the redirect")
 	}
-	if id := readSession(t, srv, c); id.Email != "upperteam@example.com" || id.Kind != "" || id.PK == 0 {
+	if id := readSession(t, srv, c); id.Email != "smithteam@example.com" || id.Kind != "" || id.PK == 0 {
 		t.Errorf("session = %+v", id)
 	}
 
@@ -120,7 +120,7 @@ func TestSignedInStopValidatesTheDestination(t *testing.T) {
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")
 	c := newClient(t, srv.Handler())
-	loginAs(t, c, sender, "upperteam@example.com", nil)
+	loginAs(t, c, sender, "smithteam@example.com", nil)
 	for _, rd := range []string{"", "https://evil.example.net/", "https://example.com/", "javascript:alert(1)", "//evil.net/", "https://app.example.com.evil.net/"} {
 		rec := c.get(signedInPath+"?rd="+url.QueryEscape(rd), nil)
 		if rec.Code != http.StatusFound || rec.Header().Get("Location") != srv.cfg.PublicURL+"/welcome" {
@@ -150,12 +150,12 @@ func TestSignedInStopWithoutANotice(t *testing.T) {
 		}
 	}
 	card := newClient(t, srv.Handler())
-	card.scan(mintCardAs(t, srv, "Ward", staffHarnessApp, "user"))
+	card.scan(mintCardAs(t, srv, "Warehouse", staffHarnessApp, "user"))
 	if rec := card.get(target, nil); rec.Code != http.StatusFound || rec.Header().Get("Location") != appRD {
 		t.Errorf("card: %d to %q, want straight on", rec.Code, rec.Header().Get("Location"))
 	}
 	c := newClient(t, srv.Handler())
-	loginAs(t, c, sender, "upperteam@example.com", nil)
+	loginAs(t, c, sender, "smithteam@example.com", nil)
 	if rec := c.get(target, nil); rec.Code != http.StatusOK {
 		t.Fatalf("alias: %d, want the stop", rec.Code)
 	}
@@ -186,7 +186,7 @@ func TestNoPasskeyOfferForAnAlias(t *testing.T) {
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")
 	c := newClient(t, srv.Handler())
-	if rec := phoneSignIn(t, c, sender, "upperteam@example.com"); rec.Code != http.StatusFound || strings.Contains(rec.Body.String(), "Sign in faster") {
+	if rec := phoneSignIn(t, c, sender, "smithteam@example.com"); rec.Code != http.StatusFound || strings.Contains(rec.Body.String(), "Sign in faster") {
 		t.Errorf("alias: %d, want straight on with no offer", rec.Code)
 	}
 	for _, addr := range []string{"first.last@example.com", "admin@example.com"} {
@@ -224,7 +224,7 @@ func TestYourPasskeysShowsTheNotice(t *testing.T) {
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")
 	for addr, want := range map[string]bool{
-		"upperteam@example.com":  true,
+		"smithteam@example.com":  true,
 		"first.last@example.com": false,
 		"admin@example.com":      false,
 	} {
@@ -259,13 +259,13 @@ func TestAdministratorExemptionOnlyAfterSignIn(t *testing.T) {
 	_, adminPage := requestPage(t, srv, "admin@example.com")
 	sender.code()
 	sender.reset()
-	_, otherPage := requestPage(t, srv, "upperteam@example.com")
+	_, otherPage := requestPage(t, srv, "smithteam@example.com")
 	sender.code()
 	sender.reset()
 	if !strings.Contains(adminPage, codeNotice("example.com")) {
 		t.Error("the code page treats an administrator's address differently")
 	}
-	if strings.Replace(adminPage, "admin@", "upperteam@", -1) != otherPage {
+	if strings.Replace(adminPage, "admin@", "smithteam@", -1) != otherPage {
 		t.Errorf("the code pages differ beyond the address:\n%s\n---\n%s", adminPage, otherPage)
 	}
 	c := newClient(t, srv.Handler())
@@ -274,7 +274,7 @@ func TestAdministratorExemptionOnlyAfterSignIn(t *testing.T) {
 		t.Errorf("the signed-in page shows an administrator the notice:\n%s", body)
 	}
 	c = newClient(t, srv.Handler())
-	loginAs(t, c, sender, "upperteam@example.com", nil)
+	loginAs(t, c, sender, "smithteam@example.com", nil)
 	if !hasNotice(c.get("/welcome", nil).Body.String()) {
 		t.Error("the signed-in page lacks the notice for an alias")
 	}
@@ -286,17 +286,17 @@ func TestNoNoticeOrStopForACardOrAGuest(t *testing.T) {
 	srv, _ := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")
 	ctx := context.Background()
-	if srv.signedInAddressNotice(ctx, "upperteam@example.com", "", appRD) == nil {
+	if srv.signedInAddressNotice(ctx, "smithteam@example.com", "", appRD) == nil {
 		t.Fatal("no notice for a staff alias")
 	}
 	for _, kind := range []string{session.KindBreakGlass, session.KindGuest} {
-		if n := srv.signedInAddressNotice(ctx, "upperteam@example.com", kind, appRD); n != nil {
+		if n := srv.signedInAddressNotice(ctx, "smithteam@example.com", kind, appRD); n != nil {
 			t.Errorf("kind %q: notice %+v", kind, n)
 		}
-		if srv.addressStopAfterPasskey(ctx, "upperteam@example.com", kind, appRD) {
+		if srv.addressStopAfterPasskey(ctx, "smithteam@example.com", kind, appRD) {
 			t.Errorf("kind %q: the stop was due", kind)
 		}
-		id := &session.Identity{Email: "upperteam@example.com", Kind: kind}
+		id := &session.Identity{Email: "smithteam@example.com", Kind: kind}
 		if srv.welcomeAddressNotice(ctx, id, "") != nil {
 			t.Errorf("kind %q: the signed-in page has the notice", kind)
 		}
@@ -311,7 +311,7 @@ func TestSignedInStopOnlyForANavigation(t *testing.T) {
 	setForm(t, srv, staffHarnessGroup, "first.last")
 	target := signedInPath + "?rd=" + url.QueryEscape(appRD)
 	alias := newClient(t, srv.Handler())
-	loginAs(t, alias, sender, "upperteam@example.com", nil)
+	loginAs(t, alias, sender, "smithteam@example.com", nil)
 	match := newClient(t, srv.Handler())
 	loginAs(t, match, sender, "first.last@example.com", nil)
 
@@ -346,7 +346,7 @@ func TestAliasEmailedCodeGoesStraightToTheApp(t *testing.T) {
 	for _, hdr := range []map[string]string{nil, phone} {
 		c := newClient(t, srv.Handler())
 		sender.reset()
-		c.postWith("/request", url.Values{"email": {"upperteam@example.com"}, "rd": {appRD}}, hdr)
+		c.postWith("/request", url.Values{"email": {"smithteam@example.com"}, "rd": {appRD}}, hdr)
 		rec := c.postWith("/verify-code", url.Values{"code": {sender.code()}, "rd": {appRD}}, hdr)
 		if rec.Code != http.StatusFound || rec.Header().Get("Location") != appRD {
 			t.Errorf("UA %v: %d to %q, want straight to the app", hdr, rec.Code, rec.Header().Get("Location"))

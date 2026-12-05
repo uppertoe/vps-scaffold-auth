@@ -6,28 +6,28 @@ import (
 )
 
 func TestParseGroupFeeds(t *testing.T) {
-	t.Setenv("GROUP_FEED_TOKEN_RCH_CONSULTANTS", "0123456789abcdef0123")
-	feeds, err := parseGroupFeeds("rch-consultants=https://roster.example.org/feeds/consultants.json", false)
-	if err != nil || len(feeds) != 1 || feeds[0].Group != "rch-consultants" || feeds[0].Token == "" {
+	t.Setenv("GROUP_FEED_TOKEN_RDH_ADVISERS", "0123456789abcdef0123")
+	feeds, err := parseGroupFeeds("rdh-advisers=https://roster.example.org/feeds/advisers.json", false)
+	if err != nil || len(feeds) != 1 || feeds[0].Group != "rdh-advisers" || feeds[0].Token == "" {
 		t.Fatalf("feeds = %+v, err = %v", feeds, err)
 	}
 	bad := []struct {
 		raw  string
 		http bool
 	}{
-		{"rch-consultants=http://roster.example.org/x", false},          // plain http
-		{"rch-consultants=https://user:pw@roster.example.org/x", false}, // userinfo
-		{"admin=https://roster.example.org/x", false},                   // reserved
-		{"Bad Name=https://roster.example.org/x", false},                // splits into junk
-		{"no-token=https://roster.example.org/x", false},                // token missing
-		{"rch-consultants=https://a.example.org/x rch-consultants=https://b.example.org/x", false},
+		{"rdh-advisers=http://roster.example.org/x", false},          // plain http
+		{"rdh-advisers=https://user:pw@roster.example.org/x", false}, // userinfo
+		{"admin=https://roster.example.org/x", false},                // reserved
+		{"Bad Name=https://roster.example.org/x", false},             // splits into junk
+		{"no-token=https://roster.example.org/x", false},             // token missing
+		{"rdh-advisers=https://a.example.org/x rdh-advisers=https://b.example.org/x", false},
 	}
 	for _, b := range bad {
 		if _, err := parseGroupFeeds(b.raw, b.http); err == nil {
 			t.Errorf("accepted %q", b.raw)
 		}
 	}
-	if _, err := parseGroupFeeds("rch-consultants=http://roster.localhost/x", true); err != nil {
+	if _, err := parseGroupFeeds("rdh-advisers=http://roster.localhost/x", true); err != nil {
 		t.Errorf("http refused in dev: %v", err)
 	}
 }
@@ -68,20 +68,20 @@ func TestFeedAutoApplyAfter(t *testing.T) {
 
 func TestFeedRotating(t *testing.T) {
 	setValid(t)
-	t.Setenv("GROUP_FEED_TOKEN_RCH_REGISTRARS", "0123456789abcdef0123")
-	t.Setenv("GROUP_FEED_TOKEN_RCH_CONSULTANTS", "0123456789abcdef0123")
-	t.Setenv("GROUP_FEEDS", "rch-registrars=https://roster.example.org/r.json rch-consultants=https://roster.example.org/c.json")
-	t.Setenv("GROUP_FEED_ROTATING", "rch-registrars")
+	t.Setenv("GROUP_FEED_TOKEN_RDH_RELIEVERS", "0123456789abcdef0123")
+	t.Setenv("GROUP_FEED_TOKEN_RDH_ADVISERS", "0123456789abcdef0123")
+	t.Setenv("GROUP_FEEDS", "rdh-relievers=https://roster.example.org/r.json rdh-advisers=https://roster.example.org/c.json")
+	t.Setenv("GROUP_FEED_ROTATING", "rdh-relievers")
 	c, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, f := range c.GroupFeeds {
-		if f.Rotating != (f.Group == "rch-registrars") {
+		if f.Rotating != (f.Group == "rdh-relievers") {
 			t.Errorf("%s rotating = %v", f.Group, f.Rotating)
 		}
 	}
-	t.Setenv("GROUP_FEED_ROTATING", "rch-registrars rch-fellows")
+	t.Setenv("GROUP_FEED_ROTATING", "rdh-relievers rdh-fellows")
 	if _, err := Load(); err == nil {
 		t.Error("a rotating group with no feed was accepted")
 	}
