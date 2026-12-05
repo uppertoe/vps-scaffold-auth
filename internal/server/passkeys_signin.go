@@ -109,6 +109,9 @@ func (s *Server) handlePasskeyLogin(w http.ResponseWriter, r *http.Request) {
 	if cur, ok := s.readSession(r, now); ok && personSession(cur) && cur.Email == pk.Email && s.sessions.SessionTTL(cur) > s.cfg.SessionTTL {
 		remember = true
 	}
+	if !remember && s.passkeyOnOwnDevice(r) {
+		remember = true
+	}
 	// A passkey that stands in for the second step gives the admin tier at
 	// once. Any other gives an ordinary session, and the admin door asks for
 	// the authenticator code when it is needed.
@@ -321,4 +324,20 @@ func renewWithin(d time.Duration) string {
 		return fmt.Sprintf("%d minutes", int(d/time.Minute))
 	}
 	return d.String()
+}
+
+// passkeyOnOwnDevice reports whether a passkey sign-in is kept as if "Keep me
+// signed in" were ticked: the passkey is on the device itself (the browser
+// reports the authenticator as "platform"), and the device is not on a
+// network the gateway knows, such as a hospital's. A passkey on a phone held
+// up to a shared computer is reported as "cross-platform", so the shared
+// computer's session stays short; so does any sign-in from a hospital
+// network. The browser's report is not checked, but a false one only
+// lengthens the reporting browser's own session.
+func (s *Server) passkeyOnOwnDevice(r *http.Request) bool {
+	if r.PostFormValue("attachment") != "platform" {
+		return false
+	}
+	_, onNetwork := s.passkeyBlockedNetwork(r)
+	return !onNetwork
 }
