@@ -42,6 +42,24 @@ func TestCodePagesLoadTheCodeScript(t *testing.T) {
 	}
 }
 
+// The code page reads the same for an address that may sign in and one that
+// may not: it says a code was emailed, and what to do if none arrives.
+func TestCodePageWording(t *testing.T) {
+	srv, sender := testServer(t)
+	for _, addr := range []string{"user@example.com", "stranger@elsewhere.org"} {
+		body := newClient(t, srv.Handler()).postForm("/request", url.Values{"email": {addr}}).Body.String()
+		for _, want := range []string{
+			`<p class="sub">We have emailed a sign-in code to <strong>` + addr + `</strong>. Enter the code below.</p>`,
+			`<p class="sub">If no email arrives within a few minutes, check the address, then try again.</p>`,
+		} {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s: the code page lacks %s", addr, want)
+			}
+		}
+	}
+	sender.reset()
+}
+
 // A refused code marks the field as invalid and ties it to the message, so a
 // screen reader reads the message with the field.
 func TestWrongCodeMarksTheField(t *testing.T) {
@@ -96,7 +114,7 @@ func TestSendANewCode(t *testing.T) {
 	if !noEmailSent(sender) {
 		t.Error("an early press sent a code")
 	}
-	if strings.Contains(early.Body.String(), "we have sent you a new code") {
+	if strings.Contains(early.Body.String(), "We have sent a new code") {
 		t.Error("an early press said a code was sent")
 	}
 	if _, label := resendState(t, early.Body.String()); label != "Send a new code in "+itoa(wait-20)+" s" {
@@ -111,7 +129,7 @@ func TestSendANewCode(t *testing.T) {
 	if second == "" {
 		t.Fatal("no new code was sent")
 	}
-	if !strings.Contains(again.Body.String(), `<div class="ok" role="status">If <strong>user@example.com</strong> can sign in, we have sent you a new code.</div>`) {
+	if !strings.Contains(again.Body.String(), `<div class="ok" role="status">We have sent a new code to <strong>user@example.com</strong>.</div>`) {
 		t.Errorf("the page does not say a new code was sent:\n%s", again.Body.String())
 	}
 	if attrs, label := resendState(t, again.Body.String()); !strings.Contains(attrs, " disabled") || label != "Send a new code in "+itoa(wait)+" s" {

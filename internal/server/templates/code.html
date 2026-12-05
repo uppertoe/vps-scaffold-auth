@@ -1,9 +1,13 @@
 {{define "title"}}Enter your code{{end}}
 {{define "content"}}
 <h1>Check your email</h1>
-<p class="sub">If {{if .Email}}<strong>{{.Email}}</strong>{{else}}that address{{end}} can sign in, we've sent you a code. Enter it below.</p>
+{{/* The page reads the same whether or not the address may sign in, so it
+     tells nobody who can: the second line covers an address with no access,
+     to which nothing is sent. */}}
+<p class="sub">We have emailed a sign-in code to {{if .Email}}<strong>{{.Email}}</strong>{{else}}that address{{end}}. Enter the code below.</p>
+<p class="sub">If no email arrives within a few minutes, check the address, then try again.</p>
 {{with .AddressNotice}}<p class="sub notice">{{.Lead}} <a href="{{.Href}}"><strong>{{.Link}}</strong></a> {{.Tail}}</p>{{end}}
-{{if .Resent}}<div class="ok" role="status">If <strong>{{.Email}}</strong> can sign in, we have sent you a new code.</div>{{end}}
+{{if .Resent}}<div class="ok" role="status">We have sent a new code to <strong>{{.Email}}</strong>.</div>{{end}}
 {{if .Error}}<div class="err" id="code-error">{{.Error}}</div>{{end}}
 <form method="post" action="/verify-code" autocomplete="one-time-code">
   <input type="hidden" name="rd" value="{{.Redirect}}">

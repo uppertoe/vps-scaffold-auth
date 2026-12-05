@@ -238,7 +238,7 @@ func TestInvitationCodePage(t *testing.T) {
 			t.Errorf("code page lacks %q:\n%s", want, body)
 		}
 	}
-	for _, not := range []string{"Use a different email", "Check your email", "can sign in, we've sent you a code"} {
+	for _, not := range []string{"Use a different email", "Check your email", "We have emailed a sign-in code"} {
 		if strings.Contains(body, not) {
 			t.Errorf("code page shows %q", not)
 		}
