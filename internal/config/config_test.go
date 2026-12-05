@@ -51,51 +51,29 @@ func TestAdminsWithoutTOTPAreRefused(t *testing.T) {
 	}
 }
 
-// OTP_MAX_DAILY_WRONG_SITE defaults to 200 and must hold at least one
-// address's whole day.
-func TestSiteWrongCodeSetting(t *testing.T) {
+// The daily caps, the proof of work's difficulty and the resend cooldown are
+// fixed. OTP_MAX_ATTEMPTS must leave room under the daily cap, and OTP_TTL
+// must outlast the cooldown.
+func TestBudgetsAreFixed(t *testing.T) {
 	setValid(t)
 	c, err := Load()
-	if err != nil || c.OTPMaxDailyWrongSite != 200 {
-		t.Fatalf("default OTP_MAX_DAILY_WRONG_SITE = %d, %v; want 200", c.OTPMaxDailyWrongSite, err)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for v, ok := range map[string]bool{"20": true, "1000": true, "19": false, "0": false, "x": false} {
-		t.Setenv("OTP_MAX_DAILY_WRONG_SITE", v)
-		if _, err := Load(); (err == nil) != ok {
-			t.Errorf("OTP_MAX_DAILY_WRONG_SITE=%s: err=%v, want ok=%v", v, err, ok)
-		}
+	if c.OTPMaxDailyWrong != 20 || c.OTPMaxDailyWrongSite != 200 || c.OTPPoWBits != DefaultOTPPoWBits || c.OTPResendCooldown != time.Minute || c.AuditRetention != 365*24*time.Hour {
+		t.Errorf("budgets = %d, %d, %d, %s, %s", c.OTPMaxDailyWrong, c.OTPMaxDailyWrongSite, c.OTPPoWBits, c.OTPResendCooldown, c.AuditRetention)
 	}
-}
-
-// OTP_POW_BITS defaults to DefaultOTPPoWBits, may be 0 to turn the proof
-// of work off, and fits the challenge's one byte and the solver's 32 bits.
-func TestPoWBitsSetting(t *testing.T) {
-	setValid(t)
-	c, err := Load()
-	if err != nil || c.OTPPoWBits != DefaultOTPPoWBits {
-		t.Fatalf("default OTP_POW_BITS = %d, %v; want %d", c.OTPPoWBits, err, DefaultOTPPoWBits)
+	t.Setenv("OTP_MAX_ATTEMPTS", "21")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "OTP_MAX_ATTEMPTS must be at most 20") {
+		t.Errorf("OTP_MAX_ATTEMPTS=21: %v, want a refusal", err)
 	}
-	for v, ok := range map[string]bool{"0": true, "1": true, "20": true, "32": true, "33": false, "-1": false, "x": false} {
-		t.Setenv("OTP_POW_BITS", v)
-		if _, err := Load(); (err == nil) != ok {
-			t.Errorf("OTP_POW_BITS=%s: err=%v, want ok=%v", v, err, ok)
-		}
+	t.Setenv("OTP_MAX_ATTEMPTS", "20")
+	if _, err := Load(); err != nil {
+		t.Errorf("OTP_MAX_ATTEMPTS=20: %v", err)
 	}
-}
-
-// OTP_MAX_DAILY_WRONG defaults to 20 and must leave room for one network's
-// whole budget at a code.
-func TestDailyWrongCodeSetting(t *testing.T) {
-	setValid(t)
-	c, err := Load()
-	if err != nil || c.OTPMaxDailyWrong != 20 {
-		t.Fatalf("default OTP_MAX_DAILY_WRONG = %d, %v; want 20", c.OTPMaxDailyWrong, err)
-	}
-	for v, ok := range map[string]bool{"5": true, "100": true, "4": false, "0": false, "-1": false, "x": false} {
-		t.Setenv("OTP_MAX_DAILY_WRONG", v)
-		if _, err := Load(); (err == nil) != ok {
-			t.Errorf("OTP_MAX_DAILY_WRONG=%s: err=%v, want ok=%v", v, err, ok)
-		}
+	t.Setenv("OTP_TTL", "1m")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "OTP_TTL must be longer than 1m0s") {
+		t.Errorf("OTP_TTL=1m: %v, want a refusal", err)
 	}
 }
 
@@ -231,23 +209,6 @@ func TestResendCooldownDefault(t *testing.T) {
 	}
 }
 
-func TestResendCooldownMustBeBelowTTL(t *testing.T) {
-	setValid(t)
-	t.Setenv("OTP_TTL", "5m")
-	t.Setenv("OTP_RESEND_COOLDOWN", "5m") // >= TTL: the code expires before the resend unlocks
-	if _, err := Load(); err == nil {
-		t.Error("expected error when OTP_RESEND_COOLDOWN >= OTP_TTL")
-	}
-}
-
-func TestResendCooldownMustBePositive(t *testing.T) {
-	setValid(t)
-	t.Setenv("OTP_RESEND_COOLDOWN", "0s") // disabling the guard is not allowed
-	if _, err := Load(); err == nil {
-		t.Error("expected error when OTP_RESEND_COOLDOWN <= 0")
-	}
-}
-
 func TestRateLimitParsing(t *testing.T) {
 	setValid(t)
 	t.Setenv("RATELIMIT_PER_EMAIL", "3/10m")
@@ -260,7 +221,7 @@ func TestRateLimitParsing(t *testing.T) {
 	}
 }
 
-func TestBreakGlassRateLimitDefaultAndOverride(t *testing.T) {
+func TestBreakGlassRateLimitDefault(t *testing.T) {
 	setValid(t)
 	c, err := Load()
 	if err != nil {
@@ -269,14 +230,6 @@ func TestBreakGlassRateLimitDefaultAndOverride(t *testing.T) {
 	// Default: its own generous rule, distinct from the login per-IP limit.
 	if c.RateLimitBreakGlassPerIP.Count != 60 || c.RateLimitBreakGlassPerIP.Window != 5*time.Minute {
 		t.Errorf("default RateLimitBreakGlassPerIP = %+v", c.RateLimitBreakGlassPerIP)
-	}
-	t.Setenv("RATELIMIT_BREAKGLASS_PER_IP", "120/10m")
-	c, err = Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if c.RateLimitBreakGlassPerIP.Count != 120 || c.RateLimitBreakGlassPerIP.Window != 10*time.Minute {
-		t.Errorf("override RateLimitBreakGlassPerIP = %+v", c.RateLimitBreakGlassPerIP)
 	}
 }
 

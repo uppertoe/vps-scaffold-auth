@@ -167,23 +167,11 @@ func (c *Config) validate() error {
 	// code, or a person who mistypes would be stopped for the day by the cap
 	// before the per-network limit tells them to ask for a new code.
 	if c.OTPMaxDailyWrong < c.OTPMaxAttempts {
-		return fmt.Errorf("OTP_MAX_DAILY_WRONG must be >= OTP_MAX_ATTEMPTS (got %d < %d)", c.OTPMaxDailyWrong, c.OTPMaxAttempts)
+		return fmt.Errorf("OTP_MAX_ATTEMPTS must be at most %d, the daily cap on wrong codes for one address (got %d)", c.OTPMaxDailyWrong, c.OTPMaxAttempts)
 	}
-	// The site's budget must hold at least one address's whole day, or one
-	// address could pause codes for everyone on its own.
-	if c.OTPMaxDailyWrongSite < c.OTPMaxDailyWrong {
-		return fmt.Errorf("OTP_MAX_DAILY_WRONG_SITE must be >= OTP_MAX_DAILY_WRONG (got %d < %d)", c.OTPMaxDailyWrongSite, c.OTPMaxDailyWrong)
-	}
-	// The proof of work's difficulty fits the one byte the challenge holds,
-	// and the 32 bits the solver reads; 0 turns it off.
-	if c.OTPPoWBits < 0 || c.OTPPoWBits > 32 {
-		return fmt.Errorf("OTP_POW_BITS must be between 0 and 32 (got %d)", c.OTPPoWBits)
-	}
-	// A cooldown >= TTL means a code always expires before its resend unlocks, so
-	// the user could never legitimately resend; a non-positive one disables the
-	// no-op guard entirely.
-	if c.OTPResendCooldown <= 0 || c.OTPResendCooldown >= c.OTPTTL {
-		return fmt.Errorf("OTP_RESEND_COOLDOWN (%s) must be > 0 and < OTP_TTL (%s)", c.OTPResendCooldown, c.OTPTTL)
+	// A code that expires before its resend unlocks could never be resent.
+	if c.OTPResendCooldown >= c.OTPTTL {
+		return fmt.Errorf("OTP_TTL must be longer than %s, the time before a new code may replace a live one (got %s)", c.OTPResendCooldown, c.OTPTTL)
 	}
 	if c.TOTPEnabled && c.TOTPIssuer == "" {
 		c.TOTPIssuer = c.Domain

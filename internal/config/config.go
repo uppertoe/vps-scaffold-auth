@@ -17,7 +17,7 @@ type RateLimit struct {
 	Window time.Duration
 }
 
-// DefaultOTPPoWBits is OTP_POW_BITS's default: 2^17 hashes on average,
+// DefaultOTPPoWBits is the proof of work's difficulty: 2^17 hashes on average,
 // measured at about half a second in Chromium and WebKit on a laptop, and
 // estimated at one to two seconds on a mid-range phone (see G60 in
 // docs/security-assumptions.md).
@@ -29,12 +29,35 @@ const DefaultOTPPoWBits = 17
 // it was added, once no server sets the setting.
 var RetiredSettings = []struct{ Name, Warning string }{
 	{"BREAKGLASS_REFUSED_GROUPS", "BREAKGLASS_REFUSED_GROUPS is no longer read, so remove it from the environment. A list is staff only when it holds an app role other than User."},
+	{"RATELIMIT_PER_EMAIL_DAILY", "RATELIMIT_PER_EMAIL_DAILY is no longer read, so remove it from the environment. One address is sent at most 20 codes a day."},
+	{"RATELIMIT_WRONG_CODES_PER_IP", "RATELIMIT_WRONG_CODES_PER_IP is no longer read, so remove it from the environment. One client address may enter 60 wrong codes in 15 minutes."},
+	{"RATELIMIT_BREAKGLASS_PER_IP", "RATELIMIT_BREAKGLASS_PER_IP is no longer read, so remove it from the environment. One client address may scan 60 cards in 5 minutes."},
+	{"OTP_MAX_DAILY_WRONG", "OTP_MAX_DAILY_WRONG is no longer read, so remove it from the environment. One address may have 20 wrong codes a day."},
+	{"OTP_MAX_DAILY_WRONG_SITE", "OTP_MAX_DAILY_WRONG_SITE is no longer read, so remove it from the environment. All addresses together may have 200 wrong codes a day."},
+	{"OTP_RESEND_COOLDOWN", "OTP_RESEND_COOLDOWN is no longer read, so remove it from the environment. A new code is sent at most once a minute."},
+	{"OTP_POW_BITS", "OTP_POW_BITS is no longer read, so remove it from the environment. The proof of work needs 17 leading zero bits."},
+	{"AUDIT_RETENTION", "AUDIT_RETENTION is no longer read, so remove it from the environment. The sign-in and app-access logs are kept for a year."},
+	{"GROUP_FEED_INTERVAL", "GROUP_FEED_INTERVAL is no longer read, so remove it from the environment. Group feeds are fetched every hour."},
 }
+
+// The budgets and limits below were settings that no server changed. Each
+// is now fixed at the value that was its default.
+const (
+	// OTPMaxDailyWrong caps the wrong codes for one address in a day.
+	OTPMaxDailyWrong = 20
+	// OTPMaxDailyWrongSite is the day's budget of wrong codes for all
+	// addresses together.
+	OTPMaxDailyWrongSite = 200
+	// OTPResendCooldown is how soon a new code may replace a live one.
+	OTPResendCooldown = 60 * time.Second
+	// AuditRetention is how long the sign-in and app-access logs are kept.
+	AuditRetention = 365 * 24 * time.Hour
+)
 
 // rateLimit is one rate limit: its setting, where it is kept, and its
 // default.
 type rateLimit struct {
-	key   string
+	key   string // empty for a limit that is fixed at its default
 	limit *RateLimit
 	def   RateLimit
 }
@@ -51,9 +74,9 @@ func rateLimits(c *Config) []rateLimit {
 		{"RATELIMIT_PER_IP", &c.RateLimitPerIP, RateLimit{60, 15 * time.Minute}},
 		{"RATELIMIT_SENDS_PER_IP", &c.RateLimitSendsPerIP, RateLimit{60, time.Hour}},
 		{"RATELIMIT_PER_EMAIL_CEILING", &c.RateLimitPerEmailCeiling, RateLimit{12, time.Hour}},
-		{"RATELIMIT_PER_EMAIL_DAILY", &c.RateLimitPerEmailDaily, RateLimit{20, 24 * time.Hour}},
-		{"RATELIMIT_WRONG_CODES_PER_IP", &c.RateLimitWrongCodesPerIP, RateLimit{60, 15 * time.Minute}},
-		{"RATELIMIT_BREAKGLASS_PER_IP", &c.RateLimitBreakGlassPerIP, RateLimit{60, 5 * time.Minute}},
+		{"", &c.RateLimitPerEmailDaily, RateLimit{20, 24 * time.Hour}},
+		{"", &c.RateLimitWrongCodesPerIP, RateLimit{60, 15 * time.Minute}},
+		{"", &c.RateLimitBreakGlassPerIP, RateLimit{60, 5 * time.Minute}},
 	}
 }
 
@@ -187,19 +210,19 @@ type Config struct {
 	// reaching it burns the code. Defaults to ten times OTPMaxAttempts.
 	OTPMaxTotalAttempts int
 	// OTPMaxDailyWrong caps the wrong codes counted for one address in a day,
-	// across every code and every network (OTP_MAX_DAILY_WRONG, default 20).
+	// across every code and every network (OTPMaxDailyWrong).
 	// The two caps above reset with every new code; this one is kept in the
 	// database and survives both a new code and a restart.
 	OTPMaxDailyWrong int
 	// OTPMaxDailyWrongSite is the day's budget of wrong codes for all
-	// addresses together (OTP_MAX_DAILY_WRONG_SITE, default 200). Once it is
+	// addresses together (OTPMaxDailyWrongSite). Once it is
 	// spent, codes are checked and sent only for a request from a network in
 	// NETWORK_RANGES or from a device that has signed in with the address in
 	// the past 30 days, until the day ends, or for a request that carries a
 	// proof of work (OTPPoWBits). Kept in the database.
 	OTPMaxDailyWrongSite int
 	// OTPPoWBits is the proof of work's difficulty while the site's budget
-	// is spent (OTP_POW_BITS, default 17): the leading zero bits a solution's
+	// is spent (DefaultOTPPoWBits): the leading zero bits a solution's
 	// SHA-256 must have. 0 turns the proof of work off, so that a new device
 	// is refused outright while the site is paused.
 	OTPPoWBits int
@@ -386,30 +409,19 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 	if c.OTPMaxTotalAttempts, err = getint("OTP_MAX_TOTAL_ATTEMPTS", 10*c.OTPMaxAttempts); err != nil {
 		return nil, err
 	}
-	if c.OTPMaxDailyWrong, err = getint("OTP_MAX_DAILY_WRONG", 20); err != nil {
-		return nil, err
-	}
-	if c.OTPMaxDailyWrongSite, err = getint("OTP_MAX_DAILY_WRONG_SITE", 200); err != nil {
-		return nil, err
-	}
-	if c.OTPPoWBits, err = getint("OTP_POW_BITS", DefaultOTPPoWBits); err != nil {
-		return nil, err
-	}
-	if c.OTPResendCooldown, err = getdur("OTP_RESEND_COOLDOWN", 60*time.Second); err != nil {
-		return nil, err
-	}
+	c.OTPMaxDailyWrong, c.OTPMaxDailyWrongSite = OTPMaxDailyWrong, OTPMaxDailyWrongSite
+	c.OTPPoWBits, c.OTPResendCooldown = DefaultOTPPoWBits, OTPResendCooldown
 	if c.SMTPPort, err = getint("SMTP_PORT", 587); err != nil {
 		return nil, err
 	}
 	for _, r := range rateLimits(c) {
-		if *r.limit, err = getrate(r.key, r.def); err != nil {
+		if r.key == "" {
+			*r.limit = r.def
+		} else if *r.limit, err = getrate(r.key, r.def); err != nil {
 			return nil, err
 		}
 	}
-	// Default audit retention: one year. Set AUDIT_RETENTION=0 to keep forever.
-	if c.AuditRetention, err = getdur("AUDIT_RETENTION", 365*24*time.Hour); err != nil {
-		return nil, err
-	}
+	c.AuditRetention = AuditRetention
 
 	// Default the cookie domain to the server domain (host-shared across
 	// subdomains). Operators should override COOKIE_DOMAIN when DOMAIN is
@@ -462,11 +474,6 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 		}
 	}
 	c.FeedInterval = DefaultFeedInterval
-	if v := strings.TrimSpace(getenv("GROUP_FEED_INTERVAL", "")); v != "" {
-		if c.FeedInterval, err = time.ParseDuration(v); err != nil || c.FeedInterval < 5*time.Minute {
-			return nil, fmt.Errorf("GROUP_FEED_INTERVAL must be a duration of at least 5m")
-		}
-	}
 	if v := strings.TrimSpace(getenv("GROUP_FEED_AUTO_APPLY_AFTER", "")); v != "" {
 		// At least an hour, so an administrator always has time to see the
 		// alert and keep the current members.

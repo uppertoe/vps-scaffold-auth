@@ -390,9 +390,6 @@ for the annotated list. Key ones:
 | `EMAIL_BACKEND` | `smtp` \| `resend` \| `log` (`log` is dev-only; refused unless `COOKIE_INSECURE=true`) |
 | `TOTP_ENABLED` | Admin TOTP at the admin door (off by default, but required unless `ALLOW_ADMIN_WITHOUT_TOTP=true`) |
 | `ALLOW_ADMIN_WITHOUT_TOTP` | Set `true` to start with `TOTP_ENABLED` off, when an emailed code alone opens the admin pages; without it the gateway refuses to start that way |
-| `OTP_MAX_DAILY_WRONG` | Wrong email codes one address may have in a day, across every code and network, before codes stop for it until the next day (default 20, at least `OTP_MAX_ATTEMPTS`); kept in the database |
-| `OTP_MAX_DAILY_WRONG_SITE` | Wrong email codes all addresses together may have in a day before codes are sent and checked only on a network in `NETWORK_RANGES`, on a device that has signed in with the address in the past 30 days, or with a proof of work (default 200, at least `OTP_MAX_DAILY_WRONG`); kept in the database |
-| `OTP_POW_BITS` | The proof of work's difficulty once the site's budget is spent: the leading zero bits a solution's SHA-256 must have (default 17, about a second or two on a mid-range phone; 0 to 32). Each extra bit doubles the average time. 0 turns the proof of work off, so that new devices are refused outright while the site is paused |
 | `TOTP_SETUP_CODE` | One-time code for the first administrator's authenticator (32+ characters, `openssl rand -hex 16`); accepted only while no administrator has one; see [Admin two-factor](#admin-two-factor) |
 | `PASSKEYS_ENABLED` | Offer passkey sign-in on phones (off by default); see [Passkeys](#passkeys-optional) |
 | `DISPLAY_TIMEZONE` | IANA name for admin-UI timestamps (e.g. `Australia/Melbourne`); empty = UTC |
@@ -705,8 +702,7 @@ in six sections with Settings at the foot of the sidebar:
 - **Activity**: the **access log** (`/admin/access`; sign-in attempts and which
   apps each person reached, one row per person, app and hour) and the **admin
   audit** (`/admin/audit`; every change made on the admin pages, who made it,
-  their address and when). Both are pruned after `AUDIT_RETENTION` (default one
-  year; `0` keeps them forever).
+  their address and when). Both are pruned after a year.
 - **Settings (`/admin/settings`)**: the break-glass session length, the
   card-use emails and webhook, and the **site logo**. Its tabs hold **Admin
   2FA** (`/admin/totp`, with `TOTP_ENABLED=true`; see
@@ -949,22 +945,22 @@ as a second address.
   distinct users who type their codes correctly:
   - code sends are limited per (address, client IP) (`RATELIMIT_PER_EMAIL`), per
     address across all IPs in an hour (`RATELIMIT_PER_EMAIL_CEILING`) and in a
-    day (`RATELIMIT_PER_EMAIL_DAILY`), and per client IP across all addresses
+    day (20), and per client IP across all addresses
     (`RATELIMIT_SENDS_PER_IP`); an address that signed in from the same IP
     within 30 days passes the last three;
   - code requests are limited per client IP (`RATELIMIT_PER_IP`, generous);
-  - wrong email or authenticator codes are limited per client IP
-    (`RATELIMIT_WRONG_CODES_PER_IP`), refunded on a correct code;
+  - wrong email or authenticator codes are limited per client IP (60 in 15
+    minutes), refunded on a correct code;
   - the per-code attempt caps (`OTP_MAX_ATTEMPTS`, `OTP_MAX_TOTAL_ATTEMPTS`) bound
     guessing against any one code, and reset with every new code;
-  - the daily cap (`OTP_MAX_DAILY_WRONG`, default 20) bounds the wrong codes
+  - the daily cap (20 wrong codes) bounds the wrong codes
     for one address in a day, across every code and every network. It is kept
     in the database, so neither a new code nor a restart resets it. Once it is
     reached, no code is sent to the address or checked for it until the next
     day (in `DISPLAY_TIMEZONE`), and the code page says that the person can
     sign in with a passkey or try again tomorrow. An address that may not sign
     in reaches the cap and is answered in exactly the same way;
-  - the site's daily budget (`OTP_MAX_DAILY_WRONG_SITE`, default 200) bounds
+  - the site's daily budget (200 wrong codes) bounds
     the wrong codes for all addresses together, so a campaign spread over many
     addresses is bounded too. Once it is spent, until the day ends, codes are
     sent and checked only for a request from a network in `NETWORK_RANGES` or
@@ -978,7 +974,8 @@ as a second address.
     organisation's network. Passkeys, authenticator codes and break-glass cards are
     unaffected, and the administrators are emailed once that day;
   - while the site is paused, a new device still signs in with a proof of
-    work (`OTP_POW_BITS`, default 17). The code page carries a signed,
+    work (17 leading zero bits, about a second or two on a mid-range phone).
+    The code page carries a signed,
     single-use challenge bound to the address, and the page's script solves
     it in a worker (`/pow-worker.js`) while the person waits for the email:
     the held code is sent once the first challenge is solved, and the code is
@@ -987,8 +984,7 @@ as a second address.
     JavaScript the page says that codes are paused, as before. SHA-256 is
     what GPUs and ASICs compute fastest, so the proof raises the cost of
     mass guessing rather than stopping a funded attacker, against whom the
-    per-address cap remains the bound; `OTP_POW_BITS=0` restores the hard
-    pause. With the proof of work off, from outside the exempt sources, a
+    per-address cap remains the bound. Without the proof of work, from outside the exempt sources, a
     six-digit code with these two limits gives a campaign against every
     address at most 200 guesses a day in a million, about 2 in 10,000, of
     succeeding once; one address gets at most 20 in a million a day. Guesses from an exempt source count towards the budget but
@@ -997,20 +993,19 @@ as a second address.
     per-network limits apply. An attacker can trigger both the per-address
     lockout and the site pause again each day; neither touches passkeys,
     authenticator codes or cards. Break-glass scans use a separate,
-  more permissive per-IP limit (`RATELIMIT_BREAKGLASS_PER_IP`) since the 128-bit
+  more permissive per-IP limit (60 scans in 5 minutes), since the 128-bit
   token — not the IP throttle — is the real boundary there.
 - Six digits is the supported production default. Each code accepts at most
   `OTP_MAX_TOTAL_ATTEMPTS` wrong guesses from all networks together, after
   which the gateway deletes it. The count is stored with the code, so a restart
   does not reset it. Codes sent to one address from unfamiliar networks are
-  limited per hour (`RATELIMIT_PER_EMAIL_CEILING`) and per day
-  (`RATELIMIT_PER_EMAIL_DAILY`). The administrators are emailed when an address
+  limited per hour (`RATELIMIT_PER_EMAIL_CEILING`) and per day (20). The administrators are emailed when an address
   reaches the daily limit or a code is destroyed, so that a slow attempt is
   noticed. Every code a guesser triggers is also emailed to the person. The
   send limits are held in memory and reset when the gateway restarts, which
   only the server's operator can do; the daily cap on wrong codes is kept in
   the database, so a guesser who asks for fresh codes from many networks gets
-  at most `OTP_MAX_DAILY_WRONG` guesses a day at one address, restart or not.
+  at most 20 guesses a day at one address, restart or not.
   The administrators are emailed once a day when an address reaches it.
 - A guard's path cannot hide a dot segment. `/verify` refuses a request whose
   path has a segment that is `.` or `..`, or begins with `..;` or `.;`, as
