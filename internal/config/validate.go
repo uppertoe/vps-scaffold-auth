@@ -4,6 +4,7 @@ package config
 
 import (
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net"
 	"net/url"
@@ -174,7 +175,7 @@ func ValidPublicURL(public string) error {
 	case u.Host == "" || !publicHost.MatchString(u.Host):
 		return fmt.Errorf("AUTH_PUBLIC_URL must name a host, such as https://auth.example.org, with no wildcard")
 	case u.User != nil || u.Opaque != "" || (u.Path != "" && u.Path != "/") || strings.ContainsAny(public, "?#"):
-		return fmt.Errorf(only)
+		return errors.New(only)
 	}
 	if p := u.Port(); p != "" {
 		if n, err := strconv.Atoi(p); err != nil || n < 1 || n > 65535 {

@@ -177,6 +177,7 @@ func TestTileLettersAndInitials(t *testing.T) {
 			t.Errorf("initials(%q) = %q, want %q", in, got, want)
 		}
 	}
+	//lint:ignore SA4000 the test is that two calls give the same tile.
 	if appTile("handbook", "Handbook") != appTile("handbook", "Handbook") {
 		t.Error("an app's tile is not the same every time")
 	}
