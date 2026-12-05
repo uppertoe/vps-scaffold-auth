@@ -1055,7 +1055,7 @@ internal/otp            one-time code generation + hashing
 internal/store          Store interface + CGO-free SQLite implementation
 internal/authz          domain/whitelist roles, group set, redirect validation
 internal/email          smtp | resend | log backends
-internal/totp           optional admin TOTP (pquerna/otp)
+internal/totp           optional admin TOTP (RFC 6238, standard library)
 internal/secretbox      AES-256-GCM at-rest encryption for stored secrets
 internal/breakglass     token gen, QR (boombuler), branded PDF (go-pdf/fpdf
                         + oksvg), async notifier
