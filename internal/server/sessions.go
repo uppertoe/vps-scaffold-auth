@@ -349,9 +349,19 @@ func (l *liveSessions) drop(ids []int64) {
 	l.mu.Unlock()
 }
 
+// maxUASummary is how much of a User-Agent header deviceSummary reads.
+const maxUASummary = 512
+
 // deviceSummary names the browser and the system it runs on, such as
 // "Safari on iPhone", for the list of sessions. Only the summary is kept.
 func deviceSummary(ua string) string {
+	// Only the start of the header is read: a real browser names itself
+	// well within it, and a header padded to its limit costs no more to
+	// summarise than any other, so the sign-in code path (which summarises
+	// for the email) takes no longer for an address that may sign in.
+	if len(ua) > maxUASummary {
+		ua = ua[:maxUASummary]
+	}
 	browser := ""
 	switch {
 	case strings.Contains(ua, "Edg/"):

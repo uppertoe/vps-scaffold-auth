@@ -265,3 +265,13 @@ func TestPasskeyNoticeSharesLayout(t *testing.T) {
 		t.Error("the notice carries the code email's label")
 	}
 }
+
+// A User-Agent padded far past any real browser's is read only at its start,
+// so it summarises as quickly as an ordinary one and as the same device.
+func TestDeviceSummaryReadsOnlyTheStart(t *testing.T) {
+	real := "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:160.0) Gecko/20100101 Firefox/160.0"
+	padded := real + strings.Repeat(" ", maxUASummary) + strings.Repeat(" iPhone Android Edg/1 Chrome/1", 40000)
+	if got, want := deviceSummary(padded), deviceSummary(real); got != want {
+		t.Errorf("padded summary = %q, want %q", got, want)
+	}
+}
