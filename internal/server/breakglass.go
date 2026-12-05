@@ -189,8 +189,7 @@ func (s *Server) grantBreakGlass(w http.ResponseWriter, r *http.Request, code st
 		})
 
 	// A card's session carries no groups: it holds only the card's app role
-	// (roles.Held), and a session that carries a group is one an earlier
-	// release started from a group card, which holds nothing (cardIssuedAsNow).
+	// (roles.Held).
 	principal := "breakglass:" + code.Label
 	if err := s.startSession(w, r, session.Identity{Email: principal, Kind: session.KindBreakGlass, Card: code.ID, CardCode: code.TokenHash}, ttl, now); errors.Is(err, errGrantGone) {
 		// Withdrawn or replaced while this scan was under way.

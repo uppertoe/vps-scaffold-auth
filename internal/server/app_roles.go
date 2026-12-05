@@ -396,7 +396,7 @@ func (s *Server) heldRoles(r *http.Request, id *session.Identity, app string) []
 		sub.Addr = netip.Addr{}
 	}
 	if sub.BreakGlass {
-		if c, ok := st.cards[id.Card]; ok && c.Status == store.BreakGlassActive && cardIssuedAsNow(id) {
+		if c, ok := st.cards[id.Card]; ok && c.Status == store.BreakGlassActive {
 			sub.CardApp, sub.CardRole = c.App, c.Role
 		}
 	}
@@ -416,14 +416,6 @@ func (s *Server) declaredOnly(app string, held []string) []string {
 		}
 	}
 	return out
-}
-
-// cardIssuedAsNow reports whether a break-glass session was issued as a scan
-// issues one today, with no groups. A session that carries a group was
-// started by an earlier release from a card made for a group, and it holds
-// nothing until it ends, even if its card was later moved onto an app.
-func cardIssuedAsNow(id *session.Identity) bool {
-	return id.Groups == ""
 }
 
 // sessionLists are the lists a session's person belongs to: its groups
