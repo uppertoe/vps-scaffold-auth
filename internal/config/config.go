@@ -37,6 +37,9 @@ var RetiredSettings = []struct{ Name, Warning string }{
 	{"OTP_RESEND_COOLDOWN", "OTP_RESEND_COOLDOWN is no longer read, so remove it from the environment. A new code is sent at most once a minute."},
 	{"OTP_POW_BITS", "OTP_POW_BITS is no longer read, so remove it from the environment. The proof of work needs 17 leading zero bits."},
 	{"AUDIT_RETENTION", "AUDIT_RETENTION is no longer read, so remove it from the environment. The sign-in and app-access logs are kept for a year."},
+	{"BREAKGLASS_REDIRECT", "BREAKGLASS_REDIRECT is no longer read, so remove it from the environment. A card with no destination of its own goes to DEFAULT_REDIRECT."},
+	{"BREAKGLASS_NOTIFY_EMAILS", "BREAKGLASS_NOTIFY_EMAILS is no longer read, so remove it from the environment. Card use is emailed to ADMIN_EMAILS until the admin Settings page names other recipients."},
+	{"BREAKGLASS_WEBHOOK_URL", "BREAKGLASS_WEBHOOK_URL is no longer read, so remove it from the environment. The admin Settings page sets the webhook."},
 	{"GROUP_FEED_INTERVAL", "GROUP_FEED_INTERVAL is no longer read, so remove it from the environment. Group feeds are fetched every hour."},
 }
 
@@ -258,10 +261,7 @@ type Config struct {
 
 	// Break-the-glass QR codes.
 	BreakGlassSessionTTL     time.Duration
-	BreakGlassRedirect       string // default redirect after a break-glass grant
-	BreakGlassWebhookURL     string // optional notification webhook
 	BreakGlassWebhookTimeout time.Duration
-	BreakGlassNotifyEmails   []string // recipients of use-notifications
 
 	// RateLimitPerEmail caps the codes sent to one address from one client IP,
 	// so a stranger elsewhere cannot spend the owner's own allowance.
@@ -327,10 +327,6 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 		TOTPSetupCode:   strings.TrimSpace(getenv("TOTP_SETUP_CODE", "")),
 		SQLitePath:      getenv("SQLITE_PATH", "/data/auth.db"),
 		ListenAddr:      getenv("LISTEN_ADDR", ":8080"),
-
-		BreakGlassRedirect:     getenv("BREAKGLASS_REDIRECT", ""),
-		BreakGlassWebhookURL:   getenv("BREAKGLASS_WEBHOOK_URL", ""),
-		BreakGlassNotifyEmails: splitLowerCSV(getenv("BREAKGLASS_NOTIFY_EMAILS", "")),
 	}
 
 	var err error
@@ -444,15 +440,6 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 	// affordance for a branded subject.
 	if c.OTPEmailSubject == "" {
 		c.OTPEmailSubject = "{code} is your sign-in code"
-	}
-
-	// Break-glass notifications and redirect fall back to the existing global
-	// settings when not explicitly configured.
-	if c.BreakGlassRedirect == "" {
-		c.BreakGlassRedirect = c.DefaultRedirect
-	}
-	if len(c.BreakGlassNotifyEmails) == 0 {
-		c.BreakGlassNotifyEmails = c.AdminEmails
 	}
 
 	if c.GroupFeeds, err = parseGroupFeeds(getenv("GROUP_FEEDS", ""), c.CookieInsecure); err != nil {

@@ -185,12 +185,6 @@ func (c *Config) validate() error {
 	if c.SessionRenew >= c.SessionTTL {
 		return fmt.Errorf("SESSION_RENEW_AFTER (%s) must be less than SESSION_TTL (%s), or a session expires before it can slide-renew", c.SessionRenew, c.SessionTTL)
 	}
-	if c.BreakGlassWebhookURL != "" {
-		u, err := url.Parse(c.BreakGlassWebhookURL)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			return fmt.Errorf("BREAKGLASS_WEBHOOK_URL must be an absolute http(s) URL")
-		}
-	}
 	return nil
 }
 
