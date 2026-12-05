@@ -218,8 +218,16 @@ type Config struct {
 	ListenAddr string
 }
 
-// Load reads configuration from the environment and validates it.
+// Load reads configuration from the environment and validates it. The
+// problems it tolerates, such as a member reader without a usable token, are
+// written to the log.
 func Load() (*Config, error) {
+	return LoadLogging(logPrintf)
+}
+
+// LoadLogging is Load with the tolerated problems passed to logf instead of
+// the log, so that -check-config can list them.
+func LoadLogging(logf func(string, ...any)) (*Config, error) {
 	c := &Config{
 		PublicURL:       strings.TrimRight(getenv("AUTH_PUBLIC_URL", ""), "/"),
 		Domain:          strings.ToLower(getenv("DOMAIN", "")),
@@ -440,13 +448,13 @@ func Load() (*Config, error) {
 	// The member readers come after every other secret is known, so that no
 	// reader's token can be one of them.
 	c.MemberReadersFile = strings.TrimSpace(getenv("MEMBER_READERS_FILE", ""))
-	fileGroups, fileOrder, fileRead := readMemberReadersFile(c.MemberReadersFile, logPrintf)
+	fileGroups, fileOrder, fileRead := readMemberReadersFile(c.MemberReadersFile, logf)
 	c.MemberReadersFileRead, c.MemberReadersFilePairs = fileRead, fileGroups
 	for _, r := range envReaders {
 		c.MemberReadersEnvApps = append(c.MemberReadersEnvApps, r.App)
 	}
-	c.MemberReaders, c.UnusableMemberReaders = mergeMemberReaders(envReaders, fileGroups, fileOrder, c.secrets(), logPrintf)
-	if err := c.membersListen(len(envReaders) > 0, logPrintf); err != nil {
+	c.MemberReaders, c.UnusableMemberReaders = mergeMemberReaders(envReaders, fileGroups, fileOrder, c.secrets(), logf)
+	if err := c.membersListen(len(envReaders) > 0, logf); err != nil {
 		return nil, err
 	}
 

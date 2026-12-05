@@ -1,0 +1,92 @@
+package server
+
+import (
+	"fmt"
+	texttemplate "text/template"
+	"time"
+
+	"github.com/uppertoe/vps-scaffold-auth/internal/config"
+	"github.com/uppertoe/vps-scaffold-auth/internal/roles"
+	"github.com/uppertoe/vps-scaffold-auth/internal/secretbox"
+)
+
+// prepared is what New builds from the configuration alone, before it reads
+// the store.
+type prepared struct {
+	loc         *time.Location
+	pages       pages
+	adminPages  pages
+	emailTmpl   *texttemplate.Template
+	secrets     *secretbox.Box
+	adminOrigin string
+	appRoles    roles.Manifest
+}
+
+// prepare makes every check New makes before it reads the store: the
+// templates, the at-rest key, the auth origin, and the app-roles manifest.
+// It neither reads nor writes the store, so -check-config runs it as it is.
+// Each manifest line the parser skips is passed to skipped.
+func prepare(cfg *config.Config, skipped func(string, ...any)) (*prepared, error) {
+	p := &prepared{loc: cfg.DisplayLocation}
+	if p.loc == nil {
+		p.loc = time.UTC
+	}
+	var err error
+	if p.pages, err = loadTemplates(); err != nil {
+		return nil, err
+	}
+	if p.adminPages, err = loadAdminTemplates(p.loc); err != nil {
+		return nil, err
+	}
+	if p.emailTmpl, err = loadEmailTemplate(); err != nil {
+		return nil, err
+	}
+	if p.secrets, err = secretbox.NewFromConfig(cfg.SessionSecret, cfg.DataEncryptionKey); err != nil {
+		return nil, err
+	}
+	// The admin pages' policy names this origin; config.Validate refuses a
+	// URL without a usable one, and so does New, for a config built
+	// otherwise.
+	if p.adminOrigin = publicOrigin(cfg.PublicURL); p.adminOrigin == "" {
+		return nil, fmt.Errorf("AUTH_PUBLIC_URL must be an absolute http or https URL with a host, such as https://auth.example.org")
+	}
+	if p.appRoles, err = loadAppRoles(cfg.AppRolesFile, cfg.Domain, skipped); err != nil {
+		return nil, err
+	}
+	if err := refuseAuthHostApps(cfg.PublicURL, p.appRoles); err != nil {
+		return nil, err
+	}
+	return p, nil
+}
+
+// refuseAuthHostApps refuses a manifest that gives an app the auth host. The
+// auth host serves the sign-in and admin pages, never an app, so a guard
+// there would let an app's roles, and a Guests assignment's open sign-in,
+// reach those pages.
+func refuseAuthHostApps(publicURL string, m roles.Manifest) error {
+	host := hostOf(publicURL)
+	if host == "" {
+		return fmt.Errorf("AUTH_PUBLIC_URL: no host in %q", publicURL)
+	}
+	for _, a := range m.Sorted() {
+		if a.ServesHost(host) {
+			return fmt.Errorf("APP_ROLES_FILE: app %q names the auth host %s as one of its hosts; the auth host serves no app", a.Name, host)
+		}
+	}
+	return nil
+}
+
+// CheckConfig makes the checks New makes on a loaded configuration without
+// reading or writing a store (see prepare). It returns the error that would
+// stop New, and passes each skipped manifest line to skipped.
+func CheckConfig(cfg *config.Config, skipped func(string, ...any)) error {
+	_, err := prepare(cfg, skipped)
+	return err
+}
+
+// CheckManifest reads the app-roles manifest as New does, for -check-config
+// when the rest of the configuration did not load.
+func CheckManifest(path, domain string, skipped func(string, ...any)) error {
+	_, err := loadAppRoles(path, domain, skipped)
+	return err
+}

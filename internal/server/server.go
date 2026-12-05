@@ -74,36 +74,14 @@ type Server struct {
 
 // New constructs a Server from its dependencies.
 func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, error) {
-	loc := cfg.DisplayLocation
-	if loc == nil {
-		loc = time.UTC
-	}
-	tmpls, err := loadTemplates()
+	p, err := prepare(cfg, logPrintf)
 	if err != nil {
 		return nil, err
 	}
-	adminTmpls, err := loadAdminTemplates(loc)
-	if err != nil {
-		return nil, err
-	}
-	emailTmpl, err := loadEmailTemplate()
-	if err != nil {
-		return nil, err
-	}
+	logCardRoles(p.appRoles, logPrintf)
 	live, err := loadSessions(context.Background(), st, time.Now())
 	if err != nil {
 		return nil, fmt.Errorf("sessions: %w", err)
-	}
-	secrets, err := secretbox.NewFromConfig(cfg.SessionSecret, cfg.DataEncryptionKey)
-	if err != nil {
-		return nil, err
-	}
-	// The admin pages' policy names this origin; config.Validate refuses a
-	// URL without a usable one, and so does New, for a config built
-	// otherwise.
-	adminOrigin := publicOrigin(cfg.PublicURL)
-	if adminOrigin == "" {
-		return nil, fmt.Errorf("AUTH_PUBLIC_URL must be an absolute http or https URL with a host, such as https://auth.example.org")
 	}
 	s := &Server{
 		cfg:           cfg,
@@ -111,7 +89,7 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 		sender:        sender,
 		sessions:      session.NewManager(cfg.SessionSecret, cfg.SessionTTL, cfg.SessionRenew, cfg.CookieDomain, !cfg.CookieInsecure),
 		policy:        authz.NewPolicy(cfg.AdminEmails),
-		secrets:       secrets,
+		secrets:       p.secrets,
 		emailLimiter:  ratelimit.New(cfg.RateLimitPerEmail.Count, cfg.RateLimitPerEmail.Window),
 		emailCeiling:  limiterOr(cfg.RateLimitPerEmailCeiling, config.RateLimit{Count: 12, Window: time.Hour}),
 		emailDaily:    limiterOr(cfg.RateLimitPerEmailDaily, config.RateLimit{Count: 20, Window: 24 * time.Hour}),
@@ -130,12 +108,13 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 		noticeSlots:   make(chan struct{}, maxMailSends),
 		feeds:         newFeedSyncer(cfg.GroupFeeds),
 		csp:           cspPolicy(cfg.Domain, cfg.AllowApexRedirect),
-		adminOrigin:   adminOrigin,
-		pages:         tmpls,
-		adminPages:    adminTmpls,
-		emailTmpl:     emailTmpl,
+		adminOrigin:   p.adminOrigin,
+		pages:         p.pages,
+		adminPages:    p.adminPages,
+		emailTmpl:     p.emailTmpl,
 		now:           time.Now,
-		loc:           loc,
+		loc:           p.loc,
+		appRoles:      p.appRoles,
 	}
 	// Anti-replay reads the clock through s.now so tests sharing a fake clock stay
 	// consistent with the rest of the server.
@@ -155,12 +134,6 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 		return ""
 	}
 	s.passkeyChallenges = newChallengeGuard(st, func() time.Time { return s.now() })
-	if s.appRoles, err = loadAppRoles(cfg.AppRolesFile, cfg.Domain); err != nil {
-		return nil, err
-	}
-	if err := s.refuseAuthHostApps(); err != nil {
-		return nil, err
-	}
 	if s.lostApps, err = s.recordDeclaredApps(context.Background()); err != nil {
 		return nil, fmt.Errorf("recording the declared apps: %w", err)
 	}
@@ -343,21 +316,4 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
-}
-
-// refuseAuthHostApps refuses a manifest that gives an app the auth host. The
-// auth host serves the sign-in and admin pages, never an app, so a guard
-// there would let an app's roles, and a Guests assignment's open sign-in,
-// reach those pages.
-func (s *Server) refuseAuthHostApps() error {
-	host := s.authHost()
-	if host == "" {
-		return fmt.Errorf("AUTH_PUBLIC_URL: no host in %q", s.cfg.PublicURL)
-	}
-	for _, a := range s.appRoles.Sorted() {
-		if a.ServesHost(host) {
-			return fmt.Errorf("APP_ROLES_FILE: app %q names the auth host %s as one of its hosts; the auth host serves no app", a.Name, host)
-		}
-	}
-	return nil
 }

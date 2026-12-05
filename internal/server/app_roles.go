@@ -87,8 +87,9 @@ type roleCache struct {
 // app, is an error, and the gateway refuses to start: with no app, nobody
 // would be staff or a guest, and every session but an administrator's would
 // end at its next request. An empty path is refused too, as config.Load
-// refuses an empty setting.
-func loadAppRoles(path, domain string) (roles.Manifest, error) {
+// refuses an empty setting. Each line the parser skips, and each app it
+// leaves out, is passed to skipped.
+func loadAppRoles(path, domain string, skipped func(string, ...any)) (roles.Manifest, error) {
 	if path == "" {
 		return roles.Manifest{}, fmt.Errorf("APP_ROLES_FILE must be set: staff, members and guests are decided by the app roles")
 	}
@@ -97,11 +98,10 @@ func loadAppRoles(path, domain string) (roles.Manifest, error) {
 		return roles.Manifest{}, fmt.Errorf("APP_ROLES_FILE: %w", err)
 	}
 	defer f.Close()
-	m := roles.ParseManifest(f, domain, log.Printf)
+	m := roles.ParseManifest(f, domain, skipped)
 	if len(m.Apps) == 0 {
 		return m, fmt.Errorf("APP_ROLES_FILE: %s declares no app (is it a directory, or empty?)", path)
 	}
-	logCardRoles(m, log.Printf)
 	return m, nil
 }
 

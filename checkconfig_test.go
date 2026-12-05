@@ -1,0 +1,253 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+
+	"github.com/uppertoe/vps-scaffold-auth/internal/store"
+)
+
+const goodManifest = "demo\tuser\tUser\tapp.{$DOMAIN}\n"
+
+// checkEnv sets a configuration that starts, with its manifest and database
+// path in a fresh directory, and returns that directory.
+func checkEnv(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	manifest := filepath.Join(dir, "app-roles.tsv")
+	if err := os.WriteFile(manifest, []byte(goodManifest), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("AUTH_PUBLIC_URL", "https://auth.example.com")
+	t.Setenv("DOMAIN", "example.com")
+	t.Setenv("ADMIN_EMAILS", "admin@example.com")
+	t.Setenv("APP_ROLES_FILE", manifest)
+	t.Setenv("SESSION_SECRET", "0123456789abcdef0123456789abcdef")
+	t.Setenv("DATA_ENCRYPTION_KEY", "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff")
+	t.Setenv("EMAIL_BACKEND", "smtp")
+	t.Setenv("SMTP_HOST", "smtp.invalid")
+	t.Setenv("EMAIL_FROM", "auth@example.com")
+	t.Setenv("TOTP_ENABLED", "true")
+	t.Setenv("SQLITE_PATH", filepath.Join(dir, "auth.db"))
+	for _, k := range []string{"ALLOW_ADMIN_WITHOUT_TOTP", "COOKIE_INSECURE", "NETWORK_RANGES", "SESSION_TTL",
+		"MEMBER_READERS", "MEMBER_READERS_FILE", "MEMBERS_LISTEN_ADDR", "GROUP_FEEDS", "TOTP_SETUP_CODE"} {
+		t.Setenv(k, "")
+	}
+	return dir
+}
+
+func runCheck(t *testing.T) (int, string, string) {
+	t.Helper()
+	var out, errOut bytes.Buffer
+	code := runCheckConfig(&out, &errOut)
+	return code, out.String(), errOut.String()
+}
+
+func TestCheckConfigGood(t *testing.T) {
+	checkEnv(t)
+	code, out, errOut := runCheck(t)
+	if code != 0 || !strings.HasSuffix(out, "configuration OK\n") {
+		t.Fatalf("code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+	if errOut != "" {
+		t.Errorf("a good configuration printed to stderr: %q", errOut)
+	}
+}
+
+func TestCheckConfigBad(t *testing.T) {
+	cases := []struct {
+		name string
+		set  func(t *testing.T, dir string)
+		want []string
+	}{
+		{"bad duration", func(t *testing.T, _ string) { t.Setenv("SESSION_TTL", "two hours") },
+			[]string{"problem: config: SESSION_TTL"}},
+		{"bad network range", func(t *testing.T, _ string) { t.Setenv("NETWORK_RANGES", "rch=10.0.0.0/33") },
+			[]string{"problem: config: NETWORK_RANGES", `"10.0.0.0/33"`}},
+		{"admins without TOTP", func(t *testing.T, _ string) { t.Setenv("TOTP_ENABLED", "false") },
+			[]string{"problem: config: TOTP_ENABLED is off"}},
+		{"members reader address", func(t *testing.T, _ string) {
+			t.Setenv("MEMBER_READERS", "teaching=consultants")
+			t.Setenv("MEMBER_READER_TOKEN_TEACHING", "abcdef0123456789abcdef0123456789")
+			t.Setenv("MEMBERS_LISTEN_ADDR", "auth-members")
+		}, []string{"problem: config: MEMBERS_LISTEN_ADDR"}},
+		{"manifest line skipped", func(t *testing.T, dir string) {
+			writeManifest(t, dir, goodManifest+"demo\tadmin\tAdministrator\n")
+		}, []string{"problem: APP_ROLES_FILE: the gateway would skip this: app roles: line 2: want 4 tab-separated fields, got 3"}},
+		{"manifest declares no app", func(t *testing.T, dir string) {
+			writeManifest(t, dir, "demo\tadmin\tAdministrator\tapp.{$DOMAIN}\n")
+		}, []string{`declares no "user" role`, "problem: server: APP_ROLES_FILE:", "declares no app"}},
+		{"manifest is a directory", func(t *testing.T, dir string) {
+			d := filepath.Join(dir, "missing-mount")
+			if err := os.Mkdir(d, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("APP_ROLES_FILE", d)
+		}, []string{"problem: server: APP_ROLES_FILE:"}},
+		{"manifest gives an app the auth host", func(t *testing.T, dir string) {
+			writeManifest(t, dir, "demo\tuser\tUser\tauth.{$DOMAIN}\n")
+		}, []string{"problem: server: APP_ROLES_FILE: app \"demo\" names the auth host"}},
+		{"database from a later release", func(t *testing.T, dir string) {
+			setUserVersion(t, filepath.Join(dir, "auth.db"), store.SchemaVersion+1)
+		}, []string{"problem: store: the database is at schema version"}},
+		// config.Load stops at its first problem; the manifest is still read.
+		{"config and manifest together", func(t *testing.T, dir string) {
+			t.Setenv("SESSION_TTL", "soon")
+			writeManifest(t, dir, goodManifest+"bad line\n")
+		}, []string{"problem: config: SESSION_TTL", "line 2: want 4", "2 problems"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := checkEnv(t)
+			c.set(t, dir)
+			code, out, errOut := runCheck(t)
+			if code == 0 {
+				t.Fatalf("exit 0; stdout %q, stderr %q", out, errOut)
+			}
+			if strings.Contains(out, "configuration OK") {
+				t.Errorf("stdout says OK: %q", out)
+			}
+			for _, w := range c.want {
+				if !strings.Contains(errOut, w) {
+					t.Errorf("stderr lacks %q:\n%s", w, errOut)
+				}
+			}
+		})
+	}
+}
+
+func writeManifest(t *testing.T, dir, body string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(dir, "app-roles.tsv"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// setUserVersion makes a database as a start would, then marks it with
+// another schema version, as a later release would have.
+func setUserVersion(t *testing.T, path string, v int) {
+	t.Helper()
+	st, err := store.OpenSQLite(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	db, err := sql.Open("sqlite", "file:"+path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(fmt.Sprintf("PRAGMA user_version = %d", v)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// dirState is each file in dir with its size, mode, time and contents.
+func dirState(t *testing.T, dir string) string {
+	t.Helper()
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	for _, e := range entries {
+		info, err := e.Info()
+		if err != nil {
+			t.Fatal(err)
+		}
+		line := e.Name() + " " + info.Mode().String() + " " + info.ModTime().String()
+		if !e.IsDir() {
+			b, err := os.ReadFile(filepath.Join(dir, e.Name()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			line += fmt.Sprintf(" %x", sha256.Sum256(b))
+		}
+		lines = append(lines, line)
+	}
+	sort.Strings(lines)
+	return strings.Join(lines, "\n")
+}
+
+// -check-config makes no database, lock file or journal where there is
+// none, and changes nothing in a database that is there.
+func TestCheckConfigLeavesDatabaseAlone(t *testing.T) {
+	t.Run("no database", func(t *testing.T) {
+		dir := checkEnv(t)
+		before := dirState(t, dir)
+		code, out, errOut := runCheck(t)
+		if code != 0 {
+			t.Fatalf("code %d: %s", code, errOut)
+		}
+		if !strings.Contains(out, "schema was not checked: there is no database") {
+			t.Errorf("stdout does not say the schema was skipped: %q", out)
+		}
+		if after := dirState(t, dir); after != before {
+			t.Fatalf("the directory changed:\nbefore:\n%s\nafter:\n%s", before, after)
+		}
+	})
+	t.Run("a stopped gateway's database", func(t *testing.T) {
+		dir := checkEnv(t)
+		db := filepath.Join(dir, "auth.db")
+		st, err := store.OpenSQLite(db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := st.SetTOTPSecret(context.Background(), "admin@example.com", "sealed"); err != nil {
+			t.Fatal(err)
+		}
+		st.Close()
+		before := dirState(t, dir)
+		code, out, errOut := runCheck(t)
+		if code != 0 || strings.Contains(out, "not checked") {
+			t.Fatalf("code %d, stdout %q, stderr %q", code, out, errOut)
+		}
+		if after := dirState(t, dir); after != before {
+			t.Fatalf("the directory changed:\nbefore:\n%s\nafter:\n%s", before, after)
+		}
+	})
+	// While the gateway runs, the check neither needs nor takes the lock,
+	// and leaves the database file as it was.
+	t.Run("a running gateway's database", func(t *testing.T) {
+		dir := checkEnv(t)
+		db := filepath.Join(dir, "auth.db")
+		unlock, err := lockDatabase(db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer unlock()
+		st, err := store.OpenSQLite(db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer st.Close()
+		info, err := os.Stat(db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		contents, err := os.ReadFile(db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		code, out, errOut := runCheck(t)
+		if code != 0 || strings.Contains(out, "not checked") {
+			t.Fatalf("code %d, stdout %q, stderr %q", code, out, errOut)
+		}
+		after, err := os.Stat(db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		now, _ := os.ReadFile(db)
+		if !after.ModTime().Equal(info.ModTime()) || !bytes.Equal(now, contents) {
+			t.Fatal("the check changed the database file")
+		}
+	})
+}

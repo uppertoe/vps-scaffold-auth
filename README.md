@@ -99,6 +99,8 @@ The `server-instance-template` ships the wiring under `apps/auth/`
    ```
 2. Create `apps/auth/.env` from the example and fill it in (see config below).
 3. Deploy. The image is pulled from `ghcr.io/uppertoe/vps-scaffold-auth`.
+   Check the configuration with the new image before each recreate; see
+   [Checking the configuration before a deploy](#checking-the-configuration-before-a-deploy).
 
 ### Protecting an app
 
@@ -407,6 +409,44 @@ when the manifest cannot be read, declares no app, or gives an app the auth
 host. The manifest is read only at start.
 The gateway no longer reads `ALLOWED_EMAIL_DOMAINS` or
 `OPEN_REGISTRATION_HOSTS`, and ignores either setting if it is still present.
+
+#### Checking the configuration before a deploy
+
+A setting the gateway refuses stops it at start, and nobody can sign in until
+the setting is fixed. Run `-check-config` with the new image before you
+recreate the container, and recreate it only if the check passes:
+
+```bash
+docker compose pull auth
+docker compose run --rm --no-deps auth -check-config && docker compose up -d auth
+```
+
+`docker compose run` gives the check the service's environment, volumes and
+user, so the manifest and the database are where a start would find them. The
+check prints `configuration OK` and exits 0, or prints each problem on stderr
+and exits 1. Without Compose, pass the same environment and mounts:
+
+```bash
+docker run --rm --env-file apps/auth/.env -e DOMAIN=example.org \
+  -v "$PWD/.generated/caddy/app-roles.tsv:/etc/vps-auth/app-roles.tsv:ro" \
+  -v <project>_auth_data:/data:ro \
+  ghcr.io/uppertoe/vps-scaffold-auth:<tag> -check-config
+```
+
+The check makes every refusal a start makes before it serves: every setting
+`config.Load` reads, including `NETWORK_RANGES`, the member readers and the
+refusal of `ADMIN_EMAILS` without `TOTP_ENABLED`; the at-rest key; the
+app-roles manifest; and the database's schema version. A manifest line that a
+start would skip is a problem here, although a start only logs it. The check
+reads the database read-only, and only when the file exists. It never
+listens, never takes the database lock, never writes the database and never
+sends mail, so it is safe to run beside the gateway that is serving.
+
+The check does not resolve `MEMBERS_LISTEN_ADDR`'s host, because that name
+exists only on the gateway's own members networks, and a start that cannot
+resolve it logs the problem and carries on unless `MEMBER_READERS` is set.
+`config.Load` stops at its first problem, so a second bad setting is reported
+once the first is fixed; the manifest is still checked alongside it.
 
 #### Who is staff
 
@@ -1016,6 +1056,7 @@ protected app, see the auth doc in the scaffold (`docs/07-auth.md`).
 
 ```
 main.go                 entrypoint + graceful shutdown + -healthcheck probe
+checkconfig.go          -check-config: the start-up checks, without serving
 internal/config         env parsing + validation (fail fast)
 internal/server         routes, handlers, embedded HTML templates
 internal/session        session token cookie; signed state / pending / CSRF cookies
