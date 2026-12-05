@@ -85,6 +85,11 @@ type Store interface {
 	// DeleteTOTPSecret removes the TOTP secret for an admin email (no-op if
 	// absent). Used for admin-mediated 2FA reset/removal.
 	DeleteTOTPSecret(ctx context.Context, email string) error
+	// ResealSecrets passes every sealed value the store holds (SealedColumns)
+	// to reseal, and writes back each value reseal changes, all in one
+	// transaction: every change is saved, or, when reseal or a write fails,
+	// none is.
+	ResealSecrets(ctx context.Context, reseal func(column, value string) (string, bool, error)) error
 
 	// --- Authenticator setup (totp_setup.go) ---
 
