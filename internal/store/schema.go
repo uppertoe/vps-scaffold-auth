@@ -2,7 +2,10 @@ package store
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"sort"
 	"strings"
 )
@@ -39,22 +42,9 @@ const baselineSchema = coreSchema + cardDesignSchema + invitationSchema + sessio
 // Each accepted database is given Department standard if it has no card
 // design.
 func (s *SQLite) openSchema() error {
-	var v int
-	if err := s.db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
+	v, err := s.checkVersion()
+	if err != nil {
 		return err
-	}
-	if v != 0 && v != SchemaVersion {
-		return fmt.Errorf("the database is at schema version %d, and this release knows only version %d. "+
-			"Start the release that wrote it, or a later one, on this database", v, SchemaVersion)
-	}
-	var tables int
-	if err := s.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`).Scan(&tables); err != nil {
-		return err
-	}
-	if v == SchemaVersion || tables > 0 {
-		if err := s.checkBaseline(); err != nil {
-			return err
-		}
 	}
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -87,6 +77,58 @@ func (s *SQLite) openSchema() error {
 		}
 	}
 	return tx.Commit()
+}
+
+// checkVersion makes openSchema's refusals, reading and never writing: a
+// database at a version this release does not know, or one that has tables
+// but lacks a table or column of the baseline. It returns the version.
+func (s *SQLite) checkVersion() (int, error) {
+	var v int
+	if err := s.db.QueryRow(`PRAGMA user_version`).Scan(&v); err != nil {
+		return 0, err
+	}
+	if v != 0 && v != SchemaVersion {
+		return v, fmt.Errorf("the database is at schema version %d, and this release knows only version %d. "+
+			"Start the release that wrote it, or a later one, on this database", v, SchemaVersion)
+	}
+	var tables int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`).Scan(&tables); err != nil {
+		return v, err
+	}
+	if v == SchemaVersion || tables > 0 {
+		if err := s.checkBaseline(); err != nil {
+			return v, err
+		}
+	}
+	return v, nil
+}
+
+// CheckSchema opens the database at path read-only and makes the refusals
+// OpenSQLite would make on it (checkVersion), for -check-config. It never
+// writes the database file and creates no file beside it; a missing database
+// is reported as an error satisfying errors.Is(err, fs.ErrNotExist).
+//
+// A gateway that has stopped leaves no write-ahead log, and the database is
+// opened immutable, so that SQLite makes no -wal or -shm file for the read.
+// While a gateway runs, or after one crashed, the log is there and holds
+// writes the database file does not yet have, so the database is opened
+// read-only through it as any other reader would.
+func CheckSchema(path string) error {
+	if _, err := os.Stat(path); err != nil {
+		return err
+	}
+	mode := "mode=ro"
+	if _, err := os.Stat(path + "-wal"); errors.Is(err, fs.ErrNotExist) {
+		mode += "&immutable=1"
+	}
+	db, err := sql.Open("sqlite", fmt.Sprintf("file:%s?%s&_pragma=busy_timeout(5000)", path, mode))
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	_, err = (&SQLite{db: db}).checkVersion()
+	return err
 }
 
 // laterColumns are the columns added after the baseline. Like

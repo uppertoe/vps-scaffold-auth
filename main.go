@@ -33,12 +33,16 @@ import (
 
 func main() {
 	healthcheck := flag.Bool("healthcheck", false, "probe the local /healthz endpoint and exit")
+	checkConfig := flag.Bool("check-config", false, "load and check the configuration as a start would, without listening, writing the database or sending mail, and exit")
 	totpEnroll := flag.String("totp-enroll", "", "provision a TOTP secret for an admin `email`, print the otpauth URL, and exit")
 	totpRemove := flag.String("totp-remove", "", "remove the stored TOTP secret for an admin `email`, and exit")
 	flag.Parse()
 
 	if *healthcheck {
 		os.Exit(runHealthcheck())
+	}
+	if *checkConfig {
+		os.Exit(runCheckConfig(os.Stdout, os.Stderr))
 	}
 	if *totpEnroll != "" {
 		os.Exit(runTOTPEnroll(*totpEnroll))
