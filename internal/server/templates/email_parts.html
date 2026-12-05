@@ -1,0 +1,68 @@
+{{/* The layout the code email and the personal notices share: the head with
+     its dark-mode stylesheet, the card's opening (brand strip and brand row)
+     and its closing (footer). Rendered with text/template: every string the
+     data carries is HTML-escaped by the caller (see emailLookAt). Colours are
+     inline for clients that drop <style>; the classes let the dark-mode block
+     override them where the client honours prefers-color-scheme. */}}
+{{define "email_head"}}<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="x-apple-disable-message-reformatting">
+<meta name="format-detection" content="telephone=no, date=no, address=no, email=no, url=no">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<style>
+:root{color-scheme:light dark;supported-color-schemes:light dark;}
+a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important;}
+@media (max-width:420px){.ep{padding-left:20px!important;padding-right:20px!important;}.cd{font-size:34px!important;line-height:38px!important;}}
+@media (prefers-color-scheme:dark){
+.eb{background:#111316!important;}
+.ec{background:#1b1e23!important;border-color:#2b3037!important;}
+.ei{color:#e8eaec!important;}
+.es{color:#a3aab2!important;}
+.er{border-color:#2b3037!important;}
+.en{background:#22262c!important;border-left-color:{{.DarkAccent}}!important;}
+.et{background:{{.DarkTint}}!important;}
+.eti{color:{{.DarkTintInk}}!important;}
+.ea{background:{{.DarkAccent}}!important;}
+.em{background:{{.DarkAccent}}!important;color:{{.DarkAccentInk}}!important;}
+}
+</style>
+<!--[if mso]>
+<style>table,td,div,p,span,h1,a,b{font-family:Arial,Helvetica,sans-serif !important;}</style>
+<![endif]-->{{end}}
+
+{{define "email_open"}}<table class="eb" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f2f4f6" style="background:#f2f4f6;">
+  <tr>
+    <td align="center" style="padding:28px 14px 34px;">
+      <!--[if mso]><table role="presentation" width="480" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+      <table class="ec" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="max-width:480px;width:100%;background:#ffffff;border:1px solid #e3e7eb;border-radius:14px;border-collapse:separate;overflow:hidden;">
+        <tr><td class="ea" bgcolor="{{.Accent}}" style="background:{{.Accent}};height:5px;line-height:5px;font-size:0;mso-line-height-rule:exactly;">&nbsp;</td></tr>
+        <tr>
+          <td class="ep" style="padding:26px 28px 0;font-family:Helvetica,Arial,sans-serif;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                {{- if .LogoURL}}
+                <td width="40" valign="middle" style="width:40px;"><img src="{{.LogoURL}}" width="30" height="30" alt="{{.BrandName}}" style="display:block;width:30px;height:30px;border:0;border-radius:8px;object-fit:contain;"></td>
+                {{- else if .Initials}}
+                <td width="40" valign="middle" style="width:40px;">
+                  <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td class="em" width="30" height="30" align="center" valign="middle" bgcolor="{{.Accent}}" style="width:30px;height:30px;border-radius:8px;background:{{.Accent}};color:{{.AccentInk}};font-family:Helvetica,Arial,sans-serif;font-size:13px;line-height:30px;font-weight:700;letter-spacing:.02em;mso-line-height-rule:exactly;">{{.Initials}}</td></tr></table>
+                </td>
+                {{- end}}
+                <td class="ei" valign="middle" style="font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:700;color:#18202a;">{{.BrandName}}</td>
+                {{- if .Label}}
+                <td class="es" align="right" valign="middle" style="font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:16px;letter-spacing:.07em;text-transform:uppercase;color:#5b6470;white-space:nowrap;">{{.Label}}</td>
+                {{- end}}
+              </tr>
+            </table>
+          </td>
+        </tr>{{end}}
+
+{{define "email_close"}}
+        <tr>
+          <td class="ep er es" style="border-top:1px solid #e3e7eb;padding:14px 28px 18px;font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#5b6470;">{{.}}</td>
+        </tr>
+      </table>
+      <!--[if mso]></td></tr></table><![endif]-->
+    </td>
+  </tr>
+</table>{{end}}

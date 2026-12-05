@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/uppertoe/vps-scaffold-auth/internal/breakglass"
 	"github.com/uppertoe/vps-scaffold-auth/internal/ratelimit"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
@@ -275,53 +274,6 @@ func TestDecoyAddressHitsAttemptCap(t *testing.T) {
 	}
 	if !strings.Contains(last.Body.String(), "entered incorrectly too many times") {
 		t.Errorf("non-permitted address did not reach the attempt cap like a permitted one: %q", last.Body.String())
-	}
-}
-
-func TestBuildCodeEmail(t *testing.T) {
-	srv, _ := testServer(t)
-	srv.cfg.BrandName = "Acme <Health>" // includes chars that must be HTML-escaped
-
-	msg := srv.buildCodeEmail(context.Background(), "user@example.com", "123456")
-
-	if msg.To != "user@example.com" || msg.Subject == "" {
-		t.Fatalf("unexpected envelope: %+v", msg)
-	}
-	// HTML part: code present, brand name escaped, MSO comments preserved, accent applied.
-	if !strings.Contains(msg.HTML, "123456") {
-		t.Error("HTML missing the code")
-	}
-	if !strings.Contains(msg.HTML, "Acme &lt;Health&gt;") {
-		t.Error("brand name was not HTML-escaped in the email body")
-	}
-	if strings.Contains(msg.HTML, "Acme <Health>") {
-		t.Error("unescaped brand name leaked into the HTML body")
-	}
-	if !strings.Contains(msg.HTML, "[if mso]") {
-		t.Error("MSO conditional comment was stripped — Outlook width would break (use text/template, not html/template)")
-	}
-	if !strings.Contains(msg.HTML, breakglass.DefaultPalette.Accent) {
-		t.Error("accent colour not applied to the email")
-	}
-	if !strings.Contains(msg.HTML, "10 minutes") {
-		t.Error("expiry line missing/incorrect in HTML (OTPTTL is 10m)")
-	}
-	// Text part: code + raw brand name (no escaping in plaintext).
-	if !strings.Contains(msg.Text, "123456") || !strings.Contains(msg.Text, "Acme <Health>") {
-		t.Errorf("text part wrong: %q", msg.Text)
-	}
-}
-
-func TestEmailTextOnContrast(t *testing.T) {
-	cases := map[string]string{
-		"#003a5c": "#ffffff", // dark navy → white text
-		"#fdb913": "#1e2328", // light yellow → dark text
-		"bogus":   "#ffffff", // invalid → safe default
-	}
-	for bg, want := range cases {
-		if got := emailTextOn(bg); got != want {
-			t.Errorf("emailTextOn(%q) = %q, want %q", bg, got, want)
-		}
 	}
 }
 

@@ -9,73 +9,90 @@ import (
 	"strings"
 	"time"
 
-	"github.com/uppertoe/vps-scaffold-auth/internal/breakglass"
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
 )
 
-// codeEmailData is the view model for the OTP email template. BrandName is
-// pre-HTML-escaped by buildCodeEmail (the template renders with text/template,
-// which does not auto-escape); the colours are validated "#rrggbb" strings and
-// Code/Minutes are server-generated, so they are safe to emit verbatim.
+// The code email's sentences, approved by the owner. The plain-text
+// alternative carries the same sentences in the same order.
+const (
+	msgCodeHeading   = "Your sign-in code"
+	msgCodeLabel     = "Sign-in" // shown in capitals by the layout
+	msgCodePreheader = "Your sign-in code is %s. It expires at %s."
+	msgCodeExpires   = "This code expires at %s."
+	msgCodeWhere     = "Enter this code only at %s to finish signing in."
+	msgCodeFrom      = "The code was requested from %s at %s."
+	msgCodeAt        = "The code was requested at %s."
+	msgCodeIgnore    = "If you did not request it, you can ignore this email, because nobody can sign in without the code."
+)
+
+// codeEmailData is the view model for the code email template. The template
+// renders with text/template, which does not escape, so every string is
+// HTML-escaped by buildCodeEmailAt (and emailLookAt); the code halves are
+// server-generated digits.
 type codeEmailData struct {
-	Code        string
-	Minutes     int
-	BrandName   string
-	HeaderColor string
-	HeaderText  string
-	AccentColor string
+	emailLook
+	Heading, Preheader      string
+	CodeA, CodeB, Spoken    string
+	Expires, Requested      string
+	Ignore, Footer          string
+	WhereBefore, WhereAfter string // the note's text either side of the host
 }
 
-// buildCodeEmail composes the OTP email (HTML + plaintext) for an address. The
-// HTML uses the embedded, accent-branded template; the colours come from the
-// admin branding (falling back to the default palette), matching the login page.
+// buildCodeEmail composes the code email for an address, for a request with
+// no known device at the current time.
 func (s *Server) buildCodeEmail(ctx context.Context, to, code string) email.Message {
-	return s.buildCodeEmailAt(ctx, to, code, s.publicOrigin(), s.now())
+	return s.buildCodeEmailAt(ctx, to, code, s.publicOrigin(), "", s.now())
 }
 
-// buildCodeEmailAt is buildCodeEmail at a given time and sign-in origin, for
-// the detached sender goroutine, which must not read s.now (see
-// publicBrandingAt) or the configuration the request goroutine owns.
-func (s *Server) buildCodeEmailAt(ctx context.Context, to, code, origin string, now time.Time) email.Message {
-	mins := int(s.cfg.OTPTTL.Minutes())
-	if mins < 1 {
-		mins = 1
+// buildCodeEmailAt composes the code email (HTML and plain text). origin is
+// the gateway's public origin and device the requesting browser's
+// deviceSummary, both read on the request goroutine; now is the request's
+// time, from which the code's expiry follows. The detached sender goroutine
+// calls it, so it must not read s.now (see publicBrandingAt).
+func (s *Server) buildCodeEmailAt(ctx context.Context, to, code, origin, device string, now time.Time) email.Message {
+	host := originHost(origin)
+	at, until := s.clockTime(now), s.clockTime(now.Add(s.cfg.OTPTTL))
+	expires := fmt.Sprintf(msgCodeExpires, until)
+	requested := fmt.Sprintf(msgCodeAt, at)
+	if device = strings.TrimSpace(device); device != "" {
+		requested = fmt.Sprintf(msgCodeFrom, device, at)
 	}
+	where := fmt.Sprintf(msgCodeWhere, host)
+	before, after, _ := strings.Cut(msgCodeWhere, "%s")
+	half := (len(code) + 1) / 2
 
-	header := breakglass.DefaultPalette.Header
-	accent := breakglass.DefaultPalette.Accent
-	if b, err := s.publicBrandingAt(ctx, now); err == nil {
-		header = hexOrDefault(b.headerColor, header)
-		accent = hexOrDefault(b.accentColor, accent)
-	}
-
-	htmlBody := s.renderCodeEmailHTML(codeEmailData{
-		Code:        code,
-		Minutes:     mins,
-		BrandName:   html.EscapeString(s.cfg.BrandName),
-		HeaderColor: header,
-		HeaderText:  emailTextOn(header),
-		AccentColor: accent,
-	}, code, mins)
-
-	// Plaintext alternative (raw brand name; no escaping needed).
-	// The code leads, as in the subject, which helps a mail client recognise
-	// it as a sign-in code.
-	lead := fmt.Sprintf("%s is your sign-in code.", code)
+	footer := host
 	if b := strings.TrimSpace(s.cfg.BrandName); b != "" {
-		lead = fmt.Sprintf("%s is your %s sign-in code.", code, b)
+		footer = b + " · " + host
 	}
-	text := fmt.Sprintf("%s\n\nThis code expires in %d minute%s. "+
-		"If you didn't request it, you can safely ignore this email — no one can sign in without it.",
-		lead, mins, plural(mins))
+
+	esc := html.EscapeString
+	htmlBody := s.renderCodeEmailHTML(codeEmailData{
+		emailLook:   s.emailLookAt(ctx, origin, msgCodeLabel, now),
+		Heading:     esc(msgCodeHeading),
+		Preheader:   esc(fmt.Sprintf(msgCodePreheader, code, until)),
+		CodeA:       esc(code[:half]),
+		CodeB:       esc(code[half:]),
+		Spoken:      esc(strings.Join(strings.Split(code, ""), " ")),
+		Expires:     esc(expires),
+		Requested:   esc(requested),
+		Ignore:      esc(msgCodeIgnore),
+		WhereBefore: esc(before),
+		WhereAfter:  esc(after),
+		Footer:      esc(footer),
+	}, code, expires)
+
+	// The plain text has the same sentences in the same order, with the code
+	// on its own line, ungrouped.
+	text := strings.Join([]string{msgCodeHeading, code, expires, where, requested, msgCodeIgnore, footer}, "\n\n") + "\n"
 
 	// Subject from the configured template (default "{code} is your sign-in
 	// code"). Leading with the code keeps it visible in the inbox list and
-	// notification preview (and offered by one-time-code autofill) without opening
-	// the mail; a deployment that overrides OTP_EMAIL_SUBJECT to a branded string
-	// with no {code} trades that away. Both substituted values are safe in the
-	// header — code is a server-generated numeric string and brand is operator-set
-	// config — and the email package's sanitizeHeader strips CRLF as defence in depth.
+	// notification preview without opening the mail; a deployment that
+	// overrides OTP_EMAIL_SUBJECT to a branded string with no {code} trades
+	// that away. Both substituted values are safe in the header: code is a
+	// server-generated numeric string and brand is operator-set config, and
+	// the email package's sanitizeHeader strips CRLF as defence in depth.
 	subject := strings.ReplaceAll(s.cfg.OTPEmailSubject, "{code}", code)
 	subject = strings.ReplaceAll(subject, "{brand}", s.cfg.BrandName)
 	if strings.TrimSpace(subject) == "" {
@@ -84,66 +101,23 @@ func (s *Server) buildCodeEmailAt(ctx context.Context, to, code, origin string, 
 	return email.Message{To: to, Subject: subject, Text: text, HTML: htmlBody, OTPCode: code, OTPOrigin: origin}
 }
 
+// clockTime is a time of day in the display timezone, as "3:20 pm".
+func (s *Server) clockTime(t time.Time) string {
+	return strings.ToLower(t.In(s.tzloc()).Format("3:04 pm"))
+}
+
 // renderCodeEmailHTML executes the email template, falling back to a minimal
 // inline body if rendering ever fails (so a template bug can't block a login).
-func (s *Server) renderCodeEmailHTML(data codeEmailData, code string, mins int) string {
+func (s *Server) renderCodeEmailHTML(data codeEmailData, code, expires string) string {
 	var buf bytes.Buffer
 	if err := s.emailTmpl.ExecuteTemplate(&buf, "email_code", data); err != nil {
 		log.Printf("render code email: %v", err)
-		// code is a server-generated numeric string, so this is injection-safe.
+		// code is a server-generated numeric string and expires is built
+		// from a time, so this is injection-safe.
 		return fmt.Sprintf(`<div style="font-family:sans-serif;max-width:420px;margin:auto">`+
-			`<p>Your sign-in code is:</p>`+
+			`<p>Your sign-in code:</p>`+
 			`<p style="font-size:28px;font-weight:700;letter-spacing:.2em">%s</p>`+
-			`<p style="color:#666">It expires in %d minute%s.</p></div>`, code, mins, plural(mins))
+			`<p style="color:#666">%s</p></div>`, code, html.EscapeString(expires))
 	}
 	return buf.String()
-}
-
-// plural returns "s" unless n is 1.
-func plural(n int) string {
-	if n == 1 {
-		return ""
-	}
-	return "s"
-}
-
-// emailTextOn returns a legible text colour (near-black or white) for a given
-// "#rrggbb" background, by perceived luminance (ITU-R BT.601). It assumes a
-// validated hex string (e.g. from hexOrDefault); anything else yields white.
-func emailTextOn(hexColor string) string {
-	if len(hexColor) != 7 || hexColor[0] != '#' {
-		return "#ffffff"
-	}
-	r, ok1 := hexPair(hexColor[1], hexColor[2])
-	g, ok2 := hexPair(hexColor[3], hexColor[4])
-	b, ok3 := hexPair(hexColor[5], hexColor[6])
-	if !ok1 || !ok2 || !ok3 {
-		return "#ffffff"
-	}
-	lum := 0.299*float64(r) + 0.587*float64(g) + 0.114*float64(b)
-	if lum > 150 {
-		return "#1e2328"
-	}
-	return "#ffffff"
-}
-
-func hexPair(hi, lo byte) (int, bool) {
-	h, ok1 := hexVal(hi)
-	l, ok2 := hexVal(lo)
-	if !ok1 || !ok2 {
-		return 0, false
-	}
-	return h*16 + l, true
-}
-
-func hexVal(b byte) (int, bool) {
-	switch {
-	case b >= '0' && b <= '9':
-		return int(b - '0'), true
-	case b >= 'a' && b <= 'f':
-		return int(b-'a') + 10, true
-	case b >= 'A' && b <= 'F':
-		return int(b-'A') + 10, true
-	}
-	return 0, false
 }

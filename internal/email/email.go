@@ -16,7 +16,8 @@ type Message struct {
 	Text    string
 	// OTPCode and OTPOrigin, both set on a sign-in code email, add the
 	// OTP-Token header (draft-goto-otp-token), which names the code and the
-	// site it is for so that a mail client can offer to copy or fill it.
+	// site it is for. No mail client reads it yet; it is sent so that one
+	// that does later can match the code to the site.
 	OTPCode   string
 	OTPOrigin string
 }

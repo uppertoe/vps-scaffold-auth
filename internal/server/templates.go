@@ -187,14 +187,14 @@ var (
 	adminInvitePages  = []string{"admin_invites", "admin_invite_new"}
 )
 
-// loadEmailTemplate parses the OTP email body. It uses text/template (not
-// html/template) on purpose: html/template strips HTML comments, which would
-// delete the `<!--[if mso]>` conditional "ghost tables" that constrain the card
-// width in desktop Outlook. The template's only free-form value (the brand name)
-// is HTML-escaped by the caller before rendering; every other field is numeric
-// or a validated hex colour, so emitting them verbatim is safe.
+// loadEmailTemplate parses the code email, the personal notice and the layout
+// they share (email_parts.html). It uses text/template (not html/template) on
+// purpose: html/template strips HTML comments, which would delete the
+// `<!--[if mso]>` conditional "ghost tables" that constrain the card width in
+// desktop Outlook. Every string field is HTML-escaped by the caller before
+// rendering (see emailLookAt); the colours are computed "#rrggbb" values.
 func loadEmailTemplate() (*texttemplate.Template, error) {
-	return texttemplate.ParseFS(templatesFS, "templates/email_code.html", "templates/email_passkey_notice.html")
+	return texttemplate.ParseFS(templatesFS, "templates/email_parts.html", "templates/email_code.html", "templates/email_passkey_notice.html")
 }
 
 // render writes a page using the base layout. On error it falls back to a plain

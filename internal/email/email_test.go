@@ -5,11 +5,13 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"log"
 	"mime"
 	"mime/multipart"
 	"net"
 	"net/http"
 	"net/mail"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -239,8 +241,8 @@ func TestOTPTokenHeader(t *testing.T) {
 	}
 	raw := string(buildMIME("auth@example.com", msg))
 	head, _, _ := strings.Cut(raw, "\r\n\r\n")
-	if !strings.Contains(head, "\r\nOTP-Token: "+want+"\r\n") {
-		t.Fatalf("SMTP headers lack OTP-Token:\n%s", head)
+	if !strings.Contains(head, "\r\nOTP-Token: "+want+"\r\n") || strings.Count(raw, "OTP-Token:") != 1 {
+		t.Fatalf("SMTP headers lack exactly one OTP-Token:\n%s", head)
 	}
 	for _, bad := range []Message{
 		{OTPCode: "", OTPOrigin: "https://auth.example.com"},
@@ -277,3 +279,21 @@ func TestOTPTokenHeader(t *testing.T) {
 type roundTrip func(*http.Request) (*http.Response, error)
 
 func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// The log backend writes the OTP-Token value after the text of a code email,
+// and nothing for any other email.
+func TestLogSenderOTPToken(t *testing.T) {
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	defer log.SetOutput(os.Stderr)
+	s := &LogSender{}
+	_ = s.Send(context.Background(), Message{To: "a@example.com", Subject: "s", Text: "t", OTPCode: "282397", OTPOrigin: "https://auth.example.com"})
+	_ = s.Send(context.Background(), Message{To: "b@example.com", Subject: "s", Text: "t"})
+	out := buf.String()
+	if !strings.Contains(out, `to=a@example.com subject="s" text="t" otp_token="\"282397\"; origin=\"https://auth.example.com\""`) {
+		t.Errorf("log lacks the OTP-Token value:\n%s", out)
+	}
+	if strings.Count(out, "otp_token") != 1 {
+		t.Errorf("otp_token logged for an email without a code:\n%s", out)
+	}
+}
