@@ -22,7 +22,6 @@ type emailLook struct {
 	BrandName string // the brand name, escaped
 	Host      string // the gateway's public host, escaped
 	Label     string // the small label at the right of the brand row, or ""
-	LogoURL   string // the uploaded logo's public URL, escaped, or "" for the initials
 	Initials  string // up to two letters, escaped, shown when there is no logo
 
 	// Light colours: the brand accent, the text on it, and the tinted panel
@@ -42,21 +41,17 @@ const emailDarkCard = "#1b1e23"
 // the old code email used for its strip and code border.
 func (s *Server) emailLookAt(ctx context.Context, origin, label string, now time.Time) emailLook {
 	accent := breakglass.DefaultPalette.Accent
-	logoURL := ""
+	// The mark is always the brand's initials, never the uploaded logo: mail
+	// apps block remote images by default, and a remote image would tell the
+	// server when and where each email was opened.
 	if b, err := s.publicBrandingAt(ctx, now); err == nil {
 		accent = hexOrDefault(b.accentColor, accent)
-		// Gmail and Outlook do not show SVG images, so an SVG logo gives way
-		// to the initials, which every client shows.
-		if b.logoVersion != "" && (b.logoType == "image/png" || b.logoType == "image/jpeg") {
-			logoURL = origin + "/logo.img?v=" + b.logoVersion
-		}
 	}
 	esc := html.EscapeString
 	l := emailLook{
 		BrandName: esc(s.cfg.BrandName),
 		Host:      esc(originHost(origin)),
 		Label:     esc(label),
-		LogoURL:   esc(logoURL),
 		Initials:  esc(brandInitials(s.cfg.BrandName)),
 	}
 	l.Accent, l.AccentInk, l.Tint, l.TintInk = lightEmailColours(accent)

@@ -34,7 +34,7 @@ type codeEmailData struct {
 	Heading, Preheader      string
 	CodeA, CodeB, Spoken    string
 	Expires, Requested      string
-	Ignore, Footer          string
+	Ignore                  string
 	WhereBefore, WhereAfter string // the note's text either side of the host
 }
 
@@ -61,11 +61,6 @@ func (s *Server) buildCodeEmailAt(ctx context.Context, to, code, origin, device 
 	before, after, _ := strings.Cut(msgCodeWhere, "%s")
 	half := (len(code) + 1) / 2
 
-	footer := host
-	if b := strings.TrimSpace(s.cfg.BrandName); b != "" {
-		footer = b + " · " + host
-	}
-
 	esc := html.EscapeString
 	htmlBody := s.renderCodeEmailHTML(codeEmailData{
 		emailLook:   s.emailLookAt(ctx, origin, msgCodeLabel, now),
@@ -79,12 +74,11 @@ func (s *Server) buildCodeEmailAt(ctx context.Context, to, code, origin, device 
 		Ignore:      esc(msgCodeIgnore),
 		WhereBefore: esc(before),
 		WhereAfter:  esc(after),
-		Footer:      esc(footer),
 	}, code, expires)
 
 	// The plain text has the same sentences in the same order, with the code
 	// on its own line, ungrouped.
-	text := strings.Join([]string{msgCodeHeading, code, expires, where, requested, msgCodeIgnore, footer}, "\n\n") + "\n"
+	text := strings.Join([]string{msgCodeHeading, code, expires, where, requested, msgCodeIgnore}, "\n\n") + "\n"
 
 	// Subject from the configured template (default "{code} is your sign-in
 	// code"). Leading with the code keeps it visible in the inbox list and
