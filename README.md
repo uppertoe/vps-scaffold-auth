@@ -387,8 +387,10 @@ for the annotated list. Key ones:
 | `SESSION_SECRET` | 32+ random bytes (`openssl rand -hex 32`) |
 | `COOKIE_DOMAIN` | Leading-dot domain for the shared session cookie |
 | `EMAIL_BACKEND` | `smtp` \| `resend` \| `log` (`log` is dev-only; refused unless `COOKIE_INSECURE=true`) |
-| `TOTP_ENABLED` | Optional admin TOTP (off by default) |
-| `TOTP_SETUP_CODE` | One-time code for the first administrator's authenticator (32+ characters, `openssl rand -hex 16`); accepted only while no administrator has one; see [Admin two-factor](#admin-two-factor-optional) |
+| `TOTP_ENABLED` | Admin TOTP at the admin door (off by default, but required unless `ALLOW_ADMIN_WITHOUT_TOTP=true`) |
+| `ALLOW_ADMIN_WITHOUT_TOTP` | Set `true` to start with `TOTP_ENABLED` off, when an emailed code alone opens the admin pages; without it the gateway refuses to start that way |
+| `OTP_MAX_DAILY_WRONG` | Wrong email codes one address may have in a day, across every code and network, before codes stop for it until the next day (default 20, at least `OTP_MAX_ATTEMPTS`); kept in the database |
+| `TOTP_SETUP_CODE` | One-time code for the first administrator's authenticator (32+ characters, `openssl rand -hex 16`); accepted only while no administrator has one; see [Admin two-factor](#admin-two-factor) |
 | `PASSKEYS_ENABLED` | Offer passkey sign-in on phones (off by default); see [Passkeys](#passkeys-optional) |
 | `DISPLAY_TIMEZONE` | IANA name for admin-UI timestamps (e.g. `Australia/Melbourne`); empty = UTC |
 | `MEMBER_READERS_FILE` | The scaffold-rendered list of the groups each app may read (`.generated/caddy/member-readers.tsv`, mounted read-only at `/etc/vps-auth/member-readers.tsv`); see [Group members for apps](#group-members-for-apps) |
@@ -397,7 +399,8 @@ for the annotated list. Key ones:
 | `BREAKGLASS_REFUSED_GROUPS` | **Deprecated; read for one release only.** Lists to make staff only as well as those the role rule makes staff only (space or comma separated). The gateway logs at start that the setting is deprecated, and names each list that only the setting makes staff only. Remove it once that line names nothing you need closed |
 | `DOMAIN` | The server domain (provided by the server `.env`) |
 
-The gateway refuses to start without `ADMIN_EMAILS` or `APP_ROLES_FILE`, and
+The gateway refuses to start without `ADMIN_EMAILS` or `APP_ROLES_FILE`, with
+`TOTP_ENABLED` off unless `ALLOW_ADMIN_WITHOUT_TOTP=true`, and
 when the manifest cannot be read, declares no app, or gives an app the auth
 host. The manifest is read only at start.
 The gateway no longer reads `ALLOWED_EMAIL_DOMAINS` or
@@ -500,10 +503,13 @@ fxamacker/cbor, which decodes the credential's COSE key.
   `/passkey.js`, allowed by `script-src 'self'` on the pages that run a
   ceremony and nowhere else.
 
-### Admin two-factor (optional)
+### Admin two-factor
 
-Magic codes inherit the security of the user's inbox. For the higher-trust
-admin tier you can require TOTP: set `TOTP_ENABLED=true`. Signing in never asks
+Magic codes inherit the security of the user's inbox, so the admin tier needs
+TOTP: set `TOTP_ENABLED=true`. With it off, an emailed code alone would open
+the admin pages, and the gateway refuses to start unless you also set
+`ALLOW_ADMIN_WITHOUT_TOTP=true` to say that this is what you want (a local
+trial, for example). Signing in never asks
 for it: an admin signs in like anyone else and holds ordinary `user` groups. The
 admin door (`/totp`) asks for a 6-digit authenticator code, or an admin passkey,
 when an admin opens `/admin` or a route whose `groups=` names `admin`; only then
@@ -663,7 +669,7 @@ in six sections with Settings at the foot of the sidebar:
 - **Settings (`/admin/settings`)**: the break-glass session length, the
   card-use emails and webhook, and the **site logo**. Its tabs hold **Admin
   2FA** (`/admin/totp`, with `TOTP_ENABLED=true`; see
-  [Admin two-factor](#admin-two-factor-optional)) and **App feeds**.
+  [Admin two-factor](#admin-two-factor)) and **App feeds**.
 
 **Give access** (`/admin/give`) gives one role in a few steps: who, the app and
 role, how long (for a person), then a check of what will change. It applies
@@ -909,7 +915,14 @@ as a second address.
   - wrong email or authenticator codes are limited per client IP
     (`RATELIMIT_WRONG_CODES_PER_IP`), refunded on a correct code;
   - the per-code attempt caps (`OTP_MAX_ATTEMPTS`, `OTP_MAX_TOTAL_ATTEMPTS`) bound
-    guessing against any one code. Break-glass scans use a separate,
+    guessing against any one code, and reset with every new code;
+  - the daily cap (`OTP_MAX_DAILY_WRONG`, default 20) bounds the wrong codes
+    for one address in a day, across every code and every network. It is kept
+    in the database, so neither a new code nor a restart resets it. Once it is
+    reached, no code is sent to the address or checked for it until the next
+    day (in `DISPLAY_TIMEZONE`), and the code page says that the person can
+    sign in with a passkey or try again tomorrow. An address that may not sign
+    in reaches the cap and is answered in exactly the same way. Break-glass scans use a separate,
   more permissive per-IP limit (`RATELIMIT_BREAKGLASS_PER_IP`) since the 128-bit
   token — not the IP throttle — is the real boundary there.
 - Six digits is the supported production default. Each code accepts at most
@@ -921,14 +934,23 @@ as a second address.
   reaches the daily limit or a code is destroyed, so that a slow attempt is
   noticed. Every code a guesser triggers is also emailed to the person. The
   send limits are held in memory and reset when the gateway restarts, which
-  only the server's operator can do.
+  only the server's operator can do; the daily cap on wrong codes is kept in
+  the database, so a guesser who asks for fresh codes from many networks gets
+  at most `OTP_MAX_DAILY_WRONG` guesses a day at one address, restart or not.
+  The administrators are emailed once a day when an address reaches it.
+- A guard's path cannot hide a dot segment. `/verify` refuses a request whose
+  path has a segment that is `.` or `..`, or begins with `..;` or `.;`, as
+  written or percent-decoded once or twice, as it refuses an undeclared app:
+  Caddy would match `/emergency/..;/home` to a guard on `/emergency/*`, and a
+  Java server behind it reads that path as `/home`.
 - Open-redirect safe: the post-login target must be `https` and on a subdomain
   of the server domain. A login with no app target (or one resolving to the bare
   apex) lands on the auth host's own signed-in page instead — that host always
   has a valid certificate, so a missing/misconfigured `DEFAULT_REDIRECT` can never
   strand a user on a TLS error.
 - Tight CSP, `Secure`/`HttpOnly`/`SameSite=Lax` cookies, no inline scripts.
-  Admin state-changing actions require a signed CSRF token.
+  Admin state-changing actions require a signed CSRF token bound to the
+  administrator's address.
 - Reversible secrets (break-glass tokens, admin TOTP seeds) are encrypted at
   rest with AES-256-GCM; a stolen `auth.db` is inert without the key.
 - The gateway keeps each session, and the cookie carries only a random token
@@ -958,7 +980,7 @@ docker build -t vps-scaffold-auth . # image
 SESSION_SECRET=$(openssl rand -hex 32) \
 AUTH_PUBLIC_URL=https://localhost DOMAIN=localhost \
 ADMIN_EMAILS=you@example.com APP_ROLES_FILE=deploy/app-roles.sample.tsv EMAIL_BACKEND=log \
-COOKIE_INSECURE=true SQLITE_PATH=./auth.db \
+COOKIE_INSECURE=true ALLOW_ADMIN_WITHOUT_TOTP=true SQLITE_PATH=./auth.db \
 ./auth
 ```
 

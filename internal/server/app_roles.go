@@ -352,6 +352,8 @@ func (s *Server) roleRequestProblem(r *http.Request) (app, role, problem string)
 		return app, role, "not in the app roles manifest"
 	case !s.appRoles.Apps[app].ServesHost(forwardedHost(r)):
 		return app, role, "the host is not one of the app's hosts in the app roles manifest"
+	case hasDotSegment(r.Header.Get("X-Forwarded-Uri")):
+		return app, role, "the path has a dot segment"
 	}
 	return app, role, ""
 }

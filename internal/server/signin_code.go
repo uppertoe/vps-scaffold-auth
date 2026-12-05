@@ -145,6 +145,13 @@ func (s *Server) issueCode(r *http.Request, emailAddr string, permitted bool, no
 		if err := s.storeDecoyCode(r.Context(), emailAddr, now); err != nil {
 			log.Printf("store decoy code for %s: %v", emailAddr, err)
 		}
+	case s.dailyWrongReached(r.Context(), emailAddr, now):
+		// The address has had its day's wrong codes, so /verify-code will
+		// compare no code for it today: nothing is sent and no send token is
+		// spent, for either kind of address, as when over the send limit.
+		if err := s.storeDecoyCode(r.Context(), emailAddr, now); err != nil {
+			log.Printf("store decoy code for %s: %v", emailAddr, err)
+		}
 	case recent:
 		// No-op: a live code was issued within the cooldown. Don't mint, don't
 		// email, don't spend a send token. The existing code's attempt counter
@@ -165,6 +172,38 @@ func (s *Server) issueCode(r *http.Request, emailAddr string, permitted bool, no
 			log.Printf("store decoy code for %s: %v", emailAddr, err)
 		}
 	}
+}
+
+// defaultMaxDailyWrong is OTP_MAX_DAILY_WRONG's default, used as well for a
+// config built without it, so that the cap is never off by omission.
+const defaultMaxDailyWrong = 20
+
+// maxDailyWrong is the daily cap on wrong codes for one address.
+func (s *Server) maxDailyWrong() int {
+	if s.cfg.OTPMaxDailyWrong > 0 {
+		return s.cfg.OTPMaxDailyWrong
+	}
+	return defaultMaxDailyWrong
+}
+
+// codeDay names the day a wrong code is counted against: the calendar date
+// in the display time zone, so "try again tomorrow" means the reader's
+// tomorrow.
+func (s *Server) codeDay(now time.Time) string {
+	return now.In(s.loc).Format("2006-01-02")
+}
+
+// dailyWrongReached reports whether the address has had its day's wrong
+// codes. It reads only the count, which a decoy address builds up exactly as
+// a real one does. An unknown answer counts as reached, so a read error
+// sends nothing.
+func (s *Server) dailyWrongReached(ctx context.Context, emailAddr string, now time.Time) bool {
+	n, err := s.store.WrongCodesToday(ctx, emailAddr, s.codeDay(now))
+	if err != nil {
+		log.Printf("wrong-code count for %s: %v (treating as at the daily cap)", emailAddr, err)
+		return true
+	}
+	return n >= s.maxDailyWrong()
 }
 
 // knownDeviceWindow is how far back a successful sign-in from the same client
@@ -401,10 +440,19 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 	}
 
 	code := strings.TrimSpace(r.PostFormValue("code"))
-	res, err := s.store.ConsumeCode(r.Context(), st.Email, clientIP(r), s.hashCode(code), s.cfg.OTPMaxAttempts, s.cfg.OTPMaxTotalAttempts, now)
+	res, wrongToday, err := s.store.ConsumeCode(r.Context(), st.Email, clientIP(r), s.hashCode(code), s.cfg.OTPMaxAttempts, s.cfg.OTPMaxTotalAttempts,
+		s.codeDay(now), s.maxDailyWrong(), now)
 	if err != nil {
 		s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong", Redirect: rd})
 		return
+	}
+	// The wrong code that reaches the address's daily cap tells the
+	// administrators, once. The count is kept in the database, so a restart
+	// neither repeats the alert nor misses it; alertAboutCodes reports only
+	// an address that may sign in, after the response, so a decoy's alert
+	// cannot be seen.
+	if res != store.ConsumeDailyCap && wrongToday == s.maxDailyWrong() {
+		s.alertAboutCodes(st.Email, codeAlertDailyWrong, now)
 	}
 
 	switch res {
@@ -453,6 +501,20 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 		}
 		s.renderLogin(w, r, http.StatusUnauthorized, pageData{
 			Error: msgLoginTooMany, Redirect: rd,
+		})
+	case store.ConsumeDailyCap:
+		// The address has had its day's wrong codes: the code was not
+		// compared, and the page is the code page with the reason, for an
+		// address with a code, a decoy or none alike. The state is kept, so
+		// the page is the same as for any other refusal of a code.
+		s.recordAuth(r, st.Email, store.AuthEventVerify, store.AuthOutcomeLockedOut)
+		if st.Invite != 0 && s.renderInviteCodeError(w, r, http.StatusTooManyRequests, st, rd, msgDailyWrongCodes, false) {
+			return
+		}
+		s.render(w, http.StatusTooManyRequests, "code", pageData{
+			Error: msgDailyWrongCodes, Email: st.Email, Redirect: rd,
+			ResendWait:    s.resendWait(st.Sent, now),
+			AddressNotice: s.addressNotice(r.Context(), st.Email, rd),
 		})
 	default: // ConsumeExpired, ConsumeNoCode
 		s.recordAuth(r, st.Email, store.AuthEventVerify, store.AuthOutcomeExpired)

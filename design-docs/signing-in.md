@@ -2,7 +2,7 @@
 title: Signing in
 summary: The emailed code, the limits on guessing it, what the sign-in page reveals, how long a session lasts and where a person lands afterwards.
 weight: 2
-lastmod: 2026-11-28
+lastmod: 2026-12-05
 ---
 
 ## The code
@@ -23,8 +23,12 @@ On the department's server, ten wrong guesses at one code, from anywhere,
 destroy the code, so an attacker's chance of guessing a given code is about one
 in a hundred thousand. Four codes an hour, and twenty a day, can be sent to one
 address from an unfamiliar network, and each one reaches the person's inbox.
-The administrators are emailed when an address reaches the daily limit or a
-code is destroyed. The other limits stop one network or one attacker from
+Twenty wrong codes for one address in a day, across all its codes and all
+networks, stop codes for that address until the next day; the person can
+still sign in with a passkey. The gateway keeps that count in its database,
+so a restart does not reset it, whereas the limits on sending are kept in
+memory. The administrators are emailed when an address reaches either daily
+limit or a code is destroyed. The other limits stop one network or one attacker from
 wearing down the defences or flooding an inbox.
 
 | Limit | Gateway default | What it prevents |
@@ -36,6 +40,7 @@ wearing down the defences or flooding an inbox.
 | Codes sent to one address from one network | 5 in 15 minutes | A stranger spending the owner's allowance |
 | Codes sent to one address from all networks | 12 an hour (4 on the department's server) | A distributed flood of one inbox |
 | Codes sent to one address from all networks, in a day | 20 | A guesser who is in no hurry |
+| Wrong codes for one address from all networks, in a day | 20 | A guesser who asks for a new code from a new network each time |
 | Codes sent from one network, across all addresses | 60 an hour (120 on the department's server) | Mail that would damage the sending account's reputation |
 
 The limits are shaped around the hospital's network. Many staff reach the

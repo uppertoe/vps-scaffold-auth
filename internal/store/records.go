@@ -24,6 +24,10 @@ const (
 	// ConsumeBurned means the code's total of wrong guesses from all sources
 	// is spent, and the code has been destroyed.
 	ConsumeBurned
+	// ConsumeDailyCap means the address has reached its daily total of wrong
+	// codes, across every code and every source, so the candidate was not
+	// compared and nothing was changed.
+	ConsumeDailyCap
 )
 
 // Break-glass code status values.

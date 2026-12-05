@@ -23,9 +23,20 @@ import (
 type codeAlert int
 
 const (
-	codeAlertDaily  codeAlert = iota // the address reached its daily ceiling
-	codeAlertBurned                  // a code was destroyed by wrong guesses
+	codeAlertDaily      codeAlert = iota // the address reached its daily ceiling
+	codeAlertBurned                      // a code was destroyed by wrong guesses
+	codeAlertDailyWrong                  // the address reached its daily cap on wrong codes
 )
+
+// key is the address's entry in codeAlerts. The cap on wrong codes has an
+// entry of its own, so that an alert about sends earlier in the day does not
+// hold back the alert that the address can no longer sign in by code.
+func (k codeAlert) key(addr string) string {
+	if k == codeAlertDailyWrong {
+		return "wrong " + addr
+	}
+	return addr
+}
 
 // maxCodeAlertsPerDay bounds the alerts sent for all addresses together, so
 // that a party trying many addresses at once cannot flood the administrators'
@@ -88,7 +99,7 @@ func (s *Server) alertAboutCodes(addr string, kind codeAlert, now time.Time) {
 	if len(s.cfg.AdminEmails) == 0 || s.currentRole(context.Background(), addr) == authz.RoleDeny {
 		return
 	}
-	if !s.codeAlerts.due(addr, now) {
+	if !s.codeAlerts.due(kind.key(addr), now) {
 		return
 	}
 	if !s.alertsPerDay.allow(maxCodeAlertsPerDay, now) {
@@ -117,8 +128,11 @@ func (s *Server) sendCodeAlerts(build func(to string) email.Message) {
 }
 
 func (k codeAlert) String() string {
-	if k == codeAlertBurned {
+	switch k {
+	case codeAlertBurned:
 		return "code destroyed by wrong guesses"
+	case codeAlertDailyWrong:
+		return "daily cap on wrong codes reached"
 	}
 	return "daily ceiling reached"
 }
@@ -129,6 +143,9 @@ func (s *Server) codeAlertEmail(to, addr string, kind codeAlert, now time.Time) 
 	stamp := strings.ToLower(when.Format("3:04 pm")) + " on " + when.Format("2 January 2006")
 	var subject, first string
 	switch kind {
+	case codeAlertDailyWrong:
+		subject = "Sign-in codes for " + addr + " have reached the daily limit on wrong codes"
+		first = fmt.Sprintf("At %s, %s reached the daily limit of %d wrong sign-in codes. The gateway will send and check no more codes for this address today. The person can still sign in with a passkey.", stamp, addr, s.maxDailyWrong())
 	case codeAlertBurned:
 		subject = "A sign-in code for " + addr + " has been destroyed"
 		first = fmt.Sprintf("At %s, a sign-in code sent to %s received %d wrong guesses, so the gateway destroyed it. Nobody signed in with it.", stamp, addr, s.cfg.OTPMaxTotalAttempts)

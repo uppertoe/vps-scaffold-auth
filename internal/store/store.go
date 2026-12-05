@@ -32,10 +32,11 @@ type Store interface {
 	HasRecentCode(ctx context.Context, email string, minExpiry time.Time) (bool, error)
 
 	// ConsumeCode atomically checks candidateHash against the stored code for
-	// email, enforcing expiry and a per-clientIP wrong-guess cap, and consumes the
-	// code on a successful match. Exhausting the cap returns ConsumeTooManyAttempts
-	// for that clientIP only and leaves the code intact for other clients, so a
-	// third party cannot burn a code the legitimate holder still has.
+	// email, enforcing expiry, a per-clientIP wrong-guess cap and a daily cap
+	// on the address, and consumes the code on a successful match. Exhausting
+	// the per-IP cap returns ConsumeTooManyAttempts for that clientIP only and
+	// leaves the code intact for other clients, so a third party cannot burn a
+	// code the legitimate holder still has.
 	//
 	// maxAttempts caps wrong guesses per (email, client IP); maxTotalAttempts caps
 	// wrong guesses for the code as a whole, across every IP. Reaching the total
@@ -43,7 +44,19 @@ type Store interface {
 	// maxTotalAttempts tries at any one code, and the real owner simply requests
 	// another. The per-IP cap is what stops one stranger burning a victim's code
 	// cheaply; the total is what stops a distributed guess.
-	ConsumeCode(ctx context.Context, email, clientIP, candidateHash string, maxAttempts, maxTotalAttempts int, now time.Time) (ConsumeResult, error)
+	//
+	// Both reset with every new code, so neither bounds a guesser who asks for
+	// fresh codes from many networks. The daily cap does: every wrong code
+	// for email on day (a calendar date the caller names) is counted, across
+	// all codes and all sources, and once maxDailyWrong are counted the
+	// address's codes are not compared again that day (ConsumeDailyCap). A
+	// maxDailyWrong of zero or less counts without capping. wrongToday is the
+	// address's count for the day after this call.
+	ConsumeCode(ctx context.Context, email, clientIP, candidateHash string, maxAttempts, maxTotalAttempts int, day string, maxDailyWrong int, now time.Time) (res ConsumeResult, wrongToday int, err error)
+
+	// WrongCodesToday returns how many wrong codes have been counted for
+	// email on day (see ConsumeCode).
+	WrongCodesToday(ctx context.Context, email, day string) (int, error)
 
 	// DeleteExpiredCodes removes code rows whose expiry has passed. Called
 	// opportunistically so decoys for never-verified addresses cannot accumulate

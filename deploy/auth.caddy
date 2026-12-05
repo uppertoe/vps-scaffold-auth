@@ -328,8 +328,8 @@ auth.{$DOMAIN} {
 # strip_auth_cookie. A public route has no guard, so nothing else removes the
 # identity headers a client sends, and an app that reads Remote-User anywhere
 # (a mixed host whose webhook path shares the app's middleware) would believe a
-# forged identity there. This removes the session cookie and every Remote-*
-# header. Never use it inside a guard: there the Remote-* headers are the
+# forged identity there. This removes the session cookie, every Remote-*
+# header and X-Reader. Never use it inside a guard: there the Remote-* headers are the
 # gateway's own and must reach the app. Proven by e2e/chain_test.go.
 (strip_public) {
 	header_up Cookie "(^|;\s*)vps_auth_session=[^;]*" ""
@@ -338,6 +338,10 @@ auth.{$DOMAIN} {
 	header_up -Remote-Groups
 	header_up -Remote-Roles
 	header_up -Remote-Reader
+	# The same as strip_client_identity: another sign-in service's name
+	# header, and the kind of reader a static gate tells the browser.
+	header_up -Remote-Name
+	header_up -X-Reader
 }
 
 # Delete any client-supplied identity headers from the request BEFORE forward_auth

@@ -27,7 +27,7 @@ func TestConsumeCodeHappyPath(t *testing.T) {
 	if err := s.SaveCode(ctx, "a@example.com", "hash1", now.Add(10*time.Minute)); err != nil {
 		t.Fatal(err)
 	}
-	res, err := s.ConsumeCode(ctx, "a@example.com", "1.1.1.1", "hash1", 5, 50, now)
+	res, _, err := s.ConsumeCode(ctx, "a@example.com", "1.1.1.1", "hash1", 5, 50, "", 0, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -35,7 +35,7 @@ func TestConsumeCodeHappyPath(t *testing.T) {
 		t.Fatalf("res = %v, want ConsumeOK", res)
 	}
 	// Single use: a second consume finds nothing.
-	res, _ = s.ConsumeCode(ctx, "a@example.com", "1.1.1.1", "hash1", 5, 50, now)
+	res, _, _ = s.ConsumeCode(ctx, "a@example.com", "1.1.1.1", "hash1", 5, 50, "", 0, now)
 	if res != ConsumeNoCode {
 		t.Errorf("replay res = %v, want ConsumeNoCode", res)
 	}
@@ -75,12 +75,12 @@ func TestConsumeCodeExpired(t *testing.T) {
 	ctx := context.Background()
 	now := time.Unix(1_700_000_000, 0)
 	_ = s.SaveCode(ctx, "a@example.com", "hash1", now.Add(time.Minute))
-	res, _ := s.ConsumeCode(ctx, "a@example.com", "1.1.1.1", "hash1", 5, 50, now.Add(2*time.Minute))
+	res, _, _ := s.ConsumeCode(ctx, "a@example.com", "1.1.1.1", "hash1", 5, 50, "", 0, now.Add(2*time.Minute))
 	if res != ConsumeExpired {
 		t.Errorf("res = %v, want ConsumeExpired", res)
 	}
 	// Expired code is cleared.
-	res, _ = s.ConsumeCode(ctx, "a@example.com", "1.1.1.1", "hash1", 5, 50, now)
+	res, _, _ = s.ConsumeCode(ctx, "a@example.com", "1.1.1.1", "hash1", 5, 50, "", 0, now)
 	if res != ConsumeNoCode {
 		t.Errorf("res = %v, want ConsumeNoCode after expiry cleanup", res)
 	}
@@ -94,29 +94,29 @@ func TestConsumeCodeAttemptCapPerIP(t *testing.T) {
 
 	// maxAttempts=3 for the attacker IP: two mismatches, third hits the cap.
 	const attacker = "9.9.9.9"
-	if res, _ := s.ConsumeCode(ctx, "a@example.com", attacker, "wrong", 3, 50, now); res != ConsumeMismatch {
+	if res, _, _ := s.ConsumeCode(ctx, "a@example.com", attacker, "wrong", 3, 50, "", 0, now); res != ConsumeMismatch {
 		t.Fatalf("attempt1 = %v, want ConsumeMismatch", res)
 	}
-	if res, _ := s.ConsumeCode(ctx, "a@example.com", attacker, "wrong", 3, 50, now); res != ConsumeMismatch {
+	if res, _, _ := s.ConsumeCode(ctx, "a@example.com", attacker, "wrong", 3, 50, "", 0, now); res != ConsumeMismatch {
 		t.Fatalf("attempt2 = %v, want ConsumeMismatch", res)
 	}
-	if res, _ := s.ConsumeCode(ctx, "a@example.com", attacker, "wrong", 3, 50, now); res != ConsumeTooManyAttempts {
+	if res, _, _ := s.ConsumeCode(ctx, "a@example.com", attacker, "wrong", 3, 50, "", 0, now); res != ConsumeTooManyAttempts {
 		t.Fatalf("attempt3 = %v, want ConsumeTooManyAttempts", res)
 	}
 	// The attacker's IP is now blocked — even a correct guess from it is refused.
-	if res, _ := s.ConsumeCode(ctx, "a@example.com", attacker, "right", 3, 50, now); res != ConsumeTooManyAttempts {
+	if res, _, _ := s.ConsumeCode(ctx, "a@example.com", attacker, "right", 3, 50, "", 0, now); res != ConsumeTooManyAttempts {
 		t.Errorf("attacker after cap = %v, want ConsumeTooManyAttempts", res)
 	}
 	// Burn resistance: the legitimate user (a different, non-spoofable IP) still
 	// has a working code — the attacker's wrong guesses did NOT delete it.
-	if res, _ := s.ConsumeCode(ctx, "a@example.com", "1.1.1.1", "right", 3, 50, now); res != ConsumeOK {
+	if res, _, _ := s.ConsumeCode(ctx, "a@example.com", "1.1.1.1", "right", 3, 50, "", 0, now); res != ConsumeOK {
 		t.Errorf("victim = %v, want ConsumeOK (code must survive an attacker's burn)", res)
 	}
 }
 
 func TestConsumeCodeNoCode(t *testing.T) {
 	s := newTestStore(t)
-	res, err := s.ConsumeCode(context.Background(), "nobody@example.com", "1.1.1.1", "x", 5, 50, time.Now())
+	res, _, err := s.ConsumeCode(context.Background(), "nobody@example.com", "1.1.1.1", "x", 5, 50, "", 0, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -130,10 +130,10 @@ func TestSaveCodeResetsAttempts(t *testing.T) {
 	ctx := context.Background()
 	now := time.Unix(1_700_000_000, 0)
 	_ = s.SaveCode(ctx, "a@example.com", "old", now.Add(10*time.Minute))
-	_, _ = s.ConsumeCode(ctx, "a@example.com", "1.1.1.1", "wrong", 5, 50, now) // attempts=1
+	_, _, _ = s.ConsumeCode(ctx, "a@example.com", "1.1.1.1", "wrong", 5, 50, "", 0, now) // attempts=1
 	// Re-issue resets attempts and replaces the hash.
 	_ = s.SaveCode(ctx, "a@example.com", "new", now.Add(10*time.Minute))
-	if res, _ := s.ConsumeCode(ctx, "a@example.com", "1.1.1.1", "new", 5, 50, now); res != ConsumeOK {
+	if res, _, _ := s.ConsumeCode(ctx, "a@example.com", "1.1.1.1", "new", 5, 50, "", 0, now); res != ConsumeOK {
 		t.Errorf("res = %v, want ConsumeOK after re-issue", res)
 	}
 }
@@ -182,20 +182,20 @@ func TestConsumeCodeAggregateCapAcrossIPs(t *testing.T) {
 	// Per-IP cap 3, total cap 5: five different addresses, one wrong guess each.
 	for i := 1; i <= 4; i++ {
 		ip := fmt.Sprintf("10.0.0.%d", i)
-		if res, _ := s.ConsumeCode(ctx, "a@example.com", ip, "wrong", 3, 5, now); res != ConsumeMismatch {
+		if res, _, _ := s.ConsumeCode(ctx, "a@example.com", ip, "wrong", 3, 5, "", 0, now); res != ConsumeMismatch {
 			t.Fatalf("guess %d from %s = %v, want ConsumeMismatch", i, ip, res)
 		}
 	}
-	if res, _ := s.ConsumeCode(ctx, "a@example.com", "10.0.0.5", "wrong", 3, 5, now); res != ConsumeBurned {
+	if res, _, _ := s.ConsumeCode(ctx, "a@example.com", "10.0.0.5", "wrong", 3, 5, "", 0, now); res != ConsumeBurned {
 		t.Fatalf("fifth wrong guess = %v, want ConsumeBurned", res)
 	}
 	// The code is gone: even the right value from a fresh address finds nothing.
-	if res, _ := s.ConsumeCode(ctx, "a@example.com", "10.0.0.6", "right", 3, 5, now); res != ConsumeNoCode {
+	if res, _, _ := s.ConsumeCode(ctx, "a@example.com", "10.0.0.6", "right", 3, 5, "", 0, now); res != ConsumeNoCode {
 		t.Errorf("after the total is spent = %v, want ConsumeNoCode (code burned)", res)
 	}
 	// A fresh code starts with a clean total.
 	_ = s.SaveCode(ctx, "a@example.com", "right2", now.Add(10*time.Minute))
-	if res, _ := s.ConsumeCode(ctx, "a@example.com", "10.0.0.7", "right2", 3, 5, now); res != ConsumeOK {
+	if res, _, _ := s.ConsumeCode(ctx, "a@example.com", "10.0.0.7", "right2", 3, 5, "", 0, now); res != ConsumeOK {
 		t.Errorf("fresh code = %v, want ConsumeOK", res)
 	}
 }
@@ -221,28 +221,115 @@ func TestCodeAttemptBudgetSurvivesRestart(t *testing.T) {
 	// One network spends its budget of 5; three others spend 2 each, so the
 	// code has taken 11 of its total of 12.
 	for i := 0; i < 5; i++ {
-		s.ConsumeCode(ctx, "a@example.com", "1.1.1.1", "wrong", 5, 12, now)
+		s.ConsumeCode(ctx, "a@example.com", "1.1.1.1", "wrong", 5, 12, "", 0, now)
 	}
 	for _, ip := range []string{"2.2.2.2", "3.3.3.3", "4.4.4.4"} {
 		for i := 0; i < 2; i++ {
-			s.ConsumeCode(ctx, "a@example.com", ip, "wrong", 5, 12, now)
+			s.ConsumeCode(ctx, "a@example.com", ip, "wrong", 5, 12, "", 0, now)
 		}
 	}
 	s.Close()
 
 	s = open()
-	if res, err := s.ConsumeCode(ctx, "a@example.com", "1.1.1.1", "right", 5, 12, now); err != nil || res != ConsumeTooManyAttempts {
+	if res, _, err := s.ConsumeCode(ctx, "a@example.com", "1.1.1.1", "right", 5, 12, "", 0, now); err != nil || res != ConsumeTooManyAttempts {
 		t.Fatalf("spent network after restart = %v, %v; want ConsumeTooManyAttempts", res, err)
 	}
 	// The 12th wrong guess spends the total and burns the code.
-	if res, _ := s.ConsumeCode(ctx, "a@example.com", "5.5.5.5", "wrong", 5, 12, now); res != ConsumeBurned {
+	if res, _, _ := s.ConsumeCode(ctx, "a@example.com", "5.5.5.5", "wrong", 5, 12, "", 0, now); res != ConsumeBurned {
 		t.Fatalf("12th guess = %v, want ConsumeBurned", res)
 	}
 	s.Close()
 
 	s = open()
 	defer s.Close()
-	if res, err := s.ConsumeCode(ctx, "a@example.com", "6.6.6.6", "right", 5, 12, now); err != nil || res != ConsumeNoCode {
+	if res, _, err := s.ConsumeCode(ctx, "a@example.com", "6.6.6.6", "right", 5, 12, "", 0, now); err != nil || res != ConsumeNoCode {
 		t.Fatalf("right code after the total was spent and the gateway restarted = %v, %v; want ConsumeNoCode (burned)", res, err)
+	}
+}
+
+// The daily cap counts every wrong code for an address, across new codes and
+// every network, survives a restart, and once reached refuses even the right
+// code without comparing it. A refusal for a spent network's budget, which
+// compares nothing, is not counted. The next day starts afresh.
+func TestDailyWrongCodeCapAcrossCodesNetworksAndRestarts(t *testing.T) {
+	ctx := context.Background()
+	now := time.Unix(1_700_000_000, 0)
+	path := filepath.Join(t.TempDir(), "auth.db")
+	open := func() *SQLite {
+		s, err := OpenSQLite(path)
+		if err != nil {
+			t.Fatalf("OpenSQLite: %v", err)
+		}
+		return s
+	}
+	const day, cap = "2026-12-05", 6
+	s := open()
+	guess := func(ip, hash string) (ConsumeResult, int) {
+		t.Helper()
+		res, n, err := s.ConsumeCode(ctx, "a@example.com", ip, hash, 2, 50, day, cap, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res, n
+	}
+	// Three codes, each guessed at twice from a new network: six wrong.
+	for i := 1; i <= 3; i++ {
+		if err := s.SaveCode(ctx, "a@example.com", fmt.Sprintf("right%d", i), now.Add(10*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+		ip := fmt.Sprintf("10.0.0.%d", i)
+		guess(ip, "wrong")
+		if i == 3 {
+			s.Close()
+			s = open()
+		}
+		guess(ip, "wrong")
+		// The network's budget is spent: refused without a comparison, and
+		// not counted.
+		if i < 3 {
+			if res, n := guess(ip, "wrong"); res != ConsumeTooManyAttempts || n != 2*i {
+				t.Fatalf("spent network on code %d = %v with %d counted, want ConsumeTooManyAttempts with %d", i, res, n, 2*i)
+			}
+		}
+	}
+	if n, err := s.WrongCodesToday(ctx, "a@example.com", day); err != nil || n != cap {
+		t.Fatalf("WrongCodesToday = %d, %v; want %d", n, err, cap)
+	}
+	if res, _ := guess("10.0.0.9", "right3"); res != ConsumeDailyCap {
+		t.Fatalf("the right code at the cap = %v, want ConsumeDailyCap", res)
+	}
+	// The code was not compared or deleted, so on the next day the right
+	// code is accepted.
+	res, n, err := s.ConsumeCode(ctx, "a@example.com", "10.0.0.9", "right3", 2, 50, "2026-12-06", cap, now)
+	if err != nil || res != ConsumeOK || n != 0 {
+		t.Fatalf("the next day = %v, %d, %v; want ConsumeOK with nothing counted", res, n, err)
+	}
+	// Moving to a new day forgets the earlier days' counts.
+	if n, _ := s.WrongCodesToday(ctx, "a@example.com", day); n != cap {
+		t.Fatalf("a correct code changed the count: %d", n)
+	}
+	_ = s.SaveCode(ctx, "a@example.com", "right4", now.Add(10*time.Minute))
+	if res, n, _ := s.ConsumeCode(ctx, "a@example.com", "10.0.0.9", "x", 2, 50, "2026-12-06", cap, now); res != ConsumeMismatch || n != 1 {
+		t.Fatalf("a wrong code the next day = %v with %d counted, want ConsumeMismatch with 1", res, n)
+	}
+	if n, _ := s.WrongCodesToday(ctx, "a@example.com", day); n != 0 {
+		t.Errorf("an earlier day's count was kept: %d", n)
+	}
+	s.Close()
+}
+
+// The cap is the same for an address with no code at all, so it says
+// nothing about whether a code was sent.
+func TestDailyWrongCodeCapWithNoCode(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	now := time.Unix(1_700_000_000, 0)
+	_ = s.SaveCode(ctx, "a@example.com", "right", now.Add(10*time.Minute))
+	s.ConsumeCode(ctx, "a@example.com", "1.1.1.1", "wrong", 5, 50, "d", 1, now)
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM codes`); err != nil {
+		t.Fatal(err)
+	}
+	if res, _, _ := s.ConsumeCode(ctx, "a@example.com", "1.1.1.1", "x", 5, 50, "d", 1, now); res != ConsumeDailyCap {
+		t.Errorf("no code, at the cap = %v, want ConsumeDailyCap", res)
 	}
 }

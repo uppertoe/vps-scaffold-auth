@@ -3,9 +3,11 @@ package server
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/otp"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
@@ -157,6 +159,65 @@ func TestBreakGlassActivateRequiresLiveSession(t *testing.T) {
 	}
 	if c.cookies[session.SessionCookie] != nil {
 		t.Error("session-less activation minted a session")
+	}
+}
+
+// plantFlowCookies gives c a pending offer for the card behind token and a
+// form token minted for whatever session c holds now (none, or a card's), as
+// a browser could be made to hold them. The token is a valid one, so only
+// the activation's own session check stands between it and a grant.
+func plantFlowCookies(t *testing.T, srv *Server, c *client, token string) string {
+	t.Helper()
+	code, _, err := srv.store.LookupBreakGlassByTokenHash(context.Background(), otp.Hash(token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	if err := srv.sessions.SetOffer(rec, session.Offer{CodeID: code.ID, Label: code.Label, Gen: cardGeneration(code)}, time.Minute, srv.now()); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/denied", nil)
+	for _, ck := range c.cookies {
+		req.AddCookie(ck)
+	}
+	csrf, err := srv.sessions.EnsureCSRF(rec, req, csrfTTL, srv.now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ck := range rec.Result().Cookies() {
+		c.cookies[ck.Name] = ck
+	}
+	return csrf
+}
+
+// Activation needs a live normal session, and nothing else stands in for
+// one: a browser with no session, or with a card's session, that holds an
+// offer and a valid form token for the session it has is still refused, and
+// no card session is started. Without the check, a sibling app that holds a
+// card's token could force emergency access into a browser that has no
+// session.
+func TestBreakGlassActivateNeedsANormalSessionEvenWithAValidToken(t *testing.T) {
+	srv, _ := testServer(t)
+	token := mintCode(t, srv, "Lab 1", "g")
+	for name, c := range map[string]*client{
+		"no session":     newClient(t, srv.Handler()),
+		"a card session": mintSession(t, srv, session.Identity{Email: "breakglass:Other", Kind: session.KindBreakGlass}, time.Hour),
+	} {
+		before := c.cookies[session.SessionCookie]
+		csrf := plantFlowCookies(t, srv, c, token)
+		rec := c.postForm("/break/activate", url.Values{"csrf": {csrf}})
+		if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "Your sign-in is no longer active") {
+			t.Errorf("%s: activate = %d, want the 403 asking for a new scan", name, rec.Code)
+		}
+		if after := c.cookies[session.SessionCookie]; (before == nil) != (after == nil) || (after != nil && after.Value != before.Value) {
+			t.Errorf("%s: activation changed the session cookie", name)
+		}
+	}
+	events, _ := withoutViews(srv.store.ListBreakGlassEvents(context.Background(), 0, 10, 0))
+	for _, e := range events {
+		if e.Outcome == store.OutcomeGranted {
+			t.Errorf("activation without a normal session was recorded as a grant: %+v", e)
+		}
 	}
 }
 

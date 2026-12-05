@@ -72,19 +72,79 @@ func (s *SQLite) DeleteExpiredCodes(ctx context.Context, now time.Time) error {
 	return err
 }
 
+// wrongCodeDaySchema is a table added after the baseline, made at every open
+// like totpSetupSchema. A release from before it ignores it. It counts the
+// wrong codes for each address on each day (see ConsumeCode). The counters on
+// a code row reset with every new code, and the send limits are held in
+// memory and reset at every restart, so this table is the only bound on
+// guessing at one address that survives both.
+const wrongCodeDaySchema = `
+CREATE TABLE IF NOT EXISTS code_wrong_days (
+	email TEXT NOT NULL,
+	day   TEXT NOT NULL,
+	wrong INTEGER NOT NULL,
+	PRIMARY KEY (email, day)
+);`
+
+// WrongCodesToday returns how many wrong codes have been counted for email on
+// day.
+func (s *SQLite) WrongCodesToday(ctx context.Context, email, day string) (int, error) {
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT wrong FROM code_wrong_days WHERE email = ? AND day = ?`, email, day).Scan(&n)
+	if err == sql.ErrNoRows {
+		return 0, nil
+	}
+	return n, err
+}
+
 // ConsumeCode performs the verify-and-consume in a single transaction. The
 // wrong-guess cap is scoped to clientIP: hitting it returns ConsumeTooManyAttempts
 // for that IP only and leaves the code intact, so an attacker who set the target
 // email cannot delete a code the legitimate user still holds. The code is removed
 // only on a correct guess or expiry. clientIP is non-spoofable at this layer
 // (rightmost XFF + Caddy overwrites it), so the per-IP scoping cannot be rotated.
-func (s *SQLite) ConsumeCode(ctx context.Context, email, clientIP, candidateHash string, maxAttempts, maxTotalAttempts int, now time.Time) (ConsumeResult, error) {
+//
+// The daily cap is checked first, inside the same transaction as the count, so
+// that simultaneous guesses cannot all pass it (the pool holds one
+// connection). It is checked before the code row is read, so an address with
+// a live code, a decoy or no code at all is answered alike.
+func (s *SQLite) ConsumeCode(ctx context.Context, email, clientIP, candidateHash string, maxAttempts, maxTotalAttempts int, day string, maxDailyWrong int, now time.Time) (ConsumeResult, int, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return ConsumeNoCode, err
+		return ConsumeNoCode, 0, err
 	}
 	defer tx.Rollback()
 
+	var wrongToday int
+	err = tx.QueryRowContext(ctx, `SELECT wrong FROM code_wrong_days WHERE email = ? AND day = ?`, email, day).Scan(&wrongToday)
+	if err != nil && err != sql.ErrNoRows {
+		return ConsumeNoCode, 0, err
+	}
+	if maxDailyWrong > 0 && wrongToday >= maxDailyWrong {
+		return ConsumeDailyCap, wrongToday, tx.Commit()
+	}
+	res, wrong, err := consumeCodeTx(ctx, tx, email, clientIP, candidateHash, maxAttempts, maxTotalAttempts, now)
+	if err != nil {
+		return res, wrongToday, err
+	}
+	if wrong {
+		// A wrong code was compared: count it for the day, and forget the
+		// counts of earlier days, which nothing reads.
+		wrongToday++
+		if _, err := tx.ExecContext(ctx, `INSERT INTO code_wrong_days (email, day, wrong) VALUES (?, ?, 1)
+			ON CONFLICT(email, day) DO UPDATE SET wrong = wrong + 1`, email, day); err != nil {
+			return res, wrongToday, err
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM code_wrong_days WHERE day < ?`, day); err != nil {
+			return res, wrongToday, err
+		}
+	}
+	return res, wrongToday, tx.Commit()
+}
+
+// consumeCodeTx is ConsumeCode's check of the code itself, within tx, which
+// the caller commits. wrong reports that a wrong code was compared.
+func consumeCodeTx(ctx context.Context, tx *sql.Tx, email, clientIP, candidateHash string, maxAttempts, maxTotalAttempts int, now time.Time) (res ConsumeResult, wrong bool, err error) {
 	var storedHash string
 	var expiresAt int64
 	var total int
@@ -92,10 +152,10 @@ func (s *SQLite) ConsumeCode(ctx context.Context, email, clientIP, candidateHash
 		`SELECT code_hash, expires_at, attempts FROM codes WHERE email = ?`, email).
 		Scan(&storedHash, &expiresAt, &total)
 	if err == sql.ErrNoRows {
-		return ConsumeNoCode, nil
+		return ConsumeNoCode, false, nil
 	}
 	if err != nil {
-		return ConsumeNoCode, err
+		return ConsumeNoCode, false, err
 	}
 
 	// Remove the code and every IP's attempt budget for it.
@@ -109,9 +169,9 @@ func (s *SQLite) ConsumeCode(ctx context.Context, email, clientIP, candidateHash
 
 	if now.Unix() > expiresAt {
 		if err := clear(); err != nil {
-			return ConsumeExpired, err
+			return ConsumeExpired, false, err
 		}
-		return ConsumeExpired, tx.Commit()
+		return ConsumeExpired, false, nil
 	}
 
 	// Aggregate budget across every source: the per-IP cap below cannot stop a
@@ -120,9 +180,9 @@ func (s *SQLite) ConsumeCode(ctx context.Context, email, clientIP, candidateHash
 	// a single stranger still cannot burn a victim's code on their own.
 	if maxTotalAttempts > 0 && total >= maxTotalAttempts {
 		if err := clear(); err != nil {
-			return ConsumeBurned, err
+			return ConsumeBurned, false, err
 		}
-		return ConsumeBurned, tx.Commit()
+		return ConsumeBurned, false, nil
 	}
 
 	var attempts int
@@ -130,18 +190,18 @@ func (s *SQLite) ConsumeCode(ctx context.Context, email, clientIP, candidateHash
 		`SELECT attempts FROM code_attempts WHERE email = ? AND client_ip = ?`, email, clientIP).
 		Scan(&attempts)
 	if err != nil && err != sql.ErrNoRows {
-		return ConsumeMismatch, err
+		return ConsumeMismatch, false, err
 	}
 	if attempts >= maxAttempts {
 		// This source has spent its budget. Leave the code for other clients.
-		return ConsumeTooManyAttempts, tx.Commit()
+		return ConsumeTooManyAttempts, false, nil
 	}
 
 	if subtle.ConstantTimeCompare([]byte(storedHash), []byte(candidateHash)) == 1 {
 		if err := clear(); err != nil {
-			return ConsumeOK, err
+			return ConsumeOK, false, err
 		}
-		return ConsumeOK, tx.Commit()
+		return ConsumeOK, false, nil
 	}
 
 	// Wrong code: count this IP's attempt and the code's total. The code stays
@@ -153,21 +213,21 @@ func (s *SQLite) ConsumeCode(ctx context.Context, email, clientIP, candidateHash
 		`INSERT INTO code_attempts (email, client_ip, attempts) VALUES (?, ?, ?)
 		 ON CONFLICT(email, client_ip) DO UPDATE SET attempts = excluded.attempts`,
 		email, clientIP, attempts); err != nil {
-		return ConsumeMismatch, err
+		return ConsumeMismatch, false, err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE codes SET attempts = ? WHERE email = ?`, total, email); err != nil {
-		return ConsumeMismatch, err
+		return ConsumeMismatch, false, err
 	}
 	if maxTotalAttempts > 0 && total >= maxTotalAttempts {
 		if err := clear(); err != nil {
-			return ConsumeBurned, err
+			return ConsumeBurned, true, err
 		}
-		return ConsumeBurned, tx.Commit()
+		return ConsumeBurned, true, nil
 	}
 	if attempts >= maxAttempts {
-		return ConsumeTooManyAttempts, tx.Commit()
+		return ConsumeTooManyAttempts, true, nil
 	}
-	return ConsumeMismatch, tx.Commit()
+	return ConsumeMismatch, true, nil
 }
 
 // GetTOTPSecret returns the stored secret for an email, if present.
