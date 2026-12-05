@@ -42,13 +42,16 @@ func (c *captureSender) Send(_ context.Context, msg email.Message) error {
 		c.mu.Unlock()
 		return nil
 	}
+	// The message is recorded and queued under the lock, so reset cannot
+	// run between the two and leave a stale message queued for the next
+	// code() to take as its own.
 	m := msg
 	c.last = &m
-	c.mu.Unlock()
 	select {
 	case c.sent <- m:
 	default:
 	}
+	c.mu.Unlock()
 	return nil
 }
 
@@ -69,8 +72,8 @@ func (c *captureSender) code() string {
 
 func (c *captureSender) reset() {
 	c.mu.Lock()
+	defer c.mu.Unlock()
 	c.last = nil
-	c.mu.Unlock()
 	for {
 		select {
 		case <-c.sent:
