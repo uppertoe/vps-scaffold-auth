@@ -33,7 +33,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pquerna/otp/totp"
+	"github.com/uppertoe/vps-scaffold-auth/internal/totp"
 
 	_ "modernc.org/sqlite"
 
