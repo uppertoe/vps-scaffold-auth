@@ -204,8 +204,11 @@ func (s *Server) loginRedirect(rd string) string {
 }
 
 // authHost is the gateway's own host, from AUTH_PUBLIC_URL.
-func (s *Server) authHost() string {
-	u, err := url.Parse(s.cfg.PublicURL)
+func (s *Server) authHost() string { return hostOf(s.cfg.PublicURL) }
+
+// hostOf is a URL's host, in lower case, without a port.
+func hostOf(raw string) string {
+	u, err := url.Parse(raw)
 	if err != nil {
 		return ""
 	}

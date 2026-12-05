@@ -6,6 +6,16 @@
 #     - apps/auth/docker-compose.yml
 #
 # to the server's root docker-compose.yml.
+#
+# Before recreating the gateway, check its configuration with the new image,
+# and recreate it only if the check passes. The check exits 1 and prints each
+# problem when the gateway would refuse to start:
+#
+#   docker compose pull auth
+#   docker compose run --rm --no-deps auth -check-config && docker compose up -d auth
+#
+# The check never listens, takes the database lock, writes the database or
+# sends mail, so it is safe to run while the gateway is serving.
 services:
   auth:
     # Released tag pinned by digest; Renovate bumps it. The image is distroless

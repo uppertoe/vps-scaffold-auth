@@ -17,6 +17,15 @@ will be sent to sign in, receive a 6-digit code, and land on the demo app, which
 shows the `Remote-User`, `Remote-Email` and `Remote-Roles` headers the gateway
 sent.
 
+Before you recreate the gateway with a new image or new settings, check the
+configuration first. The check prints `configuration OK` and exits 0, or prints
+each problem and exits 1, and Compose recreates the gateway only if it passes:
+
+```bash
+docker compose pull auth
+docker compose run --rm --no-deps auth -check-config && docker compose up -d auth
+```
+
 Files:
 
 | File | Purpose |
