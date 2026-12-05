@@ -43,7 +43,7 @@ const (
 	msgNameHeading   = "Name"
 	msgNameButton    = "Save the name"
 	msgNameSaved     = "The name has been saved."
-	msgOrgButtonFull = "Save the organisation name"
+	msgOrgButtonFull = "Save the short name"
 )
 
 // groupNameCopy is the group page's name field's wording, for the template.
