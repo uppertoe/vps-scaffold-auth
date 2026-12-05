@@ -154,6 +154,18 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 	return s, nil
 }
 
+// hostCookie is the name a host-only cookie of the server's is set under
+// (session.HostCookie).
+func (s *Server) hostCookie(base string) string {
+	return session.HostCookie(!s.cfg.CookieInsecure, base)
+}
+
+// setHostCookie writes a host-only cookie of the server's
+// (session.SetHostCookie); a maxAge below zero deletes it.
+func (s *Server) setHostCookie(w http.ResponseWriter, name, value string, maxAge int, sameSite http.SameSite) {
+	session.SetHostCookie(w, !s.cfg.CookieInsecure, name, value, maxAge, sameSite)
+}
+
 // logRetiredSettings warns at start about each retired setting that is still
 // set (config.RetiredSettings). The gateway ignores the setting and starts.
 func (s *Server) logRetiredSettings(logf func(string, ...any)) {

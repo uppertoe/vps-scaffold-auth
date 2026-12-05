@@ -35,13 +35,10 @@ const (
 	knownDeviceMACLen = 16
 )
 
-// knownDeviceName is the cookie's name: __Host- under TLS, as
-// passkeyHereName, so a sibling app can neither plant nor shadow it.
+// knownDeviceName is the cookie's name (session.HostCookie), so a sibling
+// app can neither plant nor shadow it.
 func (s *Server) knownDeviceName() string {
-	if s.cfg.CookieInsecure {
-		return knownDeviceCookie
-	}
-	return "__Host-" + knownDeviceCookie
+	return s.hostCookie(knownDeviceCookie)
 }
 
 // knownDeviceMAC is the entry's HMAC for addr issued at issued.
@@ -110,8 +107,5 @@ func (s *Server) rememberKnownDevice(w http.ResponseWriter, r *http.Request, add
 		}
 		keep = append(keep, e)
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name: s.knownDeviceName(), Value: strings.Join(keep, "."), Path: "/",
-		MaxAge: int(knownDeviceTTL.Seconds()), Secure: !s.cfg.CookieInsecure, HttpOnly: true, SameSite: http.SameSiteLaxMode,
-	})
+	s.setHostCookie(w, s.knownDeviceName(), strings.Join(keep, "."), int(knownDeviceTTL.Seconds()), http.SameSiteLaxMode)
 }

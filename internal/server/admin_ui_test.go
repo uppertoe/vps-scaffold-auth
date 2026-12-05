@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -11,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )

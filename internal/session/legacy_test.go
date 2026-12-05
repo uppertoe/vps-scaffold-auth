@@ -17,7 +17,7 @@ func (m *Manager) IssueSession(w http.ResponseWriter, email, groups string, now 
 	if err != nil {
 		return err
 	}
-	m.setCookie(w, SessionCookie, tok, m.cookieDomain, m.ttl)
+	m.writeSessionCookie(w, tok, int(m.ttl.Seconds()))
 	return nil
 }
 

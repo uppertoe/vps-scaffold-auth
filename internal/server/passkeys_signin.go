@@ -118,19 +118,13 @@ func (s *Server) handlePasskeyLogin(w http.ResponseWriter, r *http.Request) {
 	s.completeLogin(w, r, pk.Email, role, rd, remember, role == authz.RoleAdmin && s.cfg.TOTPEnabled && pk.AdminGrade, pk.ID, now)
 }
 
-// passkeyHereName is the name of passkeyHereCookie. Under TLS it carries the
-// __Host- prefix, as the challenge cookies do (session.pkCookie): a browser
-// accepts such a cookie only from this host, Secure, with no Domain and
-// Path=/, so a sibling app on the domain can neither plant a list that makes
-// a department computer ask for a passkey nor shadow this host's own list. A
+// passkeyHereName is the name of passkeyHereCookie (session.HostCookie), so
+// a sibling app on the domain can neither plant a list that makes a
+// department computer ask for a passkey nor shadow this host's own list. A
 // cookie of the bare name, which a sibling could set for the whole domain,
-// is never read. Without TLS (development) the prefix would make the browser
-// refuse the cookie, so it is left off.
+// is never read under TLS.
 func (s *Server) passkeyHereName() string {
-	if s.cfg.CookieInsecure {
-		return passkeyHereCookie
-	}
-	return "__Host-" + passkeyHereCookie
+	return s.hostCookie(passkeyHereCookie)
 }
 
 // passkeysHere reads passkeyHereCookie: the credential IDs this device has
@@ -151,15 +145,11 @@ func (s *Server) passkeysHere(r *http.Request) []string {
 }
 
 func (s *Server) setPasskeysHere(w http.ResponseWriter, ids []string) {
-	ck := &http.Cookie{
-		Name: s.passkeyHereName(), Path: "/", Secure: !s.cfg.CookieInsecure, HttpOnly: true, SameSite: http.SameSiteLaxMode,
-	}
 	if len(ids) == 0 {
-		ck.MaxAge = -1
-	} else {
-		ck.Value, ck.MaxAge = strings.Join(ids, "."), int(passkeyHereTTL.Seconds())
+		s.setHostCookie(w, s.passkeyHereName(), "", -1, http.SameSiteLaxMode)
+		return
 	}
-	http.SetCookie(w, ck)
+	s.setHostCookie(w, s.passkeyHereName(), strings.Join(ids, "."), int(passkeyHereTTL.Seconds()), http.SameSiteLaxMode)
 }
 
 // rememberPasskeyHere records that this device holds credID, newest first.
@@ -251,17 +241,11 @@ const (
 )
 
 func (s *Server) passkeyForgetName() string {
-	if s.cfg.CookieInsecure {
-		return passkeyForgetCookie
-	}
-	return "__Host-" + passkeyForgetCookie
+	return s.hostCookie(passkeyForgetCookie)
 }
 
 func (s *Server) setPasskeyForget(w http.ResponseWriter, credID []byte) {
-	http.SetCookie(w, &http.Cookie{
-		Name: s.passkeyForgetName(), Value: b64(credID), Path: "/", MaxAge: int(passkeyForgetTTL.Seconds()),
-		Secure: !s.cfg.CookieInsecure, HttpOnly: true, SameSite: http.SameSiteLaxMode,
-	})
+	s.setHostCookie(w, s.passkeyForgetName(), b64(credID), int(passkeyForgetTTL.Seconds()), http.SameSiteLaxMode)
 }
 
 // takePasskeyForget reads and clears passkeyForgetCookie. It returns the
@@ -271,10 +255,7 @@ func (s *Server) takePasskeyForget(w http.ResponseWriter, r *http.Request) strin
 	if err != nil {
 		return ""
 	}
-	http.SetCookie(w, &http.Cookie{
-		Name: s.passkeyForgetName(), Path: "/", MaxAge: -1,
-		Secure: !s.cfg.CookieInsecure, HttpOnly: true, SameSite: http.SameSiteLaxMode,
-	})
+	s.setHostCookie(w, s.passkeyForgetName(), "", -1, http.SameSiteLaxMode)
 	id, ok := unb64(ck.Value)
 	if !ok || len(id) > 1023 {
 		return ""
