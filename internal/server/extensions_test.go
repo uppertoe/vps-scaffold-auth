@@ -293,15 +293,6 @@ func TestBrandingLogoServed(t *testing.T) {
 	}
 }
 
-func mustSeal(t *testing.T, srv *Server, s string) string {
-	t.Helper()
-	enc, err := srv.secrets.Seal(s)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return enc
-}
-
 func TestAdminSettingsPageAndSave(t *testing.T) {
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())

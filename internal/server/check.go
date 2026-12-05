@@ -35,7 +35,7 @@ func prepare(cfg *config.Config, skipped func(string, ...any)) (*prepared, error
 	if p.pages, err = loadTemplates(); err != nil {
 		return nil, err
 	}
-	if p.adminPages, err = loadAdminTemplates(p.loc); err != nil {
+	if p.adminPages, err = loadAdminTemplates(); err != nil {
 		return nil, err
 	}
 	if p.emailTmpl, err = loadEmailTemplate(); err != nil {

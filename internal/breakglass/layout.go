@@ -54,7 +54,6 @@ var (
 	colNearBlack = rgb{27, 31, 36}  // #1b1f24
 	colAppLine   = rgb{71, 84, 103} // #475467
 	colFooter    = rgb{95, 102, 112}
-	colQR        = rgb{0, 0, 0}
 	colLogoInk   = rgb{34, 50, 74}
 )
 

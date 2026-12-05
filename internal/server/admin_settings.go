@@ -108,20 +108,6 @@ func allowSlowUpload(w http.ResponseWriter) {
 	_ = rc.SetWriteDeadline(time.Now().Add(2*time.Minute + 15*time.Second))
 }
 
-// validateImageFields checks each named upload (one being removed is skipped)
-// without storing anything.
-func validateImageFields(r *http.Request, fields ...string) error {
-	for _, f := range fields {
-		if r.PostFormValue("remove_"+f) != "" {
-			continue
-		}
-		if _, _, _, err := readUploadedImage(r, f); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // applyImageField stores an uploaded global-branding image, or clears it when
 // the matching remove checkbox is ticked. A missing file with no remove flag is
 // a no-op.
