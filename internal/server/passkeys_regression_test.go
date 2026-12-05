@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	pqtotp "github.com/pquerna/otp/totp"
+	"github.com/uppertoe/vps-scaffold-auth/internal/totp"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/passkey/passkeytest"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
@@ -127,7 +127,7 @@ func TestRegistrationPostsDoNotSpendAdminCodeAttempts(t *testing.T) {
 }
 
 func totpNow(t *testing.T, secret string, at time.Time) string {
-	c, err := pqtotp.GenerateCode(secret, at)
+	c, err := totp.GenerateCode(secret, at)
 	if err != nil {
 		t.Fatal(err)
 	}

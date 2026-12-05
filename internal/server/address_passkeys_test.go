@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	pqtotp "github.com/pquerna/otp/totp"
+	"github.com/uppertoe/vps-scaffold-auth/internal/totp"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/passkey/passkeytest"
@@ -210,7 +210,7 @@ func TestAdminDoorOfferUnchangedForAnAdministratorsAlias(t *testing.T) {
 		t.Fatalf("admin sign-in: %d", rec.Code)
 	}
 	door := c.get("/totp", phone).Body.String()
-	code, _ := pqtotp.GenerateCode(secret, start)
+	code, _ := totp.GenerateCode(secret, start)
 	offer := c.postWith("/totp", url.Values{"code": {code}, "csrf": {extractCSRF(t, door)}}, phone)
 	if !strings.Contains(offer.Body.String(), "Sign in faster on this phone") {
 		t.Fatalf("no offer at the admin door: %d", offer.Code)

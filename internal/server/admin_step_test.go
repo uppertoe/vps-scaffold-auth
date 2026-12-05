@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	pqtotp "github.com/pquerna/otp/totp"
+	"github.com/uppertoe/vps-scaffold-auth/internal/totp"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/passkey/passkeytest"
@@ -32,7 +32,7 @@ func (d *doorCodes) next(t *testing.T) string {
 		d.used = map[string]bool{}
 	}
 	for _, off := range []time.Duration{0, 30 * time.Second, -30 * time.Second} {
-		code, _ := pqtotp.GenerateCode(d.secret, time.Now().Add(off))
+		code, _ := totp.GenerateCode(d.secret, time.Now().Add(off))
 		if !d.used[code] {
 			d.used[code] = true
 			return code
