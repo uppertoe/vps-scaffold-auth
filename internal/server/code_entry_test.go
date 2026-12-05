@@ -21,8 +21,8 @@ func TestCodePagesLoadTheCodeScript(t *testing.T) {
 	if !strings.Contains(body, `<script src="/code.js" defer></script>`) {
 		t.Error("the code page does not load /code.js")
 	}
-	if csp := rec.Header().Get("Content-Security-Policy"); !strings.HasSuffix(csp, "; script-src 'self'") {
-		t.Errorf("the code page's policy = %q, want script-src 'self' only", csp)
+	if csp := rec.Header().Get("Content-Security-Policy"); !strings.HasSuffix(csp, "; script-src https://auth.example.com/code.js") {
+		t.Errorf("the code page's policy = %q, want exactly /code.js", csp)
 	}
 	if !strings.Contains(body, `data-length="6"`) || !strings.Contains(body, `data-busy="Verifying…"`) {
 		t.Error("the code field does not say its length or its busy label")
@@ -37,7 +37,7 @@ func TestCodePagesLoadTheCodeScript(t *testing.T) {
 
 	// The sign-in page, with passkeys off, runs no script at all.
 	login := newClient(t, srv.Handler()).get("/login", nil)
-	if strings.Contains(login.Body.String(), "<script") || strings.Contains(login.Header().Get("Content-Security-Policy"), "script-src 'self'") {
+	if strings.Contains(login.Body.String(), "<script") || strings.Contains(login.Header().Get("Content-Security-Policy"), "script-src") {
 		t.Error("the sign-in page loads a script")
 	}
 }
@@ -96,7 +96,7 @@ func TestSendANewCode(t *testing.T) {
 	if !noEmailSent(sender) {
 		t.Error("an early press sent a code")
 	}
-	if strings.Contains(early.Body.String(), "We have sent a new code") {
+	if strings.Contains(early.Body.String(), "we have sent you a new code") {
 		t.Error("an early press said a code was sent")
 	}
 	if _, label := resendState(t, early.Body.String()); label != "Send a new code in "+itoa(wait-20)+" s" {
@@ -111,7 +111,7 @@ func TestSendANewCode(t *testing.T) {
 	if second == "" {
 		t.Fatal("no new code was sent")
 	}
-	if !strings.Contains(again.Body.String(), `<div class="ok" role="status">We have sent a new code to <strong>user@example.com</strong>.</div>`) {
+	if !strings.Contains(again.Body.String(), `<div class="ok" role="status">If <strong>user@example.com</strong> can sign in, we have sent you a new code.</div>`) {
 		t.Errorf("the page does not say a new code was sent:\n%s", again.Body.String())
 	}
 	if attrs, label := resendState(t, again.Body.String()); !strings.Contains(attrs, " disabled") || label != "Send a new code in "+itoa(wait)+" s" {
@@ -159,6 +159,29 @@ func TestSendANewCodeLeaksNothing(t *testing.T) {
 	sender.reset()
 	if pages["user@example.com"] != pages["stranger@elsewhere.org"] {
 		t.Error("the code pages differ between an address that may sign in and one that may not")
+	}
+}
+
+// Another browser asking for the same address mid-cooldown is shown its own
+// whole wait, not the time left on the code someone else asked for, so it
+// cannot tell that anyone is signing in.
+func TestSendANewCodeIsNotAnActivityOracle(t *testing.T) {
+	srv, sender := testServer(t)
+	srv.cfg.OTPResendCooldown = time.Minute
+	start := time.Now()
+	srv.now = func() time.Time { return start }
+	owner, other := newClient(t, srv.Handler()), newClient(t, srv.Handler())
+	owner.postForm("/request", url.Values{"email": {"user@example.com"}})
+	sender.code()
+	srv.now = func() time.Time { return start.Add(25 * time.Second) }
+	body := other.postForm("/request", url.Values{"email": {"user@example.com"}}).Body.String()
+	if _, label := resendState(t, body); label != "Send a new code in 60 s" {
+		t.Errorf("the second browser is shown %q, want its own whole wait", label)
+	}
+	// The owner's own wait is unchanged by the other request.
+	wrong := owner.postForm("/verify-code", url.Values{"code": {"000000"}}).Body.String()
+	if _, label := resendState(t, wrong); label != "Send a new code in 35 s" {
+		t.Errorf("the owner is shown %q, want the 35 s left on their own request", label)
 	}
 }
 

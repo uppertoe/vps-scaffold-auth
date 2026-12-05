@@ -104,13 +104,14 @@ func (s *Server) handleRequest(w http.ResponseWriter, r *http.Request) {
 	permitted := s.loginRole(r.Context(), emailAddr, s.isOpenHost(r.Context(), rd)) != authz.RoleDeny
 	s.issueCode(r, emailAddr, permitted, now)
 
-	if err := s.sessions.SetState(w, session.State{Email: emailAddr, Redirect: rd, Remember: remember}, s.cfg.OTPTTL, now); err != nil {
+	if err := s.sessions.SetState(w, session.State{Email: emailAddr, Redirect: rd, Remember: remember, Sent: now.Unix()}, s.cfg.OTPTTL, now); err != nil {
 		s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong", Redirect: rd})
 		return
 	}
 	// The notice depends only on the address and its domain's setting, never
 	// on whether a code was sent (address_form.go).
 	s.render(w, http.StatusOK, "code", pageData{Email: emailAddr, Redirect: rd, Remember: remember,
+		ResendWait:    s.resendWait(now.Unix(), now),
 		AddressNotice: s.addressNotice(r.Context(), emailAddr, rd)})
 }
 
@@ -393,6 +394,7 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 		}
 		s.render(w, http.StatusTooManyRequests, "code", pageData{
 			Error: "Too many attempts. Please wait and try again.", Email: st.Email, Redirect: rd,
+			ResendWait:    s.resendWait(st.Sent, now),
 			AddressNotice: s.addressNotice(r.Context(), st.Email, rd),
 		})
 		return
@@ -437,6 +439,7 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 		}
 		s.render(w, http.StatusUnauthorized, "code", pageData{
 			Error: "Incorrect code. Please try again.", Email: st.Email, Redirect: rd,
+			ResendWait:    s.resendWait(st.Sent, now),
 			AddressNotice: s.addressNotice(r.Context(), st.Email, rd),
 		})
 	case store.ConsumeTooManyAttempts, store.ConsumeBurned:

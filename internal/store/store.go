@@ -31,11 +31,6 @@ type Store interface {
 	// expiry (never on wrong guesses), so any surviving row is still usable.
 	HasRecentCode(ctx context.Context, email string, minExpiry time.Time) (bool, error)
 
-	// CodeExpiry returns the expiry of the code stored for email, real or
-	// decoy, and whether there is one. The code page works out from it how
-	// long remains before a new code may be sent.
-	CodeExpiry(ctx context.Context, email string) (time.Time, bool, error)
-
 	// ConsumeCode atomically checks candidateHash against the stored code for
 	// email, enforcing expiry and a per-clientIP wrong-guess cap, and consumes the
 	// code on a successful match. Exhausting the cap returns ConsumeTooManyAttempts

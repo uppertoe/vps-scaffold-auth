@@ -193,6 +193,10 @@ type State struct {
 	// Invite names the invitation a code accepts, when the code was sent from
 	// an invitation's page.
 	Invite int64 `json:"inv,omitempty"`
+	// Sent is when this browser last asked for a code (Unix seconds). The
+	// code page counts the resend wait from it, never from the stored code,
+	// which another browser asking for the same address may have replaced.
+	Sent int64 `json:"sent,omitempty"`
 }
 
 // Pending marks an admin who has passed the email step but still owes TOTP.

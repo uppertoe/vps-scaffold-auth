@@ -120,6 +120,19 @@ type pageData struct {
 // passkeyPages are the pages that use /passkey.js when passkeys are on.
 var passkeyPages = map[string]bool{"login": true, "passkey_offer": true, "passkeys": true, "totp": true}
 
+// pageScripts is the script-src a page needs: the full address of each script
+// it loads, or "" for none.
+func (s *Server) pageScripts(data pageData) string {
+	var srcs []string
+	if data.PasskeyScript {
+		srcs = append(srcs, s.publicOrigin()+"/passkey.js")
+	}
+	if data.CodeScript {
+		srcs = append(srcs, s.publicOrigin()+"/code.js")
+	}
+	return strings.Join(srcs, " ")
+}
+
 // codePages are the pages with a code field, which use /code.js.
 var codePages = map[string]bool{"code": true, "invite": true, "totp": true, "totp_setup": true, "passkey_confirm": true}
 
@@ -224,12 +237,11 @@ func (s *Server) render(w http.ResponseWriter, status int, page string, data pag
 	if codePages[page] {
 		data.CodeScript = true
 	}
-	if page == "code" && data.Email != "" {
-		data.ResendWait = s.resendWait(context.Background(), data.Email, s.now())
-	}
-	// A page that runs either script may load scripts from this host only.
-	if data.PasskeyScript || data.CodeScript {
-		w.Header().Set("Content-Security-Policy", s.csp+"; script-src 'self'")
+	// A page that runs a script may load exactly that script, by its full
+	// address on this host, as the admin pages do (adminCSP): nothing else
+	// served from this host can be run as a script.
+	if scripts := s.pageScripts(data); scripts != "" {
+		w.Header().Set("Content-Security-Policy", s.csp+"; script-src "+scripts)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)

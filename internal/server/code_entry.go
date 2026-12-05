@@ -3,9 +3,7 @@
 package server
 
 import (
-	"context"
 	_ "embed"
-	"log"
 	"math"
 	"net/http"
 	"time"
@@ -26,22 +24,17 @@ func (s *Server) handleCodeScript(w http.ResponseWriter, r *http.Request) {
 	w.Write(codeScript)
 }
 
-// resendWait is how many whole seconds remain before a new code may be sent
-// to emailAddr: the resend cooldown less the time since the stored code was
-// issued (its expiry less OTP_TTL). An address with no stored code may be
-// sent one at once. A permitted address and any other are stored and dated
-// alike (issueCode), so the wait shown tells nobody who may sign in. If the
-// store cannot be read, the whole cooldown is shown.
-func (s *Server) resendWait(ctx context.Context, emailAddr string, now time.Time) int {
-	exp, ok, err := s.store.CodeExpiry(ctx, emailAddr)
-	if err != nil {
-		log.Printf("code expiry for %s: %v", emailAddr, err)
-		return int(s.cfg.OTPResendCooldown.Seconds())
-	}
-	if !ok {
+// resendWait is how many whole seconds remain before this browser may ask
+// for a new code: the resend cooldown less the time since it last asked
+// (sent, from its own sign-in state). It is never worked out from the stored
+// code, which belongs to whoever last asked for the address: another
+// browser's wait would tell this one that someone is signing in. A state
+// from before the time was recorded waits nothing.
+func (s *Server) resendWait(sent int64, now time.Time) int {
+	if sent <= 0 {
 		return 0
 	}
-	left := s.cfg.OTPResendCooldown - now.Sub(exp.Add(-s.cfg.OTPTTL))
+	left := s.cfg.OTPResendCooldown - now.Sub(time.Unix(sent, 0))
 	if left <= 0 {
 		return 0
 	}
@@ -51,8 +44,10 @@ func (s *Server) resendWait(ctx context.Context, emailAddr string, now time.Time
 // handleResendCode is "Send a new code" on the code page. It sends a new
 // code to the address the sign-in state names, through the same cooldown,
 // send limits and decoys as the first request (issueCode), and shows the
-// code page again. Pressed before the cooldown is over, it sends nothing
-// and the page shows the time left. The address comes only from the state
+// code page again. Pressed before this browser's own wait is over, it sends
+// nothing and the page shows the time left. issueCode still applies the real
+// cooldown to the address, silently, so a press may send nothing; the page
+// says so only as the first request's page does ("If … can sign in"). The address comes only from the state
 // cookie, never from the form, so the button cannot send a code anywhere
 // else.
 func (s *Server) handleResendCode(w http.ResponseWriter, r *http.Request) {
@@ -77,17 +72,19 @@ func (s *Server) handleResendCode(w http.ResponseWriter, r *http.Request) {
 		s.renderUnavailable(w, rd)
 		return
 	}
-	resent := false
-	if s.resendWait(r.Context(), st.Email, now) == 0 {
+	resent, sent := false, st.Sent
+	if s.resendWait(st.Sent, now) == 0 {
 		permitted := s.loginRole(r.Context(), st.Email, s.isOpenHost(r.Context(), rd)) != authz.RoleDeny
 		s.issueCode(r, st.Email, permitted, now)
 		// The state lasts as long as the new code.
-		if err := s.sessions.SetState(w, session.State{Email: st.Email, Redirect: rd, Remember: st.Remember}, s.cfg.OTPTTL, now); err != nil {
+		sent = now.Unix()
+		if err := s.sessions.SetState(w, session.State{Email: st.Email, Redirect: rd, Remember: st.Remember, Sent: sent}, s.cfg.OTPTTL, now); err != nil {
 			s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong", Redirect: rd})
 			return
 		}
 		resent = true
 	}
 	s.render(w, http.StatusOK, "code", pageData{Email: st.Email, Redirect: rd, Remember: st.Remember, Resent: resent,
+		ResendWait:    s.resendWait(sent, now),
 		AddressNotice: s.addressNotice(r.Context(), st.Email, rd)})
 }

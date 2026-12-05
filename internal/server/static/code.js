@@ -1,7 +1,7 @@
 // code.js draws the sign-in code as a row of boxes over the page's one code
 // field, and makes the field easier to fill. It is the second of the two
 // scripts the sign-in pages use (passkey.js is the other), served from this
-// host and allowed by script-src 'self'.
+// host and allowed by the page's script-src, which names it exactly.
 //
 // The design follows the input-otp library and the guidance of web.dev and
 // GOV.UK: one real <input> stays in the page and does all the work, so the
@@ -39,9 +39,15 @@
     return (m ? m[1] : digitsOf(s)).slice(0, len);
   }
 
+  // The refused code is kept for the one page load after it is sent, and
+  // for at most a minute; any page that loads this script removes it.
   function readStore() {
-    try { var v = sessionStorage.getItem(STORE); sessionStorage.removeItem(STORE); return v ? JSON.parse(v) : null; }
-    catch (e) { return null; }
+    try {
+      var v = sessionStorage.getItem(STORE);
+      sessionStorage.removeItem(STORE);
+      v = v ? JSON.parse(v) : null;
+      return v && Date.now() - v.t < 60000 ? v : null;
+    } catch (e) { return null; }
   }
   function writeStore(v) { try { sessionStorage.setItem(STORE, JSON.stringify(v)); } catch (e) { /* private mode */ } }
 
@@ -178,7 +184,7 @@
       }
       // Kept for the one page load that follows, so a refused code comes back
       // selected. Only this tab sees it, and the next code page removes it.
-      writeStore({ path: location.pathname, form: form.getAttribute("action"), code: v });
+      writeStore({ t: Date.now(), form: form.getAttribute("action"), code: v });
       draw();
     });
 
