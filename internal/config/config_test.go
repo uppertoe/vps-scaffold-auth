@@ -15,6 +15,7 @@ func setValid(t *testing.T) {
 	t.Setenv("ADMIN_EMAILS", "admin@example.com")
 	t.Setenv("APP_ROLES_FILE", "/etc/vps-auth/app-roles.tsv")
 	t.Setenv("SESSION_SECRET", "0123456789abcdef0123456789abcdef") // 32 bytes
+	t.Setenv("DATA_ENCRYPTION_KEY", "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff")
 	t.Setenv("EMAIL_BACKEND", "log")
 	// The log backend is dev-only (it writes OTP codes to the process log) and
 	// is gated behind the insecure-cookie dev flag; a minimal *valid* config
@@ -468,5 +469,15 @@ func TestTOTPIssuerRefusesLinkCharacters(t *testing.T) {
 		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "TOTP_ISSUER must not contain") {
 			t.Errorf("TOTP_ISSUER=%q: %v, want a refusal", bad, err)
 		}
+	}
+}
+
+// The gateway does not start without DATA_ENCRYPTION_KEY, and the refusal
+// says how to make one.
+func TestDataEncryptionKeyRequired(t *testing.T) {
+	setValid(t)
+	t.Setenv("DATA_ENCRYPTION_KEY", "")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "DATA_ENCRYPTION_KEY is required") || !strings.Contains(err.Error(), "openssl rand -hex 32") {
+		t.Fatalf("Load without DATA_ENCRYPTION_KEY = %v, want the refusal", err)
 	}
 }

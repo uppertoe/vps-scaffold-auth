@@ -3,9 +3,10 @@
 // admin TOTP seeds. Nothing reversible is stored in clear, so a stolen SQLite
 // file is inert without the key.
 //
-// The key is derived from the session secret via an HMAC-SHA256 KDF (so no
-// extra configuration is required), or supplied explicitly to decouple at-rest
-// encryption from session signing — see NewFromConfig.
+// The key is DATA_ENCRYPTION_KEY, apart from session signing. DeriveKey gives
+// the key that releases before it was required derived from the session
+// secret; the gateway uses it only to seal again, with DATA_ENCRYPTION_KEY,
+// what such a release sealed (internal/server/sealed_reseal.go).
 package secretbox
 
 import (
@@ -56,18 +57,8 @@ func New(key []byte) (*Box, error) {
 	return &Box{gcm: gcm}, nil
 }
 
-// NewFromConfig builds a Box. If explicitKey is non-empty it is used directly
-// (must be exactly 32 bytes); otherwise the key is derived from sessionSecret.
-// The explicit key lets operators rotate SESSION_SECRET (to invalidate all
-// sessions) without making stored secrets undecryptable.
-func NewFromConfig(sessionSecret, explicitKey []byte) (*Box, error) {
-	if len(explicitKey) > 0 {
-		return New(explicitKey)
-	}
-	return New(DeriveKey(sessionSecret))
-}
-
-// DeriveKey derives a 32-byte key from a high-entropy secret via HMAC-SHA256.
+// DeriveKey derives a 32-byte key from a high-entropy secret via HMAC-SHA256:
+// the at-rest key of a gateway that ran without DATA_ENCRYPTION_KEY.
 func DeriveKey(secret []byte) []byte {
 	mac := hmac.New(sha256.New, secret)
 	mac.Write([]byte(kdfInfo))

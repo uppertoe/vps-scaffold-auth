@@ -200,8 +200,8 @@ type Config struct {
 	// SESSION_REMEMBER_TTL and seven days.
 	SessionMaxAge time.Duration
 
-	// DataEncryptionKey, if set (32 bytes), encrypts at-rest secrets; otherwise
-	// the key is derived from SessionSecret. Decoded from a hex env value.
+	// DataEncryptionKey (32 bytes, from DATA_ENCRYPTION_KEY in hex) seals the
+	// secrets kept at rest. Required.
 	DataEncryptionKey []byte
 
 	OTPTTL         time.Duration
@@ -390,6 +390,9 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 	}
 	if c.DataEncryptionKey, err = gethexkey("DATA_ENCRYPTION_KEY"); err != nil {
 		return nil, err
+	}
+	if len(c.DataEncryptionKey) == 0 {
+		return nil, fmt.Errorf("DATA_ENCRYPTION_KEY is required: set it to the output of openssl rand -hex 32. A gateway that ran without it seals its stored secrets again with it at the next start")
 	}
 	if c.OTPTTL, err = getdur("OTP_TTL", 10*time.Minute); err != nil {
 		return nil, err

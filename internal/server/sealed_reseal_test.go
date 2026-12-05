@@ -36,7 +36,7 @@ func resealWorld(t *testing.T) *store.SQLite {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	derived, _ := secretbox.NewFromConfig([]byte(resealSessionSecret), nil)
+	derived, _ := secretbox.New(secretbox.DeriveKey([]byte(resealSessionSecret)))
 	configured, _ := secretbox.New(resealKey)
 	other, _ := secretbox.New(otherKey)
 	seal := func(b *secretbox.Box, s string) string {
@@ -92,7 +92,7 @@ func captureLogf(lines *[]string) func(string, ...any) {
 // A database whose secrets were sealed with the key derived from
 // SESSION_SECRET is sealed again with DATA_ENCRYPTION_KEY at start, and
 // every secret then opens with that key alone, as the release before this
-// one opens it (secretbox.NewFromConfig with the key set), so a rollback
+// one opens it (its secretbox.NewFromConfig with the key set is New(key)), so a rollback
 // reads the re-sealed data. A secret already sealed with the key is left
 // byte for byte; one that opens with neither key is left and counted. A
 // second start changes nothing. The log carries counts, never a key, the
@@ -105,7 +105,7 @@ func TestResealDerivedSecrets(t *testing.T) {
 		t.Fatal(err)
 	}
 	totp, pending, card := storedSealed(t, st)
-	previous, _ := secretbox.NewFromConfig([]byte(resealSessionSecret), resealKey)
+	previous, _ := secretbox.New(resealKey)
 	for name, v := range map[string]string{"old totp": totp["old@example.com"], "new totp": totp["new@example.com"], "pending": pending, "card": card} {
 		want := map[string]string{"old totp": resealPlainTOTP, "new totp": resealPlainTOTP, "pending": resealPlainPending, "card": resealPlainCard}[name]
 		if got, err := previous.Open(v); err != nil || got != want {
@@ -146,21 +146,6 @@ func TestResealDerivedSecrets(t *testing.T) {
 	}
 	if strings.Contains(strings.Join(lines, "\n"), "sealed again") {
 		t.Errorf("the second start says it sealed secrets again: %q", lines)
-	}
-}
-
-// With no DATA_ENCRYPTION_KEY nothing is touched: the derived key is the
-// at-rest key.
-func TestResealDerivedWithoutAKeyDoesNothing(t *testing.T) {
-	st := resealWorld(t)
-	beforeTOTP, beforePending, beforeCard := storedSealed(t, st)
-	var lines []string
-	if err := resealDerived(context.Background(), st, []byte(resealSessionSecret), nil, captureLogf(&lines)); err != nil || len(lines) != 0 {
-		t.Fatalf("resealDerived without a key = %v, %q", err, lines)
-	}
-	totp, pending, card := storedSealed(t, st)
-	if totp["old@example.com"] != beforeTOTP["old@example.com"] || pending != beforePending || card != beforeCard {
-		t.Error("a secret was rewritten without DATA_ENCRYPTION_KEY")
 	}
 }
 
@@ -243,7 +228,7 @@ func TestResealRunsOnce(t *testing.T) {
 	if !strings.Contains(strings.Join(lines, "\n"), "3 stored secrets were sealed") {
 		t.Fatalf("the re-seal after a failed one did not run: %q", lines)
 	}
-	derived, _ := secretbox.NewFromConfig([]byte(resealSessionSecret), nil)
+	derived, _ := secretbox.New(secretbox.DeriveKey([]byte(resealSessionSecret)))
 	planted, err := derived.Seal(resealPlainTOTP)
 	if err != nil {
 		t.Fatal(err)

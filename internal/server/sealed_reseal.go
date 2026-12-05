@@ -23,13 +23,8 @@ import (
 // error line: it stays unreadable, and is refused where it is used (an
 // administrator's step, a card's sheet), as before. Refusing to start over
 // it would also shut out every break-glass card.
-//
-// When DATA_ENCRYPTION_KEY is not set the at-rest key is the derived one,
-// and there is nothing to do.
+
 func resealDerived(ctx context.Context, st store.Store, sessionSecret, key []byte, logf func(string, ...any)) error {
-	if len(key) == 0 {
-		return nil
-	}
 	configured, err := secretbox.New(key)
 	if err != nil {
 		return err

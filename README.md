@@ -386,6 +386,7 @@ for the annotated list. Key ones:
 | `ADMIN_EMAILS` | CSV of explicit admin addresses. Required |
 | `APP_ROLES_FILE` | The scaffold-rendered app-roles manifest. Required; see [Who is staff](#who-is-staff) |
 | `SESSION_SECRET` | 32+ random bytes (`openssl rand -hex 32`) |
+| `DATA_ENCRYPTION_KEY` | Required. The key that seals the secrets kept at rest, 32 bytes in hex (`openssl rand -hex 32`). A gateway that ran without it seals its stored secrets again with it at the first start that has it |
 | `COOKIE_DOMAIN` | Leading-dot domain for the shared session cookie |
 | `EMAIL_BACKEND` | `smtp` \| `resend` \| `log` (`log` is dev-only; refused unless `COOKIE_INSECURE=true`) |
 | `TOTP_ENABLED` | Admin TOTP at the admin door (off by default, but required unless `ALLOW_ADMIN_WITHOUT_TOTP=true`) |
@@ -1033,7 +1034,7 @@ CGO_ENABLED=0 go build -o auth .    # static binary
 docker build -t vps-scaffold-auth . # image
 
 # Run standalone with the log email backend (codes printed to stdout):
-SESSION_SECRET=$(openssl rand -hex 32) \
+SESSION_SECRET=$(openssl rand -hex 32) DATA_ENCRYPTION_KEY=$(openssl rand -hex 32) \
 AUTH_PUBLIC_URL=https://localhost DOMAIN=localhost \
 ADMIN_EMAILS=you@example.com APP_ROLES_FILE=deploy/app-roles.sample.tsv EMAIL_BACKEND=log \
 COOKIE_INSECURE=true ALLOW_ADMIN_WITHOUT_TOTP=true SQLITE_PATH=./auth.db \

@@ -204,7 +204,7 @@ func TestMembersEndpointFromTheReadersFile(t *testing.T) {
 	for k, v := range map[string]string{
 		"AUTH_PUBLIC_URL": "https://auth.example.com", "DOMAIN": "example.com",
 		"APP_ROLES_FILE": "/etc/vps-auth/app-roles.tsv", "ADMIN_EMAILS": "admin@example.com",
-		"SESSION_SECRET": "0123456789abcdef0123456789abcdef", "EMAIL_BACKEND": "log",
+		"SESSION_SECRET": "0123456789abcdef0123456789abcdef", "DATA_ENCRYPTION_KEY": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff", "EMAIL_BACKEND": "log",
 		"COOKIE_INSECURE": "true", "ALLOW_ADMIN_WITHOUT_TOTP": "true",
 		"MEMBER_READERS_FILE": path, "MEMBER_READER_TOKEN_DIGEST": digestToken,
 	} {
