@@ -74,7 +74,7 @@ func addressFormLabel(key string) string {
 // by dots. A part is letters (in any script), with hyphens and apostrophes
 // allowed inside it but not at either end. The last part may end in ASCII
 // digits, as an organisation numbers people who share a name:
-// mary-jane.o'brien and john.smith2 match, and upperteam, john2.smith,
+// mary-jane.o'brien and john.smith2 match, and smithteam, john2.smith,
 // john.2 and .smith do not.
 func matchFirstLast(local string) bool {
 	parts := strings.Split(local, ".")

@@ -265,14 +265,14 @@ func TestSaveRefusesForgedChanges(t *testing.T) {
 
 func TestAppPageListsPeopleGroupsPathsAndOrphans(t *testing.T) {
 	srv, _, c := appsAdmin(t)
-	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignPerson, Ref: "p@example.org", How: store.AssignedByAdmin, CreatedBy: "upperteam@example.com"})
+	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignPerson, Ref: "p@example.org", How: store.AssignedByAdmin, CreatedBy: "smithteam@example.com"})
 	mustDomainGroup(t, srv, "staff", "example.com")
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "editor", Kind: store.AssignDomainGroup, Ref: "staff"})
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignNetwork, Ref: "rch"})
 	body := html.UnescapeString(c.get("/admin/apps/enquiries", nil).Body.String())
 	for _, want := range []string{
 		"User and Administrator", "One path, listed below",
-		"People given a role directly", "p@example.org", "By upperteam, ", "No end date",
+		"People given a role directly", "p@example.org", "By smithteam, ", "No end date",
 		"Groups and settings", "Anyone on the RCH network, without signing in",
 		msgLeftoverHeading, msgLeftoverNote, "editor",
 		"Nothing: open to everyone", "Read before signing in", "The Administrator role", "The User role, or any other",
