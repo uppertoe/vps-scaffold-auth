@@ -67,6 +67,22 @@ func TestSiteWrongCodeSetting(t *testing.T) {
 	}
 }
 
+// OTP_POW_BITS defaults to DefaultOTPPoWBits, may be 0 to turn the proof
+// of work off, and fits the challenge's one byte and the solver's 32 bits.
+func TestPoWBitsSetting(t *testing.T) {
+	setValid(t)
+	c, err := Load()
+	if err != nil || c.OTPPoWBits != DefaultOTPPoWBits {
+		t.Fatalf("default OTP_POW_BITS = %d, %v; want %d", c.OTPPoWBits, err, DefaultOTPPoWBits)
+	}
+	for v, ok := range map[string]bool{"0": true, "1": true, "20": true, "32": true, "33": false, "-1": false, "x": false} {
+		t.Setenv("OTP_POW_BITS", v)
+		if _, err := Load(); (err == nil) != ok {
+			t.Errorf("OTP_POW_BITS=%s: err=%v, want ok=%v", v, err, ok)
+		}
+	}
+}
+
 // OTP_MAX_DAILY_WRONG defaults to 20 and must leave room for one network's
 // whole budget at a code.
 func TestDailyWrongCodeSetting(t *testing.T) {

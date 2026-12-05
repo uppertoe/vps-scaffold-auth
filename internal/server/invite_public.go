@@ -83,6 +83,9 @@ type invitePage struct {
 	Error      string
 	Late       string
 	NewCode    string
+	// PoW is the code page's proof-of-work challenge while the site is
+	// paused (pow.go).
+	PoW *powPage
 }
 
 // inviteRoleWords is how the invitation says what it gives: "to use
@@ -179,7 +182,7 @@ func (s *Server) inviteByToken(ctx context.Context, token string) (store.Invitat
 }
 
 func (s *Server) renderInvite(w http.ResponseWriter, status int, p *invitePage) {
-	s.render(w, status, "invite", pageData{Title: p.Heading, Invite: p})
+	s.render(w, status, "invite", pageData{Title: p.Heading, Invite: p, PoW: p.PoW})
 }
 
 // handleInviteLink is the page the email's link opens. It shows the
@@ -287,13 +290,15 @@ func (s *Server) handleInviteSend(w http.ResponseWriter, r *http.Request) {
 	// The address may sign in here, and only here, while the invitation is
 	// open: the code step accepts the invitation before the session is made
 	// (see loginRole), so this sends a real code under the usual limits.
-	s.issueCode(r, v.Email, true, now)
+	held := s.issueCode(r, v.Email, true, s.powSolved(r, v.Email, now), now)
 	rd := s.cfg.PublicURL + inviteDonePath + strconv.FormatInt(v.ID, 10)
 	if err := s.sessions.SetState(w, session.State{Email: v.Email, Redirect: rd, Invite: v.ID}, s.cfg.OTPTTL, now); err != nil {
 		s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong"})
 		return
 	}
-	s.renderInvite(w, http.StatusOK, s.inviteCodePage(a, v, r.PostFormValue("token"), rd))
+	p := s.inviteCodePage(a, v, r.PostFormValue("token"), rd)
+	p.PoW = s.powFor(r, v.Email, now, powAuto(r, held))
+	s.renderInvite(w, http.StatusOK, p)
 }
 
 // inviteCodePage is the invitation's code page: the box naming the app and
@@ -328,6 +333,7 @@ func (s *Server) renderInviteCodeError(w http.ResponseWriter, r *http.Request, s
 	}
 	p := s.inviteCodePage(a, v, token, rd)
 	p.Error, p.CodeForm = msg, !ended
+	p.PoW = s.powFor(r, st.Email, s.now(), false)
 	if ended {
 		// The code step has ended, so the lines about the sent code and
 		// entering it no longer apply.

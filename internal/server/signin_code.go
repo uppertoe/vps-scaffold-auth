@@ -105,9 +105,16 @@ func (s *Server) handleRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	permitted := s.loginRole(r.Context(), emailAddr, s.isOpenHost(r.Context(), rd)) != authz.RoleDeny
-	s.issueCode(r, emailAddr, permitted, now)
+	held := s.issueCode(r, emailAddr, permitted, s.powSolved(r, emailAddr, now), now)
 
-	if err := s.sessions.SetState(w, session.State{Email: emailAddr, Redirect: rd, Remember: remember, Sent: now.Unix()}, s.cfg.OTPTTL, now); err != nil {
+	// A code held for the pause is sent by "Send a new code" with a proof of
+	// work, which code.js posts once it has solved the page's challenge, so
+	// this browser's own wait does not apply to it.
+	sent := now.Unix()
+	if held {
+		sent = 0
+	}
+	if err := s.sessions.SetState(w, session.State{Email: emailAddr, Redirect: rd, Remember: remember, Sent: sent}, s.cfg.OTPTTL, now); err != nil {
 		s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong", Redirect: rd})
 		return
 	}
@@ -115,13 +122,18 @@ func (s *Server) handleRequest(w http.ResponseWriter, r *http.Request) {
 	// on whether a code was sent (address_form.go).
 	s.render(w, http.StatusOK, "code", pageData{Email: emailAddr, Redirect: rd, Remember: remember,
 		ResendWait:    s.resendWait(now.Unix(), now),
-		AddressNotice: s.addressNotice(r.Context(), emailAddr, rd)})
+		AddressNotice: s.addressNotice(r.Context(), emailAddr, rd),
+		PoW:           s.powFor(r, emailAddr, now, powAuto(r, held))})
 }
 
 // issueCode sends a sign-in code to a permitted address, or stores a decoy
 // for any other, under the cooldown and the send limits (see handleRequest).
-// An invitation's page sends its code through here too.
-func (s *Server) issueCode(r *http.Request, emailAddr string, permitted bool, now time.Time) {
+// An invitation's page sends its code through here too. solved says the
+// request carries a proof of work (pow.go). held reports that nothing was
+// sent because the site is paused for this request, which depends only on
+// the site's count, the network, the browser's cookie and the proof, never
+// on the address.
+func (s *Server) issueCode(r *http.Request, emailAddr string, permitted, solved bool, now time.Time) (held bool) {
 	// Suppress a re-request while the last code is still fresh: a code minted
 	// within the cooldown window has expires_at > now + OTPTTL - cooldown.
 	// Deriving issue time from expiry is exact because SaveCode sets
@@ -155,10 +167,11 @@ func (s *Server) issueCode(r *http.Request, emailAddr string, permitted bool, no
 		if err := s.storeDecoyCode(r.Context(), emailAddr, now); err != nil {
 			log.Printf("store decoy code for %s: %v", emailAddr, err)
 		}
-	case s.sitePausedFor(r, emailAddr, now):
+	case s.sitePausedFor(r, emailAddr, solved, now):
 		// The site's budget of wrong codes is spent and the request is from
 		// neither a listed network nor a browser that has signed in with the
-		// address: as above.
+		// address, and carries no proof of work: as above.
+		held = true
 		if err := s.storeDecoyCode(r.Context(), emailAddr, now); err != nil {
 			log.Printf("store decoy code for %s: %v", emailAddr, err)
 		}
@@ -182,6 +195,15 @@ func (s *Server) issueCode(r *http.Request, emailAddr string, permitted bool, no
 			log.Printf("store decoy code for %s: %v", emailAddr, err)
 		}
 	}
+	return held
+}
+
+// powAuto says whether a code page's challenge is to be solved and sent with
+// "Send a new code" at once: when this request's code was held for the pause
+// and the request carried no proof, so that a proof refused here (spent, or
+// the guard full) is not sent again and again.
+func powAuto(r *http.Request, held bool) bool {
+	return held && r.PostFormValue("pow") == ""
 }
 
 // defaultMaxDailyWrong is OTP_MAX_DAILY_WRONG's default, used as well for a
@@ -242,17 +264,11 @@ func (s *Server) exemptFromSitePause(r *http.Request, emailAddr string, now time
 }
 
 // sitePausedFor reports whether the site's budget of wrong codes is spent and
-// the request is not exempt (exemptFromSitePause). The count is read for
-// every request, the same for every kind of address. An unknown count is
-// taken as spent.
-func (s *Server) sitePausedFor(r *http.Request, emailAddr string, now time.Time) bool {
-	n, err := s.store.WrongCodesToday(r.Context(), store.SiteWrongCodes, s.codeDay(now))
-	if err != nil {
-		log.Printf("site wrong-code count: %v (treating as spent)", err)
-	} else if n < s.maxSiteDailyWrong() {
-		return false
-	}
-	return !s.exemptFromSitePause(r, emailAddr, now)
+// the request is neither exempt (exemptFromSitePause) nor carries a proof of
+// work (solved). The count is read for every request, the same for every
+// kind of address. An unknown count is taken as spent.
+func (s *Server) sitePausedFor(r *http.Request, emailAddr string, solved bool, now time.Time) bool {
+	return s.siteSpent(r, now) && !solved && !s.exemptFromSitePause(r, emailAddr, now)
 }
 
 // onListedNetwork reports whether ip is inside a network in NETWORK_RANGES.
@@ -326,12 +342,15 @@ func (s *Server) sendCode(r *http.Request, emailAddr string, now time.Time) erro
 		return err
 	}
 	origin := s.publicOrigin()
+	// Only the bounded summary of the attacker-influenced User-Agent goes
+	// into the email, never the header itself.
+	device := deviceSummary(r.UserAgent())
 	s.sendMail("code to "+emailAddr, func(ctx context.Context) error {
 		// The message is built here, not before the response: building it
 		// reads branding from the store, and a read that only the permitted
 		// path performed would be a (small) timing difference from the decoy
 		// path.
-		return s.sender.Send(ctx, s.buildCodeEmailAt(ctx, emailAddr, code, origin, now))
+		return s.sender.Send(ctx, s.buildCodeEmailAt(ctx, emailAddr, code, origin, device, now))
 	})
 	return nil
 }
@@ -501,15 +520,18 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 			Error: "Too many attempts. Please wait and try again.", Email: st.Email, Redirect: rd,
 			ResendWait:    s.resendWait(st.Sent, now),
 			AddressNotice: s.addressNotice(r.Context(), st.Email, rd),
+			PoW:           s.powFor(r, st.Email, now, false),
 		})
 		return
 	}
 
 	code := strings.TrimSpace(r.PostFormValue("code"))
 	// Once the site's budget of wrong codes is spent, only a request from a
-	// listed network or a known browser has its code compared (siteBudget).
+	// listed network or a known browser, or one with a proof of work, has its
+	// code compared (siteBudget). Its wrong code still counts towards the
+	// address's cap and the site's budget.
 	siteBudget := s.maxSiteDailyWrong()
-	if s.exemptFromSitePause(r, st.Email, now) {
+	if s.exemptFromSitePause(r, st.Email, now) || s.powSolved(r, st.Email, now) {
 		siteBudget = 0
 	}
 	res, counts, err := s.store.ConsumeCode(r.Context(), st.Email, clientIP(r), s.hashCode(code), s.cfg.OTPMaxAttempts, s.cfg.OTPMaxTotalAttempts,
@@ -569,6 +591,7 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 			Error: "Incorrect code. Please try again.", Email: st.Email, Redirect: rd,
 			ResendWait:    s.resendWait(st.Sent, now),
 			AddressNotice: s.addressNotice(r.Context(), st.Email, rd),
+			PoW:           s.powFor(r, st.Email, now, false),
 		})
 	case store.ConsumeTooManyAttempts, store.ConsumeBurned:
 		if res == store.ConsumeBurned {
@@ -595,6 +618,7 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 			Error: msgDailyWrongCodes, Email: st.Email, Redirect: rd,
 			ResendWait:    s.resendWait(st.Sent, now),
 			AddressNotice: s.addressNotice(r.Context(), st.Email, rd),
+			PoW:           s.powFor(r, st.Email, now, false),
 		})
 	case store.ConsumeSitePaused:
 		// The site's budget is spent, and the request is from neither a
@@ -610,6 +634,7 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 			Error: msgSitePaused, Email: st.Email, Redirect: rd,
 			ResendWait:    s.resendWait(st.Sent, now),
 			AddressNotice: s.addressNotice(r.Context(), st.Email, rd),
+			PoW:           s.powFor(r, st.Email, now, false),
 		})
 	default: // ConsumeExpired, ConsumeNoCode
 		s.recordAuth(r, st.Email, store.AuthEventVerify, store.AuthOutcomeExpired)

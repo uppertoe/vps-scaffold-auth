@@ -12,6 +12,10 @@ type LogSender struct{}
 
 // Send logs the message (including the body that carries the code).
 func (s *LogSender) Send(ctx context.Context, msg Message) error {
+	if v := OTPTokenHeader(msg); v != "" {
+		log.Printf("[email:log] to=%s subject=%q text=%q otp_token=%q", msg.To, msg.Subject, msg.Text, v)
+		return nil
+	}
 	log.Printf("[email:log] to=%s subject=%q text=%q", msg.To, msg.Subject, msg.Text)
 	return nil
 }

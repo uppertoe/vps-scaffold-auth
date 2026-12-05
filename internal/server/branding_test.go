@@ -69,13 +69,13 @@ func TestOTPSubjectEmptyFallsBack(t *testing.T) {
 	}
 }
 
-// The code email's plain text leads with the code, and the message carries
-// the code and the sign-in origin for the OTP-Token header.
-func TestCodeEmailLeadsWithTheCode(t *testing.T) {
+// The message carries the code and the sign-in origin for the OTP-Token
+// header, and the plain text puts the code on its own line.
+func TestCodeEmailCarriesTheCode(t *testing.T) {
 	srv, _ := testServer(t)
 	srv.cfg.BrandName = "RDH Operations"
 	msg := srv.buildCodeEmail(context.Background(), "user@example.com", "282397")
-	if !strings.HasPrefix(msg.Text, "282397 is your RDH Operations sign-in code.\n\n") {
+	if !strings.HasPrefix(msg.Text, "Your sign-in code\n\n282397\n\n") {
 		t.Fatalf("text = %q", msg.Text)
 	}
 	if msg.OTPCode != "282397" || msg.OTPOrigin != "https://auth.example.com" {

@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
-	"github.com/uppertoe/vps-scaffold-auth/internal/breakglass"
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
 	"github.com/uppertoe/vps-scaffold-auth/internal/passkey"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
@@ -293,31 +292,23 @@ func (s *Server) notifyPasskeyRemoved(r *http.Request, to string, now time.Time)
 	s.sendNotice("passkey notice to "+to, func(ctx context.Context) error { return s.sender.Send(ctx, msg) })
 }
 
-// passkeyNoticeData is the view model for a passkey notice. The template
+// passkeyNoticeData is the view model for a personal notice. The template
 // renders with text/template, which does not escape, so every string is
-// HTML-escaped by renderPasskeyNoticeHTML; the colours are validated "#rrggbb".
+// HTML-escaped by renderPasskeyNoticeHTML (and emailLookAt).
 type passkeyNoticeData struct {
-	BrandName, Heading, First, OK, NotYou, Link, LinkLabel string
-	HeaderColor, HeaderText                                string
-	AccentColor, AccentText                                string
+	emailLook
+	Heading, First, OK, NotYou, Link, LinkLabel string
 }
 
-// renderPasskeyNoticeHTML lays a notice out like the sign-in code email, in
-// the admin branding's colours, falling back to plain paragraphs if the
-// template ever fails so that the notice is still sent.
+// renderPasskeyNoticeHTML lays a notice out in the sign-in code email's
+// design and the admin branding's colours, falling back to plain paragraphs
+// if the template ever fails so that the notice is still sent.
 func (s *Server) renderPasskeyNoticeHTML(heading, first, ok, notYou, linkLabel, link string, now time.Time) string {
-	header := breakglass.DefaultPalette.Header
-	accent := breakglass.DefaultPalette.Accent
-	if b, err := s.publicBrandingAt(context.Background(), now); err == nil {
-		header = hexOrDefault(b.headerColor, header)
-		accent = hexOrDefault(b.accentColor, accent)
-	}
 	esc := html.EscapeString
 	var buf bytes.Buffer
 	err := s.emailTmpl.ExecuteTemplate(&buf, "email_passkey_notice", passkeyNoticeData{
-		BrandName: esc(s.cfg.BrandName), Heading: esc(heading), First: esc(first), OK: esc(ok), NotYou: esc(notYou), Link: esc(link), LinkLabel: esc(linkLabel),
-		HeaderColor: header, HeaderText: emailTextOn(header),
-		AccentColor: accent, AccentText: emailTextOn(accent),
+		emailLook: s.emailLookAt(context.Background(), s.publicOrigin(), "", now),
+		Heading:   esc(heading), First: esc(first), OK: esc(ok), NotYou: esc(notYou), Link: esc(link), LinkLabel: esc(linkLabel),
 	})
 	if err == nil {
 		return buf.String()
