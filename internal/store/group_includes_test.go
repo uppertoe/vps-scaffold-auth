@@ -19,12 +19,12 @@ func mustGroups(t *testing.T, s *SQLite, names ...string) {
 func TestGroupsForEmailFollowsIncludes(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
-	mustGroups(t, s, "rch-consultants", "planka-users", "staff", "other")
-	if err := s.AddGroupMember(ctx, "rch-consultants", "a@x.org"); err != nil {
+	mustGroups(t, s, "rdh-advisers", "planka-users", "staff", "other")
+	if err := s.AddGroupMember(ctx, "rdh-advisers", "a@x.org"); err != nil {
 		t.Fatal(err)
 	}
-	// planka-users includes rch-consultants; staff includes planka-users.
-	for _, inc := range [][2]string{{"planka-users", "rch-consultants"}, {"staff", "planka-users"}} {
+	// planka-users includes rdh-advisers; staff includes planka-users.
+	for _, inc := range [][2]string{{"planka-users", "rdh-advisers"}, {"staff", "planka-users"}} {
 		if err := s.AddGroupInclude(ctx, inc[0], inc[1]); err != nil {
 			t.Fatal(err)
 		}
@@ -33,7 +33,7 @@ func TestGroupsForEmailFollowsIncludes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{"planka-users", "rch-consultants", "staff"}; !reflect.DeepEqual(got, want) {
+	if want := []string{"planka-users", "rdh-advisers", "staff"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("groups = %v, want %v", got, want)
 	}
 }

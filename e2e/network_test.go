@@ -16,7 +16,7 @@ import (
 // network the admin door offers no passkey.
 func networkPass() bool { return os.Getenv("E2E_NETWORK_RANGES") != "" }
 
-// The static gates with a network that holds the ward's User role: the role
+// The static gates with a network that holds the warehouse's User role: the role
 // gate admits a visitor with no session as a network reader, and the person
 // gate admits only a person who holds the role themselves.
 func TestNetworkGates(t *testing.T) {
@@ -40,14 +40,14 @@ func TestNetworkGates(t *testing.T) {
 	admin("/admin/groups", url.Values{"from": {"new"}, "kind": {"domain"}, "label": {"Department"}, "domains": {"example.org"}})
 	admin("/admin/apps/e2e-app/save", url.Values{"c": {"give|user|domain_group|department|0"}})
 	admin("/admin/apps/e2e-open/save", url.Values{"c": {"give|user|guests||0"}})
-	admin("/admin/apps/e2e-ward/save", url.Values{"c": {"give|user|network|hosp|0"}})
+	admin("/admin/apps/e2e-warehouse/save", url.Values{"c": {"give|user|network|org|0"}})
 
 	t.Run("a visitor with no session is a network reader at the role gate, and is sent to sign in at the person gate", func(t *testing.T) {
-		r := newBrowser(t).get("https://wardstatic."+domain+"/", map[string]string{"X-Reader": "person"})
+		r := newBrowser(t).get("https://warehousestatic."+domain+"/", map[string]string{"X-Reader": "person"})
 		if got := r.header.Values("X-Reader"); r.status != http.StatusOK || len(got) != 1 || got[0] != "network" {
 			t.Errorf("role gate inside the network: %d, X-Reader %q, want 200 and exactly [network]", r.status, got)
 		}
-		if r := newBrowser(t).get("https://wardperson."+domain+"/", nil); !strings.HasPrefix(r.location(), authHost+"/login?") {
+		if r := newBrowser(t).get("https://warehouseperson."+domain+"/", nil); !strings.HasPrefix(r.location(), authHost+"/login?") {
 			t.Errorf("person gate inside the network: %d to %q, want sign-in", r.status, r.location())
 		}
 	})
@@ -55,7 +55,7 @@ func TestNetworkGates(t *testing.T) {
 	t.Run("a client cannot ask the role gate for a person", func(t *testing.T) {
 		// Every guard deletes a client's X-Auth-Require, so the role gate
 		// still admits the network; a client's own copy would have closed it.
-		r := newBrowser(t).get("https://wardstatic."+domain+"/", map[string]string{"X-Auth-Require": "person"})
+		r := newBrowser(t).get("https://warehousestatic."+domain+"/", map[string]string{"X-Auth-Require": "person"})
 		if r.status != http.StatusOK {
 			t.Errorf("role gate inside the network with a client's X-Auth-Require: %d to %q, want 200", r.status, r.location())
 		}
@@ -64,7 +64,7 @@ func TestNetworkGates(t *testing.T) {
 	t.Run("a guest inside the network is refused by the person gate", func(t *testing.T) {
 		guest := newBrowser(t)
 		guest.signIn("https://open."+domain+"/", "stranger@visitors.example")
-		if r := guest.get("https://wardperson."+domain+"/", nil); !strings.HasPrefix(r.location(), authHost+"/denied?") {
+		if r := guest.get("https://warehouseperson."+domain+"/", nil); !strings.HasPrefix(r.location(), authHost+"/denied?") {
 			t.Errorf("a guest at the person gate: %d to %q, want no access", r.status, r.location())
 		}
 	})
@@ -72,14 +72,14 @@ func TestNetworkGates(t *testing.T) {
 	staff := newBrowser(t)
 	staff.signIn("https://app."+domain+"/", "alice@example.org")
 	t.Run("staff who hold the role only through the network are refused by the person gate", func(t *testing.T) {
-		if r := staff.get("https://wardperson."+domain+"/", nil); !strings.HasPrefix(r.location(), authHost+"/denied?") {
+		if r := staff.get("https://warehouseperson."+domain+"/", nil); !strings.HasPrefix(r.location(), authHost+"/denied?") {
 			t.Errorf("staff without the role at the person gate: %d to %q, want no access", r.status, r.location())
 		}
 	})
 
 	t.Run("staff who hold the role themselves pass the person gate as a person", func(t *testing.T) {
-		admin("/admin/apps/e2e-ward/save", url.Values{"c": {"give|user|domain_group|department|0"}})
-		r := staff.get("https://wardperson."+domain+"/", nil)
+		admin("/admin/apps/e2e-warehouse/save", url.Values{"c": {"give|user|domain_group|department|0"}})
+		r := staff.get("https://warehouseperson."+domain+"/", nil)
 		if got := r.header.Values("X-Reader"); r.status != http.StatusOK || len(got) != 1 || got[0] != "person" {
 			t.Errorf("staff with the role at the person gate: %d to %q, X-Reader %q, want 200 and exactly [person]", r.status, r.location(), got)
 		}

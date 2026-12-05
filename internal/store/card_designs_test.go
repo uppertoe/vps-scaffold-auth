@@ -29,7 +29,7 @@ func TestDesignInUseAndLastDesign(t *testing.T) {
 		t.Fatalf("deleting the only design: %v", err)
 	}
 	d := std
-	d.Name = "Theatres, light"
+	d.Name = "Workshops, light"
 	id, err := s.CreateCardDesign(ctx, d)
 	if err != nil {
 		t.Fatal(err)
@@ -37,7 +37,7 @@ func TestDesignInUseAndLastDesign(t *testing.T) {
 	if _, err := s.CreateCardDesign(ctx, d); !errors.Is(err, ErrDesignName) {
 		t.Fatalf("a second design of the same name: %v", err)
 	}
-	card, _ := s.CreateBreakGlassCode(ctx, BreakGlassCode{Label: "Theatre 6", App: "handbook", Role: RoleUser, TokenEnc: "e", TokenHash: "h", DesignID: id})
+	card, _ := s.CreateBreakGlassCode(ctx, BreakGlassCode{Label: "Workshop 6", App: "handbook", Role: RoleUser, TokenEnc: "e", TokenHash: "h", DesignID: id})
 	if err := s.DeleteCardDesign(ctx, id); !errors.Is(err, ErrDesignInUse) {
 		t.Fatalf("deleting a design in use: %v", err)
 	}
@@ -58,7 +58,7 @@ func TestDesignInUseAndLastDesign(t *testing.T) {
 func TestReplaceRetiresTheOldCode(t *testing.T) {
 	ctx := context.Background()
 	s := newTestStore(t)
-	id, _ := s.CreateBreakGlassCode(ctx, BreakGlassCode{Label: "Theatre 6", TokenEnc: "e", TokenHash: "old"})
+	id, _ := s.CreateBreakGlassCode(ctx, BreakGlassCode{Label: "Workshop 6", TokenEnc: "e", TokenHash: "old"})
 	now := time.Unix(1_800_000_000, 0)
 	s.MarkCardPDF(ctx, id, now)
 	s.MarkCardTested(ctx, id, now)

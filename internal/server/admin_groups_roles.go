@@ -29,7 +29,7 @@ const (
 	msgDomainAdded   = "Added the domain @%s"
 	msgDomainRemoved = "Removed the domain @%s"
 	// msgDomainGroupGone is the line emailed when a domain group is deleted;
-	// %s is its domains, such as "@rch.org.au and @mcri.edu.au".
+	// %s is its domains, such as "@rdh.org.example and @mdri.edu.example".
 	msgDomainGroupGone = "Deleted the group, which included %s"
 	msgDomainsNeedOne  = "Enter at least one domain, such as example.org.au."
 )
@@ -230,8 +230,8 @@ func (s *Server) renderNewGroup(w http.ResponseWriter, r *http.Request, status i
 	s.renderAdmin(w, r, status, "admin_group_new", adminData{Title: "New group", NewGroup: v, Warning: warning})
 }
 
-// groupSlug makes a group name from a label: "RCH and MCRI staff" is
-// "rch-and-mcri-staff".
+// groupSlug makes a group name from a label: "North and South staff"
+// is "north-and-south-staff".
 func groupSlug(label string) string {
 	var b strings.Builder
 	dash := false

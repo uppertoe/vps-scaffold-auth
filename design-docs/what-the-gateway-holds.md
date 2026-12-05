@@ -7,14 +7,13 @@ lastmod: 2026-11-27
 
 ## The records
 
-The gateway keeps everything in one database file. It holds no patient data
-and no passwords.
+The gateway keeps everything in one database file. It holds no passwords.
 
 | Record | Holds | Protected by | Kept for |
 |---|---|---|---|
 | Sign-in codes | A keyed hash of each code, its expiry and its count of wrong guesses | The hash, which cannot be reversed without the gateway's key | Until used or expired |
 | Authenticator secrets | Each administrator's secret | Encryption | Until removed |
-| Role assignments | Each app role and who it is given to: a domain group, a list, a person with any end date, the hospital network or guests | Access to the admin pages | Until removed |
+| Role assignments | Each app role and who it is given to: a domain group, a list, a person with any end date, the organisation's network or guests | Access to the admin pages | Until removed |
 | Invitations | The address, app, role, end date and message of each invitation, and a hash of its link's token | The hash, from which the link cannot be rebuilt | Indefinitely, with the date it was accepted or withdrawn |
 | Break-glass cards | Each card's location, note, app and page (or, for an older card, its group), design and code | A hash for looking the code up, and an encrypted copy for reprinting the card | Indefinitely, since a withdrawn card stays on record |
 | Break-glass scans | The card, network address, browser and time of each scan | Access to the admin pages | Indefinitely |
@@ -50,9 +49,8 @@ only a hash of each session's token.
 
 ## Backups and the server's logs
 
-The department's server backs the database up with its other data, encrypted
-and off the server, as the server's page on
-[data, backups and logs](../server/data-backups-and-logs.md) describes.
+The database file belongs in the server's own backups, encrypted and kept off
+the server.
 
 The gateway writes no codes, cookies, card codes or invitation links to its
 own log. The server's access log never records the session cookie, and it

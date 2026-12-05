@@ -242,7 +242,7 @@ func appTileParts(name, label string) (string, int) {
 
 // tileLetters are an app's two letters: the first letters of its first two
 // words ("Roster insights" is Ri), of its two halves in camel case
-// ("NeverDrugs" is Nd), or its first two letters ("Planka" is Pl).
+// ("Notebook" is Nd), or its first two letters ("Planka" is Pl).
 func tileLetters(label string) string {
 	var words [][]rune
 	var cur []rune

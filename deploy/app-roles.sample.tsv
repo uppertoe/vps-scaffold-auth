@@ -23,14 +23,14 @@ handbook	user	User	handbook.{$DOMAIN}
 @path	handbook	*	user
 @card-page	handbook	/	Handbook home page
 @card-page	handbook	/emergencies	Emergency protocols
-@card-page	handbook	/drugs	Drug doses
+@card-page	handbook	/contacts	Contact list
 
-neverdrugs	user	User	neverdrugs.{$DOMAIN}
-@label	neverdrugs	NeverDrugs
-@source	neverdrugs	apps/neverdrugs/neverdrugs.caddy
-@path	neverdrugs	*	user
-@card-page	neverdrugs	/	NeverDrugs home page
-@card-page	neverdrugs	/search	Drug search
+notebook	user	User	notebook.{$DOMAIN}
+@label	notebook	Notebook
+@source	notebook	apps/notebook/notebook.caddy
+@path	notebook	*	user
+@card-page	notebook	/	Notebook home page
+@card-page	notebook	/search	Search
 
 prototype-x	user	User	prototype-x.{$DOMAIN}
 @label	prototype-x	Prototype X
@@ -39,9 +39,9 @@ prototype-x	user	User	prototype-x.{$DOMAIN}
 
 roster	user	User	roster.{$DOMAIN}
 roster	admin	Administrator	roster.{$DOMAIN}
-@label	roster	Roster insights
-@source	roster	apps/roster-insights/roster-insights.caddy
-@open	roster	/on-call/calendar/*	A consultant's calendar app cannot sign in, so the app checks a token of its own
+@label	roster	Roster
+@source	roster	apps/roster/roster.caddy
+@open	roster	/on-call/calendar/*	A staff member's calendar app cannot sign in, so the app checks a token of its own
 @open	roster	/feeds/staff/*	The gateway's group sync fetches these, and the app checks the bearer token
 @path	roster	/admin/*	admin
 @path	roster	*	user

@@ -150,7 +150,7 @@ func rawOpen(t *testing.T, path string) *SQLite {
 func TestOldDatabaseGainsTheAddressForm(t *testing.T) {
 	for _, version := range []int{0, SchemaVersion} {
 		path := openAltered(t,
-			`INSERT INTO groups (name, label, created_at, kind, org) VALUES ('rch', 'RCH Staff', 1, 'domain', 'RCH')`,
+			`INSERT INTO groups (name, label, created_at, kind, org) VALUES ('rdh', 'RDH Staff', 1, 'domain', 'RDH')`,
 			`ALTER TABLE groups DROP COLUMN address_form`,
 			`PRAGMA user_version = `+strconv.Itoa(version))
 		s, err := OpenSQLite(path)
@@ -162,10 +162,10 @@ func TestOldDatabaseGainsTheAddressForm(t *testing.T) {
 		}
 		ctx := context.Background()
 		gs, err := s.ListGroups(ctx)
-		if err != nil || len(gs) != 1 || gs[0].Org != "RCH" || gs[0].AddressForm != "" {
+		if err != nil || len(gs) != 1 || gs[0].Org != "RDH" || gs[0].AddressForm != "" {
 			t.Fatalf("version %d: groups = %+v, %v", version, gs, err)
 		}
-		if ok, err := s.SetGroupAddressForm(ctx, "rch", "first.last"); !ok || err != nil {
+		if ok, err := s.SetGroupAddressForm(ctx, "rdh", "first.last"); !ok || err != nil {
 			t.Fatalf("version %d: set = %v, %v", version, ok, err)
 		}
 		s.Close()
@@ -191,22 +191,22 @@ func TestOldDatabaseGainsTheAddressForm(t *testing.T) {
 func TestSetGroupAddressForm(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
-	if err := s.CreateGroupOfKind(ctx, "rch", "", GroupKindDomain); err != nil {
+	if err := s.CreateGroupOfKind(ctx, "rdh", "", GroupKindDomain); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.CreateGroup(ctx, "registrars", ""); err != nil {
+	if err := s.CreateGroup(ctx, "relievers", ""); err != nil {
 		t.Fatal(err)
 	}
-	if ok, err := s.SetGroupAddressForm(ctx, "registrars", "first.last"); ok || err != nil {
+	if ok, err := s.SetGroupAddressForm(ctx, "relievers", "first.last"); ok || err != nil {
 		t.Errorf("a list: %v, %v", ok, err)
 	}
 	if ok, err := s.SetGroupAddressForm(ctx, "nobody", "first.last"); ok || err != nil {
 		t.Errorf("no group: %v, %v", ok, err)
 	}
-	s.SetGroupAddressForm(ctx, "rch", "first.last")
-	s.SetGroupAddressForm(ctx, "rch", "")
+	s.SetGroupAddressForm(ctx, "rdh", "first.last")
+	s.SetGroupAddressForm(ctx, "rdh", "")
 	var isNull bool
-	if err := s.db.QueryRow(`SELECT address_form IS NULL FROM groups WHERE name = 'rch'`).Scan(&isNull); err != nil || !isNull {
+	if err := s.db.QueryRow(`SELECT address_form IS NULL FROM groups WHERE name = 'rdh'`).Scan(&isNull); err != nil || !isNull {
 		t.Errorf("no check stored as NULL = %v, %v", isNull, err)
 	}
 }

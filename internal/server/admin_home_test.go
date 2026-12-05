@@ -51,15 +51,15 @@ func homeCount(body string) int {
 // letters, is no name.
 func TestHomeGreetingName(t *testing.T) {
 	for addr, want := range map[string]string{
-		"eamonn.upperton@rch.org.au": "Eamonn",
-		"admin@example.com":          "Admin",
-		"j.chen@rch.org.au":          "",
-		"7.chen@rch.org.au":          "",
-		"42@example.com":             "",
-		"jo.chen@rch.org.au":         "Jo",
-		"sam_lee@rch.org.au":         "Sam_lee",
-		".odd@example.com":           ".odd",
-		"émile.z@example.fr":         "Émile",
+		"jane.citizen@example.org": "Jane",
+		"admin@example.com":        "Admin",
+		"j.chen@rdh.org.example":   "",
+		"7.chen@rdh.org.example":   "",
+		"42@example.com":           "",
+		"jo.chen@rdh.org.example":  "Jo",
+		"sam_lee@rdh.org.example":  "Sam_lee",
+		".odd@example.com":         ".odd",
+		"émile.z@example.fr":       "Émile",
 	} {
 		if got := greetingName(addr); got != want {
 			t.Errorf("greetingName(%q) = %q, want %q", addr, got, want)
@@ -67,10 +67,10 @@ func TestHomeGreetingName(t *testing.T) {
 	}
 	at := func(h int) time.Time { return time.Date(2026, 12, 3, h, 30, 0, 0, time.UTC) }
 	for h, want := range map[int]string{
-		4: "Evening, Eamonn.", 5: "Morning, Eamonn.", 11: "Morning, Eamonn.", 12: "Afternoon, Eamonn.",
-		17: "Afternoon, Eamonn.", 18: "Evening, Eamonn.", 23: "Evening, Eamonn.",
+		4: "Evening, Jane.", 5: "Morning, Jane.", 11: "Morning, Jane.", 12: "Afternoon, Jane.",
+		17: "Afternoon, Jane.", 18: "Evening, Jane.", 23: "Evening, Jane.",
 	} {
-		if got := greeting(at(h), "Eamonn"); got != want {
+		if got := greeting(at(h), "Jane"); got != want {
 			t.Errorf("greeting at %d:30 = %q, want %q", h, got, want)
 		}
 	}
@@ -159,11 +159,11 @@ func TestHomeWaitingRowsAndActions(t *testing.T) {
 		t.Fatal(err)
 	}
 	// An invitation that could not be delivered, and one a week old.
-	openInvitation(t, srv, "bounced@monash.org", now.Add(-time.Hour))
-	if err := srv.store.MarkInvitationUndelivered(ctx, 1, "h-bounced@monash.org"); err != nil {
+	openInvitation(t, srv, "bounced@metro.example", now.Add(-time.Hour))
+	if err := srv.store.MarkInvitationUndelivered(ctx, 1, "h-bounced@metro.example"); err != nil {
 		t.Fatal(err)
 	}
-	openInvitation(t, srv, "k.lee@monash.org", now.Add(-8*24*time.Hour))
+	openInvitation(t, srv, "k.lee@metro.example", now.Add(-8*24*time.Hour))
 	srv.forgetRoles()
 
 	body := c.get("/admin/", nil).Body.String()
@@ -173,8 +173,8 @@ func TestHomeWaitingRowsAndActions(t *testing.T) {
 		{fmt.Sprintf(msgWaitClosedTitle, "caffeine"), `<a class="hm-btn" href="/admin/apps/caffeine">Open the app</a>`},
 		{fmt.Sprintf(msgWaitLeftoverTitle, "Fellowship enquiries"), `<a class="hm-btn" href="/admin/apps/enquiries">Open the app</a>`},
 		{fmt.Sprintf(msgWaitRemovedTitle, "cms"), `<a class="hm-btn" href="/admin/apps/cms">Open the app</a>`},
-		{fmt.Sprintf(msgWaitUndeliveredTtl, "bounced@monash.org"), `<form class="hm-act" method="post" action="/admin/invitations/1/resend">` + hidden + `<button type="submit" class="hm-btn ghost">Send again</button></form>`},
-		{fmt.Sprintf(msgWaitInviteTitle, "k.lee@monash.org", "Fellowship enquiries"), `<summary class="hm-btn ghost">Resend</summary>`},
+		{fmt.Sprintf(msgWaitUndeliveredTtl, "bounced@metro.example"), `<form class="hm-act" method="post" action="/admin/invitations/1/resend">` + hidden + `<button type="submit" class="hm-btn ghost">Send again</button></form>`},
+		{fmt.Sprintf(msgWaitInviteTitle, "k.lee@metro.example", "Fellowship enquiries"), `<summary class="hm-btn ghost">Resend</summary>`},
 		{fmt.Sprintf(msgWaitUnusedTitle, "old-group"), `<a class="hm-btn" href="/admin/groups/old-group">Open the group</a>`},
 	} {
 		if row := homeRow(t, body, tc.title); !strings.Contains(row, tc.want) {
@@ -183,8 +183,8 @@ func TestHomeWaitingRowsAndActions(t *testing.T) {
 	}
 	// The week-old invitation is resent only after a confirmation that
 	// names the address, as on the Invitations page.
-	row := homeRow(t, body, fmt.Sprintf(msgWaitInviteTitle, "k.lee@monash.org", "Fellowship enquiries"))
-	for _, want := range []string{fmt.Sprintf(msgResendConfirm, "k.lee@monash.org"), `<form method="post" action="/admin/invitations/2/resend">` + hidden + `<button type="submit">` + msgResendButton + `</button>`,
+	row := homeRow(t, body, fmt.Sprintf(msgWaitInviteTitle, "k.lee@metro.example", "Fellowship enquiries"))
+	for _, want := range []string{fmt.Sprintf(msgResendConfirm, "k.lee@metro.example"), `<form method="post" action="/admin/invitations/2/resend">` + hidden + `<button type="submit">` + msgResendButton + `</button>`,
 		fmt.Sprintf(msgWaitInviteDetail, srv.longDate(now.Add(-8*24*time.Hour).Add(inviteTTL)))} {
 		if !strings.Contains(row, want) {
 			t.Errorf("the week-old invitation's row lacks %q", want)
@@ -211,14 +211,14 @@ func TestHomeWaitingRowsAndActions(t *testing.T) {
 		t.Fatalf("resend = %d %s", rec.Code, rec.Header().Get("Location"))
 	}
 	after := html.UnescapeString(c.get("/admin/", nil).Body.String())
-	if !strings.Contains(after, adminNotices["invite-resent"]) || strings.Contains(after, fmt.Sprintf(msgWaitInviteTitle, "k.lee@monash.org", "Fellowship enquiries")) {
+	if !strings.Contains(after, adminNotices["invite-resent"]) || strings.Contains(after, fmt.Sprintf(msgWaitInviteTitle, "k.lee@metro.example", "Fellowship enquiries")) {
 		t.Error("Home does not confirm the resend, or still lists the invitation")
 	}
 	rec = c.postForm("/admin/invitations/1/resend", url.Values{"csrf": {csrf}, "back": {"home"}})
 	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "/admin/" {
 		t.Fatalf("send again = %d %s", rec.Code, rec.Header().Get("Location"))
 	}
-	if v, _, _ := srv.store.GetInvitation(ctx, 1); v.TokenHash == "h-bounced@monash.org" {
+	if v, _, _ := srv.store.GetInvitation(ctx, 1); v.TokenHash == "h-bounced@metro.example" {
 		t.Error("Send again did not send the invitation again with a new link")
 	}
 	// Any other back value, or a from_app that is not an app's name, falls
@@ -239,12 +239,12 @@ func TestHomeWaitingRowsAndActions(t *testing.T) {
 // Open invitations.
 func TestHomeGathersWaitingInvitations(t *testing.T) {
 	srv, _, c := appsAdmin(t)
-	for _, addr := range []string{"a@monash.org", "b@monash.org", "c@monash.org", "d@monash.org", "e@monash.org"} {
+	for _, addr := range []string{"a@metro.example", "b@metro.example", "c@metro.example", "d@metro.example", "e@metro.example"} {
 		openInvitation(t, srv, addr, srv.now().Add(-8*24*time.Hour))
 	}
 	body := c.get("/admin/", nil).Body.String()
 	row := homeRow(t, body, fmt.Sprintf(msgWaitInvitesTitle, "Five"))
-	for _, want := range []string{"The invitations were sent to ", "@monash.org and two others.", `<a class="hm-btn" href="/admin/invitations">Open invitations</a>`} {
+	for _, want := range []string{"The invitations were sent to ", "@metro.example and two others.", `<a class="hm-btn" href="/admin/invitations">Open invitations</a>`} {
 		if !strings.Contains(row, want) {
 			t.Errorf("the invitations' row lacks %q:\n%s", want, row)
 		}
@@ -258,20 +258,20 @@ func TestHomeGathersWaitingInvitations(t *testing.T) {
 // the card.
 func TestHomeCardRows(t *testing.T) {
 	srv, _, c := cardsAdmin(t)
-	quiet, _ := newCard(t, srv, c, "Theatre 4", "/")
-	busy, _ := newCard(t, srv, c, "PICU bed 7", "/search")
+	quiet, _ := newCard(t, srv, c, "Workshop 4", "/")
+	busy, _ := newCard(t, srv, c, "Lab bench 7", "/search")
 	ctx := context.Background()
 	if err := srv.store.MarkCardTested(ctx, busy, srv.now().Add(-48*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	for i := 1; i <= 3; i++ {
-		srv.store.RecordBreakGlassEvent(ctx, store.BreakGlassEvent{CodeID: busy, Label: "PICU bed 7", ClientIP: "10.1.2.4", Outcome: store.OutcomeGranted, CreatedAt: srv.now().Add(-time.Duration(i) * time.Hour)})
+		srv.store.RecordBreakGlassEvent(ctx, store.BreakGlassEvent{CodeID: busy, Label: "Lab bench 7", ClientIP: "10.1.2.4", Outcome: store.OutcomeGranted, CreatedAt: srv.now().Add(-time.Duration(i) * time.Hour)})
 	}
 	body := c.get("/admin/", nil).Body.String()
-	if row := homeRow(t, body, fmt.Sprintf(msgWaitUntestedTitle, "Theatre 4")); !strings.Contains(row, fmt.Sprintf(`<a class="hm-btn" href="/admin/break/%d">Open the card</a>`, quiet)) || !strings.Contains(row, `class="hm-row bad"`) {
+	if row := homeRow(t, body, fmt.Sprintf(msgWaitUntestedTitle, "Workshop 4")); !strings.Contains(row, fmt.Sprintf(`<a class="hm-btn" href="/admin/break/%d">Open the card</a>`, quiet)) || !strings.Contains(row, `class="hm-row bad"`) {
 		t.Errorf("the untested card's row: %s", row)
 	}
-	if row := homeRow(t, body, fmt.Sprintf(msgWaitBusyTitle, "PICU bed 7", "three")); !strings.Contains(row, fmt.Sprintf(`<a class="hm-btn" href="/admin/break/%d">Open the card</a>`, busy)) {
+	if row := homeRow(t, body, fmt.Sprintf(msgWaitBusyTitle, "Lab bench 7", "three")); !strings.Contains(row, fmt.Sprintf(`<a class="hm-btn" href="/admin/break/%d">Open the card</a>`, busy)) {
 		t.Errorf("the busy card's row: %s", row)
 	}
 }
@@ -285,23 +285,23 @@ func TestHomeFeedGroupRows(t *testing.T) {
 	ts := feedEndpoint(t, &body, &hits)
 	srv, sender := feedServer(t, ts.URL, "")
 	ctx := context.Background()
-	if err := srv.store.CreateGroupOfKind(ctx, "rch-consultants", "RCH consultants", store.GroupKindList); err != nil {
+	if err := srv.store.CreateGroupOfKind(ctx, "rdh-advisers", "RDH advisers", store.GroupKindList); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.store.CreateGroupOfKind(ctx, "picu", "PICU", store.GroupKindList); err != nil {
+	if err := srv.store.CreateGroupOfKind(ctx, "lab", "Lab", store.GroupKindList); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.store.AddGroupInclude(ctx, "rch-consultants", "picu"); err != nil {
+	if err := srv.store.AddGroupInclude(ctx, "rdh-advisers", "lab"); err != nil {
 		t.Fatal(err)
 	}
-	if st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", ""); st.Status != store.GroupSyncFailed {
+	if st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); st.Status != store.GroupSyncFailed {
 		t.Fatalf("sync = %+v", st)
 	}
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
 	page := c.get("/admin/", nil).Body.String()
-	for _, title := range []string{fmt.Sprintf(msgWaitFeedTitle, "rch-consultants"), fmt.Sprintf(msgWaitIncludesTitle, "rch-consultants")} {
-		if row := homeRow(t, page, title); !strings.Contains(row, `<a class="hm-btn" href="/admin/groups/rch-consultants">Open the group</a>`) {
+	for _, title := range []string{fmt.Sprintf(msgWaitFeedTitle, "rdh-advisers"), fmt.Sprintf(msgWaitIncludesTitle, "rdh-advisers")} {
+		if row := homeRow(t, page, title); !strings.Contains(row, `<a class="hm-btn" href="/admin/groups/rdh-advisers">Open the group</a>`) {
 			t.Errorf("the row %q: %s", title, row)
 		}
 	}

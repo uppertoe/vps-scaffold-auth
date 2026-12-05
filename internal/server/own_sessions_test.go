@@ -311,8 +311,8 @@ func TestOwnSessionEndedMeanwhileEndsNothing(t *testing.T) {
 func TestOwnSessionsRefuseCardsAndGuests(t *testing.T) {
 	srv, sender := guestServer(t)
 	anyGuard(t, srv)
-	srv.store.CreateGroup(context.Background(), "ward", "")
-	token := mintCode(t, srv, "Ward", "ward")
+	srv.store.CreateGroup(context.Background(), "warehouse", "")
+	token := mintCode(t, srv, "Warehouse", "warehouse")
 	card := newClient(t, srv.Handler())
 	if rec := card.scan(token); rec.Code != http.StatusFound {
 		t.Fatalf("scan = %d", rec.Code)
@@ -335,7 +335,7 @@ func TestOwnSessionsRefuseCardsAndGuests(t *testing.T) {
 	for _, path := range []string{"/sessions/end-one", "/sessions/end-others"} {
 		card.postForm(path, url.Values{"csrf": {"x"}, "id": {cardID}})
 	}
-	if liveCount(srv, "breakglass:Ward") != 2 || liveCount(srv, "stranger@elsewhere.org") != 2 {
+	if liveCount(srv, "breakglass:Warehouse") != 2 || liveCount(srv, "stranger@elsewhere.org") != 2 {
 		t.Fatal("a card's session ended a session")
 	}
 
@@ -350,13 +350,13 @@ func TestOwnSessionsRefuseCardsAndGuests(t *testing.T) {
 	}
 	tok := adminCSRF(t, guest, "/sessions?confirm=others")
 	guest.postForm("/sessions/end-one", url.Values{"csrf": {tok}, "id": {cardID}})
-	if liveCount(srv, "breakglass:Ward") != 2 {
+	if liveCount(srv, "breakglass:Warehouse") != 2 {
 		t.Error("a guest ended a card's session")
 	}
 	guest.postForm("/sessions/end-others", url.Values{"csrf": {tok}})
-	if liveCount(srv, "breakglass:Ward") != 2 || liveCount(srv, "stranger@elsewhere.org") != 1 {
+	if liveCount(srv, "breakglass:Warehouse") != 2 || liveCount(srv, "stranger@elsewhere.org") != 1 {
 		t.Errorf("after a guest signed out on every other device: card %d, guest %d; want 2 and 1",
-			liveCount(srv, "breakglass:Ward"), liveCount(srv, "stranger@elsewhere.org"))
+			liveCount(srv, "breakglass:Warehouse"), liveCount(srv, "stranger@elsewhere.org"))
 	}
 	if rec := member.get("/sessions", nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), msgSessThisBrowser) {
 		t.Errorf("a member's Your sessions = %d", rec.Code)
@@ -402,17 +402,17 @@ func TestRotationKeepsGroupsStale(t *testing.T) {
 		ctx := context.Background()
 		start := time.Now()
 		srv.now = func() time.Time { return start }
-		if err := srv.store.CreateGroup(ctx, "ward", ""); err != nil {
+		if err := srv.store.CreateGroup(ctx, "warehouse", ""); err != nil {
 			t.Fatal(err)
 		}
 		email := "amy@example.com"
 		if admin {
 			email = "admin@example.com"
 		}
-		if err := srv.store.AddGroupMember(ctx, "ward", email); err != nil {
+		if err := srv.store.AddGroupMember(ctx, "warehouse", email); err != nil {
 			t.Fatal(err)
 		}
-		guard := groupGuard(t, srv, "ward")
+		guard := groupGuard(t, srv, "warehouse")
 		c, other := newClient(t, srv.Handler()), newClient(t, srv.Handler())
 		loginAs(t, c, sender, email, nil)
 		loginAs(t, other, sender, email, nil)
@@ -426,7 +426,7 @@ func TestRotationKeepsGroupsStale(t *testing.T) {
 		csrf := adminCSRF(t, c, page)
 
 		srv.now = func() time.Time { return start.Add(time.Second) }
-		if err := srv.store.RemoveGroupMember(ctx, "ward", email); err != nil {
+		if err := srv.store.RemoveGroupMember(ctx, "warehouse", email); err != nil {
 			t.Fatal(err)
 		}
 		srv.markGroupsChanged(srv.now())

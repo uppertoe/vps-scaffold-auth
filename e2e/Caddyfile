@@ -62,18 +62,18 @@ person.{$DOMAIN} {
 	file_server
 }
 
-# The ward as a static site, by its User role, through each static gate: a
+# The warehouse as a static site, by its User role, through each static gate: a
 # card with the User role passes the role gate and is refused by the person
 # gate.
-wardstatic.{$DOMAIN} {
+warehousestatic.{$DOMAIN} {
 	vars scaffold_gateway auth:8080
-	import role_gate "e2e-ward" "user"
+	import role_gate "e2e-warehouse" "user"
 	root * /usr/share/caddy
 	file_server
 }
-wardperson.{$DOMAIN} {
+warehouseperson.{$DOMAIN} {
 	vars scaffold_gateway auth:8080
-	import role_gate_person "e2e-ward" "user"
+	import role_gate_person "e2e-warehouse" "user"
 	root * /usr/share/caddy
 	file_server
 }
@@ -133,13 +133,13 @@ public.{$DOMAIN} {
 
 # A role kept for break-glass cards guards one path; the User role guards
 # the rest.
-ward.{$DOMAIN} {
+warehouse.{$DOMAIN} {
 	vars scaffold_gateway auth:8080
 	handle /emergency/* {
-		import role "e2e-ward" "emergency" whoami:80
+		import role "e2e-warehouse" "emergency" whoami:80
 	}
 	handle {
-		import role "e2e-ward" "user" whoami:80
+		import role "e2e-warehouse" "user" whoami:80
 	}
 }
 

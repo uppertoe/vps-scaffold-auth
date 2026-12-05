@@ -61,7 +61,7 @@ func (s *Server) handleDenied(w http.ResponseWriter, r *http.Request) {
 			normalSession = true
 			// Group lists, and the feeds behind them, hold firstname.lastname
 			// addresses, so someone signed in with a username address at the
-			// same domain (upperteam@, 646332@) holds none of the groups.
+			// same domain (smithteam@, 646332@) holds none of the groups.
 			if local, domain, ok := strings.Cut(id.Email, "@"); ok && !strings.Contains(local, ".") && domain != "" {
 				data.NameAddressExample = "joe.bloggs@" + domain
 			}

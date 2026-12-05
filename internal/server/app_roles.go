@@ -502,7 +502,7 @@ func (s *Server) verifyByRole(w http.ResponseWriter, r *http.Request, id *sessio
 // a header the gateway does not send hands the app Caddy's placeholder text,
 // "{http.reverse_proxy.header.…}", rather than nothing; an empty header makes
 // the copy empty too. Remote-Groups is still sent empty because one inline
-// guard copies it (markbot's apps/pstonn/pstonn.caddy, November 2026); it can
+// guard on one deployment copies it (November 2026); it can
 // stop once no guard on any server copies it.
 func blankIdentity(w http.ResponseWriter, names ...string) {
 	for _, n := range names {

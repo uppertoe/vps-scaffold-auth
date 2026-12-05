@@ -50,20 +50,20 @@ func TestHeldChangeAppliesAfterTheWait(t *testing.T) {
 	changeover := strings.Replace(emailsJSON(10, "m"), "]", ","+strings.Trim(emailsJSON(10, "n"), "[]")+"]", 1)
 	body.Store(changeover)
 	ctx := context.Background()
-	st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+	st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 	if st.Status != store.GroupSyncHeld || !strings.Contains(st.Detail, "It will be applied automatically at the first sync after") {
 		t.Fatalf("changeover = %+v, want held with the time it applies", st)
 	}
 	waitFor(t, func() bool { return attention(cap.all()) == 1 })
 	*clock = start.Add(11 * time.Hour)
-	if st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", ""); st.Status != store.GroupSyncHeld {
+	if st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); st.Status != store.GroupSyncHeld {
 		t.Fatalf("applied before the wait was over: %+v", st)
 	}
 	if got := members(t, srv); len(got) != 20 || got[19] != "m19@example.com" {
 		t.Fatalf("members changed during the wait: %v", got)
 	}
 	*clock = start.Add(12 * time.Hour)
-	st, _ = srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+	st, _ = srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 	if st.Status != store.GroupSyncOK || !strings.Contains(st.Detail, "applied automatically after the change had been held for 12 hours") {
 		t.Fatalf("after the wait = %+v", st)
 	}
@@ -78,7 +78,7 @@ func TestHeldChangeAppliesAfterTheWait(t *testing.T) {
 	// at once, with no drift hold.
 	*clock = start.Add(13 * time.Hour)
 	body.Store(strings.Replace(changeover, "n09@example.com", "late@example.com", 1))
-	if st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", ""); st.Status != store.GroupSyncOK {
+	if st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); st.Status != store.GroupSyncOK {
 		t.Fatalf("a small change after the changeover was held: %+v", st)
 	}
 	events, _ := srv.store.ListAdminEvents(ctx, 50, 0)
@@ -110,16 +110,16 @@ func TestAChangedFeedRestartsTheWait(t *testing.T) {
 	start := *clock
 	ctx := context.Background()
 	body.Store(emailsJSON(20, "x"))
-	srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+	srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 	*clock = start.Add(6 * time.Hour)
 	body.Store(emailsJSON(20, "y"))
-	srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+	srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 	*clock = start.Add(13 * time.Hour)
-	if st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", ""); st.Status != store.GroupSyncHeld {
+	if st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); st.Status != store.GroupSyncHeld {
 		t.Fatalf("the second change applied before its own wait: %+v", st)
 	}
 	*clock = start.Add(18 * time.Hour)
-	if st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", ""); st.Status != store.GroupSyncOK {
+	if st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); st.Status != store.GroupSyncOK {
 		t.Fatalf("the second change did not apply after its wait: %+v", st)
 	}
 	if got := members(t, srv); got[0] != "y00@example.com" {
@@ -134,23 +134,23 @@ func TestKeepCurrentMembers(t *testing.T) {
 	start := *clock
 	ctx := context.Background()
 	body.Store(emailsJSON(20, "x"))
-	srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+	srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 	shown := heldHash(t, srv)
-	if err := srv.keepHeldChange(ctx, "rch-consultants", "not-the-hash"); !errors.Is(err, errChangeReplaced) {
+	if err := srv.keepHeldChange(ctx, "rdh-advisers", "not-the-hash"); !errors.Is(err, errChangeReplaced) {
 		t.Fatalf("keep with a stale hash: %v", err)
 	}
-	if err := srv.keepHeldChange(ctx, "rch-consultants", shown); err != nil {
+	if err := srv.keepHeldChange(ctx, "rdh-advisers", shown); err != nil {
 		t.Fatal(err)
 	}
 	*clock = start.Add(30 * time.Hour)
-	st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+	st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 	if st.Status != store.GroupSyncHeld || !strings.Contains(st.Detail, "kept the current members") || strings.Contains(st.Detail, "applied automatically at the first sync after") {
 		t.Fatalf("a kept change = %+v", st)
 	}
 	if got := members(t, srv); got[0] != "m00@example.com" {
 		t.Fatalf("a kept change was applied: %v", got)
 	}
-	if st, err := srv.syncFeed(ctx, "rch-consultants", "admin@example.com", shown); err != nil || st.Status != store.GroupSyncOK {
+	if st, err := srv.syncFeed(ctx, "rdh-advisers", "admin@example.com", shown); err != nil || st.Status != store.GroupSyncOK {
 		t.Fatalf("accepting a kept change: %+v %v", st, err)
 	}
 }
@@ -161,9 +161,9 @@ func TestHeldChangeWaitsForAnAdministratorByDefault(t *testing.T) {
 	srv.cfg.FeedAutoApplyAfter = 0
 	start := *clock
 	body.Store(emailsJSON(20, "x"))
-	srv.syncFeed(context.Background(), "rch-consultants", "group feed", "")
+	srv.syncFeed(context.Background(), "rdh-advisers", "group feed", "")
 	*clock = start.Add(30 * 24 * time.Hour)
-	st, _ := srv.syncFeed(context.Background(), "rch-consultants", "group feed", "")
+	st, _ := srv.syncFeed(context.Background(), "rdh-advisers", "group feed", "")
 	if st.Status != store.GroupSyncHeld || strings.Contains(st.Detail, "automatically") {
 		t.Fatalf("with no wait set = %+v", st)
 	}
@@ -176,18 +176,18 @@ func TestAHoldFromBeforeTheWaitStartsItsWaitNow(t *testing.T) {
 	start := *clock
 	ctx := context.Background()
 	body.Store(emailsJSON(20, "x"))
-	srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+	srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 	st := syncState(t, srv)
 	st.HeldSince = time.Time{}
 	if err := srv.store.SetGroupSyncState(ctx, st); err != nil {
 		t.Fatal(err)
 	}
 	*clock = start.Add(100 * time.Hour)
-	if st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", ""); st.Status != store.GroupSyncHeld {
+	if st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); st.Status != store.GroupSyncHeld {
 		t.Fatalf("an old hold applied at once: %+v", st)
 	}
 	*clock = start.Add(112 * time.Hour)
-	if st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", ""); st.Status != store.GroupSyncOK {
+	if st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); st.Status != store.GroupSyncOK {
 		t.Fatalf("an old hold did not apply after its wait: %+v", st)
 	}
 }
@@ -197,23 +197,23 @@ func TestAHoldFromBeforeTheWaitStartsItsWaitNow(t *testing.T) {
 func TestGroupsPageOffersKeepCurrentMembers(t *testing.T) {
 	srv, body, _, _ := autoServer(t)
 	body.Store(emailsJSON(20, "x"))
-	srv.syncFeed(context.Background(), "rch-consultants", "group feed", "")
+	srv.syncFeed(context.Background(), "rdh-advisers", "group feed", "")
 	sender := newCaptureSender()
 	srv.sender = sender
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
-	page := c.get("/admin/groups/rch-consultants", nil).Body.String()
-	for _, want := range []string{"It will be applied automatically at", `action="/admin/groups/rch-consultants/keep"`, "Keep current members"} {
+	page := c.get("/admin/groups/rdh-advisers", nil).Body.String()
+	for _, want := range []string{"It will be applied automatically at", `action="/admin/groups/rdh-advisers/keep"`, "Keep current members"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("groups page lacks %q", want)
 		}
 	}
-	rec := c.postForm("/admin/groups/rch-consultants/keep", url.Values{"csrf": {extractCSRF(t, page)}, "hash": {heldHash(t, srv)}})
+	rec := c.postForm("/admin/groups/rdh-advisers/keep", url.Values{"csrf": {extractCSRF(t, page)}, "hash": {heldHash(t, srv)}})
 	if rec.Code != http.StatusFound {
 		t.Fatalf("keep: %d", rec.Code)
 	}
-	page = c.get("/admin/groups/rch-consultants", nil).Body.String()
-	if strings.Contains(page, `action="/admin/groups/rch-consultants/keep"`) || !strings.Contains(page, "kept the current members") {
+	page = c.get("/admin/groups/rdh-advisers", nil).Body.String()
+	if strings.Contains(page, `action="/admin/groups/rdh-advisers/keep"`) || !strings.Contains(page, "kept the current members") {
 		t.Error("the page still offers to keep a kept change")
 	}
 	events, _ := srv.store.ListAdminEvents(context.Background(), 10, 0)
@@ -232,14 +232,14 @@ func TestSwitchingTheWaitOnStartsOldHoldsAfresh(t *testing.T) {
 	start := *clock
 	ctx := context.Background()
 	body.Store(emailsJSON(20, "x"))
-	srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+	srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 	if !syncState(t, srv).HeldSince.IsZero() {
 		t.Fatal("a hold time was stored with no wait set")
 	}
 	waitFor(t, func() bool { return attention(cap.all()) == 1 })
 	srv.cfg.FeedAutoApplyAfter = 12 * time.Hour
 	*clock = start.Add(3 * 24 * time.Hour)
-	if st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", ""); st.Status != store.GroupSyncHeld {
+	if st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); st.Status != store.GroupSyncHeld {
 		t.Fatalf("an old hold applied when the wait was switched on: %+v", st)
 	}
 	waitFor(t, func() bool { return attention(cap.all()) == 2 })
@@ -247,7 +247,7 @@ func TestSwitchingTheWaitOnStartsOldHoldsAfresh(t *testing.T) {
 		t.Errorf("the alert for the new wait gives no time: %s", a.body)
 	}
 	*clock = start.Add(3*24*time.Hour + 12*time.Hour)
-	if st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", ""); st.Status != store.GroupSyncOK {
+	if st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); st.Status != store.GroupSyncOK {
 		t.Fatalf("not applied after its own wait: %+v", st)
 	}
 }
@@ -259,17 +259,17 @@ func TestTheRosterCannotUndoKeep(t *testing.T) {
 	start := *clock
 	ctx := context.Background()
 	body.Store(emailsJSON(20, "x"))
-	srv.syncFeed(ctx, "rch-consultants", "group feed", "")
-	if err := srv.keepHeldChange(ctx, "rch-consultants", heldHash(t, srv)); err != nil {
+	srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
+	if err := srv.keepHeldChange(ctx, "rdh-advisers", heldHash(t, srv)); err != nil {
 		t.Fatal(err)
 	}
 	for i, b := range []string{`[]`, emailsJSON(20, "m"), "500", emailsJSON(20, "x")} {
 		*clock = start.Add(time.Duration(i+1) * time.Hour)
 		body.Store(b)
-		srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+		srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 	}
 	*clock = start.Add(30 * time.Hour)
-	if st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", ""); st.Status != store.GroupSyncHeld || !strings.Contains(st.Detail, "kept the current members") {
+	if st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); st.Status != store.GroupSyncHeld || !strings.Contains(st.Detail, "kept the current members") {
 		t.Fatalf("a kept change came back and applied: %+v", st)
 	}
 	if got := members(t, srv); got[0] != "m00@example.com" {
@@ -283,16 +283,16 @@ func TestAHoldAfterAStaleAcceptAnnouncesItsTime(t *testing.T) {
 	srv, body, cap, _ := autoServer(t)
 	ctx := context.Background()
 	body.Store(emailsJSON(20, "x"))
-	srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+	srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 	shown := heldHash(t, srv)
 	waitFor(t, func() bool { return attention(cap.all()) == 1 })
 	body.Store(emailsJSON(20, "y"))
-	st, _ := srv.syncFeed(ctx, "rch-consultants", "admin@example.com", shown)
+	st, _ := srv.syncFeed(ctx, "rdh-advisers", "admin@example.com", shown)
 	if st.Status != store.GroupSyncHeld || syncState(t, srv).HeldSince.IsZero() || !strings.Contains(st.Detail, "applied automatically at the first sync after") {
 		t.Fatalf("the new hold has no wait on show: %+v", st)
 	}
 	states, _ := srv.store.ListGroupSyncStates(ctx)
-	if fv := srv.feedViewFor("rch-consultants", states); fv.AutoAt == "" {
+	if fv := srv.feedViewFor("rdh-advisers", states); fv.AutoAt == "" {
 		t.Error("no Keep button for the new hold")
 	}
 	waitFor(t, func() bool { return attention(cap.all()) == 2 })
@@ -315,16 +315,16 @@ func TestAChangeTooLargeWaitsForAnAdministrator(t *testing.T) {
 			start := *clock
 			ctx := context.Background()
 			body.Store(feed)
-			st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+			st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 			if st.Status != store.GroupSyncHeld || !strings.Contains(st.Detail, "applied only if an administrator accepts it") {
 				t.Fatalf("held = %+v", st)
 			}
 			states, _ := srv.store.ListGroupSyncStates(ctx)
-			if fv := srv.feedViewFor("rch-consultants", states); fv.AutoAt != "" {
+			if fv := srv.feedViewFor("rdh-advisers", states); fv.AutoAt != "" {
 				t.Error("a Keep button for a change that never applies on its own")
 			}
 			*clock = start.Add(30 * 24 * time.Hour)
-			srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+			srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 			if got := members(t, srv); len(got) != 20 || got[0] != "m00@example.com" {
 				t.Fatalf("a change too large applied on its own: %d members", len(got))
 			}
@@ -339,11 +339,11 @@ func TestKeepAfterTheApplySaysSo(t *testing.T) {
 	start := *clock
 	ctx := context.Background()
 	body.Store(emailsJSON(20, "x"))
-	srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+	srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 	shown := heldHash(t, srv)
 	*clock = start.Add(12 * time.Hour)
-	srv.syncFeed(ctx, "rch-consultants", "group feed", "")
-	if err := srv.keepHeldChange(ctx, "rch-consultants", shown); !errors.Is(err, errAlreadyApplied) {
+	srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
+	if err := srv.keepHeldChange(ctx, "rdh-advisers", shown); !errors.Is(err, errAlreadyApplied) {
 		t.Fatalf("keep after the apply: %v", err)
 	}
 }
@@ -356,9 +356,9 @@ func TestAnAutomaticApplyIsAttributedToTheFeed(t *testing.T) {
 	start := *clock
 	ctx := context.Background()
 	body.Store(emailsJSON(20, "x"))
-	srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+	srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 	*clock = start.Add(12 * time.Hour)
-	srv.syncFeed(ctx, "rch-consultants", "admin@example.com", "") // Sync now
+	srv.syncFeed(ctx, "rdh-advisers", "admin@example.com", "") // Sync now
 	events, _ := srv.store.ListAdminEvents(ctx, 100, 0)
 	for _, e := range events {
 		if e.Action == store.AdminActionGroupAddMember && strings.HasPrefix(e.Detail, "x") && e.Actor != "group feed" {
@@ -373,7 +373,7 @@ func TestAnAutomaticApplyIsAttributedToTheFeed(t *testing.T) {
 	}
 }
 
-// A rotating group (registrars, fellows) is replaced wholesale at a
+// A rotating group (relievers, fellows) is replaced wholesale at a
 // changeover, sometimes through a list that briefly holds a few people or
 // both batches. With no ceiling, each such change applies after the wait.
 func TestARotatingGroupChangesOverAfterTheWait(t *testing.T) {
@@ -384,17 +384,17 @@ func TestARotatingGroupChangesOverAfterTheWait(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			srv, body, _, clock := autoServer(t)
-			f := srv.feeds.feeds["rch-consultants"]
+			f := srv.feeds.feeds["rdh-advisers"]
 			f.Rotating = true
-			srv.feeds.feeds["rch-consultants"] = f
+			srv.feeds.feeds["rdh-advisers"] = f
 			start := *clock
 			ctx := context.Background()
 			body.Store(feed)
-			if st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", ""); st.Status != store.GroupSyncHeld || !strings.Contains(st.Detail, "applied automatically at the first sync after") {
+			if st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); st.Status != store.GroupSyncHeld || !strings.Contains(st.Detail, "applied automatically at the first sync after") {
 				t.Fatalf("held = %+v", st)
 			}
 			*clock = start.Add(12 * time.Hour)
-			if st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", ""); st.Status != store.GroupSyncOK {
+			if st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); st.Status != store.GroupSyncOK {
 				t.Fatalf("not applied after the wait: %+v", st)
 			}
 			if got := members(t, srv); !reflect.DeepEqual(got, mustList(t, feed)) {
@@ -404,53 +404,53 @@ func TestARotatingGroupChangesOverAfterTheWait(t *testing.T) {
 	}
 	// An empty list is still refused.
 	srv, body, _, _ := autoServer(t)
-	f := srv.feeds.feeds["rch-consultants"]
+	f := srv.feeds.feeds["rdh-advisers"]
 	f.Rotating = true
-	srv.feeds.feeds["rch-consultants"] = f
+	srv.feeds.feeds["rdh-advisers"] = f
 	body.Store(`[]`)
-	if st, _ := srv.syncFeed(context.Background(), "rch-consultants", "group feed", ""); st.Status != store.GroupSyncEmpty {
+	if st, _ := srv.syncFeed(context.Background(), "rdh-advisers", "group feed", ""); st.Status != store.GroupSyncEmpty {
 		t.Fatalf("an empty list for a rotating group = %+v", st)
 	}
 }
 
-// A feed may say which listed addresses it made from another (roster-insights
-// lists tom.darling for a roster's tom.darling2). The gateway keeps those
+// A feed may say which listed addresses it made from another (a roster app
+// lists jo.bloggs for a roster's jo.bloggs2). The gateway keeps those
 // labels for listed members only, never adds a member from them, and shows
 // them on the group page.
 func TestFeedAddedFromLabels(t *testing.T) {
 	var body atomic.Value
 	var hits atomic.Int32
-	body.Store(`{"emails":["tom.darling2@example.com","Tom.Darling@example.com"],
-		"added_from":{"tom.darling@example.com":"Tom.Darling2@example.com",
-		              "ghost@example.com":"tom.darling2@example.com",
-		              "tom.darling2@example.com":"tom.darling2@example.com"}}`)
+	body.Store(`{"emails":["jo.bloggs2@example.com","Jo.Bloggs@example.com"],
+		"added_from":{"jo.bloggs@example.com":"Jo.Bloggs2@example.com",
+		              "ghost@example.com":"jo.bloggs2@example.com",
+		              "jo.bloggs2@example.com":"jo.bloggs2@example.com"}}`)
 	ts := feedEndpoint(t, &body, &hits)
 	srv, sender := feedServer(t, ts.URL, "")
 	ctx := context.Background()
-	if st, err := srv.syncFeed(ctx, "rch-consultants", "group feed", ""); err != nil || st.Status != store.GroupSyncOK {
+	if st, err := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); err != nil || st.Status != store.GroupSyncOK {
 		t.Fatalf("sync = %v, %v", st.Status, err)
 	}
-	if got := members(t, srv); !reflect.DeepEqual(got, []string{"tom.darling2@example.com", "tom.darling@example.com"}) {
+	if got := members(t, srv); !reflect.DeepEqual(got, []string{"jo.bloggs2@example.com", "jo.bloggs@example.com"}) {
 		t.Fatalf("members = %v", got)
 	}
-	want := map[string]string{"tom.darling@example.com": "tom.darling2@example.com"}
+	want := map[string]string{"jo.bloggs@example.com": "jo.bloggs2@example.com"}
 	if got := syncState(t, srv).AddedFrom; !reflect.DeepEqual(got, want) {
 		t.Errorf("stored labels = %v, want %v", got, want)
 	}
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
-	page := c.get("/admin/groups/rch-consultants", nil).Body.String()
-	if !strings.Contains(page, "added from tom.darling2@example.com") || strings.Contains(page, "ghost@example.com") {
+	page := c.get("/admin/groups/rdh-advisers", nil).Body.String()
+	if !strings.Contains(page, "added from jo.bloggs2@example.com") || strings.Contains(page, "ghost@example.com") {
 		t.Error("group page does not label the added address, or shows a label for a non-member")
 	}
 	// A failed fetch keeps the labels; a plain list clears them.
 	body.Store("500")
-	srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+	srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 	if got := syncState(t, srv).AddedFrom; !reflect.DeepEqual(got, want) {
 		t.Errorf("labels after a failed fetch = %v", got)
 	}
-	body.Store(`["tom.darling2@example.com","tom.darling@example.com"]`)
-	srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+	body.Store(`["jo.bloggs2@example.com","jo.bloggs@example.com"]`)
+	srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 	if got := syncState(t, srv).AddedFrom; len(got) != 0 {
 		t.Errorf("labels after a plain list = %v", got)
 	}

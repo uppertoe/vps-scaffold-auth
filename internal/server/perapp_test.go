@@ -149,7 +149,7 @@ func TestDeniedPreservesSessionAndOffersLogin(t *testing.T) {
 // nor another app's role; only its card's app does.
 func TestBreakGlassScopedToItsGroup(t *testing.T) {
 	srv, _ := testServer(t)
-	token := mintCode(t, srv, "Angiography Lab 1", "bg_stroke")
+	token := mintCode(t, srv, "Assembly Lab 1", "bg_plant")
 	c := newClient(t, srv.Handler())
 	if rec := c.scan(token); rec.Code != http.StatusFound {
 		t.Fatalf("scan = %d", rec.Code)
@@ -164,7 +164,7 @@ func TestBreakGlassScopedToItsGroup(t *testing.T) {
 		t.Fatalf("break-glass wrong group = %d, want 302 (denied)", rec.Code)
 	}
 	// The route that opts into this code's group -> allowed.
-	rec := c.get("/verify", groupGuard(t, srv, "bg_stroke"))
+	rec := c.get("/verify", groupGuard(t, srv, "bg_plant"))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("break-glass on its own route = %d, want 200", rec.Code)
 	}
@@ -174,7 +174,7 @@ func TestBreakGlassScopedToItsGroup(t *testing.T) {
 
 	// The denial page names the card and the app it opens.
 	body := c.get("/denied?rd="+url.QueryEscape("https://app.example.com/"), nil).Body.String()
-	if !strings.Contains(body, "The card for Angiography Lab 1 opens g-bg-stroke only.") {
+	if !strings.Contains(body, "The card for Assembly Lab 1 opens g-bg-plant only.") {
 		t.Errorf("break-glass denial page missing the card and its app:\n%s", body)
 	}
 }
@@ -329,7 +329,7 @@ func TestGroupRecheckKeepsGuestKind(t *testing.T) {
 
 func TestGroupRecheckSkipsBreakGlass(t *testing.T) {
 	srv, _ := testServer(t)
-	token := mintCode(t, srv, "Ward 4", "bg_ward")
+	token := mintCode(t, srv, "Warehouse 4", "bg_warehouse")
 	c := newClient(t, srv.Handler())
 	if rec := c.scan(token); rec.Code != http.StatusFound {
 		t.Fatalf("scan = %d", rec.Code)
@@ -342,7 +342,7 @@ func TestGroupRecheckSkipsBreakGlass(t *testing.T) {
 		t.Errorf("break-glass session renewed or cleared: %q", rec.Header().Get("Set-Cookie"))
 	}
 	// The card still works on its own group.
-	if rec := c.get("/verify", groupGuard(t, srv, "bg_ward")); rec.Code != http.StatusOK {
+	if rec := c.get("/verify", groupGuard(t, srv, "bg_warehouse")); rec.Code != http.StatusOK {
 		t.Errorf("break-glass on its group = %d, want 200", rec.Code)
 	}
 }
@@ -401,7 +401,7 @@ func TestDeniedPageHintsAtNameAddress(t *testing.T) {
 	for _, tc := range []struct {
 		email string
 		hint  bool
-	}{{"upperteam@example.com", true}, {"646332@example.com", true}, {"joe.bloggs@example.com", false}} {
+	}{{"smithteam@example.com", true}, {"646332@example.com", true}, {"joe.bloggs@example.com", false}} {
 		c := newClient(t, srv.Handler())
 		loginAs(t, c, sender, tc.email, nil)
 		body := c.get("/denied?rd=https://app.example.com/", nil).Body.String()

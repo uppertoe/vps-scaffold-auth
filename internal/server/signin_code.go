@@ -492,7 +492,7 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 	}
 	// Every attempt is charged up front, so simultaneous guesses cannot all
 	// pass the check; a correct code is refunded below, so people signing in
-	// behind one hospital NAT spend nothing.
+	// behind one organisation's NAT spend nothing.
 	if !s.wrongCodes.Allow(clientIP(r)) {
 		if st.Invite != 0 && s.renderInviteCodeError(w, r, http.StatusTooManyRequests, st, rd, "Too many attempts. Please wait and try again.", false) {
 			return

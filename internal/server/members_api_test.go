@@ -197,7 +197,7 @@ func TestMembersReadsAreAudited(t *testing.T) {
 // usable token.
 func TestMembersEndpointFromTheReadersFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "member-readers.tsv")
-	if err := os.WriteFile(path, []byte("# from the scaffold-members markers\ndigest\tcoordinators\ndigest\trch-staff\nnotoken\treviewers\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("# from the scaffold-members markers\ndigest\tcoordinators\ndigest\trdh-staff\nnotoken\treviewers\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for k, v := range map[string]string{
@@ -222,18 +222,18 @@ func TestMembersEndpointFromTheReadersFile(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := srv.store.CreateGroupOfKind(ctx, "rch-staff", "", store.GroupKindDomain); err != nil {
+	if err := srv.store.CreateGroupOfKind(ctx, "rdh-staff", "", store.GroupKindDomain); err != nil {
 		t.Fatal(err)
 	}
 	srv.store.AddGroupMember(ctx, "coordinators", "amy@example.com")
 	srv.store.AddGroupMember(ctx, "reviewers", "cal@example.com")
 	// The file proposes; an administrator approves (see
 	// TestMembersFileReadsNeedApproval for the approval itself).
-	for _, g := range []string{"coordinators", "rch-staff"} {
+	for _, g := range []string{"coordinators", "rdh-staff"} {
 		srv.store.ApproveMemberReader(ctx, "digest", g, "admin@example.com", srv.now())
 	}
 	h := srv.MembersHandler()
-	if rec := membersGet(h, "/v1/groups/rch-staff/members", digestToken, nil); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "domain group has no member list") {
+	if rec := membersGet(h, "/v1/groups/rdh-staff/members", digestToken, nil); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "domain group has no member list") {
 		t.Errorf("digest reading a domain group = %d %s", rec.Code, rec.Body)
 	}
 
@@ -253,7 +253,7 @@ func TestMembersEndpointFromTheReadersFile(t *testing.T) {
 	page := c.get("/admin/app-feeds", nil).Body.String()
 	if !strings.Contains(page, "<h1>Feeds to apps</h1>") || !strings.Contains(page, `<code class="mono">notoken</code>`) ||
 		!strings.Contains(page, "MEMBER_READER_TOKEN_NOTOKEN") || !strings.Contains(page, "The gateway has no token for this app.") ||
-		!strings.Contains(page, `<span class="l">rch-staff</span>`) || !strings.Contains(page, "This is an organisation, which has no member list to read.") ||
+		!strings.Contains(page, `<span class="l">rdh-staff</span>`) || !strings.Contains(page, "This is an organisation, which has no member list to read.") ||
 		strings.Count(page, `<span class="l">Not usable</span>`) != 2 {
 		t.Error("the App feeds page does not show the app without a token")
 	}

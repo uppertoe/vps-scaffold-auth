@@ -12,21 +12,21 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
-// The RCH shape: every gated site is behind a role guard.
-const testRCHRoles = "insights\tuser\tUser\tinsights.{$DOMAIN}\n" +
+// The all-roles shape: every gated site is behind a role guard.
+const testRDHRoles = "insights\tuser\tUser\tinsights.{$DOMAIN}\n" +
 	"insights\tadmin\tAdministrator\tinsights.{$DOMAIN}\n" +
 	"@label\tinsights\tRoster insights\n" +
 	"@path\tinsights\t*\tuser\n"
 
-const testRCHAccess = "insights.{$DOMAIN}\troles\tinsights user admin\n" +
+const testRDHAccess = "insights.{$DOMAIN}\troles\tinsights user admin\n" +
 	"dept.{$DOMAIN}\tpublic\ta redirect to SharePoint, which signs people in itself\n"
 
-func rchServer(t *testing.T) (*Server, *client) {
+func rdhServer(t *testing.T) (*Server, *client) {
 	t.Helper()
-	return rchServerWith(t, nil)
+	return rdhServerWith(t, nil)
 }
 
-func rchServerWith(t *testing.T, adjust func(*config.Config)) (*Server, *client) {
+func rdhServerWith(t *testing.T, adjust func(*config.Config)) (*Server, *client) {
 	t.Helper()
 	dir := t.TempDir()
 	write := func(name, body string) string {
@@ -36,7 +36,7 @@ func rchServerWith(t *testing.T, adjust func(*config.Config)) (*Server, *client)
 		}
 		return p
 	}
-	roles, access := write("app-roles.tsv", testRCHRoles), write("route-access.tsv", testRCHAccess)
+	roles, access := write("app-roles.tsv", testRDHRoles), write("route-access.tsv", testRDHAccess)
 	srv, sender := testServerWith(t, func(c *config.Config) {
 		c.AppRolesFile, c.RouteAccessFile = roles, access
 		c.AdminEmails = []string{"admin@example.com"}
@@ -70,25 +70,25 @@ func mustGroup(t *testing.T, srv *Server, name string) {
 	}
 }
 
-// RCH, with every site on roles: the groups that hold roles, are fed, are
+// A server with every site on roles: the groups that hold roles, are fed, are
 // included, are read by an app or are named by a setting run the site. Only
 // a group nothing uses is offered for deletion, and the Groups pages agree.
 // A card made for a group before app roles no longer keeps the group in use,
 // since the card opens nothing.
 func TestOverviewUnusedGroupsCountEveryUse(t *testing.T) {
-	srv, c := rchServerWith(t, func(c *config.Config) {
-		c.GroupFeeds = []config.GroupFeed{{Group: "rch-fellows", URL: "https://feed.example.org/fellows", Token: testFeedToken}}
-		c.MemberReadersFilePairs = map[string][]string{"insights": {"rch-registrars"}}
+	srv, c := rdhServerWith(t, func(c *config.Config) {
+		c.GroupFeeds = []config.GroupFeed{{Group: "rdh-fellows", URL: "https://feed.example.org/fellows", Token: testFeedToken}}
+		c.MemberReadersFilePairs = map[string][]string{"insights": {"rdh-relievers"}}
 	})
 	ctx := context.Background()
-	for _, g := range []string{"rch-staff", "rch-fellows", "rch-trainees", "insights-admins", "rch-registrars", "leftover"} {
+	for _, g := range []string{"rdh-staff", "rdh-fellows", "rdh-trainees", "insights-admins", "rdh-relievers", "leftover"} {
 		mustGroup(t, srv, g)
 	}
-	// rch-staff holds a role; rch-trainees is included in rch-staff;
-	// rch-fellows is a feed; insights-admins is in BREAKGLASS_REFUSED_GROUPS;
-	// rch-registrars is read by an app.
-	mustAssign(t, srv, store.RoleAssignment{App: "insights", Role: "user", Kind: store.AssignList, Ref: "rch-staff"})
-	if err := srv.store.AddGroupInclude(ctx, "rch-staff", "rch-trainees"); err != nil {
+	// rdh-staff holds a role; rdh-trainees is included in rdh-staff;
+	// rdh-fellows is a feed; insights-admins is in BREAKGLASS_REFUSED_GROUPS;
+	// rdh-relievers is read by an app.
+	mustAssign(t, srv, store.RoleAssignment{App: "insights", Role: "user", Kind: store.AssignList, Ref: "rdh-staff"})
+	if err := srv.store.AddGroupInclude(ctx, "rdh-staff", "rdh-trainees"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -96,7 +96,7 @@ func TestOverviewUnusedGroupsCountEveryUse(t *testing.T) {
 	if !strings.Contains(line, "/admin/groups/leftover") {
 		t.Errorf("the Overview does not offer the unused group leftover: %q", line)
 	}
-	for _, g := range []string{"rch-staff", "rch-fellows", "rch-trainees", "insights-admins", "rch-registrars"} {
+	for _, g := range []string{"rdh-staff", "rdh-fellows", "rdh-trainees", "insights-admins", "rdh-relievers"} {
 		if strings.Contains(line, "/admin/groups/"+g+"\"") {
 			t.Errorf("the Overview offers %s for deletion as unused: %q", g, line)
 		}
@@ -109,15 +109,15 @@ func TestOverviewUnusedGroupsCountEveryUse(t *testing.T) {
 		t.Error("the page of leftover does not say it is not used by any app")
 	}
 
-	// The role goes, and rch-staff is unused; rch-trainees is still
+	// The role goes, and rdh-staff is unused; rdh-trainees is still
 	// included in it, so it stays in use.
-	if err := srv.store.RemoveGroupInclude(ctx, "rch-staff", "rch-trainees"); err != nil {
+	if err := srv.store.RemoveGroupInclude(ctx, "rdh-staff", "rdh-trainees"); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.store.AddGroupInclude(ctx, "leftover", "rch-trainees"); err != nil {
+	if err := srv.store.AddGroupInclude(ctx, "leftover", "rdh-trainees"); err != nil {
 		t.Fatal(err)
 	}
-	if line := unusedOnOverview(t, c); strings.Contains(line, "/admin/groups/rch-trainees\"") {
+	if line := unusedOnOverview(t, c); strings.Contains(line, "/admin/groups/rdh-trainees\"") {
 		t.Errorf("the Overview offers an included group for deletion: %q", line)
 	}
 }
@@ -125,7 +125,7 @@ func TestOverviewUnusedGroupsCountEveryUse(t *testing.T) {
 // Every site behind a role guard is listed in "Who can reach what", pointing
 // to its app's page, beside the sites open by design.
 func TestAppsReachListsRoleGuardedSites(t *testing.T) {
-	_, c := rchServer(t)
+	_, c := rdhServer(t)
 	body := c.get("/admin/apps", nil).Body.String()
 	_, table, ok := strings.Cut(body, "Who can reach what")
 	if !ok {

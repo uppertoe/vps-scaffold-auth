@@ -170,8 +170,8 @@ func TestDailyWrongCodeCapOnAnInvitation(t *testing.T) {
 	srv, sender, ml, c := inviteAdmin(t)
 	srv.cfg.OTPMaxAttempts = 10
 	srv.cfg.OTPMaxDailyWrong = 3
-	invite(t, c, adminInviteForm("k.lee@monash.org"))
-	token := strings.TrimPrefix(inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@monash.org"))[0]), "/invite/")
+	invite(t, c, adminInviteForm("k.lee@metro.example"))
+	token := strings.TrimPrefix(inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@metro.example"))[0]), "/invite/")
 	p := newClient(t, srv.Handler())
 	sender.reset()
 	p.postForm("/invite/send", url.Values{"token": {token}})

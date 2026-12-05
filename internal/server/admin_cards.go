@@ -25,7 +25,7 @@ import (
 const (
 	msgCardUntested    = "has never been tested. Scan it while you are signed in to confirm it works."
 	msgCardBusy        = "has been used %s times in the last 30 days."
-	msgCardNoLocation  = "Enter where the card will live, such as PICU bed 7."
+	msgCardNoLocation  = "Enter where the card will be kept, such as Plant room 2."
 	msgCardBadLocation = "A location cannot contain \"@\", a comma or a line break."
 	msgCardTaken       = "A card for %s already exists. Choose another location, or replace that card."
 	msgCardNoApp       = "Choose the app the card opens."

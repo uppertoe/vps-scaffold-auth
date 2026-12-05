@@ -23,7 +23,7 @@ const keep = [
   "/admin/",
   "/admin/people?email=amy%40example.com",
   "/admin/people?email=a.b%40example.com",
-  "/admin/groups/rch-fellows",
+  "/admin/groups/rdh-fellows",
   "/admin/apps/planka",
   "/admin/invitations#inv-12",
   "/admin/cards/3",

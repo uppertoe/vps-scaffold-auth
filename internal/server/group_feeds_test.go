@@ -45,14 +45,14 @@ func feedEndpoint(t *testing.T, body *atomic.Value, hits *atomic.Int32) *httptes
 func feedServer(t *testing.T, feedURL, alertURL string) (*Server, *captureSender) {
 	t.Helper()
 	return testServerWith(t, func(c *config.Config) {
-		c.GroupFeeds = []config.GroupFeed{{Group: "rch-consultants", URL: feedURL, Token: testFeedToken}}
+		c.GroupFeeds = []config.GroupFeed{{Group: "rdh-advisers", URL: feedURL, Token: testFeedToken}}
 		c.FeedAlertURL = alertURL
 	})
 }
 
 func members(t *testing.T, srv *Server) []string {
 	t.Helper()
-	m, err := srv.store.ListGroupMembers(context.Background(), "rch-consultants")
+	m, err := srv.store.ListGroupMembers(context.Background(), "rdh-advisers")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestFeedSyncCreatesAndUpdatesGroup(t *testing.T) {
 	srv, _ := feedServer(t, ts.URL, "")
 	ctx := context.Background()
 
-	st, err := srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+	st, err := srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 	if err != nil || st.Status != store.GroupSyncOK {
 		t.Fatalf("first sync = %+v, %v", st, err)
 	}
@@ -86,7 +86,7 @@ func TestFeedSyncCreatesAndUpdatesGroup(t *testing.T) {
 		t.Errorf("detail = %q", st.Detail)
 	}
 	body.Store(`{"emails":["a@example.com","c@example.com"]}`)
-	if st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", ""); st.Status != store.GroupSyncOK {
+	if st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); st.Status != store.GroupSyncOK {
 		t.Fatalf("second sync = %+v", st)
 	}
 	if got := members(t, srv); !reflect.DeepEqual(got, []string{"a@example.com", "c@example.com"}) {
@@ -114,19 +114,19 @@ func TestFeedLargeChangesAreHeldUntilAccepted(t *testing.T) {
 	defer alert.Close()
 	srv, _ := feedServer(t, ts.URL, alert.URL)
 	ctx := context.Background()
-	if st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", ""); st.Status != store.GroupSyncHeld {
+	if st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); st.Status != store.GroupSyncHeld {
 		t.Fatalf("first fill of 5 = %+v, want held", st)
 	}
-	srv.syncFeed(ctx, "rch-consultants", "admin@example.com", heldHash(t, srv))
+	srv.syncFeed(ctx, "rdh-advisers", "admin@example.com", heldHash(t, srv))
 	waitFor(t, func() bool { return alerts.Load() == 1 }) // the first fill's alert
 	alerts.Store(0)
 	// Shrink: 4 of 5 removed.
 	body.Store(`["m00@example.com"]`)
-	st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+	st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 	if st.Status != store.GroupSyncHeld || len(st.PendingRemoveList) != 4 {
 		t.Fatalf("shrink = %+v, want held with 4 removals listed", st)
 	}
-	srv.syncFeed(ctx, "rch-consultants", "group feed", "") // same change: no second alert
+	srv.syncFeed(ctx, "rdh-advisers", "group feed", "") // same change: no second alert
 	waitFor(t, func() bool { return alerts.Load() >= 1 })
 	time.Sleep(100 * time.Millisecond)
 	if alerts.Load() != 1 {
@@ -137,15 +137,15 @@ func TestFeedLargeChangesAreHeldUntilAccepted(t *testing.T) {
 	}
 	// The feed changes before the accept: nothing is applied, the new change is held.
 	body.Store(`["m00@example.com","m01@example.com"]`)
-	st, _ = srv.syncFeed(ctx, "rch-consultants", "admin@example.com", heldHash(t, srv))
+	st, _ = srv.syncFeed(ctx, "rdh-advisers", "admin@example.com", heldHash(t, srv))
 	if st.Status != store.GroupSyncHeld || len(members(t, srv)) != 5 {
 		t.Fatalf("accept after the feed changed = %+v, members %d", st, len(members(t, srv)))
 	}
-	st, _ = srv.syncFeed(ctx, "rch-consultants", "admin@example.com", heldHash(t, srv))
+	st, _ = srv.syncFeed(ctx, "rdh-advisers", "admin@example.com", heldHash(t, srv))
 	if st.Status != store.GroupSyncOK || len(members(t, srv)) != 2 {
 		t.Errorf("accept = %+v, members %v", st, members(t, srv))
 	}
-	if _, err := srv.syncFeed(ctx, "rch-consultants", "admin@example.com", "anything"); !errors.Is(err, errNothingHeld) {
+	if _, err := srv.syncFeed(ctx, "rdh-advisers", "admin@example.com", "anything"); !errors.Is(err, errNothingHeld) {
 		t.Errorf("accept with nothing held = %v", err)
 	}
 }
@@ -159,7 +159,7 @@ func TestFeedGrowthIsHeld(t *testing.T) {
 	ctx := context.Background()
 	fill(t, srv)
 	body.Store(emailsJSON(20, "m"))
-	st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+	st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 	if st.Status != store.GroupSyncHeld || len(st.PendingAddList) != 16 || len(members(t, srv)) != 4 {
 		t.Errorf("growth = %+v, members %d", st, len(members(t, srv)))
 	}
@@ -173,16 +173,16 @@ func TestFeedGradualShrinkIsHeld(t *testing.T) {
 	srv, _ := feedServer(t, ts.URL, "")
 	ctx := context.Background()
 	// The first fill of 8 is held, then accepted: baseline 8.
-	if st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", ""); st.Status != store.GroupSyncHeld {
+	if st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); st.Status != store.GroupSyncHeld {
 		t.Fatalf("first fill of 8 = %+v, want held", st)
 	}
-	srv.syncFeed(ctx, "rch-consultants", "admin@example.com", heldHash(t, srv))
+	srv.syncFeed(ctx, "rdh-advisers", "admin@example.com", heldHash(t, srv))
 	body.Store(emailsJSON(6, "m")) // two removals: small enough to apply
-	if st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", ""); st.Status != store.GroupSyncOK {
+	if st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); st.Status != store.GroupSyncOK {
 		t.Fatalf("down to 6 = %+v", st)
 	}
 	body.Store(emailsJSON(4, "m")) // two more: small on its own, but four from the accepted 8
-	if st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", ""); st.Status != store.GroupSyncHeld {
+	if st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); st.Status != store.GroupSyncHeld {
 		t.Errorf("down to 4 of an accepted 8 = %+v, want held", st)
 	}
 }
@@ -194,10 +194,10 @@ func TestFeedFailuresKeepMembers(t *testing.T) {
 	ts := feedEndpoint(t, &body, &hits)
 	srv, _ := feedServer(t, ts.URL, "")
 	ctx := context.Background()
-	srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+	srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 	for _, b := range []string{"500", "[]", "not json", `{"other":1}`, `["x@other.org"]`, `["a\u202e@example.com"]`} {
 		body.Store(b)
-		st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+		st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 		if st.Status == store.GroupSyncOK {
 			t.Errorf("body %q synced", b)
 		}
@@ -221,7 +221,7 @@ func TestFeedDoesNotFollowRedirects(t *testing.T) {
 	}))
 	defer feed.Close()
 	srv, _ := feedServer(t, feed.URL, "")
-	st, _ := srv.syncFeed(context.Background(), "rch-consultants", "group feed", "")
+	st, _ := srv.syncFeed(context.Background(), "rdh-advisers", "group feed", "")
 	if st.Status != store.GroupSyncFailed || leaked.Load() != 0 {
 		t.Errorf("redirect: status %q, token sent elsewhere %d times", st.Status, leaked.Load())
 	}
@@ -233,15 +233,15 @@ func TestSyncedGroupIsReadOnlyOnAdminPages(t *testing.T) {
 	body.Store(`["a@example.com"]`)
 	ts := feedEndpoint(t, &body, &hits)
 	srv, sender := feedServer(t, ts.URL, "")
-	srv.syncFeed(context.Background(), "rch-consultants", "group feed", "")
+	srv.syncFeed(context.Background(), "rdh-advisers", "group feed", "")
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
-	page := c.get("/admin/groups/rch-consultants", nil).Body.String()
-	if !strings.Contains(page, "Members come from the feed at") || strings.Contains(page, `action="/admin/groups/rch-consultants/members"`) {
+	page := c.get("/admin/groups/rdh-advisers", nil).Body.String()
+	if !strings.Contains(page, "Members come from the feed at") || strings.Contains(page, `action="/admin/groups/rdh-advisers/members"`) {
 		t.Error("synced group page shows edit controls or lacks the feed note")
 	}
 	tok := extractCSRF(t, page)
-	for _, p := range []string{"/admin/groups/rch-consultants/members", "/admin/groups/rch-consultants/members/confirm", "/admin/groups/rch-consultants/members/delete", "/admin/groups/rch-consultants/delete"} {
+	for _, p := range []string{"/admin/groups/rdh-advisers/members", "/admin/groups/rdh-advisers/members/confirm", "/admin/groups/rdh-advisers/members/delete", "/admin/groups/rdh-advisers/delete"} {
 		c.postForm(p, url.Values{"csrf": {tok}, "emails": {"z@example.com"}, "add": {"z@example.com"}, "email": {"a@example.com"}})
 	}
 	if got := members(t, srv); !reflect.DeepEqual(got, []string{"a@example.com"}) {
@@ -251,20 +251,20 @@ func TestSyncedGroupIsReadOnlyOnAdminPages(t *testing.T) {
 	if err := srv.store.CreateGroup(context.Background(), "hand", ""); err != nil {
 		t.Fatal(err)
 	}
-	c.postForm("/admin/groups/rch-consultants/includes", url.Values{"csrf": {tok}, "included": {"hand"}})
-	if inc, _ := srv.store.ListGroupIncludes(context.Background()); len(inc["rch-consultants"]) != 0 {
+	c.postForm("/admin/groups/rdh-advisers/includes", url.Values{"csrf": {tok}, "included": {"hand"}})
+	if inc, _ := srv.store.ListGroupIncludes(context.Background()); len(inc["rdh-advisers"]) != 0 {
 		t.Errorf("synced group includes another group: %v", inc)
 	}
-	c.postForm("/admin/groups/hand/includes", url.Values{"csrf": {tok}, "included": {"rch-consultants"}})
+	c.postForm("/admin/groups/hand/includes", url.Values{"csrf": {tok}, "included": {"rdh-advisers"}})
 	if inc, _ := srv.store.ListGroupIncludes(context.Background()); len(inc["hand"]) != 1 {
 		t.Errorf("including a synced group into another refused: %v", inc)
 	}
 	// Sync now works and needs CSRF; a group without a feed is not found.
 	body.Store(`["a@example.com","b@example.com"]`)
-	if rec := c.postForm("/admin/groups/rch-consultants/sync", url.Values{}); rec.Code != http.StatusForbidden {
+	if rec := c.postForm("/admin/groups/rdh-advisers/sync", url.Values{}); rec.Code != http.StatusForbidden {
 		t.Errorf("sync without CSRF = %d", rec.Code)
 	}
-	if rec := c.postForm("/admin/groups/rch-consultants/sync", url.Values{"csrf": {tok}}); rec.Code != http.StatusFound || len(members(t, srv)) != 2 {
+	if rec := c.postForm("/admin/groups/rdh-advisers/sync", url.Values{"csrf": {tok}}); rec.Code != http.StatusFound || len(members(t, srv)) != 2 {
 		t.Errorf("sync now = %d, members %v", rec.Code, members(t, srv))
 	}
 	if err := srv.store.CreateGroup(context.Background(), "plain", ""); err != nil {
@@ -288,7 +288,7 @@ func waitFor(t *testing.T, cond func() bool) {
 	t.Error("condition not met in time")
 }
 
-// heldHash is the hash of the change currently held for rch-consultants, as
+// heldHash is the hash of the change currently held for rdh-advisers, as
 // the Groups page would send it back with Accept.
 func heldHash(t *testing.T, srv *Server) string {
 	t.Helper()
@@ -296,7 +296,7 @@ func heldHash(t *testing.T, srv *Server) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return states["rch-consultants"].PendingHash
+	return states["rdh-advisers"].PendingHash
 }
 
 func TestFeedRollingReplacementIsHeld(t *testing.T) {
@@ -319,7 +319,7 @@ func TestFeedRollingReplacementIsHeld(t *testing.T) {
 			}
 		}
 		body.Store("[" + strings.Join(xs, ",") + "]")
-		st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+		st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 		held = st.Status == store.GroupSyncHeld
 	}
 	if !held {
@@ -336,11 +336,11 @@ func TestFeedAcceptNeedsTheHashOnScreen(t *testing.T) {
 	ctx := context.Background()
 	fill(t, srv)
 	body.Store(`["m00@example.com"]`)
-	srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+	srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 	shown := heldHash(t, srv) // the admin loads the page here
 	body.Store(`["m00@example.com","m01@example.com"]`)
-	srv.syncFeed(ctx, "rch-consultants", "group feed", "") // the hourly sync replaces the held change
-	if _, err := srv.syncFeed(ctx, "rch-consultants", "admin@example.com", shown); !errors.Is(err, errChangeReplaced) {
+	srv.syncFeed(ctx, "rdh-advisers", "group feed", "") // the hourly sync replaces the held change
+	if _, err := srv.syncFeed(ctx, "rdh-advisers", "admin@example.com", shown); !errors.Is(err, errChangeReplaced) {
 		t.Errorf("accept of a replaced change = %v, want refused", err)
 	}
 	if len(members(t, srv)) != 5 {
@@ -362,7 +362,7 @@ func TestFeedStopsWhenStateUnreadable(t *testing.T) {
 	ts := feedEndpoint(t, &body, &hits)
 	srv, _ := feedServer(t, ts.URL, "")
 	srv.store = syncStateReadFails{srv.store}
-	st, err := srv.syncFeed(context.Background(), "rch-consultants", "group feed", "")
+	st, err := srv.syncFeed(context.Background(), "rdh-advisers", "group feed", "")
 	if !errors.Is(err, errStateUnreadable) || st.Status != store.GroupSyncFailed || hits.Load() != 0 {
 		t.Errorf("state unreadable: status %q, feed fetched %d times", st.Status, hits.Load())
 	}
@@ -373,12 +373,12 @@ func TestFeedStopsWhenStateUnreadable(t *testing.T) {
 func fill(t *testing.T, srv *Server) {
 	t.Helper()
 	ctx := context.Background()
-	st, err := srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+	st, err := srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if st.Status == store.GroupSyncHeld {
-		if st, err = srv.syncFeed(ctx, "rch-consultants", "admin@example.com", heldHash(t, srv)); err != nil || st.Status != store.GroupSyncOK {
+		if st, err = srv.syncFeed(ctx, "rdh-advisers", "admin@example.com", heldHash(t, srv)); err != nil || st.Status != store.GroupSyncOK {
 			t.Fatalf("accepting the first fill = %+v, %v", st, err)
 		}
 	}
@@ -418,7 +418,7 @@ func TestFeedAppliedChangesAreAnnounced(t *testing.T) {
 	var cap alertCapture
 	alert := cap.server(t)
 	srv, _ := testServerWith(t, func(c *config.Config) {
-		c.GroupFeeds = []config.GroupFeed{{Group: "rch-consultants", URL: ts.URL, Token: testFeedToken}}
+		c.GroupFeeds = []config.GroupFeed{{Group: "rdh-advisers", URL: ts.URL, Token: testFeedToken}}
 		c.FeedAlertURL = alert.URL
 		c.FeedAlertToken = "tk_alerttoken"
 	})
@@ -428,7 +428,7 @@ func TestFeedAppliedChangesAreAnnounced(t *testing.T) {
 
 	// A small change applies on its own and is announced, with the addresses.
 	body.Store(strings.Replace(emailsJSON(20, "m"), "m00@example.com", "new@example.com", 1))
-	if st, _ := srv.syncFeed(ctx, "rch-consultants", "group feed", ""); st.Status != store.GroupSyncOK {
+	if st, _ := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); st.Status != store.GroupSyncOK {
 		t.Fatalf("small change = %+v, want applied", st)
 	}
 	waitFor(t, func() bool { return len(cap.all()) == 2 })
@@ -436,7 +436,7 @@ func TestFeedAppliedChangesAreAnnounced(t *testing.T) {
 	if got.title != "Gateway group feed changed members" {
 		t.Errorf("title = %q", got.title)
 	}
-	want := "The gateway has updated rch-consultants from its feed. These members have been added: new@example.com. These members have been removed: m00@example.com."
+	want := "The gateway has updated rdh-advisers from its feed. These members have been added: new@example.com. These members have been removed: m00@example.com."
 	if got.body != want {
 		t.Errorf("body = %q, want %q", got.body, want)
 	}
@@ -447,7 +447,7 @@ func TestFeedAppliedChangesAreAnnounced(t *testing.T) {
 	}
 
 	// No change, no alert.
-	srv.syncFeed(ctx, "rch-consultants", "group feed", "")
+	srv.syncFeed(ctx, "rdh-advisers", "group feed", "")
 	time.Sleep(100 * time.Millisecond)
 	if n := len(cap.all()); n != 2 {
 		t.Errorf("alerts after an unchanged sync = %d, want 2", n)
@@ -478,27 +478,27 @@ func TestGroupsPageListsFeedGroupBeforeFirstSuccessfulSync(t *testing.T) {
 	body.Store("500")
 	ts := feedEndpoint(t, &body, &hits)
 	srv, sender := feedServer(t, ts.URL, "")
-	if st, _ := srv.syncFeed(context.Background(), "rch-consultants", "group feed", ""); st.Status != store.GroupSyncFailed {
+	if st, _ := srv.syncFeed(context.Background(), "rdh-advisers", "group feed", ""); st.Status != store.GroupSyncFailed {
 		t.Fatalf("first sync status %q, want failed", st.Status)
 	}
-	if exists, _ := srv.groupExistsCtx(context.Background(), "rch-consultants"); exists {
+	if exists, _ := srv.groupExistsCtx(context.Background(), "rdh-advisers"); exists {
 		t.Fatal("a failed first fetch should not create the group row")
 	}
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
-	page := c.get("/admin/groups/rch-consultants", nil).Body.String()
-	for _, want := range []string{"not created yet", "The feed could not be used", `action="/admin/groups/rch-consultants/sync"`} {
+	page := c.get("/admin/groups/rdh-advisers", nil).Body.String()
+	for _, want := range []string{"not created yet", "The feed could not be used", `action="/admin/groups/rdh-advisers/sync"`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("groups page lacks %q", want)
 		}
 	}
-	if strings.Contains(page, `name="name" value="rch-consultants"`) {
+	if strings.Contains(page, `name="name" value="rdh-advisers"`) {
 		t.Error("a feed-filled group is offered for manual creation")
 	}
 	// Once the feed answers, Sync now from that row creates and fills the group.
 	body.Store(`["a@example.com","b@example.com"]`)
 	tok := extractCSRF(t, page)
-	c.postForm("/admin/groups/rch-consultants/sync", url.Values{"csrf": {tok}})
+	c.postForm("/admin/groups/rdh-advisers/sync", url.Values{"csrf": {tok}})
 	if got := members(t, srv); !reflect.DeepEqual(got, []string{"a@example.com", "b@example.com"}) {
 		t.Errorf("members after Sync now: %v", got)
 	}

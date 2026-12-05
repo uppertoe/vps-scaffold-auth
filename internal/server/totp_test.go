@@ -58,7 +58,7 @@ func TestAdminSignsInWithoutTOTP(t *testing.T) {
 	srv.cfg.TOTPEnabled = true
 	provisionTOTP(t, srv, "admin@example.com")
 	c := newClient(t, srv.Handler())
-	loginAs(t, c, sender, "admin@example.com", url.Values{"rd": {"https://app.example.com/ward"}})
+	loginAs(t, c, sender, "admin@example.com", url.Values{"rd": {"https://app.example.com/warehouse"}})
 
 	rec := c.get("/verify", anyGuard(t, srv))
 	if rec.Code != http.StatusOK || sessionOf(t, srv, c).Groups != "user" {
@@ -425,7 +425,7 @@ func TestUnsealedTOTPSecretFailsClosed(t *testing.T) {
 func TestUnsealedCardCodeDrawsNoQR(t *testing.T) {
 	srv, sender := testServer(t)
 	id, err := srv.store.CreateBreakGlassCode(context.Background(), store.BreakGlassCode{
-		Label: "Theatre 9", App: "handbook", Role: store.RoleUser, TokenEnc: "in-clear", TokenHash: "h9",
+		Label: "Workshop 9", App: "handbook", Role: store.RoleUser, TokenEnc: "in-clear", TokenHash: "h9",
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -267,7 +267,7 @@ auth.{$DOMAIN} {
 # Gate a static site's path for a PERSON who holds the app role: role_gate,
 # except that the gateway never admits a request through a network, and sends
 # a break-glass card to the "no access" page, which offers sign-in. Use it for
-# pages that a hospital computer nobody has signed in to must not show, such
+# pages that a shared computer nobody has signed in to must not show, such
 # as rosters or staff phone numbers. Args: app, role. Import it inside a
 # handle block for those paths, like the per-route entrance above:
 #   import role_gate_person "handbook" "user"

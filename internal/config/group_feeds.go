@@ -10,7 +10,7 @@ import (
 )
 
 // GroupFeed is a gateway group whose members come from an endpoint (for
-// example the consultants roster published by roster-insights). Feeds are
+// example a roster app's list of the senior staff). Feeds are
 // configured here, on the server, and never from the admin pages, so nobody
 // can point the gateway at an arbitrary address from a browser.
 type GroupFeed struct {
@@ -18,7 +18,7 @@ type GroupFeed struct {
 	URL   string // https endpoint returning a JSON list of addresses
 	Token string // bearer token sent to the endpoint
 	// Rotating marks a group whose members are replaced wholesale at a
-	// changeover (registrars, fellows), named in GROUP_FEED_ROTATING. A
+	// changeover (trainees, fellows), named in GROUP_FEED_ROTATING. A
 	// change that empties most of the group, or doubles it, is normal there,
 	// so it waits out GROUP_FEED_AUTO_APPLY_AFTER like any other held change
 	// instead of waiting for an administrator.

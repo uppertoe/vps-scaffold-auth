@@ -97,7 +97,7 @@ func greetingName(email string) string {
 	return string(unicode.ToUpper(r)) + name[n:]
 }
 
-// greeting is "Morning, Eamonn.", "Afternoon, …" or "Evening, …" by the
+// greeting is "Morning, Jane.", "Afternoon, …" or "Evening, …" by the
 // hour at t: morning from 5 am to noon, afternoon to 6 pm, evening after.
 func greeting(t time.Time, name string) string {
 	format := msgHomeEvening

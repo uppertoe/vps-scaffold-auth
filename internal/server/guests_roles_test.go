@@ -93,7 +93,7 @@ func TestGuestsOpenSignInOnTheirAppsHosts(t *testing.T) {
 	}
 
 	// With DEFAULT_REDIRECT on the open host, a direct visit to the sign-in
-	// page signs a stranger up, as on p.stonn.
+	// page signs a stranger up, as on a server whose only app is open to anyone.
 	srv.cfg.DefaultRedirect = openHostRD
 	if !requestCodeAt(t, srv, sender, newClient(t, srv.Handler()), "new@gmail.com", "") {
 		t.Error("a direct visit with DEFAULT_REDIRECT on the open host sent no code")
@@ -193,12 +193,12 @@ func TestReleaseIsRecordedOnce(t *testing.T) {
 	}
 }
 
-// pstonnServer is shaped like markbot: no domain groups, one app, p, whose
+// guestOnlyServer is shaped like a server whose only app is open to anyone: no domain groups, one app, p, whose
 // User role guests hold and whose Administrator role the owner holds by
 // name. ADMIN_EMAILS names the gateway's administrator, admin@example.com;
-// the owner, owner@pstonn.org, is not in it. The release is taken to have
+// the owner, owner@example.net, is not in it. The release is taken to have
 // first run at released.
-func pstonnServer(t *testing.T, released time.Time) (*Server, *captureSender) {
+func guestOnlyServer(t *testing.T, released time.Time) (*Server, *captureSender) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "app-roles.tsv")
 	if err := os.WriteFile(path, []byte("p\tuser\tUser\tp.{$DOMAIN}\np\tadmin\tAdministrator\tp.{$DOMAIN}\n"), 0o600); err != nil {
@@ -212,22 +212,22 @@ func pstonnServer(t *testing.T, released time.Time) (*Server, *captureSender) {
 		c.SessionMaxAge = 90 * 24 * time.Hour
 	})
 	mustAssign(t, srv, store.RoleAssignment{App: "p", Role: "user", Kind: store.AssignGuests})
-	mustAssign(t, srv, store.RoleAssignment{App: "p", Role: "admin", Kind: store.AssignPerson, Ref: "owner@pstonn.org", How: store.AssignedByAdmin})
+	mustAssign(t, srv, store.RoleAssignment{App: "p", Role: "admin", Kind: store.AssignPerson, Ref: "owner@example.net", How: store.AssignedByAdmin})
 	srv.guestsReleasedAt = released
 	return srv, sender
 }
 
-// Item 2. Upgrading a p.stonn-shaped server signs nobody out. Every session
+// Item 2. Upgrading a guest-only server signs nobody out. Every session
 // was made under ALLOWED_EMAIL_DOMAINS=*, so each is a staff session. At its
 // next request a member of the public becomes a guest with the same
 // Remote-Roles, the owner (Administrator by name) becomes a member and keeps
 // Administrator, the gateway's administrator stays one, and an old signed
 // cookie converts and carries over as well. A remembered session gives up the
 // remember-me lifetime.
-func TestUpgradeSignsNobodyOutOnAPstonnShapedServer(t *testing.T) {
+func TestUpgradeSignsNobodyOutOnAGuestOnlyServer(t *testing.T) {
 	now := time.Now()
 	released := now.Add(-time.Minute)
-	srv, _ := pstonnServer(t, released)
+	srv, _ := guestOnlyServer(t, released)
 	srv.now = func() time.Time { return now }
 	before := released.Add(-10 * 24 * time.Hour).Unix()
 	guard := guardFor("p")
@@ -236,7 +236,7 @@ func TestUpgradeSignsNobodyOutOnAPstonnShapedServer(t *testing.T) {
 	}
 	public := mint("reader@gmail.com", 30*24*time.Hour)
 	remembered := mint("keeper@bigpond.com", 60*24*time.Hour)
-	owner := mint("owner@pstonn.org", 30*24*time.Hour)
+	owner := mint("owner@example.net", 30*24*time.Hour)
 	admin := mintSession(t, srv, session.Identity{Email: "admin@example.com", Groups: authz.RoleAdmin, Auth: before}, 30*24*time.Hour)
 	old := clientWith(t, srv, legacyCookie(t, srv, session.Identity{Email: "old@outlook.com", Groups: authz.RoleUser, Iat: before, Auth: before, TTL: int64((30 * 24 * time.Hour).Seconds())}, now.Add(20*24*time.Hour)))
 
@@ -268,7 +268,7 @@ func TestUpgradeSignsNobodyOutOnAPstonnShapedServer(t *testing.T) {
 	if !isAdminSession(sessionOf(t, srv, admin)) {
 		t.Error("the gateway's administrator lost the admin tier")
 	}
-	for _, e := range []string{"reader@gmail.com", "keeper@bigpond.com", "owner@pstonn.org", "admin@example.com", "old@outlook.com"} {
+	for _, e := range []string{"reader@gmail.com", "keeper@bigpond.com", "owner@example.net", "admin@example.com", "old@outlook.com"} {
 		if liveCount(srv, e) != 1 {
 			t.Errorf("%s has %d sessions, want 1", e, liveCount(srv, e))
 		}
@@ -310,19 +310,19 @@ func TestCarryOverIsOnlyForOldStaffSessions(t *testing.T) {
 		}
 	}
 	t.Run("a session the release started", func(t *testing.T) {
-		srv, _ := pstonnServer(t, released)
+		srv, _ := guestOnlyServer(t, released)
 		srv.now = func() time.Time { return now }
 		c := mintSession(t, srv, session.Identity{Email: "late@gmail.com", Groups: authz.RoleUser, Auth: released.Add(time.Second).Unix()}, time.Hour)
 		signedOut(t, srv, c, "a staff session begun after the release")
 	})
 	t.Run("a member's session", func(t *testing.T) {
-		srv, _ := pstonnServer(t, released)
+		srv, _ := guestOnlyServer(t, released)
 		srv.now = func() time.Time { return now }
 		c := mintSession(t, srv, session.Identity{Email: "ex-member@gmail.com", Groups: authz.RoleGuest, Kind: session.KindMember, Auth: released.Add(-time.Hour).Unix()}, time.Hour)
 		signedOut(t, srv, c, "a member who no longer holds a role")
 	})
 	t.Run("no app gives guests a role", func(t *testing.T) {
-		srv, _ := pstonnServer(t, released)
+		srv, _ := guestOnlyServer(t, released)
 		srv.now = func() time.Time { return now }
 		noGuestsAnywhere(t, srv)
 		mustAssign(t, srv, store.RoleAssignment{App: "p", Role: "user", Kind: store.AssignPerson, Ref: "other@gmail.com", How: store.AssignedByAdmin})
@@ -330,12 +330,12 @@ func TestCarryOverIsOnlyForOldStaffSessions(t *testing.T) {
 		signedOut(t, srv, c, "an old staff session with guests holding nothing")
 	})
 	t.Run("the rule is off", func(t *testing.T) {
-		srv, _ := pstonnServer(t, time.Time{})
+		srv, _ := guestOnlyServer(t, time.Time{})
 		c := mintSession(t, srv, session.Identity{Email: "reader@gmail.com", Groups: authz.RoleUser, Auth: released.Add(-time.Hour).Unix()}, time.Hour)
 		signedOut(t, srv, c, "with no release recorded")
 	})
 	t.Run("staff whose domain group loses its role after the release", func(t *testing.T) {
-		srv, sender := pstonnServer(t, released)
+		srv, sender := guestOnlyServer(t, released)
 		seedStaff(t, srv, "example.com")
 		c := newClient(t, srv.Handler())
 		loginAs(t, c, sender, "amy@example.com", nil)
@@ -452,7 +452,7 @@ func TestManifestUnreadableOrEmptyRefusesStart(t *testing.T) {
 func TestGuestsStrandedByTheManifestAreKept(t *testing.T) {
 	now := time.Now()
 	released := now.Add(-time.Hour)
-	srv, sender := pstonnServer(t, released)
+	srv, sender := guestOnlyServer(t, released)
 	srv.now = func() time.Time { return now }
 	old := mintSession(t, srv, session.Identity{Email: "reader@gmail.com", Groups: authz.RoleUser, Auth: released.Add(-time.Hour).Unix()}, time.Hour)
 	g := newClient(t, srv.Handler())
@@ -514,7 +514,7 @@ func TestGuestsStrandedByTheManifestAreKept(t *testing.T) {
 // direct visit could; the person lands back on the page. Where
 // DEFAULT_REDIRECT is closed to guests, so is the auth host.
 func TestGuestSignsInTowardsTheGatewaysOwnPages(t *testing.T) {
-	srv, sender := pstonnServer(t, time.Now().Add(-time.Hour))
+	srv, sender := guestOnlyServer(t, time.Now().Add(-time.Hour))
 	// A signed-out visit to Your sessions is sent to sign in with the page
 	// as its destination.
 	if rec := newClient(t, srv.Handler()).get("/sessions", nil); !strings.Contains(rec.Header().Get("Location"), url.QueryEscape("https://auth.example.com/sessions")) {
@@ -541,16 +541,16 @@ func TestGuestSignsInTowardsTheGatewaysOwnPages(t *testing.T) {
 		t.Error("a guest reached the admin pages")
 	}
 
-	rch, rsender := rchShapedServer(t, time.Now().Add(-time.Hour))
-	if requestCodeAt(t, rch, rsender, newClient(t, rch.Handler()), "reader@gmail.com", "https://auth.example.com/sessions") {
+	rdh, rsender := domainGroupServer(t, time.Now().Add(-time.Hour))
+	if requestCodeAt(t, rdh, rsender, newClient(t, rdh.Handler()), "reader@gmail.com", "https://auth.example.com/sessions") {
 		t.Error("a stranger was sent a code towards the auth host where DEFAULT_REDIRECT is closed to guests")
 	}
 }
 
-// rchShapedServer is shaped like RCH: staff at example.com through a domain
+// domainGroupServer is a server with staff at example.com through a domain
 // group that holds home's User role, guests holding enquiries' User role,
 // and DEFAULT_REDIRECT the apex, which no app gives guests.
-func rchShapedServer(t *testing.T, released time.Time) (*Server, *captureSender) {
+func domainGroupServer(t *testing.T, released time.Time) (*Server, *captureSender) {
 	t.Helper()
 	srv, sender := testServerWith(t, func(c *config.Config) {
 		c.DefaultRedirect = "https://example.com/"
@@ -566,13 +566,13 @@ func rchShapedServer(t *testing.T, released time.Time) (*Server, *captureSender)
 	return srv, sender
 }
 
-// On an RCH-shaped server the upgrade changes nothing: staff stay staff with
+// On a domain-group server the upgrade changes nothing: staff stay staff with
 // their remembered lifetime, a guest stays a guest at enquiries only, and the
 // administrator keeps the admin tier.
-func TestRCHShapedUpgradeChangesNothing(t *testing.T) {
+func TestDomainGroupServerUpgradeChangesNothing(t *testing.T) {
 	now := time.Now()
 	released := now.Add(-time.Minute)
-	srv, _ := rchShapedServer(t, released)
+	srv, _ := domainGroupServer(t, released)
 	srv.now = func() time.Time { return now }
 	before := released.Add(-5 * 24 * time.Hour).Unix()
 	staff := mintSession(t, srv, session.Identity{Email: "amy@example.com", Groups: authz.RoleUser, Auth: before}, 30*24*time.Hour)
@@ -611,7 +611,7 @@ func TestRCHShapedUpgradeChangesNothing(t *testing.T) {
 // look-alike, not another scheme, and not a host whose app gives guests
 // nothing. Case and a port do not matter, as a browser reads them.
 func TestOpenHostVariants(t *testing.T) {
-	srv, sender := rchShapedServer(t, time.Now().Add(-time.Hour))
+	srv, sender := domainGroupServer(t, time.Now().Add(-time.Hour))
 	i := 0
 	for rd, want := range map[string]bool{
 		"https://enquiries.example.com/x":           true,
@@ -638,7 +638,7 @@ func TestOpenHostVariants(t *testing.T) {
 // A code asked for on the way to the open host, entered with a closed host
 // as the destination, makes no session: the verify step decides afresh.
 func TestRequestOpenVerifyClosedMakesNoSession(t *testing.T) {
-	srv, sender := rchShapedServer(t, time.Now().Add(-time.Hour))
+	srv, sender := domainGroupServer(t, time.Now().Add(-time.Hour))
 	c := newClient(t, srv.Handler())
 	if !requestCodeAt(t, srv, sender, c, "nobody@gmail.com", "https://enquiries.example.com/") {
 		t.Fatal("no code on the open host")
@@ -701,7 +701,7 @@ func TestAdminGradePasskeyOfAFormerAdministratorGivesNoSecondStep(t *testing.T) 
 // guests off the last declared app, a guest is signed out, not answered 503.
 func TestRecheckStrandedWithOrphanAfterAdminRemoval(t *testing.T) {
 	now := time.Now()
-	srv, _ := rchShapedServer(t, now.Add(-time.Hour))
+	srv, _ := domainGroupServer(t, now.Add(-time.Hour))
 	srv.now = func() time.Time { return now }
 	mustAssign(t, srv, store.RoleAssignment{App: "old-app", Role: "user", Kind: store.AssignGuests})
 	g := mintSession(t, srv, session.Identity{Email: "applicant@gmail.com", Groups: authz.RoleGuest, Kind: session.KindGuest, Auth: now.Add(-time.Minute).Unix()}, 24*time.Hour)

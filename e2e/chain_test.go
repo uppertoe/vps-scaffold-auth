@@ -641,7 +641,7 @@ func TestChain(t *testing.T) {
 	})
 
 	t.Run("a session from before the release that is no longer staff carries over as a guest's", func(t *testing.T) {
-		// As on p.stonn under ALLOWED_EMAIL_DOMAINS=*: a staff session of an
+		// As on a guest-only server under ALLOWED_EMAIL_DOMAINS=*: a staff session of an
 		// address at no staff domain, begun before this gateway first ran.
 		// It is not signed out: it becomes a guest's, reaching the public app
 		// with the guests' role and nothing else.
@@ -930,7 +930,7 @@ func TestChain(t *testing.T) {
 		if secret == "" {
 			t.Skip("no authenticator was set up")
 		}
-		page := boss.get(authHost+"/admin/apps/e2e-ward", nil)
+		page := boss.get(authHost+"/admin/apps/e2e-warehouse", nil)
 		csrf := hidden(page.body).Get("csrf")
 		if csrf == "" {
 			t.Fatalf("no form token on the app's page (%d)", page.status)
@@ -939,8 +939,8 @@ func TestChain(t *testing.T) {
 			form.Set("csrf", csrf)
 			return boss.do(http.MethodPost, authHost+path, form, map[string]string{"Origin": authHost, "Sec-Fetch-Site": "same-origin"})
 		}
-		if r := post("/admin/apps/e2e-ward/save", url.Values{"c": {"give|user|domain_group|department|0"}}); r.status != http.StatusFound {
-			t.Fatalf("give staff the ward's User role: %d: %.300s", r.status, r.body)
+		if r := post("/admin/apps/e2e-warehouse/save", url.Values{"c": {"give|user|domain_group|department|0"}}); r.status != http.StatusFound {
+			t.Fatalf("give staff the warehouse's User role: %d: %.300s", r.status, r.body)
 		}
 		// The page offers no way to give the role kept for cards, and a
 		// crafted form is refused at review and dropped at save.
@@ -951,46 +951,46 @@ func TestChain(t *testing.T) {
 			"a list":   {"roles": {"emergency"}, "r.emergency": {"list:reports"}},
 			"a person": {"pa.emergency": {"alice@example.org"}},
 		} {
-			if r := post("/admin/apps/e2e-ward/review", form); r.status != http.StatusBadRequest {
+			if r := post("/admin/apps/e2e-warehouse/review", form); r.status != http.StatusBadRequest {
 				t.Errorf("give the role kept for cards to %s: review %d, want 400", name, r.status)
 			}
 		}
-		if r := post("/admin/apps/e2e-ward/save", url.Values{"c": {"give|emergency|person|alice@example.org|0"}}); r.status != http.StatusOK || !strings.Contains(r.body, "Nothing has been changed") {
+		if r := post("/admin/apps/e2e-warehouse/save", url.Values{"c": {"give|emergency|person|alice@example.org|0"}}); r.status != http.StatusOK || !strings.Contains(r.body, "Nothing has been changed") {
 			t.Errorf("a crafted save of the role kept for cards: %d", r.status)
 		}
 
-		form := hidden(boss.get(authHost+"/admin/break/new?app=e2e-ward", nil).body)
+		form := hidden(boss.get(authHost+"/admin/break/new?app=e2e-warehouse", nil).body)
 		design := regexp.MustCompile(`name="design" value="(\d+)"`).FindStringSubmatch(boss.get(authHost+"/admin/break/new", nil).body)
 		if design == nil {
 			t.Fatal("no design on the new-card form")
 		}
 		newCard := func(label, role, page string) reply {
-			return post("/admin/break", url.Values{"label": {label}, "app": {"e2e-ward"}, "role.e2e-ward": {role},
-				"page.e2e-ward": {page}, "design": {design[1]}, "csrf": {form.Get("csrf")}})
+			return post("/admin/break", url.Values{"label": {label}, "app": {"e2e-warehouse"}, "role.e2e-warehouse": {role},
+				"page.e2e-warehouse": {page}, "design": {design[1]}, "csrf": {form.Get("csrf")}})
 		}
 		if r := newCard("E2E wrong page", "emergency", "/home"); r.status != http.StatusBadRequest {
 			t.Errorf("a card with the Emergency role landing on a User page: %d, want 400", r.status)
 		}
-		for label, rp := range map[string][2]string{"E2E resus bay": {"emergency", "/emergency/start"}, "E2E ward desk": {"user", "/home"}} {
+		for label, rp := range map[string][2]string{"E2E loading bay": {"emergency", "/emergency/start"}, "E2E warehouse desk": {"user", "/home"}} {
 			if r := newCard(label, rp[0], rp[1]); r.status != http.StatusFound {
 				t.Fatalf("create the card %s: %d: %.300s", label, r.status, r.body)
 			}
 		}
-		tokens := cardTokens(t, "E2E resus bay", "E2E ward desk")
+		tokens := cardTokens(t, "E2E loading bay", "E2E warehouse desk")
 		t.Logf("read %d card codes from the database copy", len(tokens))
 
 		card := newBrowser(t)
-		card.scan(t, tokens["E2E resus bay"])
-		h := appSees(t, card.get("https://ward."+domain+"/emergency/start", nil))
+		card.scan(t, tokens["E2E loading bay"])
+		h := appSees(t, card.get("https://warehouse."+domain+"/emergency/start", nil))
 		if got := h["Remote-Roles"]; len(got) != 1 || got[0] != "emergency" {
 			t.Errorf("the app saw Remote-Roles %q for the card, want exactly [emergency]", got)
 		}
 		for _, k := range []string{"Remote-User", "Remote-Email"} {
-			if got := h.Get(k); got != "breakglass:E2E resus bay" {
+			if got := h.Get(k); got != "breakglass:E2E loading bay" {
 				t.Errorf("the app saw %s %q for the card", k, got)
 			}
 		}
-		for _, target := range []string{"https://ward." + domain + "/home", "https://app." + domain + "/", "https://roles." + domain + "/"} {
+		for _, target := range []string{"https://warehouse." + domain + "/home", "https://app." + domain + "/", "https://roles." + domain + "/"} {
 			if r := card.get(target, nil); !strings.HasPrefix(r.location(), authHost+"/denied?") {
 				t.Errorf("a card with the Emergency role at %s: %d to %q, want no access", target, r.status, r.location())
 			}
@@ -998,15 +998,15 @@ func TestChain(t *testing.T) {
 		// A path that Caddy matches to the card's guard but a Java server
 		// reads as /home is refused, encoded or not, and never reaches the app.
 		for _, p := range []string{"/emergency/..;/home", "/emergency/.;/home", "/emergency/%2e%2e;/home", "/emergency/%252e%252e;/home"} {
-			r := card.get("https://ward."+domain+p, nil)
+			r := card.get("https://warehouse."+domain+p, nil)
 			if !strings.HasPrefix(r.location(), authHost+"/denied?") || strings.Contains(r.body, "Hostname:") {
 				t.Errorf("a card with the Emergency role at %s: %d to %q, want no access", p, r.status, r.location())
 			}
 		}
 
 		desk := newBrowser(t)
-		desk.scan(t, tokens["E2E ward desk"])
-		for _, target := range []string{"https://ward." + domain + "/home", "https://ward." + domain + "/emergency/start"} {
+		desk.scan(t, tokens["E2E warehouse desk"])
+		for _, target := range []string{"https://warehouse." + domain + "/home", "https://warehouse." + domain + "/emergency/start"} {
 			if got := appSees(t, desk.get(target, nil))["Remote-Roles"]; len(got) != 1 || got[0] != "user" {
 				t.Errorf("a card with the User role at %s: Remote-Roles %q, want [user]", target, got)
 			}
@@ -1014,18 +1014,18 @@ func TestChain(t *testing.T) {
 
 		// Through the static gates: a card is a card to the role gate, and
 		// the person gate refuses it, whatever the client sends.
-		r := desk.get("https://wardstatic."+domain+"/", map[string]string{"X-Reader": "person"})
+		r := desk.get("https://warehousestatic."+domain+"/", map[string]string{"X-Reader": "person"})
 		if got := r.header.Values("X-Reader"); r.status != http.StatusOK || len(got) != 1 || got[0] != "card" {
 			t.Errorf("a card with the User role at the role gate: %d, X-Reader %q, want 200 and exactly [card]", r.status, got)
 		}
 		for _, hdr := range []map[string]string{nil, {"X-Auth-Require": ""}, {"Remote-Reader": "person"}} {
-			if r := desk.get("https://wardperson."+domain+"/", hdr); !strings.HasPrefix(r.location(), authHost+"/denied?") {
+			if r := desk.get("https://warehouseperson."+domain+"/", hdr); !strings.HasPrefix(r.location(), authHost+"/denied?") {
 				t.Errorf("a card at the person gate (client sent %v): %d to %q, want no access", hdr, r.status, r.location())
 			}
 		}
 
 		// Staff given the User role reach the path kept for cards as well.
-		if got := appSees(t, alice.get("https://ward."+domain+"/emergency/start", nil))["Remote-Roles"]; len(got) != 1 || got[0] != "user" {
+		if got := appSees(t, alice.get("https://warehouse."+domain+"/emergency/start", nil))["Remote-Roles"]; len(got) != 1 || got[0] != "user" {
 			t.Errorf("staff at the path kept for cards: Remote-Roles %q, want [user]", got)
 		}
 	})

@@ -28,7 +28,7 @@ func sentCount(s *captureSender) int {
 	}
 }
 
-// Many people signing in correctly behind one address (a hospital NAT) are
+// Many people signing in correctly behind one address (an organisation's NAT) are
 // never throttled by the wrong-code limit: a correct code is refunded.
 func TestCorrectCodesBehindOneAddressAreFree(t *testing.T) {
 	srv, sender := testServerWith(t, func(c *config.Config) {

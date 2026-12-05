@@ -13,13 +13,13 @@ const readerToken = "0123456789abcdef0123456789abcdef-a"
 func TestMemberReaders(t *testing.T) {
 	setValid(t)
 	t.Setenv("MEMBER_READER_TOKEN_TEACHING_CASES", readerToken)
-	t.Setenv("MEMBER_READERS", "teaching-cases=teaching_cases_coordinators,Rch-Consultants,rch-consultants")
+	t.Setenv("MEMBER_READERS", "teaching-cases=teaching_cases_coordinators,Rdh-Advisers,rdh-advisers")
 	c, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(c.MemberReaders) != 1 || c.MemberReaders[0].App != "teaching-cases" ||
-		strings.Join(c.MemberReaders[0].Groups, " ") != "teaching_cases_coordinators rch-consultants" ||
+		strings.Join(c.MemberReaders[0].Groups, " ") != "teaching_cases_coordinators rdh-advisers" ||
 		c.MembersListenAddr != DefaultMembersListenAddr {
 		t.Fatalf("readers = %+v on %q", c.MemberReaders, c.MembersListenAddr)
 	}
@@ -115,7 +115,7 @@ func TestMemberReadersFile(t *testing.T) {
 		"",
 		"   ",
 		"teaching-cases\tteaching_cases_coordinators",
-		"Teaching-Cases\tRCH-Consultants\r",
+		"Teaching-Cases\tRDH-Advisers\r",
 		"teaching-cases\tteaching_cases_coordinators", // a duplicate row
 		"digest\treviewers",
 		"digest\tadmin",            // a base role: skipped
@@ -132,7 +132,7 @@ func TestMemberReadersFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := readerGroups(c)
-	if len(got) != 2 || got["teaching-cases"] != "teaching_cases_coordinators rch-consultants" || got["digest"] != "reviewers" {
+	if len(got) != 2 || got["teaching-cases"] != "teaching_cases_coordinators rdh-advisers" || got["digest"] != "reviewers" {
 		t.Fatalf("readers = %v", got)
 	}
 	if c.MembersListenAddr != DefaultMembersListenAddr || len(c.UnusableMemberReaders) != 0 {
@@ -158,13 +158,13 @@ func TestMemberReadersEnvDecidesAnAppInBoth(t *testing.T) {
 	t.Setenv("MEMBER_READER_TOKEN_ROSTER", readerToken+"-roster")
 	t.Setenv("MEMBER_READER_TOKEN_PLANNER", readerToken+"-planner")
 	t.Setenv("MEMBER_READERS", "digest=coordinators,leads roster=fellows")
-	writeReadersFile(t, "digest\tleads\ndigest\texecutive\ndigest\tadmins\nroster\tfellows\nplanner\tconsultants\n")
+	writeReadersFile(t, "digest\tleads\ndigest\texecutive\ndigest\tadmins\nroster\tfellows\nplanner\tadvisers\n")
 	c, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
 	got := readerGroups(c)
-	if len(got) != 3 || got["digest"] != "coordinators leads" || got["roster"] != "fellows" || got["planner"] != "consultants" {
+	if len(got) != 3 || got["digest"] != "coordinators leads" || got["roster"] != "fellows" || got["planner"] != "advisers" {
 		t.Fatalf("readers = %v", got)
 	}
 	if len(c.UnusableMemberReaders) != 1 || c.UnusableMemberReaders[0].App != "digest" ||
@@ -229,12 +229,12 @@ func TestMemberReadersGroupGrammar(t *testing.T) {
 	setValid(t)
 	captureLogs(t)
 	t.Setenv("MEMBER_READER_TOKEN_DIGEST", readerToken)
-	writeReadersFile(t, "digest\t_leads\ndigest\tnight-shift.v2\ndigest\tRCH-Registrars\n")
+	writeReadersFile(t, "digest\t_leads\ndigest\tnight-shift.v2\ndigest\tRDH-Relievers\n")
 	c, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := readerGroups(c); got["digest"] != "_leads rch-registrars" {
+	if got := readerGroups(c); got["digest"] != "_leads rdh-relievers" {
 		t.Fatalf("readers = %v", got)
 	}
 	setValid(t)

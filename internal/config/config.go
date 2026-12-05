@@ -57,12 +57,12 @@ type Config struct {
 
 	// NetworkRanges are named networks a role can be given to, so a request
 	// from inside one is admitted without signing in (NETWORK_RANGES, e.g.
-	// "rch=10.0.0.0/8,172.16.0.0/12;mch=10.64.0.0/10"). The client address
+	// "north=10.0.0.0/8,172.16.0.0/12;south=10.64.0.0/10"). The client address
 	// is the one the gateway already trusts for rate limits, never a header
 	// the client controls.
 	NetworkRanges map[string][]netip.Prefix
 	// NetworkNames are the networks' names as NETWORK_RANGES writes them,
-	// by their lower-case names, for the admin pages ("RCH network").
+	// by their lower-case names, for the admin pages ("North network").
 	NetworkNames map[string]string
 
 	// GroupFeeds are groups filled from endpoints (GROUP_FEEDS, with tokens in
@@ -201,13 +201,13 @@ type Config struct {
 	RateLimitSendsPerIP RateLimit
 	// RateLimitWrongCodesPerIP caps WRONG email or authenticator codes per
 	// client IP. A correct code costs nothing, so many people signing in
-	// behind one hospital NAT do not use it up.
+	// behind one organisation's NAT do not use it up.
 	RateLimitWrongCodesPerIP RateLimit
 	// RateLimitBreakGlassPerIP throttles break-glass QR scans per client IP. It is
 	// deliberately separate from (and more generous than) RateLimitPerIP: the
 	// 128-bit token — not this limit — is the brute-force boundary at /break, so
 	// this is only an anti-abuse guard, and emergency access must not be throttled
-	// when many staff scan from behind one shared egress IP (e.g. a hospital NAT).
+	// when many staff scan from behind one shared egress IP (e.g. an organisation's NAT).
 	RateLimitBreakGlassPerIP RateLimit
 
 	// AuditRetention bounds how long login-attempt and app-access audit rows are
@@ -342,7 +342,7 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 		return nil, err
 	}
 	// Per-IP limit on code requests. It is set generously enough not to throttle
-	// many distinct users behind one shared egress IP (a hospital or office
+	// many distinct users behind one shared egress IP (an organisation's
 	// NAT); wrong codes have their own per-IP limit, RateLimitWrongCodesPerIP.
 	if c.RateLimitPerIP, err = getrate("RATELIMIT_PER_IP", RateLimit{60, 15 * time.Minute}); err != nil {
 		return nil, err

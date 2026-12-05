@@ -57,17 +57,17 @@ that the gateway asks the computer only for those.
 When the gateway admits a request, Caddy passes the tool the person's
 identity, their email address and, in `Remote-Roles`, the roles they hold in
 that tool, such as `user,admin`. A request admitted because it comes from the
-hospital network, with no session, carries the roles and no identity.
+organisation's network, with no session, carries the roles and no identity.
 
 A static site is told one thing more: which kind of reader it has. Its gate
 adds a header to the page the browser receives, saying `person` for someone
-signed in as themselves, `network` for a request let in by the hospital
-network with nobody named, or `card` for a break-glass card. The site uses it
+signed in as themselves, `network` for a request let in by the
+organisation's network with nobody named, or `card` for a break-glass card. The site uses it
 to decide what it may keep on the device. The header names nobody.
 
 A static site can also keep some pages for people signed in as themselves.
 Its gate then asks the gateway for a person, and the gateway lets in neither
-the hospital network nor a break-glass card on those pages.
+the organisation's network nor a break-glass card on those pages.
 
 No tool is told which lists the person is on. The gateway still sends the
 older groups header, empty, because one route on another server copies it;
@@ -90,10 +90,10 @@ roles and imports the gateway's role guard on each guarded path, as
 
 ## Why it was built
 
-The department's rule for most tools is simple: a person may sign in if they
+The organisation's rule for most tools is simple: a person may sign in if they
 control an email address at an allowed domain. No existing product matched
 that rule with a small footprint. The lightweight proxies do not sign people in
 by email, and the products that do are full identity providers, with password
-stores and federation protocols the department does not need. An emailed code
+stores and federation protocols the organisation does not need. An emailed code
 and a session the gateway keeps give a surface small enough for one person to read from
 end to end.

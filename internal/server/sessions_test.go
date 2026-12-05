@@ -460,7 +460,7 @@ func TestOldCookieOfEveryKindConverts(t *testing.T) {
 	cases := []session.Identity{
 		{Email: "g@stranger.org", Groups: "guest", Kind: session.KindGuest, Iat: now.Add(-time.Minute).Unix(), Auth: now.Add(-time.Hour).Unix(), TTL: 3600},
 		{Email: "m@stranger.org", Groups: "user,list", Kind: session.KindMember, Iat: now.Add(-time.Minute).Unix(), Auth: now.Add(-time.Hour).Unix(), TTL: 7 * 24 * 3600},
-		{Email: "breakglass:Ward", Groups: "bg_ward", Kind: session.KindBreakGlass, Iat: now.Add(-time.Minute).Unix(), Auth: now.Add(-time.Minute).Unix(), TTL: 900, Card: 5},
+		{Email: "breakglass:Warehouse", Groups: "bg_warehouse", Kind: session.KindBreakGlass, Iat: now.Add(-time.Minute).Unix(), Auth: now.Add(-time.Minute).Unix(), TTL: 900, Card: 5},
 		{Email: "admin@example.com", Groups: "admin,user", Iat: now.Add(-time.Minute).Unix(), Auth: now.Add(-2 * time.Hour).Unix(), TOTP: true, Step: now.Add(-time.Hour).Unix(), PK: storePasskey(t, srv, "admin@example.com"), TTL: 3600},
 		{Email: "amy@example.com", Groups: "user", Iat: now.Add(-time.Minute).Unix(), Auth: now.Add(-2 * time.Hour).Unix()},
 	}

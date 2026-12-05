@@ -18,12 +18,12 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
-// A manifest with card pages: NeverDrugs offers two, Caffeine none.
-const testCardManifest = "neverdrugs\tuser\tUser\tneverdrugs.{$DOMAIN}\n" +
-	"@label\tneverdrugs\tNeverDrugs\n" +
-	"@path\tneverdrugs\t*\tuser\n" +
-	"@card-page\tneverdrugs\t/\tNeverDrugs home page\n" +
-	"@card-page\tneverdrugs\t/search\tDrug search\n" +
+// A manifest with card pages: Notebook offers two, Caffeine none.
+const testCardManifest = "notebook\tuser\tUser\tnotebook.{$DOMAIN}\n" +
+	"@label\tnotebook\tNotebook\n" +
+	"@path\tnotebook\t*\tuser\n" +
+	"@card-page\tnotebook\t/\tNotebook home page\n" +
+	"@card-page\tnotebook\t/search\tItem search\n" +
 	"caffeine\tuser\tUser\tcaffeine.{$DOMAIN}\n" +
 	"caffeine\tadmin\tAdministrator\tcaffeine.{$DOMAIN}\n" +
 	"@label\tcaffeine\tCaffeine\n" +
@@ -31,7 +31,7 @@ const testCardManifest = "neverdrugs\tuser\tUser\tneverdrugs.{$DOMAIN}\n" +
 	"@path\tcaffeine\t*\tuser\n"
 
 // cardsAdmin is a server with card pages in its manifest, a domain group
-// "staff" (example.com and mcri.edu.au) holding NeverDrugs, two
+// "staff" (example.com and mdri.edu.example) holding Notebook, two
 // administrators, and a client signed in as the first.
 func cardsAdmin(t *testing.T) (*Server, *captureSender, *client) {
 	t.Helper()
@@ -43,8 +43,8 @@ func cardsAdmin(t *testing.T) (*Server, *captureSender, *client) {
 		c.AppRolesFile = path
 		c.AdminEmails = []string{"admin@example.com", "boss@example.com"}
 	})
-	mustDomainGroup(t, srv, "staff", "example.com", "mcri.edu.au")
-	mustAssign(t, srv, store.RoleAssignment{App: "neverdrugs", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
+	mustDomainGroup(t, srv, "staff", "example.com", "mdri.edu.example")
+	mustAssign(t, srv, store.RoleAssignment{App: "notebook", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
 	return srv, sender, c
@@ -63,8 +63,8 @@ func firstDesign(t *testing.T, srv *Server) store.CardDesign {
 func newCard(t *testing.T, srv *Server, c *client, label, page string) (int64, string) {
 	t.Helper()
 	d := firstDesign(t, srv)
-	rec := c.postForm("/admin/break", url.Values{"csrf": {csrfOf(t, c, "/admin/break/new")}, "label": {label}, "app": {"neverdrugs"},
-		"page.neverdrugs": {page}, "design": {strconv.FormatInt(d.ID, 10)}})
+	rec := c.postForm("/admin/break", url.Values{"csrf": {csrfOf(t, c, "/admin/break/new")}, "label": {label}, "app": {"notebook"},
+		"page.notebook": {page}, "design": {strconv.FormatInt(d.ID, 10)}})
 	if rec.Code != http.StatusFound {
 		t.Fatalf("create = %d: %s", rec.Code, rec.Body.String())
 	}
@@ -88,15 +88,15 @@ func TestNewCardOpensOnlyCardPagesAsUser(t *testing.T) {
 	ctx := context.Background()
 	d := firstDesign(t, srv)
 	base := func() url.Values {
-		return url.Values{"csrf": {csrfOf(t, c, "/admin/break/new")}, "label": {"PICU bed 4"}, "design": {strconv.FormatInt(d.ID, 10)}}
+		return url.Values{"csrf": {csrfOf(t, c, "/admin/break/new")}, "label": {"Lab bench 4"}, "design": {strconv.FormatInt(d.ID, 10)}}
 	}
 	for name, extra := range map[string]url.Values{
-		"a path no card page names":  {"app": {"neverdrugs"}, "page.neverdrugs": {"/admin"}},
+		"a path no card page names":  {"app": {"notebook"}, "page.notebook": {"/admin"}},
 		"an app with no card pages":  {"app": {"caffeine"}, "page.caffeine": {"/"}},
 		"an app not in the manifest": {"app": {"roster"}, "page.roster": {"/"}},
-		"a group and no app":         {"group": {"bg_ward"}},
-		"a new group and no app":     {"group_new": {"ward-b"}, "redirect": {"https://neverdrugs.example.com/"}},
-		"a group beside an app":      {"group": {"bg_ward"}, "app": {"neverdrugs"}, "page.neverdrugs": {"/admin"}},
+		"a group and no app":         {"group": {"bg_warehouse"}},
+		"a new group and no app":     {"group_new": {"warehouse-b"}, "redirect": {"https://notebook.example.com/"}},
+		"a group beside an app":      {"group": {"bg_warehouse"}, "app": {"notebook"}, "page.notebook": {"/admin"}},
 	} {
 		form := base()
 		for k, v := range extra {
@@ -112,10 +112,10 @@ func TestNewCardOpensOnlyCardPagesAsUser(t *testing.T) {
 
 	sender.reset()
 	form := base()
-	form.Set("app", "neverdrugs")
-	form.Set("page.neverdrugs", "/search")
+	form.Set("app", "notebook")
+	form.Set("page.notebook", "/search")
 	form.Set("role", "admin") // a card holds the user role whatever the form says
-	form.Set("note", "Inside the drug fridge door")
+	form.Set("note", "Inside the first-aid cabinet door")
 	if rec := c.postForm("/admin/break", form); rec.Code != http.StatusFound {
 		t.Fatalf("create = %d", rec.Code)
 	}
@@ -124,19 +124,19 @@ func TestNewCardOpensOnlyCardPagesAsUser(t *testing.T) {
 		t.Fatalf("codes = %+v", codes)
 	}
 	got := codes[0]
-	if got.App != "neverdrugs" || got.Role != store.RoleUser || got.Redirect != "https://neverdrugs.example.com/search" || got.DesignID != d.ID || got.Note != "Inside the drug fridge door" {
+	if got.App != "notebook" || got.Role != store.RoleUser || got.Redirect != "https://notebook.example.com/search" || got.DesignID != d.ID || got.Note != "Inside the first-aid cabinet door" {
 		t.Errorf("card = %+v", got)
 	}
 	events, _ := srv.store.ListAdminEvents(ctx, 10, 0)
-	if len(events) == 0 || events[0].Action != store.AdminActionBreakCreate || events[0].Target != "PICU bed 4" {
+	if len(events) == 0 || events[0].Action != store.AdminActionBreakCreate || events[0].Target != "Lab bench 4" {
 		t.Errorf("audit = %+v", events)
 	}
-	mail := mailWithSubject(sender, "A break-glass card has been created for NeverDrugs.")
+	mail := mailWithSubject(sender, "A break-glass card has been created for Notebook.")
 	if len(mail) != 1 || mail[0].To != "boss@example.com" {
 		t.Fatalf("emails = %+v", mail)
 	}
 	// A second card for the same place is refused.
-	if rec := c.postForm("/admin/break", form); rec.Code != http.StatusBadRequest || !strings.Contains(html.UnescapeString(rec.Body.String()), "A card for PICU bed 4 already exists.") {
+	if rec := c.postForm("/admin/break", form); rec.Code != http.StatusBadRequest || !strings.Contains(html.UnescapeString(rec.Body.String()), "A card for Lab bench 4 already exists.") {
 		t.Errorf("duplicate = %d", rec.Code)
 	}
 }
@@ -144,18 +144,18 @@ func TestNewCardOpensOnlyCardPagesAsUser(t *testing.T) {
 // Every card page renders, and its drawings are served.
 func TestCardPagesRender(t *testing.T) {
 	srv, _, c := cardsAdmin(t)
-	id, _ := newCard(t, srv, c, "Angiography Lab 1", "/")
+	id, _ := newCard(t, srv, c, "Assembly Lab 1", "/")
 	d := firstDesign(t, srv)
 	sid, did := strconv.FormatInt(id, 10), strconv.FormatInt(d.ID, 10)
 	pages := map[string][]string{
-		"/admin/break":                             {"Break-glass cards", "New card for NeverDrugs", "has never been tested"},
-		"/admin/break/new?app=neverdrugs":          {"Page a scan opens", "Drug search", "neverdrugs.example.com/search", "One card already", "Create the card"},
-		"/admin/break/" + sid:                      {"Opens NeverDrugs for whoever holds it", "NeverDrugs home page", "Download the PDF", "Replace or withdraw the card", "Nobody has scanned this card yet."},
-		"/admin/break/" + sid + "?confirm=replace": {"Replace the card for Angiography Lab 1?", "Keep the card"},
+		"/admin/break":                             {"Break-glass cards", "New card for Notebook", "has never been tested"},
+		"/admin/break/new?app=notebook":            {"Page a scan opens", "Item search", "notebook.example.com/search", "One card already", "Create the card"},
+		"/admin/break/" + sid:                      {"Opens Notebook for whoever holds it", "Notebook home page", "Download the PDF", "Replace or withdraw the card", "Nobody has scanned this card yet."},
+		"/admin/break/" + sid + "?confirm=replace": {"Replace the card for Assembly Lab 1?", "Keep the card"},
 		"/admin/break/designs":                     {"Department standard", "One card uses it · A6"},
 		"/admin/break/designs/" + did:              {"One active card uses this design.", "Saving the design changes the look of one card.", "Easiest to read", "Postcard, 105 × 148 mm"},
 		"/admin/break/designs/new":                 {"This design is not saved yet.", "Saving adds the design to the list."},
-		"/admin/apps/neverdrugs":                   {"Create a break-glass card for this role", "/admin/break/new?app=neverdrugs"},
+		"/admin/apps/notebook":                     {"Create a break-glass card for this role", "/admin/break/new?app=notebook"},
 	}
 	for path, wants := range pages {
 		rec := c.get(path, nil)
@@ -170,7 +170,7 @@ func TestCardPagesRender(t *testing.T) {
 			}
 		}
 	}
-	for _, path := range []string{"/admin/break/" + sid + "/card.svg", "/admin/break/preview.svg?design=" + did + "&label=X&app=NeverDrugs",
+	for _, path := range []string{"/admin/break/" + sid + "/card.svg", "/admin/break/preview.svg?design=" + did + "&label=X&app=Notebook",
 		"/admin/break/designs/" + did + "/card.svg", "/admin/break/designs/preview.svg?id=" + did + "&draft=1&size=A4&name=x&steps=One"} {
 		rec := c.get(path, nil)
 		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/svg+xml" || !strings.HasPrefix(rec.Body.String(), "<svg") {
@@ -195,7 +195,7 @@ func TestCardPagesRender(t *testing.T) {
 func TestAdminScanIsATest(t *testing.T) {
 	srv, _, c := cardsAdmin(t)
 	ctx := context.Background()
-	id, token := newCard(t, srv, c, "Angiography Lab 1", "/")
+	id, token := newCard(t, srv, c, "Assembly Lab 1", "/")
 	before := sessionOf(t, srv, c)
 
 	rec := c.get("/break/"+token, nil)
@@ -221,7 +221,7 @@ func TestAdminScanIsATest(t *testing.T) {
 	anon := newClient(t, srv.Handler())
 	rec = anon.get("/break/"+token, nil)
 	body = html.UnescapeString(rec.Body.String())
-	for _, want := range []string{"This card opens NeverDrugs.", "Each use is recorded, and the administrators are notified.", "Continue to NeverDrugs", `class="band"`} {
+	for _, want := range []string{"This card opens Notebook.", "Each use is recorded, and the administrators are notified.", "Continue to Notebook", `class="band"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("scan page lacks %q", want)
 		}
@@ -229,7 +229,7 @@ func TestAdminScanIsATest(t *testing.T) {
 	if anon.cookies[session.SessionCookie] != nil {
 		t.Fatal("opening the address granted a session")
 	}
-	if rec := anon.postForm("/break", url.Values{"token": {token}}); rec.Code != http.StatusFound || rec.Header().Get("Location") != "https://neverdrugs.example.com/" {
+	if rec := anon.postForm("/break", url.Values{"token": {token}}); rec.Code != http.StatusFound || rec.Header().Get("Location") != "https://notebook.example.com/" {
 		t.Fatalf("continue = %d to %q", rec.Code, rec.Header().Get("Location"))
 	}
 	if id := sessionOf(t, srv, anon); id.Kind != session.KindBreakGlass {
@@ -238,7 +238,7 @@ func TestAdminScanIsATest(t *testing.T) {
 	// The card's session reaching another app sees which app the card opens.
 	rec = anon.get("/denied?rd="+url.QueryEscape("https://caffeine.example.com/"), nil)
 	body = html.UnescapeString(rec.Body.String())
-	for _, want := range []string{"This card does not open this app", "The card for Angiography Lab 1 opens NeverDrugs only.", "Go to NeverDrugs", "Sign in with your email"} {
+	for _, want := range []string{"This card does not open this app", "The card for Assembly Lab 1 opens Notebook only.", "Go to Notebook", "Sign in with your email"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("wrong-app page lacks %q", want)
 		}
@@ -250,20 +250,20 @@ func TestAdminScanIsATest(t *testing.T) {
 func TestWithdrawnAndReplacedCardPages(t *testing.T) {
 	srv, sender, c := cardsAdmin(t)
 	ctx := context.Background()
-	mustOrg(t, srv, "staff", "RCH")
-	id, token := newCard(t, srv, c, "Theatre 2", "/")
+	mustOrg(t, srv, "staff", "RDH")
+	id, token := newCard(t, srv, c, "Workshop 2", "/")
 	sid := strconv.FormatInt(id, 10)
 	sender.reset()
 	if rec := c.postForm("/admin/break/"+sid+"/revoke", url.Values{"csrf": {csrfOf(t, c, "/admin/break/"+sid)}}); rec.Code != http.StatusFound {
 		t.Fatalf("withdraw = %d", rec.Code)
 	}
-	if mail := mailWithSubject(sender, "The break-glass card for Theatre 2 has been withdrawn."); len(mail) != 1 || mail[0].To != "boss@example.com" {
+	if mail := mailWithSubject(sender, "The break-glass card for Workshop 2 has been withdrawn."); len(mail) != 1 || mail[0].To != "boss@example.com" {
 		t.Errorf("emails = %+v", mail)
 	}
 	anon := newClient(t, srv.Handler())
 	rec := anon.get("/break/"+token, nil)
 	body := html.UnescapeString(rec.Body.String())
-	for _, want := range []string{"This card no longer works", "The card for Theatre 2 has been withdrawn.", "If you have an RCH email address, you can sign in with it instead.", ">Sign in</a>"} {
+	for _, want := range []string{"This card no longer works", "The card for Workshop 2 has been withdrawn.", "If you have an RDH email address, you can sign in with it instead.", ">Sign in</a>"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("withdrawn page lacks %q:\n%s", want, body)
 		}
@@ -272,13 +272,13 @@ func TestWithdrawnAndReplacedCardPages(t *testing.T) {
 		t.Errorf("withdrawn page = %d", rec.Code)
 	}
 
-	id2, token2 := newCard(t, srv, c, "Theatre 6", "/")
+	id2, token2 := newCard(t, srv, c, "Workshop 6", "/")
 	sid2 := strconv.FormatInt(id2, 10)
 	if rec := c.postForm("/admin/break/"+sid2+"/remint", url.Values{"csrf": {csrfOf(t, c, "/admin/break/"+sid2)}}); rec.Code != http.StatusFound {
 		t.Fatalf("replace = %d", rec.Code)
 	}
 	body = html.UnescapeString(anon.get("/break/"+token2, nil).Body.String())
-	if !strings.Contains(body, "The card for Theatre 6 has been replaced.") {
+	if !strings.Contains(body, "The card for Workshop 6 has been replaced.") {
 		t.Errorf("replaced page:\n%s", body)
 	}
 	events, _ := srv.store.ListBreakGlassEvents(ctx, id2, 10, 0)
@@ -307,7 +307,7 @@ func mailWithSubject(sender *captureSender, subject string) []email.Message {
 func TestDesignInUseAndSave(t *testing.T) {
 	srv, sender, c := cardsAdmin(t)
 	ctx := context.Background()
-	newCard(t, srv, c, "Theatre 6", "/")
+	newCard(t, srv, c, "Workshop 6", "/")
 	std := firstDesign(t, srv)
 	sid := strconv.FormatInt(std.ID, 10)
 	rec := c.postForm("/admin/break/designs/"+sid+"/delete", url.Values{"csrf": {csrfOf(t, c, "/admin/break/designs/"+sid)}})
@@ -315,7 +315,7 @@ func TestDesignInUseAndSave(t *testing.T) {
 		t.Fatalf("delete in use = %d", rec.Code)
 	}
 
-	form := url.Values{"csrf": {csrfOf(t, c, "/admin/break/designs/new")}, "name": {"Theatres, light"}, "header": {"#eef2f5"}, "accent": {"#2f6f8f"},
+	form := url.Values{"csrf": {csrfOf(t, c, "/admin/break/designs/new")}, "name": {"Workshops, light"}, "header": {"#eef2f5"}, "accent": {"#2f6f8f"},
 		"bar1": {"#fdb913"}, "bar2": {"#f26c52"}, "bar3": {"#82c341"}, "logo_source": {"none"}, "logo_mode": {"asis"},
 		"title": {"Emergency access"}, "steps": {"1. Open the camera.\n2. Tap the link."}, "size": {"A5"}}
 	rec = c.postForm("/admin/break/designs", form)
@@ -323,7 +323,7 @@ func TestDesignInUseAndSave(t *testing.T) {
 		t.Fatalf("create design = %d: %s", rec.Code, rec.Body.String())
 	}
 	ds, _ := srv.store.ListCardDesigns(ctx)
-	if len(ds) != 2 || ds[1].Name != "Theatres, light" || ds[1].Size != "A5" || ds[1].Steps != "Open the camera.\nTap the link." || ds[1].Stripe {
+	if len(ds) != 2 || ds[1].Name != "Workshops, light" || ds[1].Size != "A5" || ds[1].Steps != "Open the camera.\nTap the link." || ds[1].Stripe {
 		t.Fatalf("designs = %+v", ds)
 	}
 	// The name is unique.
@@ -381,7 +381,7 @@ func mustOrg(t *testing.T, srv *Server, group, org string) {
 // no name is left out, and with no names the sentence is left out.
 func TestWithdrawnCardNamesOrganisations(t *testing.T) {
 	srv, _, c := cardsAdmin(t)
-	_, token := newCard(t, srv, c, "Theatre 2", "/")
+	_, token := newCard(t, srv, c, "Workshop 2", "/")
 	if rec := c.postForm("/admin/break/1/revoke", url.Values{"csrf": {csrfOf(t, c, "/admin/break/1")}}); rec.Code != http.StatusFound {
 		t.Fatalf("withdraw = %d", rec.Code)
 	}
@@ -390,37 +390,37 @@ func TestWithdrawnCardNamesOrganisations(t *testing.T) {
 		return html.UnescapeString(newClient(t, srv.Handler()).get("/break/"+token, nil).Body.String())
 	}
 	// No group has a name: no sentence, and no name guessed from a domain.
-	if body := page(); strings.Contains(body, "email address, you can sign in") || strings.Contains(body, "EXAMPLE") || strings.Contains(body, "MCRI") {
+	if body := page(); strings.Contains(body, "email address, you can sign in") || strings.Contains(body, "EXAMPLE") || strings.Contains(body, "MDRI") {
 		t.Errorf("a page with no organisation names:\n%s", body)
 	}
 	if !strings.Contains(page(), ">Sign in</a>") {
 		t.Error("the page lost its Sign in button")
 	}
 
-	mustDomainGroup(t, srv, "mcri", "mcri.edu.au")
-	mustDomainGroup(t, srv, "monash", "monashhealth.org")
-	mustDomainGroup(t, srv, "unnamed", "health.nsw.gov.au")
+	mustDomainGroup(t, srv, "mdri", "mdri.edu.example")
+	mustDomainGroup(t, srv, "metro", "metrohealth.example")
+	mustDomainGroup(t, srv, "unnamed", "health.gov.example")
 	mustDomainGroup(t, srv, "elsewhere", "elsewhere.org")
-	mustDomainGroup(t, srv, "rch-too", "rch.org.au")
-	for _, g := range []string{"mcri", "monash", "unnamed", "rch-too"} {
-		mustAssign(t, srv, store.RoleAssignment{App: "neverdrugs", Role: "user", Kind: store.AssignDomainGroup, Ref: g})
+	mustDomainGroup(t, srv, "rdh-too", "rdh.org.example")
+	for _, g := range []string{"mdri", "metro", "unnamed", "rdh-too"} {
+		mustAssign(t, srv, store.RoleAssignment{App: "notebook", Role: "user", Kind: store.AssignDomainGroup, Ref: g})
 	}
-	mustOrg(t, srv, "staff", "RCH")
-	mustOrg(t, srv, "rch-too", "RCH")
-	mustOrg(t, srv, "mcri", "MCRI")
-	if body := page(); !strings.Contains(body, "If you have an MCRI or RCH email address, you can sign in with it instead.") {
+	mustOrg(t, srv, "staff", "RDH")
+	mustOrg(t, srv, "rdh-too", "RDH")
+	mustOrg(t, srv, "mdri", "MDRI")
+	if body := page(); !strings.Contains(body, "If you have an MDRI or RDH email address, you can sign in with it instead.") {
 		t.Errorf("two names:\n%s", body)
 	}
-	mustOrg(t, srv, "monash", "Monash Health")
+	mustOrg(t, srv, "metro", "Metro Health")
 	mustOrg(t, srv, "elsewhere", "Elsewhere") // holds no role in the app
 	body := page()
-	if !strings.Contains(body, "If you have an MCRI, Monash Health or RCH email address, you can sign in with it instead.") {
+	if !strings.Contains(body, "If you have an MDRI, Metro Health or RDH email address, you can sign in with it instead.") {
 		t.Errorf("three names:\n%s", body)
 	}
 	if strings.Contains(body, "Elsewhere") || strings.Contains(body, "HEALTH") {
 		t.Errorf("a group outside the app, or a guessed name, is named:\n%s", body)
 	}
-	for _, g := range []string{"staff", "rch-too", "mcri", "monash"} {
+	for _, g := range []string{"staff", "rdh-too", "mdri", "metro"} {
 		mustOrg(t, srv, g, "")
 	}
 	if body := page(); strings.Contains(body, "you can sign in with it instead") {
@@ -429,7 +429,7 @@ func TestWithdrawnCardNamesOrganisations(t *testing.T) {
 }
 
 func TestArticleFor(t *testing.T) {
-	for name, want := range map[string]string{"RCH": "an", "MCRI": "an", "Monash Health": "a", "Alfred Health": "an", "NSW Health": "an", "Peter Mac": "a"} {
+	for name, want := range map[string]string{"RDH": "an", "MDRI": "an", "Metro Health": "a", "Alder Health": "an", "SES Health": "an", "Pinehill": "a"} {
 		if got := articleFor(name); got != want {
 			t.Errorf("articleFor(%q) = %q, want %q", name, got, want)
 		}
@@ -443,13 +443,13 @@ func TestArticleFor(t *testing.T) {
 func TestGroupCardListedForWithdrawal(t *testing.T) {
 	srv, _, c := cardsAdmin(t)
 	ctx := context.Background()
-	newCard(t, srv, c, "PICU bed 4", "/search")
-	token := mintGroupCode(t, srv, "Luke Perry - MCH")
+	newCard(t, srv, c, "Lab bench 4", "/search")
+	token := mintGroupCode(t, srv, "Alex Morgan - Store 3")
 	code, _, _ := srv.store.LookupBreakGlassByTokenHash(ctx, otp.Hash(token))
 	page := "/admin/break/" + strconv.FormatInt(code.ID, 10)
 
 	body := c.get("/admin/break", nil).Body.String()
-	for _, want := range []string{msgLegacyHeading, html.EscapeString(msgLegacyNote), html.EscapeString("Luke Perry - MCH")} {
+	for _, want := range []string{msgLegacyHeading, html.EscapeString(msgLegacyNote), html.EscapeString("Alex Morgan - Store 3")} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the cards list lacks %q", want)
 		}
@@ -475,7 +475,7 @@ func TestGroupCardListedForWithdrawal(t *testing.T) {
 func TestRemintRefusesAWithdrawnCard(t *testing.T) {
 	srv, sender, c := cardsAdmin(t)
 	ctx := context.Background()
-	id, token := newCard(t, srv, c, "Theatre 3", "/search")
+	id, token := newCard(t, srv, c, "Workshop 3", "/search")
 	sid := strconv.FormatInt(id, 10)
 	if rec := c.postForm("/admin/break/"+sid+"/revoke", url.Values{"csrf": {csrfOf(t, c, "/admin/break/"+sid)}}); rec.Code != http.StatusFound {
 		t.Fatalf("withdraw = %d", rec.Code)
@@ -498,7 +498,7 @@ func TestRemintRefusesAWithdrawnCard(t *testing.T) {
 	if len(events) > 0 && events[0].Action == store.AdminActionBreakRemint {
 		t.Errorf("a refused re-mint was audited: %+v", events[0])
 	}
-	if len(mailWithSubject(sender, "The break-glass card for Theatre 3 has been replaced.")) != 0 {
+	if len(mailWithSubject(sender, "The break-glass card for Workshop 3 has been replaced.")) != 0 {
 		t.Error("a refused re-mint was emailed")
 	}
 	if rec := newClient(t, srv.Handler()).scan(token); rec.Code == http.StatusFound {
@@ -511,7 +511,7 @@ func TestRemintRefusesAWithdrawnCard(t *testing.T) {
 func TestCardThatOpensNothingIsNotReplaced(t *testing.T) {
 	srv, sender, c := cardsAdmin(t)
 	ctx := context.Background()
-	token := mintGroupCode(t, srv, "Luke Perry - MCH")
+	token := mintGroupCode(t, srv, "Alex Morgan - Store 3")
 	code, _, _ := srv.store.LookupBreakGlassByTokenHash(ctx, otp.Hash(token))
 	page := "/admin/break/" + strconv.FormatInt(code.ID, 10)
 	for _, q := range []string{"", "?confirm=replace"} {
@@ -537,7 +537,7 @@ func TestCardThatOpensNothingIsNotReplaced(t *testing.T) {
 	if events, _ := srv.store.ListAdminEvents(ctx, 10, 0); len(events) > 0 && events[0].Action == store.AdminActionBreakRemint {
 		t.Errorf("a refused re-mint was audited: %+v", events[0])
 	}
-	if len(mailWithSubject(sender, "The break-glass card for Luke Perry - MCH has been replaced.")) != 0 {
+	if len(mailWithSubject(sender, "The break-glass card for Alex Morgan - Store 3 has been replaced.")) != 0 {
 		t.Error("a refused re-mint was emailed")
 	}
 }
