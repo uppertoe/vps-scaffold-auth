@@ -571,9 +571,9 @@ func TestChain(t *testing.T) {
 			}
 		}
 		// Passkeys are on in this stack, so the sign-in page may run exactly one
-		// kind of script: its own, from this host. A page with no passkey
-		// ceremony runs none.
-		if csp := r.header.Get("Content-Security-Policy"); !strings.Contains(csp, "default-src 'none'") || !strings.HasSuffix(csp, "; script-src 'self'") || strings.Count(csp, "script-src") != 1 {
+		// script, named by its full address on this host. A page with no
+		// passkey ceremony runs none.
+		if csp := r.header.Get("Content-Security-Policy"); !strings.Contains(csp, "default-src 'none'") || !strings.HasSuffix(csp, "; script-src "+authHost+"/passkey.js") || strings.Count(csp, "script-src") != 1 || strings.Contains(csp, "'self'") {
 			t.Errorf("sign-in page Content-Security-Policy = %q", csp)
 		}
 		if csp := newBrowser(t).get(authHost+"/logout", nil).header.Get("Content-Security-Policy"); strings.Contains(csp, "script-src") {

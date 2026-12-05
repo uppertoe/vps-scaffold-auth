@@ -186,3 +186,30 @@ func TestSendANewCodeIsNotAnActivityOracle(t *testing.T) {
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+// A page that runs both scripts (the admin door with passkeys on) names both
+// in its policy, and loads both; a page with neither names none.
+func TestPageScriptsNameEachScript(t *testing.T) {
+	srv, _ := testServer(t)
+	cases := []struct {
+		data pageData
+		want string
+	}{
+		{pageData{}, ""},
+		{pageData{PasskeyScript: true}, "https://auth.example.com/passkey.js"},
+		{pageData{CodeScript: true}, "https://auth.example.com/code.js"},
+		{pageData{PasskeyScript: true, CodeScript: true}, "https://auth.example.com/passkey.js https://auth.example.com/code.js"},
+	}
+	for _, c := range cases {
+		if got := srv.pageScripts(c.data); got != c.want {
+			t.Errorf("pageScripts(%+v) = %q, want %q", c.data, got, c.want)
+		}
+	}
+	var b strings.Builder
+	if err := srv.pages["totp"].ExecuteTemplate(&b, "base", pageData{PasskeyScript: true, CodeScript: true}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), `<script src="/passkey.js" defer></script>`) || !strings.Contains(b.String(), `<script src="/code.js" defer></script>`) {
+		t.Error("a page with both scripts does not load both")
+	}
+}
