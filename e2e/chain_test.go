@@ -346,11 +346,12 @@ func fetchFrom(t *testing.T, service, target string, hdr ...string) string {
 // An app on its members network reaches the members endpoint and nothing
 // else of the gateway's: the public listener, by either name, closes the
 // connection unanswered. Caddy, on the gateway's other network, cannot reach
-// the members endpoint at all.
+// the members endpoint at all. No administrator has approved the reader's
+// pair, so the endpoint refuses the read.
 func TestMembersNetworkReachesOnlyTheMembersEndpoint(t *testing.T) {
 	const token = "Authorization: Bearer e2e-reader-token-0123456789abcdefghij"
-	if out := fetchFrom(t, "reader", "http://auth-members:8081/v1/groups/staff/members", token); !strings.Contains(out, "HTTP/1.1 ") {
-		t.Fatalf("the reader could not reach the members endpoint:\n%s", out)
+	if out := fetchFrom(t, "reader", "http://auth-members:8081/v1/groups/staff/members", token); !strings.Contains(out, "HTTP/1.1 403") {
+		t.Fatalf("the reader did not reach the members endpoint, or an unapproved read was not refused:\n%s", out)
 	}
 	for _, target := range []string{"http://auth-members:8080/healthz", "http://auth:8080/healthz"} {
 		if out := fetchFrom(t, "reader", target); strings.Contains(out, "HTTP/1.1 ") {

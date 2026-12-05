@@ -29,55 +29,20 @@ func (c *Config) secrets() []string {
 // membersListen sets the members listener's address and the alias whose
 // addresses the public listener refuses. The alias is always set, so an app
 // on a members network never reaches the public listener, whatever the
-// settings; the listener's address is set whenever MEMBER_READERS or
-// MEMBER_READERS_FILE is, even with no usable reader.
-//
-// With readers in MEMBER_READERS (required), a bad MEMBERS_LISTEN_ADDR stops
-// the gateway, as it always has. With readers only from the file, it is
-// logged instead: the gateway runs without the members listener and still
-// refuses public connections on the alias's addresses.
-func (c *Config) membersListen(required bool, logf func(string, ...any)) error {
-	addr := strings.TrimSpace(getenv("MEMBERS_LISTEN_ADDR", DefaultMembersListenAddr))
-	host, _, splitErr := net.SplitHostPort(addr)
-	host = strings.TrimSpace(host)
-	if !required && c.MemberReadersFile == "" {
-		// No readers, so no members listener; but the gateway may still be on
-		// a members network (the scaffold joins it whenever an app has a
-		// marker), so the public listener refuses on the alias all the same.
-		if host == "" {
-			host, _, _ = net.SplitHostPort(DefaultMembersListenAddr)
-		}
-		c.MembersAlias = host
-		return nil
+// settings; the listener's address is set whenever MEMBER_READERS_FILE is,
+// even with no usable reader. A LISTEN_ADDR on the members port is logged,
+// and the gateway then runs without the members listener.
+func (c *Config) membersListen(logf func(string, ...any)) {
+	c.MembersAlias, _, _ = net.SplitHostPort(DefaultMembersListenAddr)
+	if c.MemberReadersFile == "" {
+		return
 	}
-	c.MembersRequired, c.MembersReadersSet = required, true
-	var problem error
-	switch {
-	case listenPort(addr) == 0:
-		problem = fmt.Errorf("MEMBERS_LISTEN_ADDR %q needs a port, such as auth-members:8081", addr)
-	case sameListener(addr, c.ListenAddr):
-		problem = fmt.Errorf("MEMBERS_LISTEN_ADDR must use a different port from LISTEN_ADDR, which Caddy proxies")
-	// The host names the gateway's members networks (see internal/netsplit):
-	// without one the members listener would answer on every network, and
-	// the public listener on the members networks.
-	case splitErr != nil || host == "":
-		problem = fmt.Errorf("MEMBERS_LISTEN_ADDR %q needs the name the gateway has on its members networks, such as auth-members:8081", addr)
+	c.MembersReadersSet = true
+	if sameListener(DefaultMembersListenAddr, c.ListenAddr) {
+		logf("ERROR members endpoint: LISTEN_ADDR uses the members endpoint's port, %s, which Caddy must never reach; the gateway runs without the members listener", DefaultMembersListenAddr)
+		return
 	}
-	if problem == nil {
-		c.MembersListenAddr, c.MembersAlias = addr, host
-		return nil
-	}
-	if required {
-		return problem
-	}
-	// The renderer gives the gateway the default alias on every members
-	// network, so refuse on it when the setting names no host of its own.
-	if host == "" {
-		host, _, _ = net.SplitHostPort(DefaultMembersListenAddr)
-	}
-	c.MembersAlias = host
-	logf("ERROR members endpoint: %v; the gateway runs without the members listener, and the public listener still refuses connections on the addresses of %q", problem, host)
-	return nil
+	c.MembersListenAddr = DefaultMembersListenAddr
 }
 
 // minTOTPSetupCode is the shortest TOTP_SETUP_CODE accepted.

@@ -38,7 +38,7 @@ func checkEnv(t *testing.T) string {
 	t.Setenv("TOTP_ENABLED", "true")
 	t.Setenv("SQLITE_PATH", filepath.Join(dir, "auth.db"))
 	for _, k := range []string{"ALLOW_ADMIN_WITHOUT_TOTP", "COOKIE_INSECURE", "NETWORK_RANGES", "SESSION_TTL",
-		"MEMBER_READERS", "MEMBER_READERS_FILE", "MEMBERS_LISTEN_ADDR", "GROUP_FEEDS", "TOTP_SETUP_CODE"} {
+		"MEMBER_READERS_FILE", "GROUP_FEEDS", "TOTP_SETUP_CODE"} {
 		t.Setenv(k, "")
 	}
 	return dir
@@ -74,11 +74,6 @@ func TestCheckConfigBad(t *testing.T) {
 			[]string{"problem: config: NETWORK_RANGES", `"10.0.0.0/33"`}},
 		{"admins without TOTP", func(t *testing.T, _ string) { t.Setenv("TOTP_ENABLED", "false") },
 			[]string{"problem: config: TOTP_ENABLED is off"}},
-		{"members reader address", func(t *testing.T, _ string) {
-			t.Setenv("MEMBER_READERS", "teaching=consultants")
-			t.Setenv("MEMBER_READER_TOKEN_TEACHING", "abcdef0123456789abcdef0123456789")
-			t.Setenv("MEMBERS_LISTEN_ADDR", "auth-members")
-		}, []string{"problem: config: MEMBERS_LISTEN_ADDR"}},
 		{"manifest line skipped", func(t *testing.T, dir string) {
 			writeManifest(t, dir, goodManifest+"demo\tadmin\tAdministrator\n")
 		}, []string{"problem: APP_ROLES_FILE: the gateway would skip this: app roles: line 2: want 4 tab-separated fields, got 3"}},
@@ -250,4 +245,21 @@ func TestCheckConfigLeavesDatabaseAlone(t *testing.T) {
 			t.Fatal("the check changed the database file")
 		}
 	})
+}
+
+// A LISTEN_ADDR on the members endpoint's port is a warning, not a problem:
+// the gateway starts without the members listener, as it would at a start.
+func TestCheckConfigWarnsAboutTheMembersPort(t *testing.T) {
+	dir := checkEnv(t)
+	readers := filepath.Join(dir, "member-readers.tsv")
+	if err := os.WriteFile(readers, []byte("teaching\tconsultants\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("MEMBER_READERS_FILE", readers)
+	t.Setenv("MEMBER_READER_TOKEN_TEACHING", "abcdef0123456789abcdef0123456789")
+	t.Setenv("LISTEN_ADDR", ":8081")
+	code, out, errOut := runCheck(t)
+	if code != 0 || !strings.HasSuffix(out, "configuration OK\n") || !strings.Contains(errOut, "warning: ERROR members endpoint: LISTEN_ADDR uses the members endpoint's port") {
+		t.Fatalf("code %d, stdout %q, stderr %q", code, out, errOut)
+	}
 }

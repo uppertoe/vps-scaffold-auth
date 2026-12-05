@@ -58,7 +58,7 @@ services:
     # NOTE: no published ports — only Caddy may reach the gateway. Never expose
     # this service's /verify (or a protected app) directly to the internet.
     #
-    # The members endpoint (MEMBER_READERS_FILE or MEMBER_READERS, port 8081)
+    # The members endpoint (MEMBER_READERS_FILE, port 8081)
     # is never published and never reached over the caddy network either. An
     # app that reads group members joins the gateway on a network of its own,
     # which only the two of them share; the scaffold's route renderer generates
@@ -70,7 +70,7 @@ services:
     #     teaching-cases_members:
     #       aliases: [auth-members]
     #
-    # The alias is the host in MEMBERS_LISTEN_ADDR (default auth-members:8081).
+    # The gateway's name on these networks is always auth-members.
     # The gateway binds the members listener to its addresses under that name
     # alone and refuses connections to LISTEN_ADDR that arrive on them, so an
     # app on its members network cannot reach the public listener past Caddy.

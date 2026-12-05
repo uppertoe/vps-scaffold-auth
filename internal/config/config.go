@@ -40,6 +40,8 @@ var RetiredSettings = []struct{ Name, Warning string }{
 	{"BREAKGLASS_REDIRECT", "BREAKGLASS_REDIRECT is no longer read, so remove it from the environment. A card with no destination of its own goes to DEFAULT_REDIRECT."},
 	{"BREAKGLASS_NOTIFY_EMAILS", "BREAKGLASS_NOTIFY_EMAILS is no longer read, so remove it from the environment. Card use is emailed to ADMIN_EMAILS until the admin Settings page names other recipients."},
 	{"BREAKGLASS_WEBHOOK_URL", "BREAKGLASS_WEBHOOK_URL is no longer read, so remove it from the environment. The admin Settings page sets the webhook."},
+	{"MEMBER_READERS", "MEMBER_READERS is no longer read, so remove it from the environment. An app reads group members only through MEMBER_READERS_FILE, once an administrator has approved each group."},
+	{"MEMBERS_LISTEN_ADDR", "MEMBERS_LISTEN_ADDR is no longer read, so remove it from the environment. The members endpoint listens on auth-members:8081."},
 	{"GROUP_FEED_INTERVAL", "GROUP_FEED_INTERVAL is no longer read, so remove it from the environment. Group feeds are fetched every hour."},
 }
 
@@ -155,35 +157,31 @@ type Config struct {
 	// sent as a bearer token (an ntfy publish token for a write-only user).
 	GroupFeeds []GroupFeed
 	// MemberReaders are the apps that may ask who is in a group
-	// (MEMBER_READERS_FILE and MEMBER_READERS together, tokens in
-	// MEMBER_READER_TOKEN_<APP>), served on MembersListenAddr, a port Caddy
-	// never proxies. UnusableMemberReaders are apps the file lists without a
-	// usable token, whose reads are refused. MembersListenAddr is empty, and
-	// there is no endpoint, when neither setting is set or when the address
-	// is unusable and the readers come only from the file.
+	// (MEMBER_READERS_FILE, tokens in MEMBER_READER_TOKEN_<APP>), each group
+	// once an administrator has approved it, served on MembersListenAddr
+	// (DefaultMembersListenAddr), a port Caddy never proxies.
+	// UnusableMemberReaders are apps the file lists without a usable token,
+	// whose reads are refused. MembersListenAddr is empty, and there is no
+	// endpoint, when the file is not set or LISTEN_ADDR uses the same port.
 	MemberReadersFile     string
 	MemberReaders         []MemberReader
 	UnusableMemberReaders []UnusableMemberReader
 	MembersListenAddr     string
 	// MembersAlias is the host name the gateway has on its members networks
-	// (the host in MEMBERS_LISTEN_ADDR). It is set whenever MEMBER_READERS
-	// or MEMBER_READERS_FILE is, and the public listener refuses connections
-	// on its addresses even when MembersListenAddr is empty. MembersRequired
-	// is true when MEMBER_READERS lists an app: a members listener that cannot
-	// start then stops the gateway; otherwise it is logged.
-	MembersAlias    string
-	MembersRequired bool
-	// MembersReadersSet is true when MEMBER_READERS or MEMBER_READERS_FILE
-	// is set; a members alias that does not resolve is then logged.
+	// (the host in DefaultMembersListenAddr). It is always set, and the
+	// public listener refuses connections on its addresses even when
+	// MembersListenAddr is empty. A members listener that cannot start is
+	// logged and never stops the gateway.
+	MembersAlias string
+	// MembersReadersSet is true when MEMBER_READERS_FILE is set; a members
+	// alias that does not resolve is then logged.
 	MembersReadersSet bool
 	// MemberReadersFileRead is true when MEMBER_READERS_FILE was read whole;
-	// MemberReadersFilePairs are every app's groups in it, usable or not;
-	// MemberReadersEnvApps are the apps in MEMBER_READERS. The gateway clears
-	// an approval at start-up only when the file was read and its pair is
-	// not in the file, and never for an app in MEMBER_READERS.
+	// MemberReadersFilePairs are every app's groups in it, usable or not.
+	// The gateway clears an approval at start-up only when the file was read
+	// and its pair is not in the file.
 	MemberReadersFileRead  bool
 	MemberReadersFilePairs map[string][]string
-	MemberReadersEnvApps   []string
 	FeedInterval           time.Duration
 	// FeedAutoApplyAfter, when set (GROUP_FEED_AUTO_APPLY_AFTER), applies a
 	// held change on its own once the same change has been held this long,
@@ -445,10 +443,6 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 	if c.GroupFeeds, err = parseGroupFeeds(getenv("GROUP_FEEDS", ""), c.CookieInsecure); err != nil {
 		return nil, err
 	}
-	envReaders, err := parseMemberReaders(getenv("MEMBER_READERS", ""))
-	if err != nil {
-		return nil, err
-	}
 	for _, g := range strings.FieldsFunc(getenv("GROUP_FEED_ROTATING", ""), func(r rune) bool { return r == ',' || r == ' ' }) {
 		found := false
 		for i := range c.GroupFeeds {
@@ -488,13 +482,8 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 	c.MemberReadersFile = strings.TrimSpace(getenv("MEMBER_READERS_FILE", ""))
 	fileGroups, fileOrder, fileRead := readMemberReadersFile(c.MemberReadersFile, logf)
 	c.MemberReadersFileRead, c.MemberReadersFilePairs = fileRead, fileGroups
-	for _, r := range envReaders {
-		c.MemberReadersEnvApps = append(c.MemberReadersEnvApps, r.App)
-	}
-	c.MemberReaders, c.UnusableMemberReaders = mergeMemberReaders(envReaders, fileGroups, fileOrder, c.secrets(), logf)
-	if err := c.membersListen(len(envReaders) > 0, logf); err != nil {
-		return nil, err
-	}
+	c.MemberReaders, c.UnusableMemberReaders = fileMemberReaders(fileGroups, fileOrder, c.secrets(), logf)
+	c.membersListen(logf)
 
 	if err := c.validate(); err != nil {
 		return nil, err

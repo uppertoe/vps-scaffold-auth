@@ -394,7 +394,6 @@ for the annotated list. Key ones:
 | `PASSKEYS_ENABLED` | Offer passkey sign-in on phones (off by default); see [Passkeys](#passkeys-optional) |
 | `DISPLAY_TIMEZONE` | IANA name for admin-UI timestamps (e.g. `Australia/Melbourne`); empty = UTC |
 | `MEMBER_READERS_FILE` | The scaffold-rendered list of the groups each app may read (`.generated/caddy/member-readers.tsv`, mounted read-only at `/etc/vps-auth/member-readers.tsv`); see [Group members for apps](#group-members-for-apps) |
-| `MEMBER_READERS` | The same list written as `app=group,group` entries, for a deployment without the renderer; used together with the file |
 | `MEMBER_READER_TOKEN_<APP>` | Each reading app's own bearer token, from `openssl rand -hex 32` |
 | `DOMAIN` | The server domain (provided by the server `.env`) |
 
@@ -437,9 +436,9 @@ reads the database read-only, and only when the file exists. It never
 listens, never takes the database lock, never writes the database and never
 sends mail, so it is safe to run beside the gateway that is serving.
 
-The check does not resolve `MEMBERS_LISTEN_ADDR`'s host, because that name
-exists only on the gateway's own members networks, and a start that cannot
-resolve it logs the problem and carries on unless `MEMBER_READERS` is set.
+The check does not resolve `auth-members`, because that name exists only on
+the gateway's own members networks, and a start that cannot resolve it logs
+the problem and carries on.
 `config.Load` stops at its first problem, so a second bad setting is reported
 once the first is fixed; the manifest is still checked alongside it.
 
@@ -799,8 +798,7 @@ MEMBER_READER_TOKEN_TEACHING_CASES=<openssl rand -hex 32>
 The file proposes which groups each app reads, and an administrator approves
 each app and group on the App feeds page before the gateway serves it. The
 page calls each app and group a feed, and an approval starting the feed. It
-appears in the admin menu whenever `MEMBER_READERS` or `MEMBER_READERS_FILE`
-is set, and the menu item and the Overview show the feeds waiting to start.
+appears in the admin menu whenever `MEMBER_READERS_FILE` is set, and the menu item and the Overview show the feeds waiting to start.
 The page lists one row per app and group, waiting feeds first: each is
 waiting to start, with a Start the feed button; feeding, with a Stop the feed
 button; or not usable, with the reason. Each button asks for confirmation in
@@ -815,20 +813,14 @@ deploy recreates the gateway, because a mounted file has changed, and the
 gateway stops serving the row from then on. At start-up the gateway clears the
 approval of every row that a fully read file no longer lists, records each in
 the admin log, and emails the other administrators, so a row that is added
-again needs approval again. The gateway also clears the approvals of an app in
-`MEMBER_READERS`, which decides that app's groups. It keeps the approvals when
+again needs approval again. It keeps the approvals when
 the file cannot be read, and while an app the file still lists has an
 unusable token. The file can therefore narrow an app's access on its
 own, but never widen it.
 
 The file holds one `app<TAB>group` row per line, and the gateway skips blank
-lines and lines starting with `#`. The gateway also accepts `MEMBER_READERS`
-(whitespace-separated `app=group,group` entries), for a deployment without
-the renderer. When both are set, the gateway uses every app from either. For
-an app named in both, `MEMBER_READERS` decides its groups, because the
-operator reviewed that entry, and the gateway ignores the file's rows for that
-app. An app in `MEMBER_READERS` needs no approval, and the page lists its feeds as started in the
-gateway's settings. A group name in either place is a gateway group name: lower-case letters,
+lines and lines starting with `#`. A group name in the file is a gateway group
+name: lower-case letters,
 digits, `-` and `_` (`^[a-z0-9_-]+$` once lower-cased), with no dots.
 
 Each app has its own token in `MEMBER_READER_TOKEN_<APP>`, with the app name
@@ -843,14 +835,13 @@ answering with nobody. The gateway checks a group's kind at every read,
 because group kinds are kept in the gateway's database rather than its
 settings, and lists an app named for a domain group on the App feeds page.
 
-The gateway refuses to start when `MEMBER_READERS` itself is wrong, as it
-does for any other setting. A problem with the file never stops the gateway,
+A problem with the file never stops the gateway,
 because a gateway that will not start takes sign-in away from every app on the
 server. The gateway reads the file once at start-up and treats problems with
 it as follows:
 
 - If the file is missing or cannot be read, the gateway logs an error and
-  serves only the apps in `MEMBER_READERS`.
+  serves no app.
 - If a row is malformed, names a base role, or uses a name the gateway does
   not accept, the gateway logs an error and skips that row.
 - If an app in the file has no token, a token shorter than 32 characters, or
@@ -858,30 +849,25 @@ it as follows:
   the variable its token belongs in. The gateway refuses that app's reads as
   an unknown token, and the App feeds page lists the app as not usable
   until the token is set and the gateway has been recreated.
-- If an app's token, from the file or from `MEMBER_READERS`, has eight or
+- If an app's token has eight or
   fewer different characters or is the same as another of the gateway's
   secrets, the gateway treats the app in the same way. This check never stops
   the gateway, so an existing deployment with a weak token keeps running.
-- If an app is listed in both places and the file names groups that
-  `MEMBER_READERS` does not, the gateway logs an error naming those groups,
-  refuses reads of them, and lists the app on the App feeds page.
-- If the readers come only from the file and `MEMBERS_LISTEN_ADDR` is
-  malformed, or its name resolves to none of the gateway's own addresses, the
-  gateway logs an error and runs without the members listener. When
-  `MEMBER_READERS` lists an app, the same problems stop the gateway, as they
-  always have.
-- If an app in the file or in `MEMBER_READERS` is listed for a domain group,
+- If `auth-members` resolves to none of the gateway's own addresses, or
+  `LISTEN_ADDR` uses port 8081, the gateway logs an error and runs without the
+  members listener.
+- If an app in the file is listed for a domain group,
   the gateway logs an error at start-up, refuses each read of that group with
   a 409, and lists the app and group on the App feeds page.
 
-The endpoint is served on its own port, `MEMBERS_LISTEN_ADDR` (default
-`auth-members:8081`), which Caddy never proxies. An app reaches it at
+The endpoint is served on its own port, `auth-members:8081`, which Caddy never
+proxies. An app reaches it at
 `http://auth-members:8081` over its own `<app>_members` network: an internal
 network that only the gateway and that app join, generated by the scaffold's
 route renderer for an app whose Caddy snippet carries a
 `# scaffold-members: <groups>` marker. On every members network the gateway
-carries the alias `auth-members`. At start-up it resolves the host in
-`MEMBERS_LISTEN_ADDR`, keeps the answers that are its own addresses, binds the
+carries the alias `auth-members`. At start-up it resolves that name, keeps
+the answers that are its own addresses, binds the
 members listener to those alone, and has the public listener (`LISTEN_ADDR`)
 close any connection that arrives on one of them. An app on its members
 network therefore reaches the members endpoint and nothing else of the
@@ -890,14 +876,13 @@ At every start the gateway resolves that name, whatever its settings, and the
 public listener refuses connections on any of the gateway's own addresses
 under it, so an app on a members network never reaches the public listener,
 even before the readers are configured. If the name resolves to every one of
-the gateway's addresses, it is also the name Caddy uses (a leftover
-`MEMBERS_LISTEN_ADDR=auth:8081`, say), so the gateway logs an error and does
-neither, rather than refuse Caddy; give the gateway a name of its own on the
-members networks, such as `auth-members`. The members listener answers an
+the gateway's addresses, it is also the name Caddy uses, so the gateway logs
+an error and does neither, rather than refuse Caddy; give the gateway the
+name `auth-members` on the members networks alone. The members listener answers an
 unknown token with 401.
 Never reach the endpoint over `auth_proxy`, which the gateway shares with
-Caddy, and never publish the port (no `ports:` entry in compose). The gateway refuses to start if that port is the one in
-`LISTEN_ADDR`, answers only callers on a loopback or private address (every
+Caddy, and never publish the port (no `ports:` entry in compose). The gateway runs without the members listener if that port is the one in
+`LISTEN_ADDR`, and the listener answers only callers on a loopback or private address (every
 Docker network is one, and a published port keeps the caller's public
 address), and refuses any request that carries forwarding headers.
 

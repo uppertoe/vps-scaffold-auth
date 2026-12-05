@@ -38,7 +38,7 @@ func TestEveryAdminPageIsInTheShell(t *testing.T) {
 	}
 	srv, _, c := setupServer(t, func(cfg *config.Config) {
 		cfg.AppRolesFile = manifest
-		cfg.MemberReaders = []config.MemberReader{{App: "digest", Token: digestToken, Groups: []string{"coordinators"}, FromFile: true}}
+		cfg.MemberReaders = []config.MemberReader{{App: "digest", Token: digestToken, Groups: []string{"coordinators"}}}
 	})
 	mustDomainGroup(t, srv, "staff", "example.com")
 	mustAssign(t, srv, store.RoleAssignment{App: "notebook", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
