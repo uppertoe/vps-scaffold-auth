@@ -110,6 +110,14 @@ func (c *Config) validate() error {
 	if len(c.AdminEmails) == 0 {
 		return fmt.Errorf("ADMIN_EMAILS must be set")
 	}
+	// Without TOTP the admin door asks for nothing more than the emailed
+	// code, so anyone who can read an administrator's inbox holds the admin
+	// pages. That is refused unless the operator says, by name, that it is
+	// what they want.
+	if len(c.AdminEmails) > 0 && !c.TOTPEnabled && !c.AllowAdminWithoutTOTP {
+		return fmt.Errorf("TOTP_ENABLED is off, so an emailed code alone would open the admin pages for every address in ADMIN_EMAILS; " +
+			"set TOTP_ENABLED=true (and TOTP_SETUP_CODE for the first administrator), or set ALLOW_ADMIN_WITHOUT_TOTP=true to accept the emailed code as the only factor")
+	}
 	if c.AppRolesFile == "" {
 		return fmt.Errorf("APP_ROLES_FILE must be set: staff, members and guests are decided by the app roles")
 	}
@@ -154,6 +162,17 @@ func (c *Config) validate() error {
 	}
 	if c.OTPMaxTotalAttempts < c.OTPMaxAttempts {
 		return fmt.Errorf("OTP_MAX_TOTAL_ATTEMPTS must be >= OTP_MAX_ATTEMPTS (got %d < %d)", c.OTPMaxTotalAttempts, c.OTPMaxAttempts)
+	}
+	// The daily cap must leave room for one network's whole budget at one
+	// code, or a person who mistypes would be stopped for the day by the cap
+	// before the per-network limit tells them to ask for a new code.
+	if c.OTPMaxDailyWrong < c.OTPMaxAttempts {
+		return fmt.Errorf("OTP_MAX_DAILY_WRONG must be >= OTP_MAX_ATTEMPTS (got %d < %d)", c.OTPMaxDailyWrong, c.OTPMaxAttempts)
+	}
+	// The site's budget must hold at least one address's whole day, or one
+	// address could pause codes for everyone on its own.
+	if c.OTPMaxDailyWrongSite < c.OTPMaxDailyWrong {
+		return fmt.Errorf("OTP_MAX_DAILY_WRONG_SITE must be >= OTP_MAX_DAILY_WRONG (got %d < %d)", c.OTPMaxDailyWrongSite, c.OTPMaxDailyWrong)
 	}
 	// A cooldown >= TTL means a code always expires before its resend unlocks, so
 	// the user could never legitimately resend; a non-positive one disables the

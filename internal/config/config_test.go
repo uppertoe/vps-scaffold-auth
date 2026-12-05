@@ -20,6 +20,67 @@ func setValid(t *testing.T) {
 	// is gated behind the insecure-cookie dev flag; a minimal *valid* config
 	// using it must therefore also be in dev mode.
 	t.Setenv("COOKIE_INSECURE", "true")
+	// These tests are not about the admin second step, which is off by
+	// default; TestAdminsWithoutTOTPAreRefused is.
+	t.Setenv("ALLOW_ADMIN_WITHOUT_TOTP", "true")
+}
+
+// Administrators with TOTP off would open the admin pages with an emailed
+// code alone, so the gateway refuses to start that way unless the operator
+// opts in by name, and the refusal says why.
+func TestAdminsWithoutTOTPAreRefused(t *testing.T) {
+	setValid(t)
+	t.Setenv("ALLOW_ADMIN_WITHOUT_TOTP", "")
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "emailed code alone would open the admin pages") || !strings.Contains(err.Error(), "ALLOW_ADMIN_WITHOUT_TOTP=true") {
+		t.Fatalf("Load with administrators and TOTP off: %v, want a refusal that says why", err)
+	}
+	t.Setenv("TOTP_ENABLED", "true")
+	if _, err := Load(); err != nil {
+		t.Errorf("Load with TOTP on: %v", err)
+	}
+	t.Setenv("TOTP_ENABLED", "false")
+	t.Setenv("ALLOW_ADMIN_WITHOUT_TOTP", "true")
+	c, err := Load()
+	if err != nil || !c.AllowAdminWithoutTOTP {
+		t.Errorf("Load with the opt-out: %v", err)
+	}
+	t.Setenv("ALLOW_ADMIN_WITHOUT_TOTP", "yes")
+	if _, err := Load(); err == nil {
+		t.Error("ALLOW_ADMIN_WITHOUT_TOTP=yes was accepted; a malformed opt-out must not be read as either value")
+	}
+}
+
+// OTP_MAX_DAILY_WRONG_SITE defaults to 200 and must hold at least one
+// address's whole day.
+func TestSiteWrongCodeSetting(t *testing.T) {
+	setValid(t)
+	c, err := Load()
+	if err != nil || c.OTPMaxDailyWrongSite != 200 {
+		t.Fatalf("default OTP_MAX_DAILY_WRONG_SITE = %d, %v; want 200", c.OTPMaxDailyWrongSite, err)
+	}
+	for v, ok := range map[string]bool{"20": true, "1000": true, "19": false, "0": false, "x": false} {
+		t.Setenv("OTP_MAX_DAILY_WRONG_SITE", v)
+		if _, err := Load(); (err == nil) != ok {
+			t.Errorf("OTP_MAX_DAILY_WRONG_SITE=%s: err=%v, want ok=%v", v, err, ok)
+		}
+	}
+}
+
+// OTP_MAX_DAILY_WRONG defaults to 20 and must leave room for one network's
+// whole budget at a code.
+func TestDailyWrongCodeSetting(t *testing.T) {
+	setValid(t)
+	c, err := Load()
+	if err != nil || c.OTPMaxDailyWrong != 20 {
+		t.Fatalf("default OTP_MAX_DAILY_WRONG = %d, %v; want 20", c.OTPMaxDailyWrong, err)
+	}
+	for v, ok := range map[string]bool{"5": true, "100": true, "4": false, "0": false, "-1": false, "x": false} {
+		t.Setenv("OTP_MAX_DAILY_WRONG", v)
+		if _, err := Load(); (err == nil) != ok {
+			t.Errorf("OTP_MAX_DAILY_WRONG=%s: err=%v, want ok=%v", v, err, ok)
+		}
+	}
 }
 
 func TestLoadDisplayTimezone(t *testing.T) {

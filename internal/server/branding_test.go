@@ -28,6 +28,7 @@ func TestDirectVisitHintsConfiguredDomain(t *testing.T) {
 // route's domain is what's hinted and drives the placeholder.
 func TestRouteDomainWinsOverConfiguredFallback(t *testing.T) {
 	srv, _ := testServer(t)
+	hintDomains(t, srv, "rch.org.au")
 	c := newClient(t, srv.Handler())
 	body := c.get("/login?rd=&rqd=rch.org.au", nil).Body.String()
 	if !strings.Contains(body, `placeholder="you@rch.org.au"`) {

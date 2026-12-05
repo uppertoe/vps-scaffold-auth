@@ -102,7 +102,6 @@ type envelope struct {
 const (
 	typSession = "session"
 	typState   = "state"
-	typPending = "pending"
 	typOffer   = "offer"
 	typCSRF    = "csrf"
 	typPKLogin = "pk_login"
@@ -199,18 +198,6 @@ type State struct {
 	Sent int64 `json:"sent,omitempty"`
 }
 
-// Pending marks an admin who has passed the email step but still owes TOTP.
-type Pending struct {
-	Email    string `json:"email"`
-	Role     string `json:"role"`
-	Redirect string `json:"rd"`
-	Remember bool   `json:"rem,omitempty"`
-	// PK is set when the first factor was a passkey added before its owner
-	// became an administrator, so the session that TOTP completes still
-	// names it.
-	PK int64 `json:"pk,omitempty"`
-}
-
 // Offer records a scanned-but-not-yet-activated break-glass card, held while an
 // already-signed-in user is redirected to the resource on their normal session
 // first. If that identity is denied, the denial page uses the offer to grant
@@ -232,8 +219,8 @@ type Manager struct {
 	renew        time.Duration
 	cookieDomain string
 	secure       bool
-	// Subject returns the address of the request's session, which a CSRF
-	// token is bound to; "" when there is none. The gateway sets it, since
+	// Subject names the request's session, which a CSRF token is bound to
+	// (the gateway names its row); "" when there is none. The gateway sets it, since
 	// only the gateway can look a session up.
 	Subject func(r *http.Request, now time.Time) string
 }

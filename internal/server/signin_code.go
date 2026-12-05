@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"time"
@@ -39,8 +40,10 @@ func (s *Server) handleRequest(w http.ResponseWriter, r *http.Request) {
 	rd := authz.SafeRedirect(r.PostFormValue("rd"), s.cfg.Domain, "") // empty fallback; see handleLogin
 	remember := r.PostFormValue("remember") != ""
 
-	rqd := clampHint(r.PostFormValue("rqd"))
-	rqr, rhd := r.PostFormValue("rqr"), r.PostFormValue("rhd")
+	// The hints are posted back from the page's hidden fields, which a
+	// crafted form can set, so they are filtered again here.
+	rqd := s.organisationDomains(r.Context(), r.PostFormValue("rqd"))
+	rqr, rhd := r.PostFormValue("rqr"), s.organisationDomains(r.Context(), r.PostFormValue("rhd"))
 
 	if !validEmail(emailAddr) {
 		data := pageData{Error: "Please enter a valid email address.", Redirect: rd, Remember: remember}
@@ -145,6 +148,20 @@ func (s *Server) issueCode(r *http.Request, emailAddr string, permitted bool, no
 		if err := s.storeDecoyCode(r.Context(), emailAddr, now); err != nil {
 			log.Printf("store decoy code for %s: %v", emailAddr, err)
 		}
+	case s.dailyWrongReached(r.Context(), emailAddr, now):
+		// The address has had its day's wrong codes, so /verify-code will
+		// compare no code for it today: nothing is sent and no send token is
+		// spent, for either kind of address, as when over the send limit.
+		if err := s.storeDecoyCode(r.Context(), emailAddr, now); err != nil {
+			log.Printf("store decoy code for %s: %v", emailAddr, err)
+		}
+	case s.sitePausedFor(r, emailAddr, now):
+		// The site's budget of wrong codes is spent and the request is from
+		// neither a listed network nor a browser that has signed in with the
+		// address: as above.
+		if err := s.storeDecoyCode(r.Context(), emailAddr, now); err != nil {
+			log.Printf("store decoy code for %s: %v", emailAddr, err)
+		}
 	case recent:
 		// No-op: a live code was issued within the cooldown. Don't mint, don't
 		// email, don't spend a send token. The existing code's attempt counter
@@ -165,6 +182,94 @@ func (s *Server) issueCode(r *http.Request, emailAddr string, permitted bool, no
 			log.Printf("store decoy code for %s: %v", emailAddr, err)
 		}
 	}
+}
+
+// defaultMaxDailyWrong is OTP_MAX_DAILY_WRONG's default, used as well for a
+// config built without it, so that the cap is never off by omission.
+const defaultMaxDailyWrong = 20
+
+// maxDailyWrong is the daily cap on wrong codes for one address.
+func (s *Server) maxDailyWrong() int {
+	if s.cfg.OTPMaxDailyWrong > 0 {
+		return s.cfg.OTPMaxDailyWrong
+	}
+	return defaultMaxDailyWrong
+}
+
+// codeDay names the day a wrong code is counted against: the calendar date
+// in the display time zone, so "try again tomorrow" means the reader's
+// tomorrow.
+func (s *Server) codeDay(now time.Time) string {
+	return now.In(s.loc).Format("2006-01-02")
+}
+
+// dailyWrongReached reports whether the address has had its day's wrong
+// codes. It reads only the count, which a decoy address builds up exactly as
+// a real one does. An unknown answer counts as reached, so a read error
+// sends nothing.
+func (s *Server) dailyWrongReached(ctx context.Context, emailAddr string, now time.Time) bool {
+	n, err := s.store.WrongCodesToday(ctx, emailAddr, s.codeDay(now))
+	if err != nil {
+		log.Printf("wrong-code count for %s: %v (treating as at the daily cap)", emailAddr, err)
+		return true
+	}
+	return n >= s.maxDailyWrong()
+}
+
+// defaultMaxSiteDailyWrong is OTP_MAX_DAILY_WRONG_SITE's default, used as well
+// for a config built without it.
+const defaultMaxSiteDailyWrong = 200
+
+// maxSiteDailyWrong is the day's budget of wrong codes for all addresses.
+func (s *Server) maxSiteDailyWrong() int {
+	if s.cfg.OTPMaxDailyWrongSite > 0 {
+		return s.cfg.OTPMaxDailyWrongSite
+	}
+	return defaultMaxSiteDailyWrong
+}
+
+// exemptFromSitePause reports whether a request has its code checked, and is
+// sent codes, while the site's budget of wrong codes is spent: it comes from
+// a network in NETWORK_RANGES, or the browser carries a known-device entry
+// for exactly this address (known_device.go), set when it last signed in
+// with it. Neither reads anything another browser could see: the
+// (address, client IP) history that allowSend uses is not consulted, since
+// anyone sharing the client address (a carrier NAT, public wifi) could tell
+// an address with history from one without. Neither reads the store, so the
+// answer takes the same time for every kind of address.
+func (s *Server) exemptFromSitePause(r *http.Request, emailAddr string, now time.Time) bool {
+	return s.onListedNetwork(clientIP(r)) || s.knownDevice(r, emailAddr, now)
+}
+
+// sitePausedFor reports whether the site's budget of wrong codes is spent and
+// the request is not exempt (exemptFromSitePause). The count is read for
+// every request, the same for every kind of address. An unknown count is
+// taken as spent.
+func (s *Server) sitePausedFor(r *http.Request, emailAddr string, now time.Time) bool {
+	n, err := s.store.WrongCodesToday(r.Context(), store.SiteWrongCodes, s.codeDay(now))
+	if err != nil {
+		log.Printf("site wrong-code count: %v (treating as spent)", err)
+	} else if n < s.maxSiteDailyWrong() {
+		return false
+	}
+	return !s.exemptFromSitePause(r, emailAddr, now)
+}
+
+// onListedNetwork reports whether ip is inside a network in NETWORK_RANGES.
+func (s *Server) onListedNetwork(ip string) bool {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return false
+	}
+	addr = addr.Unmap()
+	for _, prefixes := range s.cfg.NetworkRanges {
+		for _, p := range prefixes {
+			if p.Contains(addr) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // knownDeviceWindow is how far back a successful sign-in from the same client
@@ -401,10 +506,33 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 	}
 
 	code := strings.TrimSpace(r.PostFormValue("code"))
-	res, err := s.store.ConsumeCode(r.Context(), st.Email, clientIP(r), s.hashCode(code), s.cfg.OTPMaxAttempts, s.cfg.OTPMaxTotalAttempts, now)
+	// Once the site's budget of wrong codes is spent, only a request from a
+	// listed network or a known browser has its code compared (siteBudget).
+	siteBudget := s.maxSiteDailyWrong()
+	if s.exemptFromSitePause(r, st.Email, now) {
+		siteBudget = 0
+	}
+	res, counts, err := s.store.ConsumeCode(r.Context(), st.Email, clientIP(r), s.hashCode(code), s.cfg.OTPMaxAttempts, s.cfg.OTPMaxTotalAttempts,
+		s.codeDay(now), s.maxDailyWrong(), siteBudget, now)
 	if err != nil {
 		s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong", Redirect: rd})
 		return
+	}
+	// The wrong code that reaches the address's daily cap tells the
+	// administrators, once. The count is kept in the database, so a restart
+	// neither repeats the alert nor misses it. alertAboutCodes reports only
+	// an address that may sign in: its role lookup runs here, before the page
+	// is written, and only the mail is sent after the response. The lookup
+	// runs for any address on the one wrong code that reaches its cap, at
+	// most once a day each. The wrong code that spends the site's budget
+	// tells them, once, in the same way.
+	if res != store.ConsumeDailyCap && res != store.ConsumeSitePaused {
+		if counts.Address == s.maxDailyWrong() {
+			s.alertAboutCodes(st.Email, codeAlertDailyWrong, now)
+		}
+		if counts.Site == s.maxSiteDailyWrong() {
+			s.alertSitePaused(now)
+		}
 	}
 
 	switch res {
@@ -453,6 +581,35 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 		}
 		s.renderLogin(w, r, http.StatusUnauthorized, pageData{
 			Error: msgLoginTooMany, Redirect: rd,
+		})
+	case store.ConsumeDailyCap:
+		// The address has had its day's wrong codes: the code was not
+		// compared, and the page is the code page with the reason, for an
+		// address with a code, a decoy or none alike. The state is kept, so
+		// the page is the same as for any other refusal of a code.
+		s.recordAuth(r, st.Email, store.AuthEventVerify, store.AuthOutcomeLockedOut)
+		if st.Invite != 0 && s.renderInviteCodeError(w, r, http.StatusTooManyRequests, st, rd, msgDailyWrongCodes, false) {
+			return
+		}
+		s.render(w, http.StatusTooManyRequests, "code", pageData{
+			Error: msgDailyWrongCodes, Email: st.Email, Redirect: rd,
+			ResendWait:    s.resendWait(st.Sent, now),
+			AddressNotice: s.addressNotice(r.Context(), st.Email, rd),
+		})
+	case store.ConsumeSitePaused:
+		// The site's budget is spent, and the request is from neither a
+		// listed network nor a browser that has signed in with this address:
+		// the code was not compared. Whether a browser has signed in with an
+		// address is in that browser's own cookie, so this answer is the same
+		// for every kind of address to anyone without it.
+		s.recordAuth(r, st.Email, store.AuthEventVerify, store.AuthOutcomeLockedOut)
+		if st.Invite != 0 && s.renderInviteCodeError(w, r, http.StatusTooManyRequests, st, rd, msgSitePaused, false) {
+			return
+		}
+		s.render(w, http.StatusTooManyRequests, "code", pageData{
+			Error: msgSitePaused, Email: st.Email, Redirect: rd,
+			ResendWait:    s.resendWait(st.Sent, now),
+			AddressNotice: s.addressNotice(r.Context(), st.Email, rd),
 		})
 	default: // ConsumeExpired, ConsumeNoCode
 		s.recordAuth(r, st.Email, store.AuthEventVerify, store.AuthOutcomeExpired)
@@ -507,6 +664,12 @@ func (s *Server) completeLogin(w http.ResponseWriter, r *http.Request, emailAddr
 	// TOTP-completed); break-glass grants issue their session separately and are
 	// audited in break_glass_events instead.
 	s.recordAuth(r, emailAddr, store.AuthEventLogin, store.AuthOutcomeOK)
+	// A person's sign-in marks this browser as one that has signed in with
+	// the address (known_device.go); a guest's does not, and a card never
+	// comes through here.
+	if kind != session.KindGuest {
+		s.rememberKnownDevice(w, r, emailAddr, now)
+	}
 	s.sessions.ClearState(w)
 	s.sessions.ClearPending(w)
 	// After a passkey, an address that has the address-form notice stops

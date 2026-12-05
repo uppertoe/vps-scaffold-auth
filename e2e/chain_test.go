@@ -395,7 +395,7 @@ func TestChain(t *testing.T) {
 		forged := map[string]string{
 			"Remote-User": "boss@admins.example", "Remote-Email": "boss@admins.example",
 			"Remote-Groups": "admin", "Remote-Roles": "admin", "X-Auth-App": "e2e-open",
-			"Remote-Reader": "person", "X-Reader": "person",
+			"Remote-Reader": "person", "X-Reader": "person", "Remote-Name": "Boss",
 		}
 		for _, host := range []string{"app", "reports", "roles"} {
 			r := newBrowser(t).get("https://"+host+"."+domain+"/", forged)
@@ -407,7 +407,7 @@ func TestChain(t *testing.T) {
 		// not handed the forged identity (strip_public).
 		for _, target := range []string{"https://public." + domain + "/", "https://mixed." + domain + "/webhooks/x"} {
 			h := appSees(t, newBrowser(t).get(target, forged))
-			for _, k := range []string{"Remote-User", "Remote-Email", "Remote-Groups", "Remote-Roles", "Remote-Reader"} {
+			for _, k := range []string{"Remote-User", "Remote-Email", "Remote-Groups", "Remote-Roles", "Remote-Reader", "Remote-Name", "X-Reader"} {
 				if v := h.Get(k); v != "" {
 					t.Errorf("%s handed the app a forged %s: %q", target, k, v)
 				}
@@ -993,6 +993,14 @@ func TestChain(t *testing.T) {
 		for _, target := range []string{"https://ward." + domain + "/home", "https://app." + domain + "/", "https://roles." + domain + "/"} {
 			if r := card.get(target, nil); !strings.HasPrefix(r.location(), authHost+"/denied?") {
 				t.Errorf("a card with the Emergency role at %s: %d to %q, want no access", target, r.status, r.location())
+			}
+		}
+		// A path that Caddy matches to the card's guard but a Java server
+		// reads as /home is refused, encoded or not, and never reaches the app.
+		for _, p := range []string{"/emergency/..;/home", "/emergency/.;/home", "/emergency/%2e%2e;/home", "/emergency/%252e%252e;/home"} {
+			r := card.get("https://ward."+domain+p, nil)
+			if !strings.HasPrefix(r.location(), authHost+"/denied?") || strings.Contains(r.body, "Hostname:") {
+				t.Errorf("a card with the Emergency role at %s: %d to %q, want no access", p, r.status, r.location())
 			}
 		}
 

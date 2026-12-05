@@ -130,6 +130,17 @@ type Config struct {
 	// OTPMaxTotalAttempts caps wrong guesses at one code across every source IP;
 	// reaching it burns the code. Defaults to ten times OTPMaxAttempts.
 	OTPMaxTotalAttempts int
+	// OTPMaxDailyWrong caps the wrong codes counted for one address in a day,
+	// across every code and every network (OTP_MAX_DAILY_WRONG, default 20).
+	// The two caps above reset with every new code; this one is kept in the
+	// database and survives both a new code and a restart.
+	OTPMaxDailyWrong int
+	// OTPMaxDailyWrongSite is the day's budget of wrong codes for all
+	// addresses together (OTP_MAX_DAILY_WRONG_SITE, default 200). Once it is
+	// spent, codes are checked and sent only for a request from a network in
+	// NETWORK_RANGES or from a device that has signed in with the address in
+	// the past 30 days, until the day ends. Kept in the database.
+	OTPMaxDailyWrongSite int
 	// OTPResendCooldown suppresses re-minting a code while a live one is still
 	// fresh: a /request within this window of the last send is a no-op (keeps the
 	// existing code, sends no email). Must be 0 < cooldown < OTPTTL.
@@ -144,7 +155,11 @@ type Config struct {
 	ResendAPIKey string
 
 	TOTPEnabled bool
-	TOTPIssuer  string
+	// AllowAdminWithoutTOTP lets the gateway start with administrators and
+	// TOTP off (ALLOW_ADMIN_WITHOUT_TOTP), when an emailed code alone opens
+	// the admin pages. Without it, that configuration is refused.
+	AllowAdminWithoutTOTP bool
+	TOTPIssuer            string
 	// TOTPSetupCode is the first-administrator setup code (TOTP_SETUP_CODE),
 	// set by the owner. The gateway accepts it at the admin door only while
 	// no administrator has an authenticator, and only once.
@@ -241,6 +256,9 @@ func Load() (*Config, error) {
 	if c.TOTPEnabled, err = getbool("TOTP_ENABLED", false); err != nil {
 		return nil, err
 	}
+	if c.AllowAdminWithoutTOTP, err = getbool("ALLOW_ADMIN_WITHOUT_TOTP", false); err != nil {
+		return nil, err
+	}
 	if c.PasskeysEnabled, err = getbool("PASSKEYS_ENABLED", false); err != nil {
 		return nil, err
 	}
@@ -298,6 +316,12 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 	if c.OTPMaxTotalAttempts, err = getint("OTP_MAX_TOTAL_ATTEMPTS", 10*c.OTPMaxAttempts); err != nil {
+		return nil, err
+	}
+	if c.OTPMaxDailyWrong, err = getint("OTP_MAX_DAILY_WRONG", 20); err != nil {
+		return nil, err
+	}
+	if c.OTPMaxDailyWrongSite, err = getint("OTP_MAX_DAILY_WRONG_SITE", 200); err != nil {
 		return nil, err
 	}
 	if c.OTPResendCooldown, err = getdur("OTP_RESEND_COOLDOWN", 60*time.Second); err != nil {

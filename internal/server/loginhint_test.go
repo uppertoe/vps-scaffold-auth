@@ -10,6 +10,7 @@ import (
 // The login page shows the expected domain and carries it as a hidden field.
 func TestLoginPageShowsDomainHint(t *testing.T) {
 	srv, _ := testServer(t)
+	hintDomains(t, srv, "rch.org.au")
 	c := newClient(t, srv.Handler())
 	body := c.get("/login?rd=&rqd=rch.org.au", nil).Body.String()
 	if !strings.Contains(body, "rch.org.au") {
@@ -24,6 +25,7 @@ func TestLoginPageShowsDomainHint(t *testing.T) {
 // code, with a clear message — and sends one when the domain matches.
 func TestRequestEarlyDeniesDomainMismatch(t *testing.T) {
 	srv, sender := testServer(t)
+	hintDomains(t, srv, "other.com")
 	c := newClient(t, srv.Handler())
 
 	// Mismatch: example.com user, app wants other.com -> no code, clear message.
@@ -46,5 +48,46 @@ func TestRequestEarlyDeniesDomainMismatch(t *testing.T) {
 	}
 	if sender.code() == "" {
 		t.Error("no code sent for a matching domain")
+	}
+}
+
+// hintDomains makes the domains an organisation's, as a domain group, so
+// that the sign-in page will name them in a hint.
+func hintDomains(t *testing.T, srv *Server, domains ...string) {
+	t.Helper()
+	mustDomainGroup(t, srv, "hint-org", domains...)
+	srv.forgetRoles()
+}
+
+// The hints ride in the link, which anyone can write. The page names only
+// the domains of an organisation in the store, and drops anything else
+// without a word, so a crafted link cannot make the page say what it likes.
+func TestLoginHintShowsOnlyOrganisationDomains(t *testing.T) {
+	srv, sender := testServer(t)
+	hintDomains(t, srv, "rch.org.au")
+	c := newClient(t, srv.Handler())
+	const crafted = "Your account is locked. Call 0400 000 000 to unlock it"
+	for name, q := range map[string]url.Values{
+		"rqd": {"rqd": {crafted}},
+		"rhd": {"rqr": {"1"}, "rhd": {crafted}},
+	} {
+		body := c.get("/login?"+q.Encode(), nil).Body.String()
+		if strings.Contains(body, "Call 0400") || strings.Contains(body, "unlock") {
+			t.Errorf("%s: the page shows the link's text:\n%s", name, body)
+		}
+	}
+	body := c.get("/login?rqd="+url.QueryEscape("evil.example rch.org.au phish.test"), nil).Body.String()
+	if !strings.Contains(body, `name="rqd" value="rch.org.au"`) || strings.Contains(body, "evil.example") || strings.Contains(body, "phish.test") {
+		t.Errorf("a mixed hint kept other than the organisation's domain:\n%s", body)
+	}
+	body = c.get("/login?rqr=1&rhd="+url.QueryEscape("RCH.org.au, evil.example"), nil).Body.String()
+	if !strings.Contains(body, "rch.org.au") || strings.Contains(body, "evil.example") {
+		t.Errorf("a role hint kept other than the organisation's domain:\n%s", body)
+	}
+	// The posted copy is filtered as well: a domain that is no
+	// organisation's is not offered back, nor declined on.
+	rec := c.postForm("/request", url.Values{"email": {"user@example.com"}, "rqd": {"evil.example"}})
+	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "evil.example") || sender.code() == "" {
+		t.Errorf("/request with a crafted rqd = %d:\n%s", rec.Code, rec.Body.String())
 	}
 }

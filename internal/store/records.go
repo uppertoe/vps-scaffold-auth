@@ -24,7 +24,27 @@ const (
 	// ConsumeBurned means the code's total of wrong guesses from all sources
 	// is spent, and the code has been destroyed.
 	ConsumeBurned
+	// ConsumeDailyCap means the address has reached its daily total of wrong
+	// codes, across every code and every source, so the candidate was not
+	// compared and nothing was changed.
+	ConsumeDailyCap
+	// ConsumeSitePaused means the wrong codes for all addresses together have
+	// reached the day's site budget and the request is not one the caller
+	// exempts, so the candidate was not compared and nothing was changed.
+	ConsumeSitePaused
 )
+
+// SiteWrongCodes is the key under which the wrong codes for all addresses
+// together are counted (see ConsumeCode). It has no "@", so it is never an
+// address.
+const SiteWrongCodes = "*"
+
+// CodeCounts are the wrong codes counted on a day, after a ConsumeCode: for
+// the address, and for all addresses together.
+type CodeCounts struct {
+	Address int
+	Site    int
+}
 
 // Break-glass code status values.
 const (

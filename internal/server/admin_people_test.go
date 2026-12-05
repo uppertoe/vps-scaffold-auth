@@ -372,7 +372,7 @@ func TestPersonViewIgnoresALegacyNetworkRole(t *testing.T) {
 }
 
 // The heading counts apps opened only on a network apart: by the network's
-// name when there is one, and as the hospital networks when there are more.
+// name when there is one, and as the organisation networks when there are more.
 func TestReachHeadCountsNetworkAppsApart(t *testing.T) {
 	for _, c := range []struct {
 		n    reachCount
@@ -380,7 +380,7 @@ func TestReachHeadCountsNetworkAppsApart(t *testing.T) {
 	}{
 		{reachCount{Open: 3}, "amy can open 3 of 7 apps"},
 		{reachCount{Open: 3, OnNet: 1, Nets: []string{"RCH network"}}, "amy can open 3 of 7 apps and 1 more on the RCH network"},
-		{reachCount{Open: 0, OnNet: 2, Nets: []string{"RCH network", "MCH network"}}, "amy can open 0 of 7 apps and 2 more on the hospital networks"},
+		{reachCount{Open: 0, OnNet: 2, Nets: []string{"RCH network", "MCH network"}}, "amy can open 0 of 7 apps and 2 more on the organisation networks"},
 	} {
 		if got := c.n.head("amy", 7); got != c.want {
 			t.Errorf("head(%+v) = %q, want %q", c.n, got, c.want)

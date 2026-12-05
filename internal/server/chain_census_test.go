@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"fmt"
 	"log"
 	"mime/multipart"
 	"net/http"
@@ -70,6 +71,60 @@ func TestEveryAdminPostRequiresCSRF(t *testing.T) {
 		rec := c.do(req)
 		if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "Invalid or expired form token") {
 			t.Errorf("POST %s without a CSRF token: status %d, want the 403 CSRF refusal", path, rec.Code)
+		}
+	}
+}
+
+// TestEveryAdminPostRequiresSameOrigin posts to every state-changing admin
+// route with a valid form token, but as a browser would from a sibling host
+// or another site. Each must refuse before it acts, so a token that has
+// leaked cannot be used from another page in the administrator's browser.
+// The admin pages' own posts, with Origin "null" under their no-referrer
+// policy or with the gateway's origin, are tested by every admin test and
+// the e2e suite.
+func TestEveryAdminPostRequiresSameOrigin(t *testing.T) {
+	srv, sender := testServer(t)
+	mintCode(t, srv, "Lab 1", "reports")
+	c := newClient(t, srv.Handler())
+	loginAs(t, c, sender, "admin@example.com", nil)
+	csrf := adminCSRF(t, c, "/admin/groups/new")
+	shapes := []map[string]string{
+		{"Origin": "https://app.example.com", "Sec-Fetch-Site": "same-site"},
+		{"Sec-Fetch-Site": "same-site"},
+		{"Origin": "null", "Sec-Fetch-Site": "same-site"},
+		{"Origin": "null", "Sec-Fetch-Site": "cross-site"},
+		{"Origin": "https://evil.example.net", "Sec-Fetch-Site": "cross-site"},
+		{"Origin": "https://evil.example.net"},
+	}
+	fields := map[string]string{"name": "reports", "email": "x@example.com", "label": "x", "group": "reports", "csrf": csrf}
+	for _, path := range postRoutes(t, "admin.go") {
+		for _, hdr := range shapes {
+			var body bytes.Buffer
+			mw := multipart.NewWriter(&body)
+			for k, v := range fields {
+				mw.WriteField(k, v)
+			}
+			mw.Close()
+			req := httptest.NewRequest(http.MethodPost, path, &body)
+			req.Header.Set("Content-Type", mw.FormDataContentType())
+			for k, v := range hdr {
+				req.Header.Set(k, v)
+			}
+			rec := c.do(req)
+			if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "Invalid or expired form token") {
+				t.Errorf("POST %s with a valid token and %v: status %d, want the 403 refusal", path, hdr, rec.Code)
+			}
+		}
+	}
+	// The same token from the gateway's own pages is accepted.
+	for i, hdr := range []map[string]string{
+		{"Origin": "null", "Sec-Fetch-Site": "same-origin"},
+		{"Origin": "https://auth.example.com", "Sec-Fetch-Site": "same-origin"},
+		{},
+	} {
+		form := url.Values{"csrf": {csrf}, "name": {fmt.Sprintf("census-%d", i)}}
+		if rec := c.postWith("/admin/groups", form, hdr); rec.Code != http.StatusFound && rec.Code != http.StatusSeeOther {
+			t.Errorf("an admin post from the gateway's own page with %v: %d, want it acted on", hdr, rec.Code)
 		}
 	}
 }

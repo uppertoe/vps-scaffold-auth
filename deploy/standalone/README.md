@@ -5,12 +5,13 @@ the prebuilt gateway image from GHCR, and includes a demo protected app — so y
 can see the whole email-OTP `forward_auth` flow end to end.
 
 ```bash
-cp .env.example .env     # edit DOMAIN, SESSION_SECRET, DATA_ENCRYPTION_KEY, email
+cp .env.example .env     # edit DOMAIN, SESSION_SECRET, DATA_ENCRYPTION_KEY, TOTP_SETUP_CODE, email
 docker compose up -d
 ```
 
 First sign in to the admin pages at `https://auth.<DOMAIN>/admin` with an
-address in `ADMIN_EMAILS`, open the Demo app under Apps, and give its User role
+address in `ADMIN_EMAILS`. The admin door asks once for `TOTP_SETUP_CODE`, to
+set up your authenticator. Then open the Demo app under Apps, and give its User role
 to a domain group, a list or yourself. Then visit `https://app.<DOMAIN>`: you
 will be sent to sign in, receive a 6-digit code, and land on the demo app, which
 shows the `Remote-User`, `Remote-Email` and `Remote-Roles` headers the gateway

@@ -63,7 +63,7 @@ const (
 	// number and the network's name ("RCH network"), or msgPersonOnNets when
 	// they are on more than one.
 	msgPersonOnNet   = " and %d more on the %s"
-	msgPersonOnNets  = "hospital networks"
+	msgPersonOnNets  = "organisation networks"
 	msgPersonListsHd = "Lists"
 	msgPersonSessHd  = "Signed in on"
 	msgPersonLately  = "Lately"

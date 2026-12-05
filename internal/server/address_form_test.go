@@ -484,6 +484,7 @@ func TestAddressNoticeWordingAndLink(t *testing.T) {
 // The per-IP wrong-code limit redraws the code page with the notice.
 func TestAddressNoticeOnTheWrongCodeLimitPage(t *testing.T) {
 	srv, _ := testServer(t)
+	srv.cfg.OTPMaxDailyWrong = 1000 // so the per-IP limit is reached first
 	setForm(t, srv, staffHarnessGroup, "first.last")
 	c := newClient(t, srv.Handler())
 	c.postForm("/request", url.Values{"email": {"upperteam@example.com"}})
