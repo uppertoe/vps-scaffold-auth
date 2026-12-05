@@ -8,11 +8,11 @@ import "github.com/uppertoe/vps-scaffold-auth/internal/store"
 // A domain group's organisation name, on the group page and the new-group
 // form, and in the audit log.
 const (
-	msgOrgLabel  = "Organisation name"
+	msgOrgLabel  = "Short name"
 	msgOrgHint   = "The name a person sees when a break-glass card asks them to sign in instead, such as RCH. Leave it empty to leave the group out of that sentence."
 	msgOrgButton = "Save the name"
-	msgOrgSaved  = "The organisation name has been saved."
-	msgOrgAudit  = "Organisation name changed"
+	msgOrgSaved  = "The short name has been saved."
+	msgOrgAudit  = "Short name changed"
 )
 
 // orgNameCopy is the organisation-name field's wording, for the templates.
