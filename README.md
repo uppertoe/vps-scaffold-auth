@@ -47,10 +47,8 @@ and stays listed on the app's admin page until it is removed. The session carrie
 decide the roles held through lists; they are computed at login and again when
 a session renews, and at a session's next request after any membership change,
 so a change (an addition or a removal) takes effect at the person's next
-request. Apps decide by `Remote-Roles` and never see the groups. The gateway
-still sends `Remote-Groups` empty, because one inline guard on one
-deployment copies the header, and a copy of a header the gateway does not
-send would hand the app Caddy's placeholder text.
+request. Apps decide by `Remote-Roles` and never see the groups: the gateway
+sends no `Remote-Groups`, and every guard strips any a client sends.
 
 **Staff-only lists.** A list that holds any app role other than User (an
 app's Administrator or Board owner, say) is staff only; any other list takes

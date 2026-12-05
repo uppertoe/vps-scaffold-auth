@@ -707,10 +707,13 @@ func TestCardInAnotherAppIsAnAnonymousVisitor(t *testing.T) {
 	if rec.Code != http.StatusOK || rec.Header().Get("Remote-Roles") != "user" {
 		t.Fatalf("card in another app inside the network = %d %q, want 200 and user", rec.Code, rec.Header().Get("Remote-Roles"))
 	}
-	for _, h := range []string{"Remote-User", "Remote-Email", "Remote-Groups"} {
+	for _, h := range []string{"Remote-User", "Remote-Email"} {
 		if v, ok := rec.Header()[h]; !ok || len(v) != 1 || v[0] != "" {
 			t.Errorf("%s = %q, want present and empty", h, rec.Header().Values(h))
 		}
+	}
+	if v, ok := rec.Header()["Remote-Groups"]; ok {
+		t.Errorf("Remote-Groups = %q, want none", v)
 	}
 	// Its own app is unchanged: the card still holds exactly its role there.
 	if rec := c.get("/verify", warehouseGuard("emergency")); rec.Code != http.StatusOK || rec.Header().Get("Remote-Email") != "breakglass:Desk 16" {

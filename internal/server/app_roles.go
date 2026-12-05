@@ -493,17 +493,15 @@ func (s *Server) verifyByRole(w http.ResponseWriter, r *http.Request, id *sessio
 		reader = "card"
 	}
 	w.Header().Set(headerReader, reader)
-	blankIdentity(w, "Remote-Groups")
 	w.WriteHeader(http.StatusOK)
 }
 
-// blankIdentity sends each named identity header with an empty value. Apps
-// decide by Remote-Roles, and the gateway sends no groups. A guard that copies
-// a header the gateway does not send hands the app Caddy's placeholder text,
-// "{http.reverse_proxy.header.…}", rather than nothing; an empty header makes
-// the copy empty too. Remote-Groups is still sent empty because one inline
-// guard on one deployment copies it (November 2026); it can
-// stop once no guard on any server copies it.
+// blankIdentity sends each named identity header with an empty value. A guard
+// that copies a header the gateway does not send hands the app Caddy's
+// placeholder text, "{http.reverse_proxy.header.…}", rather than nothing; an
+// empty header makes the copy empty too. Apps decide by Remote-Roles, and the
+// gateway sends no groups: no guard copies Remote-Groups, and every guard
+// strips any a client sends.
 func blankIdentity(w http.ResponseWriter, names ...string) {
 	for _, n := range names {
 		w.Header()[n] = []string{""}
@@ -533,7 +531,7 @@ func (s *Server) verifyByNetwork(w http.ResponseWriter, r *http.Request) bool {
 	// network holds.
 	w.Header().Set(headerRoles, strings.Join(held, ","))
 	w.Header().Set(headerReader, "network")
-	blankIdentity(w, "Remote-User", "Remote-Email", "Remote-Groups")
+	blankIdentity(w, "Remote-User", "Remote-Email")
 	w.WriteHeader(http.StatusOK)
 	return true
 }
