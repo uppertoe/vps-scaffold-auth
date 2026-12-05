@@ -128,7 +128,7 @@ func TestGuestReachWhereHostsAreShared(t *testing.T) {
 	adminGuard := guardFor("open")
 	adminGuard["X-Auth-Role"] = "admin"
 	wantDenied(t, "a guest at the open app's Administrator", g.get("/verify", adminGuard))
-	if err := srv.store.AddRoleAssignment(context.Background(), store.RoleAssignment{App: "open", Role: "admin", Kind: store.AssignGuests}); err == nil {
+	if err := addRoleAssignment(context.Background(), srv.store, store.RoleAssignment{App: "open", Role: "admin", Kind: store.AssignGuests}); err == nil {
 		t.Error("the store gave guests a role other than User")
 	}
 	// The auth host is never a destination open to guests, even if a
@@ -708,7 +708,7 @@ func TestRecheckStrandedWithOrphanAfterAdminRemoval(t *testing.T) {
 	if rec := g.get("/verify", guardFor("enquiries")); rec.Code != http.StatusOK {
 		t.Fatalf("guest before = %d", rec.Code)
 	}
-	if err := srv.store.RemoveRoleAssignment(context.Background(), "enquiries", "user", store.AssignGuests, ""); err != nil {
+	if err := removeRoleAssignment(context.Background(), srv.store, "enquiries", "user", store.AssignGuests, ""); err != nil {
 		t.Fatal(err)
 	}
 	srv.forgetRoles()

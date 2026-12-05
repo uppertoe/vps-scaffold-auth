@@ -174,7 +174,7 @@ func TestOutsideListMemberIsMarkedEvenWithARole(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, m := range []string{"jo@outside.example.org"} {
-		if err := srv.store.AddGroupMember(ctx, "relievers", m); err != nil {
+		if err := addGroupMember(ctx, srv.store, "relievers", m); err != nil {
 			t.Fatal(err)
 		}
 	}

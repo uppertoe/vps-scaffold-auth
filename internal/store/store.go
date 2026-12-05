@@ -73,15 +73,6 @@ type Store interface {
 	// is opaque to the store (encrypted by the caller).
 	GetTOTPSecret(ctx context.Context, email string) (secret string, ok bool, err error)
 
-	// SetTOTPSecret stores (or replaces) the TOTP secret for an admin email.
-	SetTOTPSecret(ctx context.Context, email, secret string) error
-
-	// TOTPFailureCount returns failed TOTP verifications for email within the
-	// rolling window ending at now (a stale window reports 0).
-	TOTPFailureCount(ctx context.Context, email string, window time.Duration, now time.Time) (int, error)
-	// RecordTOTPFailure registers one failed TOTP verification and returns the
-	// resulting count within the rolling window.
-	RecordTOTPFailure(ctx context.Context, email string, window time.Duration, now time.Time) (int, error)
 	// ReserveTOTPAttempt counts one TOTP verification attempt BEFORE the code is
 	// checked and returns the attempt's ordinal within the rolling window, in a
 	// single transaction. Reserving first means the cap bounds how many codes
@@ -155,8 +146,6 @@ type Store interface {
 	// DeleteGroup also deletes, in the same transaction, every approval for
 	// an app to read the group's members (see MemberReaderApproval).
 	DeleteGroup(ctx context.Context, name string) error
-	// AddGroupMember adds an email to a group (idempotent).
-	AddGroupMember(ctx context.Context, group, email string) error
 	// RemoveGroupMember removes an email from a group.
 	RemoveGroupMember(ctx context.Context, group, email string) error
 	// ListGroupMembers returns the member emails of a group, ordered.
@@ -184,22 +173,17 @@ type Store interface {
 	RemoveGroupDomain(ctx context.Context, group, domain string) error
 	// ListGroupDomains returns domain group -> its domains, sorted.
 	ListGroupDomains(ctx context.Context) (map[string][]string, error)
-	// AddRoleAssignment gives an app role to a domain group, a list, a person,
-	// a network or guests (see RoleAssignment). Adding the same assignment
-	// again replaces its until, how and created_by.
-	AddRoleAssignment(ctx context.Context, a RoleAssignment) error
-	RemoveRoleAssignment(ctx context.Context, app, role, kind, ref string) error
-	// ApplyRoleChanges removes take and adds give (each checked as
-	// AddRoleAssignment checks it) and records events, in one transaction.
+	// ApplyRoleChanges removes take and adds give, and records events, in
+	// one transaction. It is the one way to give or take a role to a domain
+	// group, a list, a person, a network or guests (see RoleAssignment); each
+	// give is checked against its kind, and giving the same assignment again
+	// replaces its until, how and created_by.
 	ApplyRoleChanges(ctx context.Context, give, take []RoleAssignment, events []AdminEvent) error
 	// GroupRoleCount returns how many role assignments name a group.
 	GroupRoleCount(ctx context.Context, group string) (int, error)
 	// ListRoleAssignments returns the assignments of one app, or of every app
 	// when app is empty, ordered by app, role, kind and ref.
 	ListRoleAssignments(ctx context.Context, app string) ([]RoleAssignment, error)
-	// SetBreakGlassRole points a card at an app role. Only the user role may
-	// be given to a card (ErrCardRole), because its holder is not identified.
-	SetBreakGlassRole(ctx context.Context, id int64, app, role string) error
 
 	// --- Invitations (see invitations.go) ---
 
@@ -281,18 +265,12 @@ type Store interface {
 	// RecordAuthEvent appends a login-flow audit row. CreatedAt is taken from the
 	// supplied value (callers pass the server clock).
 	RecordAuthEvent(ctx context.Context, e AuthEvent) error
-	// ListAuthEvents returns login-flow events, newest first, paginated. An empty
-	// email lists across all addresses.
-	ListAuthEvents(ctx context.Context, email string, limit, offset int) ([]AuthEvent, error)
 	// HasRecentLogin reports whether email signed in successfully from
 	// clientIP at or after since (an AuthEventLogin with AuthOutcomeOK).
 	HasRecentLogin(ctx context.Context, email, clientIP string, since time.Time) (bool, error)
 	// RecordAppAccess records one app access, deduplicated on
 	// (email, host, kind, bucket): a repeat within the same hour is a no-op.
 	RecordAppAccess(ctx context.Context, a AppAccess) error
-	// ListAppAccess returns app-access rows, newest first, paginated. An empty
-	// email lists across all addresses.
-	ListAppAccess(ctx context.Context, email string, limit, offset int) ([]AppAccess, error)
 	// SummariseAppAccess folds the hourly app-access rows matching f into one
 	// row per person, site and kind, newest last visit first. dayOffset (in
 	// seconds east of UTC) sets where a day starts when counting days.

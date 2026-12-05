@@ -22,7 +22,7 @@ func TestLoginEventsRecorded(t *testing.T) {
 	c.postForm("/verify-code", url.Values{"code": {"000000"}})
 	c.postForm("/verify-code", url.Values{"code": {sender.code()}})
 
-	events, err := srv.store.ListAuthEvents(context.Background(), "user@example.com", 100, 0)
+	events, err := listAuthEvents(context.Background(), srv.store, "user@example.com", 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,7 +60,7 @@ func TestAppAccessRecordedAndDeduped(t *testing.T) {
 			t.Fatalf("/verify #%d = %d, want 200", i, rec.Code)
 		}
 	}
-	rows, err := srv.store.ListAppAccess(context.Background(), "user@example.com", 100, 0)
+	rows, err := listAppAccess(context.Background(), srv.store, "user@example.com", 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,12 +85,12 @@ func TestAccessAuditHourlyBucket(t *testing.T) {
 	// The same site written differently is the same site.
 	a.record(ctx, "user@example.com", "App.Example.com:443", "", t0.Add(41*time.Minute))
 	a.record(ctx, "user@example.com", "app.example.com.", "", t0.Add(42*time.Minute))
-	if rows, _ := srv.store.ListAppAccess(ctx, "user@example.com", 100, 0); len(rows) != 1 {
+	if rows, _ := listAppAccess(ctx, srv.store, "user@example.com", 100); len(rows) != 1 {
 		t.Fatalf("same-hour rows = %d, want 1", len(rows))
 	}
 
 	a.record(ctx, "user@example.com", "app.example.com", "", t0.Add(90*time.Minute)) // next hour
-	if rows, _ := srv.store.ListAppAccess(ctx, "user@example.com", 100, 0); len(rows) != 2 {
+	if rows, _ := listAppAccess(ctx, srv.store, "user@example.com", 100); len(rows) != 2 {
 		t.Fatalf("next-hour rows = %d, want 2", len(rows))
 	}
 
@@ -99,13 +99,13 @@ func TestAccessAuditHourlyBucket(t *testing.T) {
 	for _, bad := range []string{"planka,fake.example.com", "a b.example.com", "x<y>.example.com"} {
 		a.record(ctx, "user@example.com", bad, "", t0.Add(2*time.Hour))
 	}
-	if rows, _ := srv.store.ListAppAccess(ctx, "user@example.com", 100, 0); len(rows) != 2 {
+	if rows, _ := listAppAccess(ctx, srv.store, "user@example.com", 100); len(rows) != 2 {
 		t.Fatalf("after malformed hosts rows = %d, want 2 (ignored)", len(rows))
 	}
 
 	// A blank host (a /verify with no X-Forwarded-Host) is ignored.
 	a.record(ctx, "user@example.com", "", "", t0.Add(2*time.Hour))
-	if rows, _ := srv.store.ListAppAccess(ctx, "user@example.com", 100, 0); len(rows) != 2 {
+	if rows, _ := listAppAccess(ctx, srv.store, "user@example.com", 100); len(rows) != 2 {
 		t.Fatalf("after blank-host record rows = %d, want 2 (ignored)", len(rows))
 	}
 }
@@ -134,10 +134,10 @@ func TestPruneAuditBefore(t *testing.T) {
 	if err := srv.store.PruneAuditBefore(ctx, time.Now().Add(-365*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	if ev, _ := srv.store.ListAuthEvents(ctx, "", 100, 0); len(ev) != 1 {
+	if ev, _ := listAuthEvents(ctx, srv.store, "", 100); len(ev) != 1 {
 		t.Fatalf("auth_events after prune = %d, want 1", len(ev))
 	}
-	if ac, _ := srv.store.ListAppAccess(ctx, "", 100, 0); len(ac) != 1 {
+	if ac, _ := listAppAccess(ctx, srv.store, "", 100); len(ac) != 1 {
 		t.Fatalf("app_access after prune = %d, want 1", len(ac))
 	}
 }

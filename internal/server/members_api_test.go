@@ -38,10 +38,10 @@ func membersServer(t *testing.T) (*Server, http.Handler) {
 		}
 	}
 	// coordinators admits its own members and, through an include, the leads.
-	srv.store.AddGroupMember(ctx, "coordinators", "amy@example.com")
-	srv.store.AddGroupMember(ctx, "coordinators", "outsider@elsewhere.org") // not on the allow-list
-	srv.store.AddGroupMember(ctx, "leads", "bob@example.com")
-	srv.store.AddGroupMember(ctx, "reviewers", "cal@example.com")
+	addGroupMember(ctx, srv.store, "coordinators", "amy@example.com")
+	addGroupMember(ctx, srv.store, "coordinators", "outsider@elsewhere.org") // not on the allow-list
+	addGroupMember(ctx, srv.store, "leads", "bob@example.com")
+	addGroupMember(ctx, srv.store, "reviewers", "cal@example.com")
 	if err := srv.store.AddGroupInclude(ctx, "coordinators", "leads"); err != nil {
 		t.Fatal(err)
 	}
@@ -225,8 +225,8 @@ func TestMembersEndpointFromTheReadersFile(t *testing.T) {
 	if err := srv.store.CreateGroupOfKind(ctx, "rdh-staff", "", store.GroupKindDomain); err != nil {
 		t.Fatal(err)
 	}
-	srv.store.AddGroupMember(ctx, "coordinators", "amy@example.com")
-	srv.store.AddGroupMember(ctx, "reviewers", "cal@example.com")
+	addGroupMember(ctx, srv.store, "coordinators", "amy@example.com")
+	addGroupMember(ctx, srv.store, "reviewers", "cal@example.com")
 	// The file proposes; an administrator approves (see
 	// TestMembersFileReadsNeedApproval for the approval itself).
 	for _, g := range []string{"coordinators", "rdh-staff"} {
@@ -304,8 +304,8 @@ func fileReadersServer(t *testing.T) (*Server, *captureSender) {
 			t.Fatal(err)
 		}
 	}
-	srv.store.AddGroupMember(ctx, "coordinators", "amy@example.com")
-	srv.store.AddGroupMember(ctx, "reviewers", "cal@example.com")
+	addGroupMember(ctx, srv.store, "coordinators", "amy@example.com")
+	addGroupMember(ctx, srv.store, "reviewers", "cal@example.com")
 	return srv, sender
 }
 

@@ -226,7 +226,7 @@ func TestRoleGuardWithOtherHoldersDoesNotDecline(t *testing.T) {
 	// outsider such as x@partner.org, who would then hold no role at all.
 	assignDomains(t, srv, "enquiries", "user", "rdh", "rdh.org.example")
 	mustListGroup(t, srv, "exec")
-	if err := srv.store.AddGroupMember(context.Background(), "exec", "x@partner.org"); err != nil {
+	if err := addGroupMember(context.Background(), srv.store, "exec", "x@partner.org"); err != nil {
 		t.Fatal(err)
 	}
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignList, Ref: "exec"})
@@ -299,16 +299,7 @@ func mustListGroup(t *testing.T, srv *Server, name string) {
 
 func cardFor(t *testing.T, srv *Server, app string) {
 	t.Helper()
-	ctx := context.Background()
-	mintCode(t, srv, "Lab 1", "bg_lab")
-	codes, err := srv.store.ListBreakGlassCodes(ctx)
-	if err != nil || len(codes) != 1 {
-		t.Fatalf("codes = %v, %v", codes, err)
-	}
-	if err := srv.store.SetBreakGlassRole(ctx, codes[0].ID, app, "user"); err != nil {
-		t.Fatal(err)
-	}
-	srv.forgetRoles()
+	mintCardFor(t, srv, "Lab 1", "bg_lab", app)
 }
 
 func inviteTo(t *testing.T, srv *Server, app, role string) {

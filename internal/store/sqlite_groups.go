@@ -347,19 +347,6 @@ func (s *SQLite) DeleteGroup(ctx context.Context, name string) error {
 	return tx.Commit()
 }
 
-// AddGroupMember adds an email to a group (idempotent). A domain group has
-// no members, so it is refused with ErrGroupKind.
-func (s *SQLite) AddGroupMember(ctx context.Context, group, email string) error {
-	if err := s.refuseDomainGroup(ctx, group); err != nil {
-		return err
-	}
-	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO group_members (group_name, email, created_at) VALUES (?, ?, ?)
-		 ON CONFLICT(group_name, email) DO NOTHING`,
-		group, email, time.Now().Unix())
-	return err
-}
-
 // RemoveGroupMember removes an email from a group.
 func (s *SQLite) RemoveGroupMember(ctx context.Context, group, email string) error {
 	_, err := s.db.ExecContext(ctx,

@@ -334,8 +334,9 @@ func TestSetupCodeGuessesAreCapped(t *testing.T) {
 			t.Fatalf("a pending secret was made past the cap: %+v", p)
 		}
 		// The cap does not touch the authenticator-code count of the address.
-		if n, _ := srv.store.TOTPFailureCount(context.Background(), "boss@example.com", totpLockoutWindow, time.Now()); n != 0 {
-			t.Errorf("setup guesses counted as authenticator codes: %d", n)
+		// The next authenticator attempt is the first of its window.
+		if n, _ := srv.store.ReserveTOTPAttempt(context.Background(), "boss@example.com", totpLockoutWindow, time.Now()); n != 1 {
+			t.Errorf("setup guesses counted as authenticator codes: attempt %d", n)
 		}
 	})
 	t.Run("per network", func(t *testing.T) {

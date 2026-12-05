@@ -101,7 +101,7 @@ func TestAcceptingKeepsTheLaterEnd(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
 	now := time.Unix(1_800_000_000, 0)
-	if err := s.AddRoleAssignment(ctx, RoleAssignment{App: "enquiries", Role: "admin", Kind: AssignPerson, Ref: "p@example.org", How: AssignedByAdmin}); err != nil {
+	if err := addRoleAssignment(ctx, s, RoleAssignment{App: "enquiries", Role: "admin", Kind: AssignPerson, Ref: "p@example.org", How: AssignedByAdmin}); err != nil {
 		t.Fatal(err)
 	}
 	id := newInvite(s, t, "p@example.org", "hp", now, now.Add(24*time.Hour))

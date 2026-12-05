@@ -54,8 +54,6 @@ var (
 	// ErrGroupHoldsRoles refuses deleting a group that a role assignment
 	// names; the assignments are removed first, on each app's page.
 	ErrGroupHoldsRoles = errors.New("the group holds app roles")
-	// ErrCardRole refuses giving a card any role but RoleUser.
-	ErrCardRole = errors.New("a break-glass card can hold the user role only")
 	// ErrCardNotActive refuses replacing a card that has been withdrawn (or
 	// does not exist), which would otherwise bring it back.
 	ErrCardNotActive = errors.New("the card has been withdrawn")
@@ -278,15 +276,6 @@ func (s *SQLite) ListGroupDomains(ctx context.Context) (map[string][]string, err
 	return out, rows.Err()
 }
 
-// AddRoleAssignment inserts or replaces an assignment after checking that
-// its fields fit its kind.
-func (s *SQLite) AddRoleAssignment(ctx context.Context, a RoleAssignment) error {
-	if err := checkAssignment(ctx, s.db, &a); err != nil {
-		return err
-	}
-	return insertAssignment(ctx, s.db, a)
-}
-
 // checkAssignment normalises a and checks that its fields fit its kind and
 // that a group it names exists and is of the right kind.
 func checkAssignment(ctx context.Context, q querier, a *RoleAssignment) error {
@@ -360,7 +349,8 @@ func insertAssignment(ctx context.Context, q querier, a RoleAssignment) error {
 
 // ApplyRoleChanges removes the take assignments and adds the give ones in
 // one transaction, recording events with them: every change and its record
-// is saved, or none is. Each give is checked as AddRoleAssignment checks it.
+// is saved, or none is. Each give is checked by checkAssignment, and adding
+// the same assignment again replaces its until, how and created_by.
 func (s *SQLite) ApplyRoleChanges(ctx context.Context, give, take []RoleAssignment, events []AdminEvent) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -410,11 +400,6 @@ func groupRoleCountIn(ctx context.Context, q querier, group string) (int, error)
 	return n, err
 }
 
-// RemoveRoleAssignment deletes one assignment.
-func (s *SQLite) RemoveRoleAssignment(ctx context.Context, app, role, kind, ref string) error {
-	return removeAssignment(ctx, s.db, app, role, kind, ref)
-}
-
 func removeAssignment(ctx context.Context, q querier, app, role, kind, ref string) error {
 	if kind == AssignPerson {
 		ref = strings.ToLower(strings.TrimSpace(ref))
@@ -452,15 +437,4 @@ func (s *SQLite) ListRoleAssignments(ctx context.Context, app string) ([]RoleAss
 		out = append(out, a)
 	}
 	return out, rows.Err()
-}
-
-// SetBreakGlassRole points a card at an app's user role.
-func (s *SQLite) SetBreakGlassRole(ctx context.Context, id int64, app, role string) error {
-	if role != RoleUser || strings.TrimSpace(app) == "" {
-		return ErrCardRole
-	}
-	_, err := s.db.ExecContext(ctx,
-		`UPDATE break_glass_codes SET app = ?, role = ?, updated_at = ? WHERE id = ?`,
-		app, role, time.Now().Unix(), id)
-	return err
 }

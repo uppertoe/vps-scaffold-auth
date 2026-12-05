@@ -20,7 +20,7 @@ func TestGroupsForEmailFollowsIncludes(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
 	mustGroups(t, s, "rdh-advisers", "planka-users", "staff", "other")
-	if err := s.AddGroupMember(ctx, "rdh-advisers", "a@x.org"); err != nil {
+	if err := addGroupMember(ctx, s, "rdh-advisers", "a@x.org"); err != nil {
 		t.Fatal(err)
 	}
 	// planka-users includes rdh-advisers; staff includes planka-users.
@@ -63,7 +63,7 @@ func TestGroupIncludesCascadeOnDelete(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
 	mustGroups(t, s, "parent", "child")
-	if err := s.AddGroupMember(ctx, "child", "a@x.org"); err != nil {
+	if err := addGroupMember(ctx, s, "child", "a@x.org"); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.AddGroupInclude(ctx, "parent", "child"); err != nil {
@@ -85,7 +85,7 @@ func TestAddGroupMembersReportsNewOnly(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
 	mustGroups(t, s, "team")
-	if err := s.AddGroupMember(ctx, "team", "old@x.org"); err != nil {
+	if err := addGroupMember(ctx, s, "team", "old@x.org"); err != nil {
 		t.Fatal(err)
 	}
 	added, err := s.AddGroupMembers(ctx, "team", []string{"old@x.org", "new1@x.org", "new2@x.org"})

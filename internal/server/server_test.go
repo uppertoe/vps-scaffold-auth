@@ -181,7 +181,7 @@ func seedStaff(t *testing.T, srv *Server, domains ...string) {
 // is staff any longer.
 func unseedStaff(t *testing.T, srv *Server) {
 	t.Helper()
-	if err := srv.store.RemoveRoleAssignment(context.Background(), staffHarnessApp, "user", store.AssignDomainGroup, staffHarnessGroup); err != nil {
+	if err := removeRoleAssignment(context.Background(), srv.store, staffHarnessApp, "user", store.AssignDomainGroup, staffHarnessGroup); err != nil {
 		t.Fatal(err)
 	}
 	srv.forgetRoles()

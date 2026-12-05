@@ -59,7 +59,7 @@ func noGuestsAnywhere(t *testing.T, srv *Server) {
 	}
 	for _, a := range as {
 		if a.Kind == store.AssignGuests {
-			if err := srv.store.RemoveRoleAssignment(ctx, a.App, a.Role, a.Kind, a.Ref); err != nil {
+			if err := removeRoleAssignment(ctx, srv.store, a.App, a.Role, a.Kind, a.Ref); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -182,7 +182,7 @@ func TestVerifyCodeMintsGuestSession(t *testing.T) {
 	}
 
 	// Audited as an ordinary successful login.
-	evs, err := srv.store.ListAuthEvents(context.Background(), strangerAddr, 10, 0)
+	evs, err := listAuthEvents(context.Background(), srv.store, strangerAddr, 10)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +232,7 @@ func TestVerifyGuestRoles(t *testing.T) {
 	if err := srv.store.CreateGroup(ctx, "reviewers", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.store.AddGroupMember(ctx, "reviewers", strangerAddr); err != nil {
+	if err := addGroupMember(ctx, srv.store, "reviewers", strangerAddr); err != nil {
 		t.Fatal(err)
 	}
 	c := newClient(t, srv.Handler())
@@ -279,7 +279,7 @@ func TestGuestSessionRenews(t *testing.T) {
 	if err := srv.store.CreateGroup(context.Background(), "reviewers", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.store.AddGroupMember(context.Background(), "reviewers", strangerAddr); err != nil {
+	if err := addGroupMember(context.Background(), srv.store, "reviewers", strangerAddr); err != nil {
 		t.Fatal(err)
 	}
 	srv.now = func() time.Time { return time.Now().Add(45 * time.Minute) }
@@ -487,10 +487,10 @@ func TestGroupPageMarksMemberNotOnAllowList(t *testing.T) {
 	if err := srv.store.CreateGroup(ctx, "reviewers", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.store.AddGroupMember(ctx, "reviewers", "staff@example.com"); err != nil {
+	if err := addGroupMember(ctx, srv.store, "reviewers", "staff@example.com"); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.store.AddGroupMember(ctx, "reviewers", strangerAddr); err != nil {
+	if err := addGroupMember(ctx, srv.store, "reviewers", strangerAddr); err != nil {
 		t.Fatal(err)
 	}
 	c := newClient(t, srv.Handler())

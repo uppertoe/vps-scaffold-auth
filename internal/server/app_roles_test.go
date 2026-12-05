@@ -52,7 +52,7 @@ func roleGuard(app, role string) map[string]string {
 
 func mustAssign(t *testing.T, srv *Server, a store.RoleAssignment) {
 	t.Helper()
-	if err := srv.store.AddRoleAssignment(context.Background(), a); err != nil {
+	if err := addRoleAssignment(context.Background(), srv.store, a); err != nil {
 		t.Fatalf("assign %+v: %v", a, err)
 	}
 	srv.forgetRoles()
@@ -202,18 +202,9 @@ func TestRoleGuardNetworkWrittenAsMappedRange(t *testing.T) {
 
 func TestRoleGuardBreakGlassCard(t *testing.T) {
 	srv, _ := rolesServer(t, "")
-	ctx := context.Background()
 	mustDomainGroup(t, srv, "everyone", "example.com")
 	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "everyone"})
-	token := mintCode(t, srv, "Lab 1", "bg_lab")
-	codes, err := srv.store.ListBreakGlassCodes(ctx)
-	if err != nil || len(codes) != 1 {
-		t.Fatalf("codes = %v, %v", codes, err)
-	}
-	if err := srv.store.SetBreakGlassRole(ctx, codes[0].ID, "nd", "user"); err != nil {
-		t.Fatal(err)
-	}
-	srv.forgetRoles()
+	token := mintCardFor(t, srv, "Lab 1", "bg_lab", "nd")
 	c := newClient(t, srv.Handler())
 	if rec := c.scan(token); rec.Code != http.StatusFound {
 		t.Fatalf("scan = %d, want 302", rec.Code)
@@ -241,7 +232,7 @@ func TestSignInByRole(t *testing.T) {
 	if err := srv.store.CreateGroup(ctx, "exec", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.store.AddGroupMember(ctx, "exec", "x@partner.org"); err != nil {
+	if err := addGroupMember(ctx, srv.store, "exec", "x@partner.org"); err != nil {
 		t.Fatal(err)
 	}
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignList, Ref: "exec"})

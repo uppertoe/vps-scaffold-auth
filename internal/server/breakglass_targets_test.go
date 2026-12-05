@@ -82,7 +82,7 @@ func TestListIsStaffOnlyWhileItHoldsSuchARole(t *testing.T) {
 	if !isStaffOnly("planka-users") {
 		t.Error("planka-users is not staff only once it holds Board owner")
 	}
-	if err := srv.store.RemoveRoleAssignment(ctx, "planka", "owner", store.AssignList, "planka-users"); err != nil {
+	if err := removeRoleAssignment(ctx, srv.store, "planka", "owner", store.AssignList, "planka-users"); err != nil {
 		t.Fatal(err)
 	}
 	srv.forgetRoles()

@@ -280,7 +280,7 @@ func mustListWith(t *testing.T, srv *Server, name string, members ...string) {
 		t.Fatal(err)
 	}
 	for _, m := range members {
-		if err := srv.store.AddGroupMember(ctx, name, m); err != nil {
+		if err := addGroupMember(ctx, srv.store, name, m); err != nil {
 			t.Fatal(err)
 		}
 	}

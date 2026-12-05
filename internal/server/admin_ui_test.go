@@ -21,7 +21,7 @@ func TestAdminHomeOverview(t *testing.T) {
 	if err := srv.store.CreateGroup(ctx, "old-group", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.store.AddGroupMember(ctx, "old-group", "a@example.com"); err != nil {
+	if err := addGroupMember(ctx, srv.store, "old-group", "a@example.com"); err != nil {
 		t.Fatal(err)
 	}
 	c := newClient(t, srv.Handler())
@@ -180,7 +180,7 @@ func TestMembershipChangesClearGroupRecheck(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := srv.store.AddGroupMember(ctx, "a", "x@example.com"); err != nil {
+	if err := addGroupMember(ctx, srv.store, "a", "x@example.com"); err != nil {
 		t.Fatal(err)
 	}
 	c := newClient(t, srv.Handler())

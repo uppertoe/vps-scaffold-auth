@@ -381,7 +381,7 @@ func TestCardRoleLeftoversGiveNothing(t *testing.T) {
 	if err := srv.store.CreateGroupOfKind(ctx, "exec", "Executive", store.GroupKindList); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.store.AddGroupMember(ctx, "exec", "x@partner.org"); err != nil {
+	if err := addGroupMember(ctx, srv.store, "exec", "x@partner.org"); err != nil {
 		t.Fatal(err)
 	}
 	mustDomainGroup(t, srv, "partners", "partner.org")
@@ -644,7 +644,7 @@ func TestCardRoleLeftoverRemindersAndSentences(t *testing.T) {
 	}
 
 	// Only a group given a card role holds anything in the card's app.
-	if err := srv.store.RemoveRoleAssignment(ctx, "warehouse", "user", store.AssignDomainGroup, "staff"); err != nil {
+	if err := removeRoleAssignment(ctx, srv.store, "warehouse", "user", store.AssignDomainGroup, "staff"); err != nil {
 		t.Fatal(err)
 	}
 	mustDomainGroup(t, srv, "metro", "metro.example")

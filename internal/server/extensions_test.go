@@ -71,7 +71,7 @@ func TestDBGroupsSurfacedInHeader(t *testing.T) {
 	if err := srv.store.CreateGroup(ctx, "whitelisted", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.store.AddGroupMember(ctx, "whitelisted", "user@example.com"); err != nil {
+	if err := addGroupMember(ctx, srv.store, "whitelisted", "user@example.com"); err != nil {
 		t.Fatal(err)
 	}
 	c := newClient(t, srv.Handler())
@@ -106,6 +106,12 @@ func mintGroupCode(t *testing.T, srv *Server, label string) string {
 // group, so groupGuard(t, srv, group) is the guard the card opens.
 func mintCode(t *testing.T, srv *Server, label, group string) string {
 	t.Helper()
+	return mintCardFor(t, srv, label, group, appForGroup(group))
+}
+
+// mintCardFor is mintCode for a card that opens app.
+func mintCardFor(t *testing.T, srv *Server, label, group, app string) string {
+	t.Helper()
 	groupGuard(t, srv, group)
 	token, err := breakglass.GenerateToken()
 	if err != nil {
@@ -116,7 +122,7 @@ func mintCode(t *testing.T, srv *Server, label, group string) string {
 		t.Fatal(err)
 	}
 	if _, err := srv.store.CreateBreakGlassCode(context.Background(), store.BreakGlassCode{
-		Label: label, App: appForGroup(group), Role: "user", TokenEnc: enc, TokenHash: otp.Hash(token),
+		Label: label, App: app, Role: "user", TokenEnc: enc, TokenHash: otp.Hash(token),
 	}); err != nil {
 		t.Fatal(err)
 	}

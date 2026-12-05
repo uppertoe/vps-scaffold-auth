@@ -81,7 +81,7 @@ func TestReadersPageRows(t *testing.T) {
 	ctx := context.Background()
 	srv.store.CreateGroup(ctx, "coordinators", "")
 	srv.store.CreateGroup(ctx, "zeds", "Zed team")
-	srv.store.AddGroupMember(ctx, "zeds", "amy@example.com")
+	addGroupMember(ctx, srv.store, "zeds", "amy@example.com")
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, srv.sender.(*captureSender), "admin@example.com", nil)
 	page := c.get("/admin/app-feeds", nil).Body.String()
