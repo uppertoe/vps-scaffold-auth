@@ -23,7 +23,6 @@ import (
 const (
 	SessionCookie = "vps_auth_session"
 	StateCookie   = "vps_auth_state"
-	PendingCookie = "vps_auth_pending"
 	OfferCookie   = "vps_auth_bg_offer"
 	CSRFCookie    = "vps_auth_csrf"
 	// The challenge for a passkey sign-in, and for adding a passkey. Two

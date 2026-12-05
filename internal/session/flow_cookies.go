@@ -80,14 +80,6 @@ func (m *Manager) ClearState(w http.ResponseWriter) {
 	m.clearFlow(w, StateCookie)
 }
 
-// --- Pending TOTP (retired) ---
-
-// ClearPending expires the pending-TOTP cookie, which no release sets any
-// longer, so that one left in a browser goes. Nothing reads it.
-func (m *Manager) ClearPending(w http.ResponseWriter) {
-	m.clearCookie(w, PendingCookie, "")
-}
-
 // --- Break-glass offer (host-only cookie) ---
 
 // SetOffer writes the break-glass offer cookie, valid for ttl. Host-only (like

@@ -696,7 +696,6 @@ func (s *Server) completeLogin(w http.ResponseWriter, r *http.Request, emailAddr
 		s.rememberKnownDevice(w, r, emailAddr, now)
 	}
 	s.sessions.ClearState(w)
-	s.sessions.ClearPending(w)
 	// After a passkey, an address that has the address-form notice stops
 	// briefly on the notice before going on (handleSignedIn), by a redirect,
 	// so that Back from the app never re-sends the passkey post.
