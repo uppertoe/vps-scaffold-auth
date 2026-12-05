@@ -317,6 +317,12 @@ func TestAdminSessionsPage(t *testing.T) {
 	if !seen[store.AdminActionSessionEnd] || !seen[store.AdminActionSessionsEndAll] {
 		t.Errorf("the actions were not audited: %v", seen)
 	}
+	// The administrator's own session continues under a new row, so the
+	// form token from before is refused and the page gives a new one.
+	if rec := admin.postForm("/admin/sessions/end-one", url.Values{"csrf": {csrf}, "id": {strconv.FormatInt(phoneRow.ID, 10)}}); rec.Code != http.StatusForbidden {
+		t.Fatalf("a form token from before sign out everyone: %d, want 403", rec.Code)
+	}
+	csrf = adminCSRF(t, admin, sessionsPath+"?confirm=everyone")
 	// A session that has already ended is reported, not acted on.
 	if rec := admin.postForm("/admin/sessions/end-one", url.Values{"csrf": {csrf}, "id": {strconv.FormatInt(phoneRow.ID, 10)}}); rec.Code != http.StatusFound {
 		t.Fatal(rec.Code)

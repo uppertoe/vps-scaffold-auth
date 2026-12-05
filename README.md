@@ -274,7 +274,8 @@ addresses"), and an address at none of them is declined *before* a code is
 sent. When anyone else can hold the role, the page neither hints nor declines.
 This is a courtesy, **not** the security boundary: the hint rides in the
 (client-modifiable) login URL, and the authoritative check always happens at
-`/verify`.
+`/verify`. Because anyone can write such a link, the page names only domains
+that belong to a domain group, and drops anything else in the hint.
 
 The renderer also writes `route-access.tsv` (`ROUTE_ACCESS_FILE`), each site's
 paths that are open by design and the roles that guard the rest, which the
@@ -950,7 +951,9 @@ as a second address.
   strand a user on a TLS error.
 - Tight CSP, `Secure`/`HttpOnly`/`SameSite=Lax` cookies, no inline scripts.
   Admin state-changing actions require a signed CSRF token bound to the
-  administrator's address.
+  session that asked for it, so a token dies with its session, and a post from
+  the gateway's own origin. Under TLS the sign-in state, the break-glass offer
+  and the form token are `__Host-` cookies, which a sibling app cannot shadow.
 - Reversible secrets (break-glass tokens, admin TOTP seeds) are encrypted at
   rest with AES-256-GCM; a stolen `auth.db` is inert without the key.
 - The gateway keeps each session, and the cookie carries only a random token

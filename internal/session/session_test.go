@@ -96,24 +96,16 @@ func TestNeedsRenew(t *testing.T) {
 	}
 }
 
-func TestStateAndPendingRoundTrip(t *testing.T) {
+func TestStateRoundTrip(t *testing.T) {
 	m := NewManager(testSecret, time.Hour, time.Minute, "", true)
 	now := time.Unix(1_700_000_000, 0)
 
 	rec := httptest.NewRecorder()
 	_ = m.SetState(rec, State{Email: "a@example.com", Redirect: "https://app.example.com/"}, 10*time.Minute, now)
-	req := roundTripCookie(t, rec, StateCookie)
+	req := roundTripCookie(t, rec, "__Host-"+StateCookie)
 	st, ok := m.ReadState(req, now)
 	if !ok || st.Email != "a@example.com" || st.Redirect != "https://app.example.com/" {
 		t.Errorf("ReadState = %+v ok=%v", st, ok)
-	}
-
-	rec2 := httptest.NewRecorder()
-	_ = m.SetPending(rec2, Pending{Email: "admin@example.com", Role: "admin", Redirect: "https://app.example.com/"}, 10*time.Minute, now)
-	req2 := roundTripCookie(t, rec2, PendingCookie)
-	p, ok := m.ReadPending(req2, now)
-	if !ok || p.Role != "admin" {
-		t.Errorf("ReadPending = %+v ok=%v", p, ok)
 	}
 }
 
@@ -136,12 +128,7 @@ func TestTokenPurposeIsBound(t *testing.T) {
 	if id, ok := m.ReadSession(req, now); ok {
 		t.Fatalf("a state token read as a session: %+v", id)
 	}
-	// And under the pending and offer names.
-	req = httptest.NewRequest(http.MethodGet, "/", nil)
-	req.AddCookie(&http.Cookie{Name: PendingCookie, Value: state})
-	if _, ok := m.ReadPending(req, now); ok {
-		t.Fatal("a state token read as pending")
-	}
+	// And under the offer name.
 	req = httptest.NewRequest(http.MethodGet, "/", nil)
 	req.AddCookie(&http.Cookie{Name: OfferCookie, Value: state})
 	if _, ok := m.ReadOffer(req, now); ok {

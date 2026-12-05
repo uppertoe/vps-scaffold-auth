@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
@@ -94,8 +95,8 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	// than bouncing to a default that may be unservable (see loginRedirect).
 	rd := authz.SafeRedirect(r.URL.Query().Get("rd"), s.cfg.Domain, "")
 	data := pageData{Redirect: rd}
-	applyAccessHint(&data, r.URL.Query().Get("rqd"))
-	applyRoleHint(&data, r.URL.Query().Get("rqr"), r.URL.Query().Get("rhd"))
+	applyAccessHint(&data, s.organisationDomains(r.Context(), r.URL.Query().Get("rqd")))
+	applyRoleHint(&data, r.URL.Query().Get("rqr"), s.organisationDomains(r.Context(), r.URL.Query().Get("rhd")))
 	// A browser that reaches sign-in with an ended session's cookie is
 	// given the sign-out mark here too (signed_out_mark.go).
 	s.markIfEnded(w, r, s.now())
@@ -195,12 +196,32 @@ func clampHint(s string) string {
 	return s
 }
 
+// organisationDomains keeps, of the domains in a hint (rqd or rhd), only
+// those of a domain group in the store, in the order given. The hint rides in
+// the sign-in link, which anyone can write, and the page shows it as the
+// domains to sign in with: without this, a crafted link could make the
+// gateway's own page say whatever its author liked (up to clampHint's 512
+// characters). Anything else is dropped without a word, as if the link had
+// not carried it.
+func (s *Server) organisationDomains(ctx context.Context, hint string) string {
+	hint = clampHint(hint)
+	if hint == "" {
+		return ""
+	}
+	known := s.roleData(ctx).domainRank
+	var keep []string
+	for _, d := range splitDomains(hint) {
+		d = strings.ToLower(d)
+		if _, ok := known[d]; ok && !slices.Contains(keep, d) {
+			keep = append(keep, d)
+		}
+	}
+	return strings.Join(keep, " ")
+}
+
 // formatDomains renders a space/comma-separated domain list for display.
 func formatDomains(s string) string {
-	fields := strings.FieldsFunc(s, func(r rune) bool {
-		return r == ',' || r == ' ' || r == ';' || r == '\n' || r == '\r' || r == '\t'
-	})
-	return strings.ToLower(joinOr(fields))
+	return strings.ToLower(joinOr(splitDomains(s)))
 }
 
 // handleWelcome is the signed-in landing page on the auth host, shown after a

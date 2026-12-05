@@ -25,9 +25,6 @@ func TestEveryTokenIsReadOnlyForItsOwnPurpose(t *testing.T) {
 		typState: func(w http.ResponseWriter) error {
 			return m.SetState(w, State{Email: "admin@example.com", Redirect: "https://app.example.com/"}, 10*time.Minute, now)
 		},
-		typPending: func(w http.ResponseWriter) error {
-			return m.SetPending(w, Pending{Email: "admin@example.com", Role: "admin"}, 10*time.Minute, now)
-		},
 		typOffer: func(w http.ResponseWriter) error {
 			return m.SetOffer(w, Offer{CodeID: 1, Label: "Lab 1"}, 10*time.Minute, now)
 		},
@@ -53,10 +50,6 @@ func TestEveryTokenIsReadOnlyForItsOwnPurpose(t *testing.T) {
 			_, ok := m.ReadState(withCookie(StateCookie, tok), now)
 			return ok
 		},
-		typPending: func(tok string) bool {
-			_, ok := m.ReadPending(withCookie(PendingCookie, tok), now)
-			return ok
-		},
 		typOffer: func(tok string) bool {
 			_, ok := m.ReadOffer(withCookie(OfferCookie, tok), now)
 			return ok
@@ -75,7 +68,7 @@ func TestEveryTokenIsReadOnlyForItsOwnPurpose(t *testing.T) {
 		},
 	}
 
-	kinds := []string{typSession, typState, typPending, typOffer, typCSRF, typPKLogin, typPKReg}
+	kinds := []string{typSession, typState, typOffer, typCSRF, typPKLogin, typPKReg}
 	if len(issue) != len(kinds) || len(read) != len(kinds) {
 		t.Fatal("a token kind is missing from the matrix")
 	}

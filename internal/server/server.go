@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	texttemplate "text/template"
 	"time"
@@ -139,10 +140,17 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 	// Anti-replay reads the clock through s.now so tests sharing a fake clock stay
 	// consistent with the rest of the server.
 	s.totpReplay = newTOTPReplay(func() time.Time { return s.now() })
-	// A form token is bound to the address of the session that asked for it.
+	// A form token is bound to the session row that asked for it, not to
+	// its address, so a token that leaks dies with its session: when the
+	// session is signed out, ended from "Sign out on every device" or the
+	// Sessions page, or given a new token (which makes a new row: the admin
+	// step, and the acting person's own session when they sign out
+	// everywhere else). Row IDs are never reused (AUTOINCREMENT), so no later
+	// session can match an old token. A page with no session binds to ""
+	// as before; break-glass activation refuses that case itself.
 	s.sessions.Subject = func(r *http.Request, now time.Time) string {
-		if id, ok := s.readSession(r, now); ok {
-			return id.Email
+		if x, _, _, err := s.resolveSession(r, now); err == nil && x != nil {
+			return "session:" + strconv.FormatInt(x.ID, 10)
 		}
 		return ""
 	}

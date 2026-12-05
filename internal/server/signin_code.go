@@ -39,8 +39,10 @@ func (s *Server) handleRequest(w http.ResponseWriter, r *http.Request) {
 	rd := authz.SafeRedirect(r.PostFormValue("rd"), s.cfg.Domain, "") // empty fallback; see handleLogin
 	remember := r.PostFormValue("remember") != ""
 
-	rqd := clampHint(r.PostFormValue("rqd"))
-	rqr, rhd := r.PostFormValue("rqr"), r.PostFormValue("rhd")
+	// The hints are posted back from the page's hidden fields, which a
+	// crafted form can set, so they are filtered again here.
+	rqd := s.organisationDomains(r.Context(), r.PostFormValue("rqd"))
+	rqr, rhd := r.PostFormValue("rqr"), s.organisationDomains(r.Context(), r.PostFormValue("rhd"))
 
 	if !validEmail(emailAddr) {
 		data := pageData{Error: "Please enter a valid email address.", Redirect: rd, Remember: remember}
