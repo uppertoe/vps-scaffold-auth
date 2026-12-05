@@ -48,7 +48,7 @@ const msgChangesNone = "Choose Give this role or Add on a role to give it to a g
 // msgPickerGroupsPage. A picker that offers some has a quiet link to the
 // same form, msgPickerNewGroup, at the foot of its group sections.
 const (
-	msgPickerNoGroups   = "No group can be chosen yet. You can create a domain group or a list on the %s."
+	msgPickerNoGroups   = "No group can be chosen yet. You can create an organisation or a list on the %s."
 	msgPickerGroupsPage = "Groups page"
 	msgPickerNewGroup   = "New group"
 	newGroupHref        = "/admin/groups/new"

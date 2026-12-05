@@ -52,7 +52,7 @@ const (
 	msgAccessFeedsBefore = "Feeds of group members to apps are listed on the "
 	msgAccessFeedsAfter  = " page."
 	// msgDomainGroupRead is the problem shown for a feed of a domain group.
-	msgDomainGroupRead = "This is a domain group, which has no member list to read."
+	msgDomainGroupRead = "This is an organisation, which has no member list to read."
 )
 
 // readersView is the App feeds page.

@@ -253,7 +253,7 @@ func TestMembersEndpointFromTheReadersFile(t *testing.T) {
 	page := c.get("/admin/app-feeds", nil).Body.String()
 	if !strings.Contains(page, "<h1>Feeds to apps</h1>") || !strings.Contains(page, `<code class="mono">notoken</code>`) ||
 		!strings.Contains(page, "MEMBER_READER_TOKEN_NOTOKEN") || !strings.Contains(page, "The gateway has no token for this app.") ||
-		!strings.Contains(page, `<span class="l">rch-staff</span>`) || !strings.Contains(page, "This is a domain group, which has no member list to read.") ||
+		!strings.Contains(page, `<span class="l">rch-staff</span>`) || !strings.Contains(page, "This is an organisation, which has no member list to read.") ||
 		strings.Count(page, `<span class="l">Not usable</span>`) != 2 {
 		t.Error("the App feeds page does not show the app without a token")
 	}

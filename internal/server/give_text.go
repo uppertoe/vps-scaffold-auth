@@ -36,9 +36,9 @@ const (
 	msgGiveNoLists      = "No list has been created yet."
 	msgGiveDomain       = "Everyone at a domain"
 	msgGiveDomainDetail = "The role is given to everyone with an address at the group's domains."
-	msgGiveDomainLabel  = "Domain group"
-	msgGiveDomainChoose = "Choose a domain group"
-	msgGiveNoDomains    = "No domain group has been created yet."
+	msgGiveDomainLabel  = "Organisation"
+	msgGiveDomainChoose = "Choose an organisation"
+	msgGiveNoDomains    = "No organisation has been created yet."
 )
 
 // The card that shows who was chosen, on the later steps. %s in
@@ -46,8 +46,8 @@ const (
 const (
 	msgGiveWhoPersonTier = "This person signs in as %s."
 	msgGiveWhoList       = "A list of %d %s, %s."
-	msgGiveWhoDomain     = "A domain group for everyone at %s."
-	msgGiveWhoDomainNone = "A domain group with no domains yet."
+	msgGiveWhoDomain     = "An organisation for everyone at %s."
+	msgGiveWhoDomainNone = "An organisation with no domains yet."
 )
 
 // Step 2: the app and the role. msgGiveUserAll and msgGiveUserExcept are the
@@ -144,7 +144,7 @@ const (
 	msgGiveBadDate      = "Enter the last day as a day, month and year."
 	msgGivePastDate     = "The day chosen has passed. Choose a later day."
 	msgGiveNoDate       = "Choose a last day, or choose No end date."
-	msgGiveGroupNoEnd   = "A list or a domain group keeps a role until it is removed, so it cannot have an end date."
+	msgGiveGroupNoEnd   = "A list or an organisation keeps a role until it is removed, so it cannot have an end date."
 	msgGiveNotSaved     = "The change has not been saved."
 	msgGiveStale        = "The change has not been saved, because the group has been changed or deleted. Choose who will have access again."
 )

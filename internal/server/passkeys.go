@@ -44,7 +44,7 @@ import (
 //   - Each challenge is used once (challengeGuard), and expires after
 //     passkeyChallengeTTL.
 //   - Passkeys need a script, and are the only reason the sign-in pages carry
-//     one: /passkey.js, served from this host, and allowed by script-src 'self'
+//     one: /passkey.js, served from this host, and named in script-src
 //     on the pages that use it and nowhere else.
 //
 // On a computer, the further rules:

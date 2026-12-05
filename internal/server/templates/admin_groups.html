@@ -16,27 +16,27 @@
 {{$csrf := .CSRF}}
 {{$domains := 0}}{{range .Groups}}{{if eq .Kind "domain"}}{{$domains = 1}}{{end}}{{end}}
 <div class="panel">
-  <h2>Domain groups</h2>
+  <h2>Organisations</h2>
   <p class="muted">Everyone at these email domains belongs, and can sign in.</p>
   {{if $domains}}
   <div class="tablewrap">
   <table class="stack gtable">
     <colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"></colgroup>
-    <thead><tr><th>Group</th><th>Who it admits</th><th>Used by</th><th>Organisation name</th></tr></thead>
+    <thead><tr><th>Group</th><th>Who it admits</th><th>Used by</th><th>Short name</th></tr></thead>
     <tbody>
     {{range .Groups}}{{if eq .Kind "domain"}}
     <tr>
       <td><span class="gname">{{template "token" .Token}}{{if .Label}}<code class="slug">{{.Name}}</code>{{else}}<a class="noname" href="/admin/groups/{{.Name}}#label-{{.Name}}">{{$.GroupsText.NoName}}</a>{{end}}</span></td>
       <td data-label="Who it admits" class="mono">{{.Who}}</td>
       <td data-label="Used by">{{if or .UsedBy .Uses}}{{if .UsedBy}}<div>{{.UsedBy}}</div>{{end}}{{range .Uses}}<div>{{if .Href}}<a href="{{.Href}}">{{.Label}}</a>{{else}}{{.Label}}{{end}}</div>{{end}}{{else if .NotUsed}}<span class="pill tag" title="{{$.GroupsText.NotUsedTitle}}">Not used by any app</span>{{else}}<span class="muted">No roles</span>{{end}}</td>
-      <td data-label="Organisation name">{{if .Org}}{{.Org}}{{else}}<span class="muted">{{$.NoOrgName}}</span>{{end}}</td>
+      <td data-label="Short name">{{if .Org}}{{.Org}}{{else}}<span class="muted">{{$.NoOrgName}}</span>{{end}}</td>
     </tr>
     {{end}}{{end}}
     </tbody>
   </table>
   </div>
   {{else}}
-  <p class="muted" style="margin:0">No domain groups yet.</p>
+  <p class="muted" style="margin:0">No organisations yet.</p>
   {{end}}
 </div>
 

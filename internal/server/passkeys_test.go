@@ -129,7 +129,7 @@ func TestPasskeyOfferRegisterAndSignIn(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Sign in faster on this phone") {
 		t.Fatalf("no passkey offer after an email code on a phone: %d", rec.Code)
 	}
-	if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "script-src 'self'") {
+	if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "script-src https://auth.example.com/passkey.js") {
 		t.Fatalf("offer page CSP does not allow passkey.js: %q", csp)
 	}
 	if verifyAny(t, srv, c).Code != http.StatusOK {
@@ -203,7 +203,7 @@ func TestPasskeysOffByDefault(t *testing.T) {
 	}
 	srv, _ = pkServer(t, nil)
 	rec = newClient(t, srv.Handler()).get("/login", phone)
-	if !strings.Contains(rec.Header().Get("Content-Security-Policy"), "script-src 'self'") || !strings.Contains(rec.Body.String(), `src="/passkey.js"`) {
+	if !strings.Contains(rec.Header().Get("Content-Security-Policy"), "/passkey.js") || !strings.Contains(rec.Body.String(), `src="/passkey.js"`) {
 		t.Fatal("the sign-in page does not load passkey.js when passkeys are on")
 	}
 	// Pages without a ceremony keep the scriptless policy.

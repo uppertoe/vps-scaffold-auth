@@ -789,10 +789,14 @@ func atDomains(ds []string) []string {
 	return out
 }
 
-// roleDescription is a role's one line, where the manifest gives one: the
-// User role says what it opens, from the app's paths. Every other role is
-// shown by its label alone, since the manifest says nothing more about it.
+// roleDescription is a role's one line: the app's own note for it
+// (@role-note) where the manifest gives one; otherwise, for the User role,
+// what it opens, from the app's paths. Any other role without a note is
+// shown by its label alone.
 func roleDescription(a *roles.App, role string) string {
+	if n := a.RoleNotes[role]; n != "" {
+		return n
+	}
 	if role != roles.UserRole {
 		return ""
 	}

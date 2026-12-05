@@ -101,6 +101,13 @@ type pageData struct {
 	Passkey *passkeyPage
 	// PasskeyScript is set by render on the pages allowed to run it.
 	PasskeyScript bool
+	// CodeScript is set by render on the pages with a code field, which load
+	// /code.js to draw the code as boxes (code_entry.go).
+	CodeScript bool
+	// ResendWait is how many seconds remain before "Send a new code" can be
+	// pressed on the code page, and Resent says a new code was just sent.
+	ResendWait int
+	Resent     bool
 	// OwnSessions is Your sessions (own_sessions.go).
 	OwnSessions *ownSessionsView
 	// SessionsLink, on the welcome page, links to Your sessions.
@@ -112,6 +119,22 @@ type pageData struct {
 
 // passkeyPages are the pages that use /passkey.js when passkeys are on.
 var passkeyPages = map[string]bool{"login": true, "passkey_offer": true, "passkeys": true, "totp": true}
+
+// pageScripts is the script-src a page needs: the full address of each script
+// it loads, or "" for none.
+func (s *Server) pageScripts(data pageData) string {
+	var srcs []string
+	if data.PasskeyScript {
+		srcs = append(srcs, s.publicOrigin()+"/passkey.js")
+	}
+	if data.CodeScript {
+		srcs = append(srcs, s.publicOrigin()+"/code.js")
+	}
+	return strings.Join(srcs, " ")
+}
+
+// codePages are the pages with a code field, which use /code.js.
+var codePages = map[string]bool{"code": true, "invite": true, "totp": true, "totp_setup": true, "passkey_confirm": true}
 
 // pages holds each page template composed with the shared base layout.
 type pages map[string]*template.Template
@@ -210,7 +233,15 @@ func (s *Server) render(w http.ResponseWriter, status int, page string, data pag
 	}
 	if s.cfg.PasskeysEnabled && passkeyPages[page] && data.Passkey != nil {
 		data.PasskeyScript = true
-		w.Header().Set("Content-Security-Policy", s.csp+"; script-src 'self'")
+	}
+	if codePages[page] {
+		data.CodeScript = true
+	}
+	// A page that runs a script may load exactly that script, by its full
+	// address on this host, as the admin pages do (adminCSP): nothing else
+	// served from this host can be run as a script.
+	if scripts := s.pageScripts(data); scripts != "" {
+		w.Header().Set("Content-Security-Policy", s.csp+"; script-src "+scripts)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)

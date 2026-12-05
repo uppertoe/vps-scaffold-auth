@@ -4,8 +4,5 @@
 <p class="sub">{{if .Identity}}Signed in as <strong>{{.Identity}}</strong>.{{else}}You're signed in.{{end}}</p>
 {{with .AddressNotice}}<p class="sub notice">{{.Lead}} <a href="{{.Href}}"><strong>{{.Link}}</strong></a> {{.Tail}}</p>{{end}}
 {{if .Redirect}}<a class="btn" href="{{.Redirect}}">Continue &rarr;</a>{{end}}
-{{if .Passkey}}<div class="links"><a href="{{.Passkey.Next}}">Your passkeys</a></div>{{end}}
-{{if .SessionsLink}}<div class="links"><a href="/sessions">Your sessions</a></div>{{end}}
-{{if .IsAdmin}}<div class="links"><a href="/admin/">Admin</a></div>{{end}}
-<div class="links"><form method="post" action="/logout" style="display:inline;margin:0"><button type="submit" class="linkbtn">Sign out</button></form></div>
+<div class="links">{{if .Passkey}}<a href="{{.Passkey.Next}}">Your passkeys</a>{{end}}{{if .SessionsLink}}<a href="/sessions">Your sessions</a>{{end}}{{if .IsAdmin}}<a href="/admin/">Admin</a>{{end}}<form method="post" action="/logout" class="inline"><button type="submit" class="linkbtn">Sign out</button></form></div>
 {{end}}

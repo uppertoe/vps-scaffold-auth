@@ -9,6 +9,8 @@ import (
 	"io"
 	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
@@ -36,6 +38,14 @@ import (
 //	@open<TAB>app<TAB>paths<TAB>reason  paths open by design, and why
 //	@card-page<TAB>app<TAB>path<TAB>label  a page a break-glass card may open
 //	@card-role<TAB>app<TAB>role       role is for break-glass cards only
+//	@role-note<TAB>app<TAB>role<TAB>note  one sentence on what role lets a
+//	                                      person do, shown where an
+//	                                      administrator gives the role
+//
+// A role note is plain text, at most MaxRoleNoteLen characters, with no
+// control characters; a longer or malformed note, a note for an undeclared
+// role or a card role, and a second note for one role are each logged and
+// skipped.
 //
 // paths is one or more space-separated patterns. A pattern is an exact path
 // ("/faq") or a prefix ending in "*" ("/admin/*"); a lone "*" stands for
@@ -63,7 +73,11 @@ const (
 	lineOpen     = "@open"
 	lineCardPage = "@card-page"
 	lineCardRole = "@card-role"
+	lineRoleNote = "@role-note"
 )
+
+// MaxRoleNoteLen is the longest role note, in characters.
+const MaxRoleNoteLen = 160
 
 // App is one app in the manifest.
 type App struct {
@@ -80,6 +94,9 @@ type App struct {
 	// CardRoles are the roles only a break-glass card can hold, from
 	// @card-role lines; never the user role.
 	CardRoles map[string]bool
+	// RoleNotes are the @role-note lines: role -> one sentence on what it
+	// lets a person do.
+	RoleNotes map[string]string
 }
 
 // Path is one @path or @open line: a set of patterns and what they need.
@@ -343,7 +360,7 @@ func ParseManifest(r io.Reader, domain string, logf func(format string, args ...
 }
 
 // keywordFields is how many fields each keyword line has.
-var keywordFields = map[string]int{lineLabel: 3, lineSource: 3, linePath: 4, lineOpen: 4, lineCardPage: 4, lineCardRole: 3}
+var keywordFields = map[string]int{lineLabel: 3, lineSource: 3, linePath: 4, lineOpen: 4, lineCardPage: 4, lineCardRole: 3, lineRoleNote: 4}
 
 func parseKeyword(apps map[string]*App, k keywordLine, logf func(string, ...any)) {
 	want, known := keywordFields[k.f[0]]
@@ -442,7 +459,43 @@ func parseKeyword(apps map[string]*App, k keywordLine, logf func(string, ...any)
 			a.CardRoles = map[string]bool{}
 		}
 		a.CardRoles[role] = true
+	case lineRoleNote:
+		role, note := f[2], f[3]
+		if _, ok := a.Roles[role]; !ok {
+			logf("app roles: line %d: %s does not declare role %q", k.n, a.Name, role)
+			return
+		}
+		if a.CardRole(role) {
+			logf("app roles: line %d: %q is a card role, which no administrator gives, so its note is never shown", k.n, role)
+			return
+		}
+		if !validNote(note) {
+			logf("app roles: line %d: a role note must be 1 to %d characters of plain text", k.n, MaxRoleNoteLen)
+			return
+		}
+		if _, dup := a.RoleNotes[role]; dup {
+			logf("app roles: line %d: role note for %q declared twice", k.n, role)
+			return
+		}
+		if a.RoleNotes == nil {
+			a.RoleNotes = map[string]string{}
+		}
+		a.RoleNotes[role] = note
 	}
+}
+
+// validNote reports whether s is a usable role note: non-empty, valid UTF-8,
+// at most MaxRoleNoteLen characters, and free of control characters.
+func validNote(s string) bool {
+	if s == "" || !utf8.ValidString(s) || utf8.RuneCountInString(s) > MaxRoleNoteLen {
+		return false
+	}
+	for _, r := range s {
+		if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' || unicode.Is(unicode.Cf, r) {
+			return false
+		}
+	}
+	return true
 }
 
 // ValidName reports whether s is a usable app or role name.

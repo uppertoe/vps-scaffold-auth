@@ -251,7 +251,7 @@ func TestInvitationCodePage(t *testing.T) {
 	}
 	rec = p.postForm("/verify-code", url.Values{"code": {wrong}, "token": {token}, "rd": {"https://auth.example.com/invite/done?i=1"}})
 	body = html.UnescapeString(rec.Body.String())
-	if rec.Code != http.StatusUnauthorized || !strings.Contains(body, `<div class="err">That code is not right. Check the latest email from us, then try again.</div>`) ||
+	if rec.Code != http.StatusUnauthorized || !strings.Contains(body, `<div class="err" id="code-error">That code is not right. Check the latest email from us, then try again.</div>`) ||
 		!strings.Contains(body, "Enter the code") || !strings.Contains(body, ">Send a new code</button>") || !strings.Contains(body, "<b>Fellowship enquiries</b>") ||
 		strings.Contains(body, "Use a different email") || strings.Contains(body, "Incorrect code") {
 		t.Errorf("wrong code = %d:\n%s", rec.Code, body)
