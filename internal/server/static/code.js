@@ -24,6 +24,15 @@
 //   - After a refused code the page comes back with the same digits
 //     selected, so typing the right code replaces them.
 //   - "Send a new code" counts down the minute before it can be pressed.
+//   - While the site's budget of wrong codes is spent, the page's forms
+//     carry a proof-of-work challenge (a hidden field named pow). It is
+//     solved in /pow-worker.js as soon as the page loads, usually before the
+//     code has been typed, and the counter is appended to the field. A form
+//     sent before then waits for it, with the button already showing
+//     "Verifying…". When the page's code was held for the pause, "Send a new
+//     code" is sent with the proof as soon as it is ready. If the browser
+//     cannot solve it, the forms are sent without it, as without this
+//     script, and the page says that codes are paused.
 (function () {
   "use strict";
 
@@ -233,9 +242,63 @@
     tick();
   }
 
+  // The proof of work: one solve for the page, shared by its forms, of
+  // which the server accepts the first sent.
+  function proofOfWork() {
+    var fields = document.querySelectorAll('input[name="pow"][data-pow-salt]');
+    if (!fields.length) return;
+    var f0 = fields[0];
+    var done = false, waiting = [];
+
+    function finish(n) {
+      if (done) return;
+      done = true;
+      var solved = typeof n === "number" && isFinite(n);
+      for (var i = 0; i < fields.length; i++) {
+        if (solved) fields[i].value = fields[i].value + "." + n;
+      }
+      var run = waiting;
+      waiting = [];
+      if (run.length) { run.forEach(function (fn) { fn(); }); return; }
+      if (!solved) return;
+      for (var j = 0; j < fields.length; j++) {
+        if (fields[j].hasAttribute("data-pow-auto") && fields[j].form) { fields[j].form.submit(); return; }
+      }
+    }
+
+    for (var k = 0; k < fields.length; k++) {
+      (function (form) {
+        if (!form) return;
+        var queued = false;
+        form.addEventListener("submit", function (ev) {
+          if (done || ev.defaultPrevented) return;
+          ev.preventDefault();
+          if (queued) return;
+          queued = true;
+          waiting.push(function () { form.submit(); });
+        });
+      })(fields[k].form);
+    }
+
+    var worker;
+    try {
+      worker = new Worker("/pow-worker.js");
+    } catch (e) {
+      finish(null);
+      return;
+    }
+    worker.onmessage = function (ev) {
+      worker.terminate();
+      finish(ev.data && typeof ev.data.n === "number" ? ev.data.n : null);
+    };
+    worker.onerror = function () { worker.terminate(); finish(null); };
+    worker.postMessage({ salt: f0.getAttribute("data-pow-salt"), bits: parseInt(f0.getAttribute("data-pow-bits"), 10) || 0 });
+  }
+
   function start() {
     var fields = document.querySelectorAll("input.code[data-length]");
     for (var i = 0; i < fields.length; i++) enhance(fields[i]);
+    proofOfWork();
     if (!fields.length) readStore();
     var resend = document.querySelectorAll("button[data-wait]");
     for (var j = 0; j < resend.length; j++) countdown(resend[j]);

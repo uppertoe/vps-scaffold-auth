@@ -104,6 +104,10 @@ type pageData struct {
 	// CodeScript is set by render on the pages with a code field, which load
 	// /code.js to draw the code as boxes (code_entry.go).
 	CodeScript bool
+	// PoW is a code page's proof-of-work challenge while the site's budget
+	// of wrong codes is spent (pow.go). A page with one may also start
+	// /pow-worker.js, and render names it in the page's worker-src.
+	PoW *powPage
 	// ResendWait is how many seconds remain before "Send a new code" can be
 	// pressed on the code page, and Resent says a new code was just sent.
 	ResendWait int
@@ -129,6 +133,9 @@ func (s *Server) pageScripts(data pageData) string {
 	}
 	if data.CodeScript {
 		srcs = append(srcs, s.publicOrigin()+"/code.js")
+		if data.PoW != nil {
+			srcs = append(srcs, s.powWorkerURL())
+		}
 	}
 	return strings.Join(srcs, " ")
 }
@@ -241,7 +248,13 @@ func (s *Server) render(w http.ResponseWriter, status int, page string, data pag
 	// address on this host, as the admin pages do (adminCSP): nothing else
 	// served from this host can be run as a script.
 	if scripts := s.pageScripts(data); scripts != "" {
-		w.Header().Set("Content-Security-Policy", s.csp+"; script-src "+scripts)
+		csp := s.csp + "; script-src " + scripts
+		// A page with a proof-of-work challenge may start exactly the one
+		// worker that solves it.
+		if data.CodeScript && data.PoW != nil {
+			csp += "; worker-src " + s.powWorkerURL()
+		}
+		w.Header().Set("Content-Security-Policy", csp)
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(status)

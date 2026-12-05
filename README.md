@@ -393,7 +393,8 @@ for the annotated list. Key ones:
 | `TOTP_ENABLED` | Admin TOTP at the admin door (off by default, but required unless `ALLOW_ADMIN_WITHOUT_TOTP=true`) |
 | `ALLOW_ADMIN_WITHOUT_TOTP` | Set `true` to start with `TOTP_ENABLED` off, when an emailed code alone opens the admin pages; without it the gateway refuses to start that way |
 | `OTP_MAX_DAILY_WRONG` | Wrong email codes one address may have in a day, across every code and network, before codes stop for it until the next day (default 20, at least `OTP_MAX_ATTEMPTS`); kept in the database |
-| `OTP_MAX_DAILY_WRONG_SITE` | Wrong email codes all addresses together may have in a day before codes are sent and checked only on a network in `NETWORK_RANGES` or a device that has signed in with the address in the past 30 days (default 200, at least `OTP_MAX_DAILY_WRONG`); kept in the database |
+| `OTP_MAX_DAILY_WRONG_SITE` | Wrong email codes all addresses together may have in a day before codes are sent and checked only on a network in `NETWORK_RANGES`, on a device that has signed in with the address in the past 30 days, or with a proof of work (default 200, at least `OTP_MAX_DAILY_WRONG`); kept in the database |
+| `OTP_POW_BITS` | The proof of work's difficulty once the site's budget is spent: the leading zero bits a solution's SHA-256 must have (default 17, about a second or two on a mid-range phone; 0 to 32). Each extra bit doubles the average time. 0 turns the proof of work off, so that new devices are refused outright while the site is paused |
 | `TOTP_SETUP_CODE` | One-time code for the first administrator's authenticator (32+ characters, `openssl rand -hex 16`); accepted only while no administrator has one; see [Admin two-factor](#admin-two-factor) |
 | `PASSKEYS_ENABLED` | Offer passkey sign-in on phones (off by default); see [Passkeys](#passkeys-optional) |
 | `DISPLAY_TIMEZONE` | IANA name for admin-UI timestamps (e.g. `Australia/Melbourne`); empty = UTC |
@@ -974,14 +975,26 @@ as a second address.
     which the browser's own `__Host-vps_auth_device` cookie records (an HMAC
     of the address and the time, never the address itself; signing out keeps
     it). The client address plays no part, so another browser behind the same
-    address learns nothing. Anyone else is told that codes are paused for new
+    address learns nothing. Anyone else without a proof of work (below) is
+    told that codes are paused for new
     devices and that they can sign in with a passkey or from their
     organisation's network. Passkeys, authenticator codes and break-glass cards are
-    unaffected, and the administrators are emailed once that day. From
-    outside the exempt sources, a six-digit code with these two limits gives
-    a campaign against every address at most 200 guesses a day in a million,
-    about 2 in 10,000, of succeeding once; one address gets at most 20 in a
-    million a day. Guesses from an exempt source count towards the budget but
+    unaffected, and the administrators are emailed once that day;
+  - while the site is paused, a new device still signs in with a proof of
+    work (`OTP_POW_BITS`, default 17). The code page carries a signed,
+    single-use challenge bound to the address, and the page's script solves
+    it in a worker (`/pow-worker.js`) while the person waits for the email:
+    the held code is sent once the first challenge is solved, and the code is
+    checked with a second. A proof does not exempt a guess from the
+    per-address cap or from counting towards the site's budget. Without
+    JavaScript the page says that codes are paused, as before. SHA-256 is
+    what GPUs and ASICs compute fastest, so the proof raises the cost of
+    mass guessing rather than stopping a funded attacker, against whom the
+    per-address cap remains the bound; `OTP_POW_BITS=0` restores the hard
+    pause. With the proof of work off, from outside the exempt sources, a
+    six-digit code with these two limits gives a campaign against every
+    address at most 200 guesses a day in a million, about 2 in 10,000, of
+    succeeding once; one address gets at most 20 in a million a day. Guesses from an exempt source count towards the budget but
     are not stopped by it, so from the listed networks, or from a browser
     that has signed in with the address, only the per-address cap and the
     per-network limits apply. An attacker can trigger both the per-address

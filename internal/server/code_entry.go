@@ -72,12 +72,17 @@ func (s *Server) handleResendCode(w http.ResponseWriter, r *http.Request) {
 		s.renderUnavailable(w, rd)
 		return
 	}
-	resent, sent := false, st.Sent
+	resent, sent, auto := false, st.Sent, false
 	if s.resendWait(st.Sent, now) == 0 {
 		permitted := s.loginRole(r.Context(), st.Email, s.isOpenHost(r.Context(), rd)) != authz.RoleDeny
-		s.issueCode(r, st.Email, permitted, now)
-		// The state lasts as long as the new code.
+		held := s.issueCode(r, st.Email, permitted, s.powSolved(r, st.Email, now), now)
+		// The state lasts as long as the new code. A code held for the pause
+		// leaves the wait unstarted, as /request does.
 		sent = now.Unix()
+		if held {
+			sent = 0
+		}
+		auto = powAuto(r, held)
 		if err := s.sessions.SetState(w, session.State{Email: st.Email, Redirect: rd, Remember: st.Remember, Sent: sent}, s.cfg.OTPTTL, now); err != nil {
 			s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong", Redirect: rd})
 			return
@@ -86,5 +91,6 @@ func (s *Server) handleResendCode(w http.ResponseWriter, r *http.Request) {
 	}
 	s.render(w, http.StatusOK, "code", pageData{Email: st.Email, Redirect: rd, Remember: st.Remember, Resent: resent,
 		ResendWait:    s.resendWait(sent, now),
-		AddressNotice: s.addressNotice(r.Context(), st.Email, rd)})
+		AddressNotice: s.addressNotice(r.Context(), st.Email, rd),
+		PoW:           s.powFor(r, st.Email, now, auto)})
 }

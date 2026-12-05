@@ -174,6 +174,11 @@ func (c *Config) validate() error {
 	if c.OTPMaxDailyWrongSite < c.OTPMaxDailyWrong {
 		return fmt.Errorf("OTP_MAX_DAILY_WRONG_SITE must be >= OTP_MAX_DAILY_WRONG (got %d < %d)", c.OTPMaxDailyWrongSite, c.OTPMaxDailyWrong)
 	}
+	// The proof of work's difficulty fits the one byte the challenge holds,
+	// and the 32 bits the solver reads; 0 turns it off.
+	if c.OTPPoWBits < 0 || c.OTPPoWBits > 32 {
+		return fmt.Errorf("OTP_POW_BITS must be between 0 and 32 (got %d)", c.OTPPoWBits)
+	}
 	// A cooldown >= TTL means a code always expires before its resend unlocks, so
 	// the user could never legitimately resend; a non-positive one disables the
 	// no-op guard entirely.

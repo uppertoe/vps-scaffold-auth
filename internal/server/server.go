@@ -46,24 +46,26 @@ type Server struct {
 	totpReplay    *totpReplay
 	// passkeyChallenges makes each passkey challenge single-use (passkeys.go).
 	passkeyChallenges *challengeGuard
-	access            *accessAudit
-	members           *membersAPI   // the members endpoint (see members_api.go)
-	live              *liveSessions // the signed-in sessions (see sessions.go)
-	mailSlots         chan struct{} // emails being sent (see sendMail)
-	noticeSlots       chan struct{} // security notices being sent (see sendNotice)
-	groupRecheck      *groupRecheck // refusal-path group re-reads (group_recheck.go)
-	feeds             *feedSyncer   // groups filled from endpoints (group_feeds.go)
-	csp               string        // precomputed Content-Security-Policy (see cspPolicy)
-	adminOrigin       string        // AUTH_PUBLIC_URL's origin, for the admin pages' policy (adminCSP)
-	pages             pages
-	adminPages        pages
-	emailTmpl         *texttemplate.Template
-	handler           http.Handler
-	now               func() time.Time
-	loc               *time.Location // timezone for rendering timestamps in the admin UI
-	branding          brandingCache  // public branding snapshot (see logo_cache.go)
-	appRoles          roles.Manifest // each app's roles (APP_ROLES_FILE, see app_roles.go)
-	roleCache         roleCache      // role assignments as /verify reads them
+	// powUsed makes each proof-of-work challenge single-use (pow.go).
+	powUsed      *powGuard
+	access       *accessAudit
+	members      *membersAPI   // the members endpoint (see members_api.go)
+	live         *liveSessions // the signed-in sessions (see sessions.go)
+	mailSlots    chan struct{} // emails being sent (see sendMail)
+	noticeSlots  chan struct{} // security notices being sent (see sendNotice)
+	groupRecheck *groupRecheck // refusal-path group re-reads (group_recheck.go)
+	feeds        *feedSyncer   // groups filled from endpoints (group_feeds.go)
+	csp          string        // precomputed Content-Security-Policy (see cspPolicy)
+	adminOrigin  string        // AUTH_PUBLIC_URL's origin, for the admin pages' policy (adminCSP)
+	pages        pages
+	adminPages   pages
+	emailTmpl    *texttemplate.Template
+	handler      http.Handler
+	now          func() time.Time
+	loc          *time.Location // timezone for rendering timestamps in the admin UI
+	branding     brandingCache  // public branding snapshot (see logo_cache.go)
+	appRoles     roles.Manifest // each app's roles (APP_ROLES_FILE, see app_roles.go)
+	roleCache    roleCache      // role assignments as /verify reads them
 	// guestsReleasedAt is when the release that retired the allow-list first
 	// ran on this database (carriedOverAsGuest). Remove after 1 March 2027.
 	guestsReleasedAt time.Time
@@ -134,6 +136,7 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 		return ""
 	}
 	s.passkeyChallenges = newChallengeGuard(st, func() time.Time { return s.now() })
+	s.powUsed = newPowGuard()
 	if s.lostApps, err = s.recordDeclaredApps(context.Background()); err != nil {
 		return nil, fmt.Errorf("recording the declared apps: %w", err)
 	}
@@ -183,6 +186,7 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /verify-code", s.handleVerifyCode)
 	mux.HandleFunc("POST /resend-code", s.handleResendCode)
 	mux.HandleFunc("GET /code.js", s.handleCodeScript)
+	mux.HandleFunc("GET /pow-worker.js", s.handlePowWorker)
 	mux.HandleFunc("GET /totp", s.handleStepUp)
 	mux.HandleFunc("POST /totp", s.handleTOTP)
 	// Setting up an authenticator at the admin door (totp_setup.go).

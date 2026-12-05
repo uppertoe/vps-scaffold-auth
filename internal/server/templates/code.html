@@ -11,11 +11,12 @@
 {{if .Error}}<div class="err" id="code-error">{{.Error}}</div>{{end}}
 <form method="post" action="/verify-code" autocomplete="one-time-code">
   <input type="hidden" name="rd" value="{{.Redirect}}">
+  {{template "pow" .PoW}}
   <label for="code">Sign-in code</label>
   <input id="code" name="code" class="code" type="text" inputmode="numeric" pattern="[0-9]*"
          autocomplete="one-time-code" autofocus required placeholder="{{.CodePlaceholder}}"
          data-length="{{len .CodePlaceholder}}" data-busy="Verifying…"{{if .Error}} aria-invalid="true" aria-describedby="code-error" data-error-id="code-error"{{end}}>
   <button type="submit">Verify</button>
 </form>
-<div class="links"><form method="post" action="/resend-code" class="inline"><input type="hidden" name="rd" value="{{.Redirect}}"><button type="submit" class="linkbtn"{{if .ResendWait}} disabled data-wait="{{.ResendWait}}" data-ready="Send a new code" data-waiting="Send a new code in %d s">Send a new code in {{.ResendWait}} s{{else}}>Send a new code{{end}}</button></form><a href="/login?rd={{.Redirect | urlquery}}">Use a different email</a></div>
+<div class="links"><form method="post" action="/resend-code" class="inline"><input type="hidden" name="rd" value="{{.Redirect}}">{{template "pow-send" .PoW}}<button type="submit" class="linkbtn"{{if .ResendWait}} disabled data-wait="{{.ResendWait}}" data-ready="Send a new code" data-waiting="Send a new code in %d s">Send a new code in {{.ResendWait}} s{{else}}>Send a new code{{end}}</button></form><a href="/login?rd={{.Redirect | urlquery}}">Use a different email</a></div>
 {{end}}

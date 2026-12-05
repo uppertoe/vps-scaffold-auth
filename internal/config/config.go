@@ -17,6 +17,12 @@ type RateLimit struct {
 	Window time.Duration
 }
 
+// DefaultOTPPoWBits is OTP_POW_BITS's default: 2^17 hashes on average,
+// measured at about half a second in Chromium and WebKit on a laptop, and
+// estimated at one to two seconds on a mid-range phone (see G60 in
+// docs/security-assumptions.md).
+const DefaultOTPPoWBits = 17
+
 // Config holds every runtime setting. All fields are derived from environment
 // variables documented in .env.example.
 type Config struct {
@@ -139,8 +145,14 @@ type Config struct {
 	// addresses together (OTP_MAX_DAILY_WRONG_SITE, default 200). Once it is
 	// spent, codes are checked and sent only for a request from a network in
 	// NETWORK_RANGES or from a device that has signed in with the address in
-	// the past 30 days, until the day ends. Kept in the database.
+	// the past 30 days, until the day ends, or for a request that carries a
+	// proof of work (OTPPoWBits). Kept in the database.
 	OTPMaxDailyWrongSite int
+	// OTPPoWBits is the proof of work's difficulty while the site's budget
+	// is spent (OTP_POW_BITS, default 17): the leading zero bits a solution's
+	// SHA-256 must have. 0 turns the proof of work off, so that a new device
+	// is refused outright while the site is paused.
+	OTPPoWBits int
 	// OTPResendCooldown suppresses re-minting a code while a live one is still
 	// fresh: a /request within this window of the last send is a no-op (keeps the
 	// existing code, sends no email). Must be 0 < cooldown < OTPTTL.
@@ -330,6 +342,9 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 		return nil, err
 	}
 	if c.OTPMaxDailyWrongSite, err = getint("OTP_MAX_DAILY_WRONG_SITE", 200); err != nil {
+		return nil, err
+	}
+	if c.OTPPoWBits, err = getint("OTP_POW_BITS", DefaultOTPPoWBits); err != nil {
 		return nil, err
 	}
 	if c.OTPResendCooldown, err = getdur("OTP_RESEND_COOLDOWN", 60*time.Second); err != nil {

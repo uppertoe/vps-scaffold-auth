@@ -265,3 +265,9 @@
 
 {{/* The kind of device a passkey row names, with its icon. */}}
 {{define "pk-device-icon"}}{{if .}}<svg class="fact-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"></rect><path d="M2 20h20"></path></svg>{{else}}<svg class="fact-icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"></rect><path d="M11 18h2"></path></svg>{{end}}{{end}}
+{{/* A code page's proof-of-work challenge while the site is paused
+     (pow.go). code.js solves it and appends the counter to the value; the
+     copy in "Send a new code" is sent at once when the page's code was held
+     for the pause (data-pow-auto). */}}
+{{define "pow"}}{{with .}}<input type="hidden" name="pow" value="{{.Token}}" data-pow-salt="{{.Salt}}" data-pow-bits="{{.Bits}}">{{end}}{{end}}
+{{define "pow-send"}}{{with .}}<input type="hidden" name="pow" value="{{.Token}}" data-pow-salt="{{.Salt}}" data-pow-bits="{{.Bits}}"{{if .Auto}} data-pow-auto{{end}}>{{end}}{{end}}
