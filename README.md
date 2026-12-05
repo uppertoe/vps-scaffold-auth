@@ -629,7 +629,9 @@ converted.
 
 The login page has a **"Keep me signed in"** checkbox. Unchecked, a session
 lasts `SESSION_TTL` (default 2h); checked, it lasts `SESSION_REMEMBER_TTL`
-(default 24h). Both slide on activity (renewing every `SESSION_RENEW_AFTER`,
+(default 24h). A passkey sign-in on a phone, with the passkey on the phone
+itself and off every listed network, is kept as if the box were checked; a
+computer is left to the box. Both slide on activity (renewing every `SESSION_RENEW_AFTER`,
 default 1h), up to `SESSION_MAX_AGE` from sign-in. Removing a domain from the
 domain groups, a person from the admin listing (once the gateway has restarted
 with the new setting), or guests from every app takes effect at each person's

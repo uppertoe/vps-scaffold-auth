@@ -117,6 +117,9 @@
         set(login, 'authenticatorData', enc(r.authenticatorData));
         set(login, 'signature', enc(r.signature));
         set(login, 'userHandle', r.userHandle ? enc(r.userHandle) : '');
+        // 'platform' when the passkey is on this device; 'cross-platform'
+        // when a phone or key was held up to it (passkeys_signin.go).
+        set(login, 'attachment', cred.authenticatorAttachment || '');
         var remember = document.querySelector('input[type=checkbox][name=remember]');
         set(login, 'remember', remember && remember.checked ? '1' : '');
         login.submit();

@@ -15,6 +15,7 @@ import (
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/passkey/passkeytest"
+	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 )
 
 // The hospital network, as NETWORK_RANGES names it, and an address in it as
@@ -205,5 +206,50 @@ func TestAdminComputerOnTheNetworkSpendsNoCode(t *testing.T) {
 	phoneSignInWith(t, p, sender, "admin@example.com", phoneOnNet)
 	if rec := p.get("/passkeys/confirm", phoneOnNet); rec.Code != http.StatusOK {
 		t.Fatalf("a phone on the network was turned away from the confirmation: %d", rec.Code)
+	}
+}
+
+// A passkey sign-in on a phone that holds the passkey, away from a known
+// network, keeps the person signed in as "Keep me signed in" would. A phone
+// held up to a computer ("cross-platform"), a browser that does not say, a
+// computer (whose passkey may be a synced one on a shared machine) and any
+// sign-in from a known network get the ordinary session.
+func TestPasskeyOnOwnDeviceIsRemembered(t *testing.T) {
+	srv, sender := pkNetworkServer(t, func(c *config.Config) { c.SessionRememberTTL = 720 * time.Hour })
+	setup := newClient(t, srv.Handler())
+	rec := phoneSignIn(t, setup, sender, "user@example.com")
+	a := passkeytest.New()
+	if rec := register(t, setup, a, rec.Body.String(), nil); rec.Code != http.StatusOK {
+		t.Fatalf("register: %d", rec.Code)
+	}
+	cases := []struct {
+		name, attachment string
+		hdr              map[string]string
+		long             bool
+	}{
+		{"on the phone itself", "platform", phone, true},
+		{"a phone held up to a computer", "cross-platform", phone, false},
+		{"a browser that does not say", "", phone, false},
+		{"on the phone, on the hospital network", "platform", phoneOnNet, false},
+		{"on a computer", "platform", computer, false},
+	}
+	for _, c := range cases {
+		cl := newClient(t, srv.Handler())
+		page := cl.get("/login", c.hdr).Body.String()
+		as := a.SignIn(pkRPID, pkOrigin, attr(t, page, "challenge"))
+		rec := cl.postWith("/passkey/login", url.Values{
+			"id": {enc(as.CredentialID)}, "clientDataJSON": {enc(as.ClientDataJSON)}, "authenticatorData": {enc(as.AuthenticatorData)},
+			"signature": {enc(as.Signature)}, "userHandle": {enc(as.UserHandle)}, "attachment": {c.attachment},
+		}, c.hdr)
+		if rec.Code != http.StatusFound {
+			t.Fatalf("%s: sign-in %d", c.name, rec.Code)
+		}
+		ck := cl.cookies[session.SessionCookie]
+		if ck == nil {
+			t.Fatalf("%s: no session cookie", c.name)
+		}
+		if long := ck.MaxAge > int((24 * time.Hour).Seconds()); long != c.long {
+			t.Errorf("%s: cookie lasts %ds, want long %v", c.name, ck.MaxAge, c.long)
+		}
 	}
 }
