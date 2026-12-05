@@ -3,7 +3,7 @@ title: The sign-in gateway
 summary: One small service signs people in with an emailed code and decides, on every request, whether they may open each of the organisation's web tools.
 status: live
 contact: Eamonn Upperton
-decided-by: Eamonn Upperton, for the department's data lab, with the owner of each tool
+decided-by: Eamonn Upperton
 weight: 2
 lastmod: 2026-12-05
 ---
