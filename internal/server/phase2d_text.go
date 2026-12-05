@@ -9,7 +9,7 @@ import "github.com/uppertoe/vps-scaffold-auth/internal/store"
 // form, and in the audit log.
 const (
 	msgOrgLabel  = "Short name"
-	msgOrgHint   = "The name a person sees when a break-glass card asks them to sign in instead, such as RCH. Leave it empty to leave the group out of that sentence."
+	msgOrgHint   = "The name a person sees when a break-glass card asks them to sign in instead, such as Example Health. Leave it empty to leave the group out of that sentence."
 	msgOrgButton = "Save the name"
 	msgOrgSaved  = "The short name has been saved."
 	msgOrgAudit  = "Short name changed"

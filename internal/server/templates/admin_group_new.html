@@ -9,17 +9,17 @@
   <input type="hidden" name="from" value="new">
   <section class="fsec">
     <h2><span class="step">1</span>Kind of group</h2>
-    <label class="choice"><input type="radio" name="kind" value="domain"{{if eq .Kind "domain"}} checked{{end}}><span class="r"></span><span class="cl"><b>Organisation</b><small>Everyone at one or more email domains, such as rch.org.au.</small></span></label>
+    <label class="choice"><input type="radio" name="kind" value="domain"{{if eq .Kind "domain"}} checked{{end}}><span class="r"></span><span class="cl"><b>Organisation</b><small>Everyone at one or more email domains, such as example.org.</small></span></label>
     <label class="choice"><input type="radio" name="kind" value="list"{{if ne .Kind "domain"}} checked{{end}}><span class="r"></span><span class="cl"><b>List</b><small>Named people, kept by hand or filled from a feed.</small></span></label>
   </section>
   <section class="fsec">
     <h2><span class="step">2</span>Name</h2>
-    <input type="text" name="label" required maxlength="200" value="{{.Label}}" placeholder="For example, Anaesthesia registrars" aria-label="Name">
+    <input type="text" name="label" required maxlength="200" value="{{.Label}}" placeholder="For example, Finance team" aria-label="Name">
     <p class="hint">The name is shown to administrators. Apps never see it.</p>
   </section>
   <section class="fsec for-domain">
     <h2><span class="step">3</span>Domains</h2>
-    <input type="text" name="domains" class="mono" value="{{.Domains}}" placeholder="monashhealth.org" aria-label="Domains">
+    <input type="text" name="domains" class="mono" value="{{.Domains}}" placeholder="example.org" aria-label="Domains">
     <p class="hint">Public webmail domains, such as gmail.com, are refused, because they would admit anyone.</p>
     <p class="hint">Everyone with an address at these domains can sign in to the apps where this group holds a role.</p>
   </section>
