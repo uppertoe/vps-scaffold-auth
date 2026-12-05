@@ -50,12 +50,18 @@ type Store interface {
 	// for email on day (a calendar date the caller names) is counted, across
 	// all codes and all sources, and once maxDailyWrong are counted the
 	// address's codes are not compared again that day (ConsumeDailyCap). A
-	// maxDailyWrong of zero or less counts without capping. wrongToday is the
-	// address's count for the day after this call.
-	ConsumeCode(ctx context.Context, email, clientIP, candidateHash string, maxAttempts, maxTotalAttempts int, day string, maxDailyWrong int, now time.Time) (res ConsumeResult, wrongToday int, err error)
+	// maxDailyWrong of zero or less counts without capping.
+	//
+	// Every wrong code is also counted for all addresses together, under
+	// SiteWrongCodes. Once siteDailyWrong are counted on day, no code is
+	// compared (ConsumeSitePaused); the caller passes zero or less for a
+	// request it exempts (from a hospital network or a known device), which
+	// is still counted. The address's cap is checked first. counts are the
+	// day's counts after this call.
+	ConsumeCode(ctx context.Context, email, clientIP, candidateHash string, maxAttempts, maxTotalAttempts int, day string, maxDailyWrong, siteDailyWrong int, now time.Time) (res ConsumeResult, counts CodeCounts, err error)
 
 	// WrongCodesToday returns how many wrong codes have been counted for
-	// email on day (see ConsumeCode).
+	// email, or for SiteWrongCodes, on day (see ConsumeCode).
 	WrongCodesToday(ctx context.Context, email, day string) (int, error)
 
 	// DeleteExpiredCodes removes code rows whose expiry has passed. Called

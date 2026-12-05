@@ -77,7 +77,8 @@ func (s *SQLite) DeleteExpiredCodes(ctx context.Context, now time.Time) error {
 // wrong codes for each address on each day (see ConsumeCode). The counters on
 // a code row reset with every new code, and the send limits are held in
 // memory and reset at every restart, so this table is the only bound on
-// guessing at one address that survives both.
+// guessing at one address that survives both. The row for SiteWrongCodes
+// counts every address together.
 const wrongCodeDaySchema = `
 CREATE TABLE IF NOT EXISTS code_wrong_days (
 	email TEXT NOT NULL,
@@ -104,42 +105,56 @@ func (s *SQLite) WrongCodesToday(ctx context.Context, email, day string) (int, e
 // only on a correct guess or expiry. clientIP is non-spoofable at this layer
 // (rightmost XFF + Caddy overwrites it), so the per-IP scoping cannot be rotated.
 //
-// The daily cap is checked first, inside the same transaction as the count, so
-// that simultaneous guesses cannot all pass it (the pool holds one
-// connection). It is checked before the code row is read, so an address with
-// a live code, a decoy or no code at all is answered alike.
-func (s *SQLite) ConsumeCode(ctx context.Context, email, clientIP, candidateHash string, maxAttempts, maxTotalAttempts int, day string, maxDailyWrong int, now time.Time) (ConsumeResult, int, error) {
+// The daily caps are checked first, inside the same transaction as the
+// counts, so that simultaneous guesses cannot all pass them (the pool holds
+// one connection). They are checked before the code row is read, so an
+// address with a live code, a decoy or no code at all is answered alike.
+func (s *SQLite) ConsumeCode(ctx context.Context, email, clientIP, candidateHash string, maxAttempts, maxTotalAttempts int, day string, maxDailyWrong, siteDailyWrong int, now time.Time) (ConsumeResult, CodeCounts, error) {
+	var counts CodeCounts
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return ConsumeNoCode, 0, err
+		return ConsumeNoCode, counts, err
 	}
 	defer tx.Rollback()
 
-	var wrongToday int
-	err = tx.QueryRowContext(ctx, `SELECT wrong FROM code_wrong_days WHERE email = ? AND day = ?`, email, day).Scan(&wrongToday)
-	if err != nil && err != sql.ErrNoRows {
-		return ConsumeNoCode, 0, err
+	for _, c := range []struct {
+		key string
+		n   *int
+	}{{email, &counts.Address}, {SiteWrongCodes, &counts.Site}} {
+		err = tx.QueryRowContext(ctx, `SELECT wrong FROM code_wrong_days WHERE email = ? AND day = ?`, c.key, day).Scan(c.n)
+		if err != nil && err != sql.ErrNoRows {
+			return ConsumeNoCode, counts, err
+		}
 	}
-	if maxDailyWrong > 0 && wrongToday >= maxDailyWrong {
-		return ConsumeDailyCap, wrongToday, tx.Commit()
+	// The address's cap first, so that an address at its cap is told so
+	// whether or not the site is paused.
+	if maxDailyWrong > 0 && counts.Address >= maxDailyWrong {
+		return ConsumeDailyCap, counts, tx.Commit()
+	}
+	if siteDailyWrong > 0 && counts.Site >= siteDailyWrong {
+		return ConsumeSitePaused, counts, tx.Commit()
 	}
 	res, wrong, err := consumeCodeTx(ctx, tx, email, clientIP, candidateHash, maxAttempts, maxTotalAttempts, now)
 	if err != nil {
-		return res, wrongToday, err
+		return res, counts, err
 	}
 	if wrong {
-		// A wrong code was compared: count it for the day, and forget the
-		// counts of earlier days, which nothing reads.
-		wrongToday++
-		if _, err := tx.ExecContext(ctx, `INSERT INTO code_wrong_days (email, day, wrong) VALUES (?, ?, 1)
-			ON CONFLICT(email, day) DO UPDATE SET wrong = wrong + 1`, email, day); err != nil {
-			return res, wrongToday, err
+		// A wrong code was compared: count it for the address and the site
+		// for the day, and forget the counts of earlier days, which nothing
+		// reads.
+		counts.Address++
+		counts.Site++
+		for _, key := range []string{email, SiteWrongCodes} {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO code_wrong_days (email, day, wrong) VALUES (?, ?, 1)
+				ON CONFLICT(email, day) DO UPDATE SET wrong = wrong + 1`, key, day); err != nil {
+				return res, counts, err
+			}
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM code_wrong_days WHERE day < ?`, day); err != nil {
-			return res, wrongToday, err
+			return res, counts, err
 		}
 	}
-	return res, wrongToday, tx.Commit()
+	return res, counts, tx.Commit()
 }
 
 // consumeCodeTx is ConsumeCode's check of the code itself, within tx, which

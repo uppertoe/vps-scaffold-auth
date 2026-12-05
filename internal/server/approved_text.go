@@ -63,3 +63,7 @@ func withArticle(domain string) string {
 // The daily cap on wrong codes for one address, on the sign-in code page and
 // the invitation's code page. Approved by the owner on 5 December 2026.
 const msgDailyWrongCodes = "This address has had too many wrong codes today. You can sign in with a passkey, or try again tomorrow."
+
+// The site's daily budget of wrong codes, once spent, on the sign-in code page
+// and the invitation's code page. Approved by the owner on 5 December 2026.
+const msgSitePaused = "Sign-in codes are paused for new devices. You can sign in with a passkey, or from the hospital network."

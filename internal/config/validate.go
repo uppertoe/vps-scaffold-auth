@@ -169,6 +169,11 @@ func (c *Config) validate() error {
 	if c.OTPMaxDailyWrong < c.OTPMaxAttempts {
 		return fmt.Errorf("OTP_MAX_DAILY_WRONG must be >= OTP_MAX_ATTEMPTS (got %d < %d)", c.OTPMaxDailyWrong, c.OTPMaxAttempts)
 	}
+	// The site's budget must hold at least one address's whole day, or one
+	// address could pause codes for everyone on its own.
+	if c.OTPMaxDailyWrongSite < c.OTPMaxDailyWrong {
+		return fmt.Errorf("OTP_MAX_DAILY_WRONG_SITE must be >= OTP_MAX_DAILY_WRONG (got %d < %d)", c.OTPMaxDailyWrongSite, c.OTPMaxDailyWrong)
+	}
 	// A cooldown >= TTL means a code always expires before its resend unlocks, so
 	// the user could never legitimately resend; a non-positive one disables the
 	// no-op guard entirely.

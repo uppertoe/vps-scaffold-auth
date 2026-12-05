@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"time"
@@ -154,6 +155,12 @@ func (s *Server) issueCode(r *http.Request, emailAddr string, permitted bool, no
 		if err := s.storeDecoyCode(r.Context(), emailAddr, now); err != nil {
 			log.Printf("store decoy code for %s: %v", emailAddr, err)
 		}
+	case s.sitePausedFor(r.Context(), emailAddr, clientIP(r), now):
+		// The site's budget of wrong codes is spent and the request is from
+		// neither a hospital network nor a known device: as above.
+		if err := s.storeDecoyCode(r.Context(), emailAddr, now); err != nil {
+			log.Printf("store decoy code for %s: %v", emailAddr, err)
+		}
 	case recent:
 		// No-op: a live code was issued within the cooldown. Don't mint, don't
 		// email, don't spend a send token. The existing code's attempt counter
@@ -206,6 +213,68 @@ func (s *Server) dailyWrongReached(ctx context.Context, emailAddr string, now ti
 		return true
 	}
 	return n >= s.maxDailyWrong()
+}
+
+// defaultMaxSiteDailyWrong is OTP_MAX_DAILY_WRONG_SITE's default, used as well
+// for a config built without it.
+const defaultMaxSiteDailyWrong = 200
+
+// maxSiteDailyWrong is the day's budget of wrong codes for all addresses.
+func (s *Server) maxSiteDailyWrong() int {
+	if s.cfg.OTPMaxDailyWrongSite > 0 {
+		return s.cfg.OTPMaxDailyWrongSite
+	}
+	return defaultMaxSiteDailyWrong
+}
+
+// exemptFromSitePause reports whether a request has its code checked, and is
+// sent codes, while the site's budget of wrong codes is spent: it comes from
+// a network in NETWORK_RANGES, or from a client address the address has
+// signed in from in the past 30 days (the known-device rule of allowSend).
+// Both depend only on the request and the address's own history, so an
+// address that may not sign in, which has no history, is treated as any
+// address that has never signed in. An unknown answer is not exempt.
+func (s *Server) exemptFromSitePause(ctx context.Context, emailAddr, ip string, now time.Time) bool {
+	if s.onListedNetwork(ip) {
+		return true
+	}
+	known, err := s.store.HasRecentLogin(ctx, emailAddr, ip, now.Add(-knownDeviceWindow))
+	if err != nil {
+		log.Printf("recent-login check for %s: %v (treating as unknown)", emailAddr, err)
+		return false
+	}
+	return known
+}
+
+// sitePausedFor reports whether the site's budget of wrong codes is spent and
+// the request is not exempt (exemptFromSitePause). The count is read for
+// every request, and the exemption only once it is spent, the same for
+// every kind of address. An unknown count is taken as spent.
+func (s *Server) sitePausedFor(ctx context.Context, emailAddr, ip string, now time.Time) bool {
+	n, err := s.store.WrongCodesToday(ctx, store.SiteWrongCodes, s.codeDay(now))
+	if err != nil {
+		log.Printf("site wrong-code count: %v (treating as spent)", err)
+	} else if n < s.maxSiteDailyWrong() {
+		return false
+	}
+	return !s.exemptFromSitePause(ctx, emailAddr, ip, now)
+}
+
+// onListedNetwork reports whether ip is inside a network in NETWORK_RANGES.
+func (s *Server) onListedNetwork(ip string) bool {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return false
+	}
+	addr = addr.Unmap()
+	for _, prefixes := range s.cfg.NetworkRanges {
+		for _, p := range prefixes {
+			if p.Contains(addr) {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // knownDeviceWindow is how far back a successful sign-in from the same client
@@ -442,8 +511,14 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 	}
 
 	code := strings.TrimSpace(r.PostFormValue("code"))
-	res, wrongToday, err := s.store.ConsumeCode(r.Context(), st.Email, clientIP(r), s.hashCode(code), s.cfg.OTPMaxAttempts, s.cfg.OTPMaxTotalAttempts,
-		s.codeDay(now), s.maxDailyWrong(), now)
+	// Once the site's budget of wrong codes is spent, only a request from a
+	// hospital network or a known device has its code compared (siteBudget).
+	siteBudget := s.maxSiteDailyWrong()
+	if s.exemptFromSitePause(r.Context(), st.Email, clientIP(r), now) {
+		siteBudget = 0
+	}
+	res, counts, err := s.store.ConsumeCode(r.Context(), st.Email, clientIP(r), s.hashCode(code), s.cfg.OTPMaxAttempts, s.cfg.OTPMaxTotalAttempts,
+		s.codeDay(now), s.maxDailyWrong(), siteBudget, now)
 	if err != nil {
 		s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong", Redirect: rd})
 		return
@@ -452,9 +527,15 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 	// administrators, once. The count is kept in the database, so a restart
 	// neither repeats the alert nor misses it; alertAboutCodes reports only
 	// an address that may sign in, after the response, so a decoy's alert
-	// cannot be seen.
-	if res != store.ConsumeDailyCap && wrongToday == s.maxDailyWrong() {
-		s.alertAboutCodes(st.Email, codeAlertDailyWrong, now)
+	// cannot be seen. The wrong code that spends the site's budget tells
+	// them, once, in the same way.
+	if res != store.ConsumeDailyCap && res != store.ConsumeSitePaused {
+		if counts.Address == s.maxDailyWrong() {
+			s.alertAboutCodes(st.Email, codeAlertDailyWrong, now)
+		}
+		if counts.Site == s.maxSiteDailyWrong() {
+			s.alertSitePaused(now)
+		}
 	}
 
 	switch res {
@@ -515,6 +596,20 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 		}
 		s.render(w, http.StatusTooManyRequests, "code", pageData{
 			Error: msgDailyWrongCodes, Email: st.Email, Redirect: rd,
+			ResendWait:    s.resendWait(st.Sent, now),
+			AddressNotice: s.addressNotice(r.Context(), st.Email, rd),
+		})
+	case store.ConsumeSitePaused:
+		// The site's budget is spent, and the request is from neither a
+		// hospital network nor a known device: the code was not compared.
+		// A decoy address never has a known device, as an address that has
+		// never signed in has none, so it is answered as such an address is.
+		s.recordAuth(r, st.Email, store.AuthEventVerify, store.AuthOutcomeLockedOut)
+		if st.Invite != 0 && s.renderInviteCodeError(w, r, http.StatusTooManyRequests, st, rd, msgSitePaused, false) {
+			return
+		}
+		s.render(w, http.StatusTooManyRequests, "code", pageData{
+			Error: msgSitePaused, Email: st.Email, Redirect: rd,
 			ResendWait:    s.resendWait(st.Sent, now),
 			AddressNotice: s.addressNotice(r.Context(), st.Email, rd),
 		})

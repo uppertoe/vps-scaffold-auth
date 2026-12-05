@@ -135,6 +135,12 @@ type Config struct {
 	// The two caps above reset with every new code; this one is kept in the
 	// database and survives both a new code and a restart.
 	OTPMaxDailyWrong int
+	// OTPMaxDailyWrongSite is the day's budget of wrong codes for all
+	// addresses together (OTP_MAX_DAILY_WRONG_SITE, default 200). Once it is
+	// spent, codes are checked and sent only for a request from a network in
+	// NETWORK_RANGES or from a device that has signed in with the address in
+	// the past 30 days, until the day ends. Kept in the database.
+	OTPMaxDailyWrongSite int
 	// OTPResendCooldown suppresses re-minting a code while a live one is still
 	// fresh: a /request within this window of the last send is a no-op (keeps the
 	// existing code, sends no email). Must be 0 < cooldown < OTPTTL.
@@ -313,6 +319,9 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 	if c.OTPMaxDailyWrong, err = getint("OTP_MAX_DAILY_WRONG", 20); err != nil {
+		return nil, err
+	}
+	if c.OTPMaxDailyWrongSite, err = getint("OTP_MAX_DAILY_WRONG_SITE", 200); err != nil {
 		return nil, err
 	}
 	if c.OTPResendCooldown, err = getdur("OTP_RESEND_COOLDOWN", 60*time.Second); err != nil {

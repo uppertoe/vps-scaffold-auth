@@ -391,6 +391,7 @@ for the annotated list. Key ones:
 | `TOTP_ENABLED` | Admin TOTP at the admin door (off by default, but required unless `ALLOW_ADMIN_WITHOUT_TOTP=true`) |
 | `ALLOW_ADMIN_WITHOUT_TOTP` | Set `true` to start with `TOTP_ENABLED` off, when an emailed code alone opens the admin pages; without it the gateway refuses to start that way |
 | `OTP_MAX_DAILY_WRONG` | Wrong email codes one address may have in a day, across every code and network, before codes stop for it until the next day (default 20, at least `OTP_MAX_ATTEMPTS`); kept in the database |
+| `OTP_MAX_DAILY_WRONG_SITE` | Wrong email codes all addresses together may have in a day before codes are sent and checked only on a network in `NETWORK_RANGES` or a device that has signed in with the address in the past 30 days (default 200, at least `OTP_MAX_DAILY_WRONG`); kept in the database |
 | `TOTP_SETUP_CODE` | One-time code for the first administrator's authenticator (32+ characters, `openssl rand -hex 16`); accepted only while no administrator has one; see [Admin two-factor](#admin-two-factor) |
 | `PASSKEYS_ENABLED` | Offer passkey sign-in on phones (off by default); see [Passkeys](#passkeys-optional) |
 | `DISPLAY_TIMEZONE` | IANA name for admin-UI timestamps (e.g. `Australia/Melbourne`); empty = UTC |
@@ -923,7 +924,19 @@ as a second address.
     reached, no code is sent to the address or checked for it until the next
     day (in `DISPLAY_TIMEZONE`), and the code page says that the person can
     sign in with a passkey or try again tomorrow. An address that may not sign
-    in reaches the cap and is answered in exactly the same way. Break-glass scans use a separate,
+    in reaches the cap and is answered in exactly the same way;
+  - the site's daily budget (`OTP_MAX_DAILY_WRONG_SITE`, default 200) bounds
+    the wrong codes for all addresses together, so a campaign spread over many
+    addresses is bounded too. Once it is spent, until the day ends, codes are
+    sent and checked only for a request from a network in `NETWORK_RANGES` or
+    from a client address that has signed in with that address in the past 30
+    days; anyone else is told that codes are paused for new devices and that
+    they can sign in with a passkey or from the hospital network. Passkeys,
+    authenticator codes and break-glass cards are unaffected, and the
+    administrators are emailed once that day. A six-digit code with these two
+    limits gives a campaign against every address at most 200 guesses a day
+    in a million, about 2 in 10,000, of succeeding once; one address gets at
+    most 20 in a million a day. Break-glass scans use a separate,
   more permissive per-IP limit (`RATELIMIT_BREAKGLASS_PER_IP`) since the 128-bit
   token — not the IP throttle — is the real boundary there.
 - Six digits is the supported production default. Each code accepts at most

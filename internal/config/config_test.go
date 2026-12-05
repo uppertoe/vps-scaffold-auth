@@ -51,6 +51,22 @@ func TestAdminsWithoutTOTPAreRefused(t *testing.T) {
 	}
 }
 
+// OTP_MAX_DAILY_WRONG_SITE defaults to 200 and must hold at least one
+// address's whole day.
+func TestSiteWrongCodeSetting(t *testing.T) {
+	setValid(t)
+	c, err := Load()
+	if err != nil || c.OTPMaxDailyWrongSite != 200 {
+		t.Fatalf("default OTP_MAX_DAILY_WRONG_SITE = %d, %v; want 200", c.OTPMaxDailyWrongSite, err)
+	}
+	for v, ok := range map[string]bool{"20": true, "1000": true, "19": false, "0": false, "x": false} {
+		t.Setenv("OTP_MAX_DAILY_WRONG_SITE", v)
+		if _, err := Load(); (err == nil) != ok {
+			t.Errorf("OTP_MAX_DAILY_WRONG_SITE=%s: err=%v, want ok=%v", v, err, ok)
+		}
+	}
+}
+
 // OTP_MAX_DAILY_WRONG defaults to 20 and must leave room for one network's
 // whole budget at a code.
 func TestDailyWrongCodeSetting(t *testing.T) {

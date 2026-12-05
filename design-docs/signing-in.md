@@ -27,8 +27,14 @@ Twenty wrong codes for one address in a day, across all its codes and all
 networks, stop codes for that address until the next day; the person can
 still sign in with a passkey. The gateway keeps that count in its database,
 so a restart does not reset it, whereas the limits on sending are kept in
-memory. The administrators are emailed when an address reaches either daily
-limit or a code is destroyed. The other limits stop one network or one attacker from
+memory. Two hundred wrong codes in a day across all addresses pause codes
+for new devices until the next day: codes are then sent and checked only on
+the hospital network, or on a device that has signed in with that address in
+the past thirty days, and passkeys work as usual. With six digits, these two
+limits give an attacker who tries every address at most about two chances in
+ten thousand a day of guessing one code. The administrators are emailed when
+an address reaches either daily limit, when codes are paused, or when a code
+is destroyed. The other limits stop one network or one attacker from
 wearing down the defences or flooding an inbox.
 
 | Limit | Gateway default | What it prevents |
@@ -41,6 +47,7 @@ wearing down the defences or flooding an inbox.
 | Codes sent to one address from all networks | 12 an hour (4 on the department's server) | A distributed flood of one inbox |
 | Codes sent to one address from all networks, in a day | 20 | A guesser who is in no hurry |
 | Wrong codes for one address from all networks, in a day | 20 | A guesser who asks for a new code from a new network each time |
+| Wrong codes for all addresses, in a day, before codes pause for new devices | 200 | A guesser who tries many addresses |
 | Codes sent from one network, across all addresses | 60 an hour (120 on the department's server) | Mail that would damage the sending account's reputation |
 
 The limits are shaped around the hospital's network. Many staff reach the
