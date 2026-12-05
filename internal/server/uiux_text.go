@@ -32,9 +32,9 @@ const (
 	msgDomainRemoveKeep   = "Keep the domain"
 )
 
-// A domain group without an organisation name, in the Groups list's
-// Organisation name column.
-const msgNoOrgName = "No organisation name"
+// A domain group without a short name, in the Groups list's
+// Short name column.
+const msgNoOrgName = "No short name"
 
 // The group's display name is called its name on every page: the group
 // page's field and its button, and the notice once it is saved. The

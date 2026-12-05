@@ -19,7 +19,7 @@ import (
 
 // The groups pages' strings that carry a value. Each is kept here, once.
 const (
-	msgWebmail       = "%s is a public email service, so anyone could sign in with it. A domain group cannot include it."
+	msgWebmail       = "%s is a public email service, so anyone could sign in with it. An organisation cannot include it."
 	msgBadDomain     = "Enter a domain such as example.org.au, without the @ or anything before it."
 	msgDomainTwice   = "The group already includes @%s."
 	msgGroupHolds    = "%s holds %s. Remove the group from those roles on each app's page, then delete it."
@@ -363,7 +363,7 @@ func (s *Server) handleAdminAddDomain(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	case errors.Is(err, store.ErrGroupKind):
-		s.renderGroup(w, r, http.StatusBadRequest, group, "A domain can be added to a domain group only. A list holds people.")
+		s.renderGroup(w, r, http.StatusBadRequest, group, "A domain can be added to an organisation only. A list holds people.")
 		return
 	case err != nil:
 		s.adminError(w, r)

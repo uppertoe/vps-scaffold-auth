@@ -60,7 +60,7 @@
   {{end}}
 </div>
 {{if .Unusable}}
-<p class="muted readershelp">If an app has no usable token, set its token in the gateway's environment to 32 or more random characters that no other app or setting uses, such as the output of openssl rand -hex 32, then recreate the gateway. If an app has asked for a feed of a domain group, change the app's request to name a list group instead. If an app's feeds are set in both MEMBER_READERS and the readers file, add the groups to MEMBER_READERS, or remove the app from MEMBER_READERS so that the readers file decides its feeds.</p>
+<p class="muted readershelp">If an app has no usable token, set its token in the gateway's environment to 32 or more random characters that no other app or setting uses, such as the output of openssl rand -hex 32, then recreate the gateway. If an app has asked for a feed of an organisation, change the app's request to name a list instead. If an app's feeds are set in both MEMBER_READERS and the readers file, add the groups to MEMBER_READERS, or remove the app from MEMBER_READERS so that the readers file decides its feeds.</p>
 {{end}}
 
 {{if .Reads}}

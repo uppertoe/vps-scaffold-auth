@@ -31,7 +31,7 @@ const (
 	msgAuditPasskeys      = "%d passkeys"
 	msgAuditPasskey1      = "1 passkey"
 	msgAuditOn            = "On %s"
-	msgAuditKindDomain    = "A domain group"
+	msgAuditKindDomain    = "An organisation"
 	msgAuditKindList      = "A list"
 	msgAuditHolderList    = "the list %s"
 	msgAuditHolderDomain  = "everyone in %s"

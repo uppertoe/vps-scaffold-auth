@@ -391,7 +391,7 @@ func (s *Server) picker(w *rolesWorld, a *roles.App, role string, inRow map[stri
 		}
 		settings.Options = append(settings.Options, s.pickerOption(w, role, store.AssignGuests, "", inRow))
 	}
-	domains := pickerSection{Heading: "Domain groups"}
+	domains := pickerSection{Heading: "Organisations"}
 	lists := pickerSection{Heading: "Lists"}
 	names := make([]string, 0, len(w.groups))
 	for n := range w.groups {

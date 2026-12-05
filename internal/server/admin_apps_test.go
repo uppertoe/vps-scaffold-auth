@@ -318,14 +318,14 @@ func TestDomainGroupPages(t *testing.T) {
 	ctx := context.Background()
 	tok := csrfOf(t, c, "/admin/groups/new")
 	page := c.get("/admin/groups/new", nil).Body.String()
-	for _, want := range []string{"Choose the kind of group first. The kind cannot be changed later.", "Domain group", "By hand", "From a feed", "Create the group"} {
+	for _, want := range []string{"Choose the kind of group first. The kind cannot be changed later.", "Organisation", "By hand", "From a feed", "Create the group"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("new group page lacks %q", want)
 		}
 	}
 	// A webmail domain is refused before the group is made.
 	rec := c.postForm("/admin/groups", url.Values{"csrf": {tok}, "from": {"new"}, "kind": {"domain"}, "label": {"Monash staff"}, "domains": {"monashhealth.org, gmail.com"}})
-	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "gmail.com is a public email service, so anyone could sign in with it. A domain group cannot include it.") {
+	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "gmail.com is a public email service, so anyone could sign in with it. An organisation cannot include it.") {
 		t.Errorf("webmail on create = %d", rec.Code)
 	}
 	if gs, _ := srv.store.ListGroups(ctx); len(gs) != 0 {
@@ -367,7 +367,7 @@ func TestDomainGroupPages(t *testing.T) {
 		t.Errorf("emails = %+v", mail)
 	}
 	page = html.UnescapeString(c.get("/admin/groups/monash-staff", nil).Body.String())
-	for _, want := range []string{"Domain group", "@monash.edu", "@monashhealth.org", "Add the domain", "caffeine: User"} {
+	for _, want := range []string{"Organisation", "@monash.edu", "@monashhealth.org", "Add the domain", "caffeine: User"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("domain group page lacks %q", want)
 		}
@@ -389,7 +389,7 @@ func TestDomainGroupPages(t *testing.T) {
 		t.Errorf("domain on a list = %d", rec.Code)
 	}
 	page = c.get("/admin/groups", nil).Body.String()
-	dom, lists := strings.Index(page, "<h2>Domain groups</h2>"), strings.Index(page, "<h2>Lists</h2>")
+	dom, lists := strings.Index(page, "<h2>Organisations</h2>"), strings.Index(page, "<h2>Lists</h2>")
 	if dom < 0 || lists < dom || !strings.Contains(page[dom:lists], "Monash staff") || !strings.Contains(page[lists:], ">exec<") {
 		t.Error("groups page does not list domain groups and lists apart")
 	}

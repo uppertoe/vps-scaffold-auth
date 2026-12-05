@@ -9,7 +9,7 @@
   <input type="hidden" name="from" value="new">
   <section class="fsec">
     <h2><span class="step">1</span>Kind of group</h2>
-    <label class="choice"><input type="radio" name="kind" value="domain"{{if eq .Kind "domain"}} checked{{end}}><span class="r"></span><span class="cl"><b>Domain group</b><small>Everyone at one or more email domains, such as rch.org.au.</small></span></label>
+    <label class="choice"><input type="radio" name="kind" value="domain"{{if eq .Kind "domain"}} checked{{end}}><span class="r"></span><span class="cl"><b>Organisation</b><small>Everyone at one or more email domains, such as rch.org.au.</small></span></label>
     <label class="choice"><input type="radio" name="kind" value="list"{{if ne .Kind "domain"}} checked{{end}}><span class="r"></span><span class="cl"><b>List</b><small>Named people, kept by hand or filled from a feed.</small></span></label>
   </section>
   <section class="fsec">

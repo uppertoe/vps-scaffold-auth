@@ -34,7 +34,7 @@ func TestGroupsShowEveryUse(t *testing.T) {
 		`<a href="` + appFeedsPath + `">` + fmt.Sprintf(msgUseFeed, "Fellowship enquiries") + `</a>`,
 		`<a class="noname" href="/admin/groups/enquiry-admins#label-enquiry-admins">` + msgNoNameSet + `</a>`,
 		`<code class="slug">enquiry-users</code>`,
-		"No domain groups yet.",
+		"No organisations yet.",
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the Groups page lacks %q", want)
