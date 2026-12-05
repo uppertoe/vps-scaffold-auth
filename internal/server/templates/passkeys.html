@@ -38,7 +38,7 @@
 <a class="btn" href="/passkeys/confirm">Add a passkey on this phone</a>
 {{else if .NeedEmail}}
 <a class="btn" href="{{.ReauthURL}}">Add a passkey on this phone</a>
-<p class="sub" style="margin-top:12px">You will be asked to confirm your email before a passkey is added.</p>
+<p class="hint">You will be asked to confirm your email before a passkey is added.</p>
 {{end}}
 {{else if and .Computer (or .OnNetwork .AddComputer (not .HeldHere))}}
 {{/* On a computer, passkey.js shows the offer once it knows the browser can
@@ -61,7 +61,7 @@
 <a class="btn" href="/passkeys/confirm">{{.Text.Add}}</a>
 {{else if .NeedEmail}}
 <a class="btn" href="{{.ReauthURL}}">{{.Text.Add}}</a>
-<p class="sub" style="margin-top:12px">You will be asked to confirm your email before a passkey is added.</p>
+<p class="hint">You will be asked to confirm your email before a passkey is added.</p>
 {{end}}
 <div class="links"><a href="{{.Next}}" class="pk-link">Not now</a></div>
 {{else}}
@@ -71,7 +71,7 @@
 </div>
 {{end}}
 {{end}}
-{{if .Computer}}<p class="sub" style="margin-top:16px">{{.Text.Lost}}</p>{{else}}<p class="sub" style="margin-top:16px">If you lose a phone, remove its passkey here. You can still sign in with an email code.</p>{{end}}
+{{if .Computer}}<p class="sub">{{.Text.Lost}}</p>{{else}}<p class="sub">If you lose a phone, remove its passkey here. You can still sign in with an email code.</p>{{end}}
 {{end}}
 <div class="links"><a href="/sessions">Your sessions</a></div>
 {{end}}

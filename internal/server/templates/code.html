@@ -3,13 +3,15 @@
 <h1>Check your email</h1>
 <p class="sub">If {{if .Email}}<strong>{{.Email}}</strong>{{else}}that address{{end}} can sign in, we've sent you a code. Enter it below.</p>
 {{with .AddressNotice}}<p class="sub notice">{{.Lead}} <a href="{{.Href}}"><strong>{{.Link}}</strong></a> {{.Tail}}</p>{{end}}
-{{if .Error}}<div class="err">{{.Error}}</div>{{end}}
+{{if .Resent}}<div class="ok" role="status">We have sent a new code to <strong>{{.Email}}</strong>.</div>{{end}}
+{{if .Error}}<div class="err" id="code-error">{{.Error}}</div>{{end}}
 <form method="post" action="/verify-code" autocomplete="one-time-code">
   <input type="hidden" name="rd" value="{{.Redirect}}">
   <label for="code">Sign-in code</label>
   <input id="code" name="code" class="code" type="text" inputmode="numeric" pattern="[0-9]*"
-         autocomplete="one-time-code" autofocus required placeholder="{{.CodePlaceholder}}">
+         autocomplete="one-time-code" autofocus required placeholder="{{.CodePlaceholder}}"
+         data-length="{{len .CodePlaceholder}}" data-busy="Verifying…"{{if .Error}} aria-invalid="true" aria-describedby="code-error" data-error-id="code-error"{{end}}>
   <button type="submit">Verify</button>
 </form>
-<div class="links"><a href="/login?rd={{.Redirect | urlquery}}">Use a different email</a></div>
+<div class="links"><form method="post" action="/resend-code" class="inline"><button type="submit" class="linkbtn"{{if .ResendWait}} disabled data-wait="{{.ResendWait}}" data-ready="Send a new code" data-waiting="Send a new code in %d s">Send a new code in {{.ResendWait}} s{{else}}>Send a new code{{end}}</button></form><a href="/login?rd={{.Redirect | urlquery}}">Use a different email</a></div>
 {{end}}

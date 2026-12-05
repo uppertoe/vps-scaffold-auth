@@ -218,7 +218,7 @@ func TestAddressFormPrecedenceThroughTheServer(t *testing.T) {
 		want = "Beta" // the clock ticked between the two: the older decides
 	}
 	_, body := requestPage(t, srv, "alias@both.org")
-	if !strings.Contains(body, "Some "+want+" apps need your firstname.lastname@both.org address.") {
+	if !strings.Contains(body, "Some apps at "+want+" need your firstname.lastname@both.org address.") {
 		t.Errorf("want %s named:\n%s", want, body)
 	}
 }
@@ -458,7 +458,7 @@ func TestAddressNoticeWordingAndLink(t *testing.T) {
 	rd := "https://app.example.com/rosters?week=2"
 	rec := newClient(t, srv.Handler()).postForm("/request", url.Values{"email": {"upperteam@example.com"}, "rd": {rd}})
 	body := html.UnescapeString(rec.Body.String())
-	want := `<p class="sub notice">Some RCH apps need your firstname.lastname@example.com address. <a href="/login?rd=` + url.QueryEscape(rd) + `"><strong>` +
+	want := `<p class="sub notice">Some apps at RCH need your firstname.lastname@example.com address. <a href="/login?rd=` + url.QueryEscape(rd) + `"><strong>` +
 		msgAddressNoticeLink + `</strong></a> ` + msgAddressNoticeTail + `</p>`
 	// The template writes the URL's & as &amp;; unescaping the body above
 	// turns it back.
@@ -470,7 +470,7 @@ func TestAddressNoticeWordingAndLink(t *testing.T) {
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "upperteam@example.com", nil)
 	body = html.UnescapeString(c.get("/welcome", nil).Body.String())
-	if !strings.Contains(body, "Some RCH apps need your firstname.lastname@example.com address.") ||
+	if !strings.Contains(body, "Some apps at RCH need your firstname.lastname@example.com address.") ||
 		!strings.Contains(body, `href="https://auth.example.com/login?rd=`+url.QueryEscape("https://app.example.com/")+`"`) {
 		t.Errorf("the welcome notice or its link is wrong:\n%s", body)
 	}
@@ -531,7 +531,7 @@ func TestAddressFormSavesClearTheRoleData(t *testing.T) {
 		t.Fatalf("org save %d", rec.Code)
 	}
 	rec := newClient(t, srv.Handler()).postForm("/request", url.Values{"email": {"alias@rch.org.au"}})
-	if raw := rec.Body.String(); !strings.Contains(raw, "Some &lt;b&gt;RCH&lt;/b&gt; apps need your") {
+	if raw := rec.Body.String(); !strings.Contains(raw, "Some apps at &lt;b&gt;RCH&lt;/b&gt; need your") {
 		t.Errorf("the saved name is not shown at once, or not escaped:\n%s", raw)
 	}
 }

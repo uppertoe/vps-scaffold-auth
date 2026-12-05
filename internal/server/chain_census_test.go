@@ -134,7 +134,7 @@ func TestEveryPublicPostRefusesASiblingHost(t *testing.T) {
 }
 
 // signInForms are the routes guarded by requireSignInOrigin.
-var signInForms = map[string]bool{"/request": true, "/verify-code": true, "/totp": true, "/passkey/login": true}
+var signInForms = map[string]bool{"/request": true, "/verify-code": true, "/totp": true, "/passkey/login": true, "/resend-code": true}
 
 // TestSecretsNeverReachTheLog runs a sign-in, a break-glass scan and the
 // admin pages with the process log captured, then requires that no code,

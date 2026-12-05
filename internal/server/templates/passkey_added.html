@@ -4,6 +4,5 @@
 <h1>You're signed in</h1>
 <p class="sub">Signed in as <strong>{{.Identity}}</strong>. {{if .Passkey.Computer}}{{.Passkey.Text.NextTime}}{{else}}Next time, choose your passkey when the phone offers it on the sign-in page.{{end}}</p>
 <a class="btn" href="{{.Redirect}}">Continue &rarr;</a>
-<div class="links"><a href="{{.Passkey.Next}}" class="pk-link">Your passkeys</a></div>
-<div class="links"><form method="post" action="/logout" style="display:inline;margin:0"><button type="submit" class="linkbtn">Sign out</button></form></div>
+<div class="links"><a href="{{.Passkey.Next}}">Your passkeys</a><form method="post" action="/logout" class="inline"><button type="submit" class="linkbtn">Sign out</button></form></div>
 {{end}}

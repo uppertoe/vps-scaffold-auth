@@ -2,7 +2,7 @@
 {{define "content"}}
 <h1>Open the admin pages</h1>
 <p class="sub">{{.Message}}</p>
-{{if .Error}}<div class="err">{{.Error}}</div>{{end}}
+{{if .Error}}<div class="err" id="code-error">{{.Error}}</div>{{end}}
 {{with .Passkey}}
 <div class="err" id="passkey-error" hidden>Your passkey could not be used. Please try again, or enter the code from your authenticator app.</div>
 <form id="passkey-login" method="post" action="/passkey/login" hidden data-challenge="{{.Challenge}}" data-rpid="{{.RPID}}"{{if .Allow}} data-allow="{{.Allow}}"{{end}}>
@@ -14,14 +14,15 @@
   <input type="hidden" name="signature">
   <input type="hidden" name="userHandle">
 </form>
-<div class="pk-primary" id="passkey-button-wrap" hidden><button type="button" id="passkey-button">{{template "pk-key-icon" 18}} Use your passkey</button></div>
+<div id="passkey-button-wrap" hidden><button type="button" id="passkey-button">{{template "pk-key-icon" 18}} Use your passkey</button></div>
 {{end}}
 <form method="post" action="/totp" autocomplete="off">
   <input type="hidden" name="rd" value="{{.Redirect}}">
   <input type="hidden" name="csrf" value="{{.CSRF}}">
   <label for="code">Authenticator code</label>
   <input id="code" name="code" class="code" type="text" inputmode="numeric" pattern="[0-9]*"
-         autocomplete="one-time-code" {{if not .Passkey}}autofocus {{end}}required placeholder="000000">
+         autocomplete="one-time-code" {{if not .Passkey}}autofocus {{end}}required placeholder="000000"
+         data-length="6" data-busy="Verifying…"{{if .Error}} aria-invalid="true" aria-describedby="code-error" data-error-id="code-error"{{end}}>
   <button type="submit"{{if .Passkey}} class="secondary"{{end}}>Continue</button>
 </form>
 <div class="links"><a href="/welcome">Cancel</a></div>

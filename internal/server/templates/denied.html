@@ -10,7 +10,7 @@
   <input type="hidden" name="csrf" value="{{.CSRF}}">
   <button type="submit">Use emergency access{{if .EmergencyLabel}} &mdash; {{.EmergencyLabel}}{{end}}</button>
 </form>
-<p class="sub" style="margin-top:16px">This starts a short, emergency-only session and replaces your current sign-in.</p>
+<p class="sub">This starts a short, emergency-only session and replaces your current sign-in.</p>
 {{else}}
 <h1>You don't have access to this page</h1>
 {{if .PersonOnly}}

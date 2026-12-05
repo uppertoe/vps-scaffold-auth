@@ -413,3 +413,17 @@ func (s *SQLite) PruneChallenges(ctx context.Context, now time.Time) (int, error
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM used_challenges`).Scan(&n)
 	return n, err
 }
+
+// CodeExpiry returns the expiry of the code stored for email, if there is
+// one. See the Store interface.
+func (s *SQLite) CodeExpiry(ctx context.Context, email string) (time.Time, bool, error) {
+	var exp int64
+	err := s.db.QueryRowContext(ctx, `SELECT expires_at FROM codes WHERE email = ?`, email).Scan(&exp)
+	if err == sql.ErrNoRows {
+		return time.Time{}, false, nil
+	}
+	if err != nil {
+		return time.Time{}, false, err
+	}
+	return time.Unix(exp, 0), true, nil
+}

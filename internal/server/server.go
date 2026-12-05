@@ -200,6 +200,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /login", s.handleLogin)
 	mux.HandleFunc("POST /request", s.handleRequest)
 	mux.HandleFunc("POST /verify-code", s.handleVerifyCode)
+	mux.HandleFunc("POST /resend-code", s.handleResendCode)
+	mux.HandleFunc("GET /code.js", s.handleCodeScript)
 	mux.HandleFunc("GET /totp", s.handleStepUp)
 	mux.HandleFunc("POST /totp", s.handleTOTP)
 	// Setting up an authenticator at the admin door (totp_setup.go).
