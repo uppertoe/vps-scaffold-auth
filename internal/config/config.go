@@ -31,6 +31,43 @@ var RetiredSettings = []struct{ Name, Warning string }{
 	{"BREAKGLASS_REFUSED_GROUPS", "BREAKGLASS_REFUSED_GROUPS is no longer read, so remove it from the environment. A list is staff only when it holds an app role other than User."},
 }
 
+// rateLimit is one rate limit: its setting, where it is kept, and its
+// default.
+type rateLimit struct {
+	key   string
+	limit *RateLimit
+	def   RateLimit
+}
+
+// rateLimits lists every rate limit of c with its setting and its default,
+// the one place a default is written. Load reads each setting, and
+// FillRateLimits gives a limit left unset its default.
+func rateLimits(c *Config) []rateLimit {
+	return []rateLimit{
+		{"RATELIMIT_PER_EMAIL", &c.RateLimitPerEmail, RateLimit{5, 15 * time.Minute}},
+		// Per-IP limit on code requests. It is set generously enough not to
+		// throttle many distinct users behind one shared egress IP (an
+		// organisation's NAT); wrong codes have their own per-IP limit.
+		{"RATELIMIT_PER_IP", &c.RateLimitPerIP, RateLimit{60, 15 * time.Minute}},
+		{"RATELIMIT_SENDS_PER_IP", &c.RateLimitSendsPerIP, RateLimit{60, time.Hour}},
+		{"RATELIMIT_PER_EMAIL_CEILING", &c.RateLimitPerEmailCeiling, RateLimit{12, time.Hour}},
+		{"RATELIMIT_PER_EMAIL_DAILY", &c.RateLimitPerEmailDaily, RateLimit{20, 24 * time.Hour}},
+		{"RATELIMIT_WRONG_CODES_PER_IP", &c.RateLimitWrongCodesPerIP, RateLimit{60, 15 * time.Minute}},
+		{"RATELIMIT_BREAKGLASS_PER_IP", &c.RateLimitBreakGlassPerIP, RateLimit{60, 5 * time.Minute}},
+	}
+}
+
+// FillRateLimits gives every rate limit of c that is unset its default, so
+// a configuration built other than by Load never has a limiter that refuses
+// everything.
+func FillRateLimits(c *Config) {
+	for _, r := range rateLimits(c) {
+		if r.limit.Count <= 0 || r.limit.Window <= 0 {
+			*r.limit = r.def
+		}
+	}
+}
+
 // Config holds every runtime setting. All fields are derived from environment
 // variables documented in .env.example.
 type Config struct {
@@ -364,29 +401,10 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 	if c.SMTPPort, err = getint("SMTP_PORT", 587); err != nil {
 		return nil, err
 	}
-	if c.RateLimitPerEmail, err = getrate("RATELIMIT_PER_EMAIL", RateLimit{5, 15 * time.Minute}); err != nil {
-		return nil, err
-	}
-	// Per-IP limit on code requests. It is set generously enough not to throttle
-	// many distinct users behind one shared egress IP (an organisation's
-	// NAT); wrong codes have their own per-IP limit, RateLimitWrongCodesPerIP.
-	if c.RateLimitPerIP, err = getrate("RATELIMIT_PER_IP", RateLimit{60, 15 * time.Minute}); err != nil {
-		return nil, err
-	}
-	if c.RateLimitSendsPerIP, err = getrate("RATELIMIT_SENDS_PER_IP", RateLimit{60, time.Hour}); err != nil {
-		return nil, err
-	}
-	if c.RateLimitPerEmailCeiling, err = getrate("RATELIMIT_PER_EMAIL_CEILING", RateLimit{12, time.Hour}); err != nil {
-		return nil, err
-	}
-	if c.RateLimitPerEmailDaily, err = getrate("RATELIMIT_PER_EMAIL_DAILY", RateLimit{20, 24 * time.Hour}); err != nil {
-		return nil, err
-	}
-	if c.RateLimitWrongCodesPerIP, err = getrate("RATELIMIT_WRONG_CODES_PER_IP", RateLimit{60, 15 * time.Minute}); err != nil {
-		return nil, err
-	}
-	if c.RateLimitBreakGlassPerIP, err = getrate("RATELIMIT_BREAKGLASS_PER_IP", RateLimit{60, 5 * time.Minute}); err != nil {
-		return nil, err
+	for _, r := range rateLimits(c) {
+		if *r.limit, err = getrate(r.key, r.def); err != nil {
+			return nil, err
+		}
 	}
 	// Default audit retention: one year. Set AUDIT_RETENTION=0 to keep forever.
 	if c.AuditRetention, err = getdur("AUDIT_RETENTION", 365*24*time.Hour); err != nil {

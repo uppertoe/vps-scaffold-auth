@@ -86,6 +86,7 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 	if err != nil {
 		return nil, fmt.Errorf("sessions: %w", err)
 	}
+	config.FillRateLimits(cfg)
 	s := &Server{
 		cfg:           cfg,
 		store:         st,
@@ -93,16 +94,16 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 		sessions:      session.NewManager(cfg.SessionSecret, cfg.SessionTTL, cfg.SessionRenew, cfg.CookieDomain, !cfg.CookieInsecure),
 		policy:        authz.NewPolicy(cfg.AdminEmails),
 		secrets:       p.secrets,
-		emailLimiter:  ratelimit.New(cfg.RateLimitPerEmail.Count, cfg.RateLimitPerEmail.Window),
-		emailCeiling:  limiterOr(cfg.RateLimitPerEmailCeiling, config.RateLimit{Count: 12, Window: time.Hour}),
-		emailDaily:    limiterOr(cfg.RateLimitPerEmailDaily, config.RateLimit{Count: 20, Window: 24 * time.Hour}),
-		sendsPerIP:    limiterOr(cfg.RateLimitSendsPerIP, config.RateLimit{Count: 60, Window: time.Hour}),
-		ipLimiter:     ratelimit.New(cfg.RateLimitPerIP.Count, cfg.RateLimitPerIP.Window),
-		wrongCodes:    limiterOr(cfg.RateLimitWrongCodesPerIP, cfg.RateLimitPerIP),
-		breakLimiter:  newBreakLimiter(cfg),
-		viewLimiter:   newBreakLimiter(cfg),
-		logoLimiter:   newBreakLimiter(cfg),
-		inviteLimiter: limiterOr(cfg.RateLimitPerIP, config.RateLimit{Count: 30, Window: time.Minute}),
+		emailLimiter:  limiter(cfg.RateLimitPerEmail),
+		emailCeiling:  limiter(cfg.RateLimitPerEmailCeiling),
+		emailDaily:    limiter(cfg.RateLimitPerEmailDaily),
+		sendsPerIP:    limiter(cfg.RateLimitSendsPerIP),
+		ipLimiter:     limiter(cfg.RateLimitPerIP),
+		wrongCodes:    limiter(cfg.RateLimitWrongCodesPerIP),
+		breakLimiter:  limiter(cfg.RateLimitBreakGlassPerIP),
+		viewLimiter:   limiter(cfg.RateLimitBreakGlassPerIP),
+		logoLimiter:   limiter(cfg.RateLimitBreakGlassPerIP),
+		inviteLimiter: limiter(cfg.RateLimitPerIP),
 		access:        newAccessAudit(st, cfg.AuditRetention),
 		members:       newMembersAPI(cfg.MemberReaders),
 		groupRecheck:  newGroupRecheck(),
@@ -176,25 +177,9 @@ func (s *Server) logRetiredSettings(logf func(string, ...any)) {
 	}
 }
 
-// newBreakLimiter builds the per-IP limiter for break-glass scans. It uses the
-// dedicated RATELIMIT_BREAKGLASS_PER_IP rule, falling back to the login per-IP
-// rule if that is unset (e.g. a hand-built config), so it is never a zero-count
-// limiter that would deny every emergency scan.
-func newBreakLimiter(cfg *config.Config) *ratelimit.Limiter {
-	rl := cfg.RateLimitBreakGlassPerIP
-	if rl.Count <= 0 || rl.Window <= 0 {
-		rl = cfg.RateLimitPerIP
-	}
-	return ratelimit.New(rl.Count, rl.Window)
-}
-
-// limiterOr builds a limiter from rl, or from fallback when rl is unset (a
-// hand-built config), so a newer limit is never a zero-count limiter that
-// denies everything.
-func limiterOr(rl, fallback config.RateLimit) *ratelimit.Limiter {
-	if rl.Count <= 0 || rl.Window <= 0 {
-		rl = fallback
-	}
+// limiter builds a limiter from a rate limit of the configuration
+// (config.FillRateLimits has given every one a value).
+func limiter(rl config.RateLimit) *ratelimit.Limiter {
 	return ratelimit.New(rl.Count, rl.Window)
 }
 

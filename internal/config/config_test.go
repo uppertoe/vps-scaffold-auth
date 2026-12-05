@@ -470,3 +470,28 @@ func TestDataEncryptionKeyNotHexQuotesNothing(t *testing.T) {
 		}
 	}
 }
+
+// Load and FillRateLimits give every rate limit the same default, and
+// FillRateLimits keeps a limit that is set.
+func TestRateLimitDefaultsWrittenOnce(t *testing.T) {
+	setValid(t)
+	loaded, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var filled Config
+	filled.RateLimitPerIP = RateLimit{Count: 7, Window: time.Minute}
+	FillRateLimits(&filled)
+	for i, r := range rateLimits(&filled) {
+		want := *rateLimits(loaded)[i].limit
+		if r.key == "RATELIMIT_PER_IP" {
+			want = RateLimit{Count: 7, Window: time.Minute}
+		}
+		if *r.limit != want || r.limit.Count <= 0 || r.limit.Window <= 0 {
+			t.Errorf("%s: filled %v, want %v", r.key, *r.limit, want)
+		}
+	}
+	if loaded.RateLimitPerEmail != (RateLimit{5, 15 * time.Minute}) || loaded.RateLimitBreakGlassPerIP != (RateLimit{60, 5 * time.Minute}) {
+		t.Errorf("defaults = %v, %v", loaded.RateLimitPerEmail, loaded.RateLimitBreakGlassPerIP)
+	}
+}
