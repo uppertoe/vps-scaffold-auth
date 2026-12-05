@@ -230,7 +230,13 @@ func TestReplacingAnAuthenticatorEndsSessions(t *testing.T) {
 		}
 	}
 	tick()
-	setUp(admin, "", srv.now())
+	// The authenticator codes are checked against the wall clock, not
+	// srv.now, so each is made from time.Now(): this one, the step's (one
+	// period earlier) and the replacement's current code (one period later)
+	// then fall in three different periods. Made from srv.now(), a second
+	// ahead, this code shared a period with the later one in the last
+	// seconds of a period, and the replay guard refused the later one.
+	setUp(admin, "", time.Now())
 	if rec := verifyAny(t, srv, elsewhere); rec.Code != http.StatusOK {
 		t.Fatalf("a first authenticator ended a session: %d", rec.Code)
 	}
