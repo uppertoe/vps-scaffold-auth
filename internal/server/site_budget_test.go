@@ -57,6 +57,22 @@ func spendSiteBudget(t *testing.T, srv *Server, tick func(time.Duration)) {
 		c.postWith("/request", url.Values{"email": {fmt.Sprintf("target%d@example.com", i%2)}}, fromIP(ip))
 		c.postWith("/verify-code", url.Values{"code": {"nope"}}, fromIP(ip))
 	}
+	waitForMail(t, srv)
+}
+
+// waitForMail waits until every email under way has been handed to the
+// sender. Each send takes its slot before the request is answered and frees
+// it once Send returns, so a caller that then resets the sender cannot have
+// one of these arrive afterwards and be counted as its own.
+func waitForMail(t *testing.T, srv *Server) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for len(srv.mailSlots) > 0 || len(srv.noticeSlots) > 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("emails were still being sent after 10 seconds")
+		}
+		time.Sleep(time.Millisecond)
+	}
 }
 
 // pausedAlerts are the alerts sent so far that codes are paused.
