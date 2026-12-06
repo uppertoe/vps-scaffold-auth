@@ -55,6 +55,17 @@ func Line(v string) string {
 	}, v)
 }
 
+// Stack is v cleaned as Line cleans it, but keeping its line breaks and
+// tabs: for a goroutine stack, which the log writes whole and JSON escapes.
+func Stack(v string) string {
+	return strings.Map(func(r rune) rune {
+		if r != '\n' && r != '\t' && Unsafe(r) {
+			return ' '
+		}
+		return r
+	}, v)
+}
+
 // Clip is v cleaned as Value cleans it and cut at limit bytes.
 func Clip(v string, limit int) string { return clean(v, limit) }
 

@@ -3,7 +3,6 @@
 package server
 
 import (
-	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/logsafe"
+	"github.com/uppertoe/vps-scaffold-auth/internal/proclog"
 )
 
 // The kinds of refusal the log records. Each kind has its own allowance, so
@@ -148,13 +148,14 @@ func refusalAttrs(attrs []any) []any {
 }
 
 // cleanRefusalAttr is a with a string, or any value that is not a number,
-// a boolean, a time or a duration, formatted and cleaned by logValue.
+// a boolean, a time or a duration, formatted by proclog.Format, which
+// never follows a cycle, and cleaned by logValue.
 func cleanRefusalAttr(a slog.Attr) slog.Attr {
 	switch v := a.Value.Resolve(); v.Kind() {
 	case slog.KindString:
 		return slog.String(a.Key, logValue(v.String()))
 	case slog.KindAny, slog.KindGroup:
-		return slog.String(a.Key, logValue(fmt.Sprint(v.Any())))
+		return slog.String(a.Key, logValue(proclog.Format(v.Any())))
 	}
 	return a
 }

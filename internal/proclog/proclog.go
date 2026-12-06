@@ -11,10 +11,12 @@ package proclog
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log"
 	"log/slog"
+	"reflect"
 	"regexp"
 	"strings"
 	"time"
@@ -58,16 +60,17 @@ type errorLogWriter struct{}
 
 func (errorLogWriter) Write(p []byte) (int, error) {
 	text := strings.TrimRight(string(p), "\n")
-	first, rest, _ := strings.Cut(text, "\n")
+	first := text
 	level := slog.LevelWarn
 	var attrs []slog.Attr
-	if strings.HasPrefix(first, "http: panic serving") {
+	if strings.HasPrefix(text, "http: panic serving") {
 		level = slog.LevelError
-		if rest != "" {
-			attrs = append(attrs, slog.String(StackKey, rest))
+		// The panic's value may hold line breaks of its own, so the stack
+		// is taken from where Go's stack begins, not from the first one.
+		if i := strings.Index(text, "\ngoroutine "); i >= 0 {
+			first = text[:i]
+			attrs = append(attrs, slog.String(StackKey, text[i+1:]))
 		}
-	} else {
-		first = text
 	}
 	slog.Default().LogAttrs(context.Background(), level, logsafe.Clip(first, logsafe.MaxError), attrs...)
 	return len(p), nil
@@ -92,7 +95,9 @@ func replace(groups []string, a slog.Attr) slog.Attr {
 			// but never cut.
 			return slog.String(a.Key, logsafe.Line(a.Value.String()))
 		case StackKey:
-			return a
+			// Written whole, with its line breaks, which JSON escapes, but
+			// without the characters that could disguise it.
+			return slog.String(StackKey, logsafe.Stack(a.Value.String()))
 		}
 	}
 	key := logsafe.Clip(a.Key, logsafe.MaxValue)
@@ -110,15 +115,38 @@ func replace(groups []string, a slog.Attr) slog.Attr {
 			}
 			return slog.Any(key, out)
 		default:
-			// fmt.Sprint writes a fmt.Stringer through its String method
-			// and a named string type as its text.
-			return slog.String(key, logsafe.Clip(fmt.Sprint(v), logsafe.MaxError))
+			return slog.String(key, logsafe.Clip(Format(v), logsafe.MaxError))
 		}
 	}
 	if key != a.Key {
 		return slog.Attr{Key: key, Value: a.Value}
 	}
 	return a
+}
+
+// Format writes v as text for the log without ever following a cycle: an
+// error and a fmt.Stringer through their own methods, a map, slice, array,
+// struct or pointer as JSON, which refuses a value that refers to itself
+// (then only its type is written), and any other value, a named string
+// type included, as fmt.Sprint writes it. The caller cleans and cuts the
+// result.
+func Format(v any) string {
+	switch x := v.(type) {
+	case nil:
+		return "<nil>"
+	case error:
+		return x.Error()
+	case fmt.Stringer:
+		return x.String()
+	}
+	switch reflect.ValueOf(v).Kind() {
+	case reflect.Map, reflect.Slice, reflect.Array, reflect.Struct, reflect.Pointer, reflect.Interface:
+		if b, err := json.Marshal(v); err == nil {
+			return string(b)
+		}
+		return fmt.Sprintf("%T", v)
+	}
+	return fmt.Sprint(v)
 }
 
 // levelWord finds the word that sets a Printf sentence's level: ERROR,

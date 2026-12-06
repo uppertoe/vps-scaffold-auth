@@ -198,3 +198,14 @@ func TestRefusalAttrsCleanEveryForm(t *testing.T) {
 		}
 	}
 }
+
+// A refusal's value that refers to itself is written by its type rather
+// than followed, which would end the process.
+func TestRefusalAttrsSurviveACycle(t *testing.T) {
+	m := map[string]any{}
+	m["m"] = m
+	got := refusalAttrs([]any{"m", m})
+	if a, ok := got[0].(slog.Attr); !ok || a.Value.String() != "map[string]interface {}" {
+		t.Errorf("attrs = %v", got)
+	}
+}

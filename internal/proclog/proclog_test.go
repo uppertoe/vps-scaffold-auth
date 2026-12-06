@@ -168,13 +168,54 @@ func TestEveryTextValueIsCleaned(t *testing.T) {
 			t.Errorf("%s = %q, want it cleaned", k, m[k])
 		}
 	}
-	if m["slice"] != "[x y z]" {
-		t.Errorf("slice = %q, want it formatted and cleaned", m["slice"])
+	// A slice is written as JSON, which escapes the line break.
+	if m["slice"] != `["x\ny z"]` {
+		t.Errorf("slice = %q, want it formatted as JSON and cleaned", m["slice"])
 	}
 	if m["k  ey"] != 1.0 {
 		t.Errorf("record = %v, want the key cleaned", m)
 	}
 	if g, _ := m["g"].(map[string]any); g["inner"] != "x y z" {
 		t.Errorf("group = %v, want its value cleaned", m["g"])
+	}
+}
+
+// A map or slice that refers to itself is written by its type, without
+// following the cycle, which would overflow the stack and end the process.
+func TestSelfReferentialValuesDoNotCrash(t *testing.T) {
+	var b bytes.Buffer
+	m := map[string]any{}
+	m["m"] = m
+	sl := []any{nil}
+	sl[0] = sl
+	type node struct{ Next *node }
+	n := &node{}
+	n.Next = n
+	proclog.New(&b).Info("cycles", "map", m, "slice", sl, "pointer", n)
+	rec := decode(t, b.String())
+	if rec["map"] != "map[string]interface {}" || rec["slice"] != "[]interface {}" || !strings.HasSuffix(rec["pointer"].(string), "node") {
+		t.Errorf("record = %v, want each value written by its type", rec)
+	}
+	if got := proclog.Format(map[string]int{"a": 1}); got != `{"a":1}` {
+		t.Errorf("Format of a plain map = %q", got)
+	}
+}
+
+// A handler's panic whose value holds a line break keeps the whole value in
+// the cleaned and cut message, and the stack, which begins where Go's
+// stack begins, is stripped of disguising characters but keeps its lines.
+func TestHTTPPanicValueStaysInTheMessage(t *testing.T) {
+	b := proclogtest.Capture(t)
+	proclog.ErrorLog().Printf("http: panic serving 192.0.2.1:5: boom\nFORGED \u202e\ngoroutine 7 [running]:\nmain.h\u202e()\n")
+	recs := b.Records(t)
+	if len(recs) != 1 {
+		t.Fatalf("records = %v", recs)
+	}
+	r := recs[0]
+	if r["level"] != "ERROR" || r["msg"] != "http: panic serving 192.0.2.1:5: boom FORGED  " {
+		t.Errorf("msg = %q, want the whole panic value, cleaned", r["msg"])
+	}
+	if r["stack"] != "goroutine 7 [running]:\nmain.h ()" {
+		t.Errorf("stack = %q, want Go's stack with its lines, stripped", r["stack"])
 	}
 }
