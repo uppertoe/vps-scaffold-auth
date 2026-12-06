@@ -1130,11 +1130,16 @@
   note: "Adding a passkey needs an emailed-code sign-in within 15 minutes, and changing an authenticator needs a code from the old one or a fresh sign-in. A person's address cannot be changed."
 - id: V7.5.2
   level: 2
-  status: fail
+  status: automated
   evidence:
     - test TestOwnSessionsPage
-    - code internal/server/own_sessions.go handleOwnSessions
-  note: "People can view and end their sessions on Your sessions, but ending them needs no fresh authentication. Smallest fix: require a sign-in within 15 minutes, as adding a passkey does."
+    - test TestEndingASessionNeedsARecentSignIn
+    - test TestSignOutEverywhereNeedsARecentSignIn
+    - test TestDeletingAGuestAccountNeedsARecentSignIn
+    - test TestSignInAgainReturnsEachKindOfPerson
+    - test TestFreshnessCannotBeClaimed
+    - row G72
+  note: "People view their sessions on Your sessions. Ending another session, every other device or every device needs an emailed-code or passkey sign-in within 15 minutes; otherwise the person signs in again and returns to the confirmation."
 - id: V7.5.3
   level: 3
   status: automated

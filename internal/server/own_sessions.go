@@ -29,6 +29,11 @@ import (
 // still live. Each action is confirmed in place (?confirm=one or others),
 // needs the form token and a same-origin post, is recorded in the sign-in
 // audit and is emailed to the person.
+//
+// Each action needs a recent sign-in (recentSignIn, fresh_auth.go). Without
+// one, the links to the confirmations go through the sign-in page, which
+// returns to the confirmation, and a confirmation or a post reached without
+// one is sent there too, having changed nothing.
 
 const ownSessionsPath = "/sessions"
 
@@ -116,6 +121,16 @@ func ownSessionsHref(q url.Values) string {
 	return ownSessionsPath + "?" + q.Encode()
 }
 
+// ownConfirmHref is Your sessions asking to confirm signing out one session
+// (what "one", with its row ID) or every other device (what "others").
+func ownConfirmHref(what, id string) string {
+	q := url.Values{"confirm": {what}}
+	if what == "one" {
+		q.Set("id", id)
+	}
+	return ownSessionsHref(q)
+}
+
 // personStamp is "today at 3:04 pm" or "2 January 2006 at 3:04 pm".
 func (s *Server) personStamp(t time.Time) string {
 	when, now := t.In(s.tzloc()), s.now().In(s.tzloc())
@@ -141,9 +156,15 @@ func (s *Server) handleOwnSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
+	confirmID, _ := strconv.ParseInt(q.Get("id"), 10, 64)
+	fresh := s.recentSignIn(id)
+	if c := q.Get("confirm"); !fresh && (c == "one" || c == "others") {
+		http.Redirect(w, r, s.reauthURL(ownConfirmHref(c, strconv.FormatInt(confirmID, 10))), http.StatusFound)
+		return
+	}
 	v := &ownSessionsView{
 		Lead: msgOwnLead, CancelHref: ownSessionsPath,
-		OthersHref: ownSessionsHref(url.Values{"confirm": {"others"}}),
+		OthersHref: ownConfirmHref("others", ""),
 		Btn: map[string]string{
 			"One": msgSessSignOut, "Others": msgOwnSignOutOthers, "All": msgOwnSignOutAll,
 			"Cancel": msgSessCancel, "Mine": msgSessThisBrowser, "Passkeys": msgOwnPasskeysLink,
@@ -156,7 +177,12 @@ func (s *Server) handleOwnSessions(w http.ResponseWriter, r *http.Request) {
 	if id.Kind == session.KindGuest && s.onlyAGuest(r.Context(), id.Email) {
 		v.DeleteHref = accountDeletePath
 	}
-	confirmID, _ := strconv.ParseInt(q.Get("id"), 10, 64)
+	if !fresh {
+		v.OthersHref = s.reauthURL(v.OthersHref)
+		if v.DeleteHref != "" {
+			v.DeleteHref = s.reauthURL(v.DeleteHref)
+		}
+	}
 	others := 0
 	for _, x := range s.liveSessionsNow(id.Email, now) {
 		if !ownMatch(id.Email, &x) {
@@ -166,7 +192,10 @@ func (s *Server) handleOwnSessions(w http.ResponseWriter, r *http.Request) {
 			ID: x.ID, Device: x.Device, Mine: x.ID == id.SID,
 			SignedIn: fmt.Sprintf(msgOwnSignedIn, s.personStamp(x.SignedIn)),
 			Seen:     fmt.Sprintf(msgOwnLastSeen, s.personStamp(x.LastSeen)),
-			AskHref:  ownSessionsHref(url.Values{"confirm": {"one"}, "id": {strconv.FormatInt(x.ID, 10)}}),
+			AskHref:  ownConfirmHref("one", strconv.FormatInt(x.ID, 10)),
+		}
+		if !fresh {
+			row.AskHref = s.reauthURL(row.AskHref)
 		}
 		if row.Device == "" {
 			row.Device, row.DeviceMissing = msgOwnDeviceUnknown, true
@@ -269,6 +298,10 @@ func (s *Server) handleOwnEndSession(w http.ResponseWriter, r *http.Request) {
 		s.redirectDone(w, r, ownSessionsPath, "own-this-browser", "")
 		return
 	}
+	if !s.recentSignIn(id) {
+		http.Redirect(w, r, s.reauthURL(ownConfirmHref("one", strconv.FormatInt(target, 10))), http.StatusSeeOther)
+		return
+	}
 	ended, mineLive, err := s.endOwnSessions(r.Context(), id, func(x *store.Session) bool { return target != 0 && x.ID == target })
 	if err != nil {
 		slog.Error("end a session", "email", logValue(id.Email), "err", logErr(err))
@@ -299,6 +332,10 @@ func (s *Server) handleOwnEndSession(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleOwnEndOtherSessions(w http.ResponseWriter, r *http.Request) {
 	id, ok := s.ownPost(w, r)
 	if !ok {
+		return
+	}
+	if !s.recentSignIn(id) {
+		http.Redirect(w, r, s.reauthURL(ownConfirmHref("others", "")), http.StatusSeeOther)
 		return
 	}
 	ended, mineLive, err := s.endOthersAndRotate(w, r, id, s.now(), func(x *store.Session) bool { return ownMatch(id.Email, x) })
