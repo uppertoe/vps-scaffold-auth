@@ -1,0 +1,54 @@
+name: ZAP
+
+# OWASP ZAP against the e2e stack (scripts/zap.sh): a baseline scan of the
+# sign-in host and a guarded app, then an authenticated crawl and bounded
+# active scan of the admin pages and the app (security/zap/af-plan.yaml).
+# Fails on any High alert and on a Medium alert not triaged in
+# security/zap/rules.tsv.
+#
+# The whole scan takes about twenty-five minutes, several times the rest of
+# CI, and the e2e job in ci.yml already checks the security chain on every
+# pull request. So it runs weekly, on each release tag, by hand, and on pull
+# requests that change the scan itself.
+on:
+  schedule:
+    - cron: "10 18 * * 0" # Sun 18:10 UTC (Mon 04:10 AEST)
+  push:
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/zap.yml"
+      - "scripts/zap.sh"
+      - "security/zap/**"
+      - "cmd/zapgate/**"
+      - "e2e/zap_sessions_test.go"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        with:
+          go-version: "1.27.4"
+          cache-dependency-path: go.sum
+      - name: ZAP scan of the e2e stack
+        run: scripts/zap.sh
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zap-report
+          path: zap-report/
+          if-no-files-found: warn
+          retention-days: 30

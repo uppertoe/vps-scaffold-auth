@@ -1,0 +1,24 @@
+# ZAP alert triage for scripts/zap.sh, read by cmd/zapgate.
+#
+# A High alert fails the scan unless an entry names its plugin ID, a method,
+# a URL pattern and a parameter, and every instance matches all four; the
+# owner approves each such entry. A Medium alert fails unless it is listed
+# here. Low and Informational alerts are reported and never
+# fail. Each line has four TAB-separated fields: an alert reference (10038-1)
+# or a plugin ID (10038); IGNORE or WARN; the scope, * for every URL or a
+# regular expression every instance's URL must match in full; and the reason,
+# which is required. List an alert only once it is understood; a genuine
+# finding is fixed, not listed.
+#
+# High: each approved by the owner
+40018	IGNORE	POST https://auth\.e2e\.test/admin/apps/[^/]+/review param=roles	False positive, approved by the owner on 6 December 2026: roles is only looked up in the app's in-memory a.Roles map and an unknown value is skipped (admin_app_review.go, changesFromForm), so a known role and an injected unknown one give different pages, which the boolean test reads as injection. Every store query is parameterised; the only fmt.Sprintf SQL (internal/store/sealed.go) takes its identifiers from the constant sealedColumnSQL map, never from a request.
+#
+# Medium
+10055-6	WARN	*	The CSP allows inline styles and nothing else: default-src 'none' leaves injected CSS no script, font or remote image to load, and html/template escapes all output. Moving the inline styles to a stylesheet would let 'unsafe-inline' go; kept as a warning until then.
+10202	IGNORE	https://(auth|app)\.e2e\.test/(login.*|request|verify-code|resend-code|passkey/login|passkeys(\?.*)?)?	The sign-in forms are posted before any session exists, so no token can be bound; requireSignInOrigin refuses cross-origin posts by Origin and Sec-Fetch-Site, and the host-only SameSite state cookie is not sent cross-site (internal/server/handlers.go). The passkey form on /passkeys posts to /passkeys/register, which requires the same origin and a single-use challenge from a host-only cookie bound to the person (passkeys_register.go).
+#
+# Low: artefacts of the test stack, listed so that a reader does not chase them
+10011	WARN	*	The test stack runs with COOKIE_INSECURE=true, which drops Secure from the gateway's cookies; TestEveryCookieKeepsItsNameAndAttributes holds production to Secure. app_own is the test Caddyfile's stand-in for an app's cookie.
+10035-1	WARN	*	The test stack runs with COOKIE_INSECURE=true, which also drops HSTS; TestHSTSHeaderOnlyUnderTLS covers the header under TLS.
+10010	WARN	https://app\.e2e\.test/.*	The cookie is app_own, set by e2e/Caddyfile as a stand-in for an app's own cookie, not by the gateway.
+10054-1	WARN	https://app\.e2e\.test/.*	The cookie is app_own, set by e2e/Caddyfile as a stand-in for an app's own cookie, not by the gateway.
