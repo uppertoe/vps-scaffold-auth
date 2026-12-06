@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/assertion"
 )
@@ -54,8 +55,9 @@ func isTerminal(f *os.File) bool {
 //
 // With the path "-", it writes the .env to stdout instead, and the public
 // key's line to stderr as "signing-keys.pub: <kid> <x>", and prints nothing
-// else. It refuses when stdout is a terminal, so a secret is never shown on
-// screen.
+// else. It refuses when it can tell that stdout is a terminal. It cannot see
+// a terminal at the far end of a pipe, such as docker run without -t or ssh,
+// so the caller must send stdout to a consumer or a file.
 func runInit(o initOptions) int {
 	fail := func(format string, args ...any) int {
 		fmt.Fprintf(o.stderr, format+"\n", args...)
@@ -100,20 +102,33 @@ func runInit(o initOptions) int {
 		werr = cerr
 	}
 	if werr != nil {
-		os.Remove(o.path)
-		return fail("The gateway could not write %s: %v", o.path, werr)
+		code := fail("The gateway could not write %s: %v", o.path, werr)
+		o.removeEnv()
+		return code
 	}
 
 	pub := filepath.Join(filepath.Dir(o.path), signingKeysName)
 	if err := appendKeyLine(pub, line); err != nil {
-		os.Remove(o.path)
-		return fail("The gateway has not written %s, because it could not add the public signing key to %s: %v", o.path, pub, err)
+		code := fail("The gateway has not written %s, because it could not add the public signing key to %s: %v", o.path, pub, err)
+		o.removeEnv()
+		return code
 	}
 
 	fmt.Fprintf(o.stdout, "The gateway has written new settings to %s, with new secrets.\n", o.path)
 	fmt.Fprintf(o.stdout, "The gateway has added the public signing key to %s.\n", pub)
 	fmt.Fprintf(o.stdout, "Before the first start, fill in these settings in %s: %s.\n", o.path, strings.Join(emptySettings(env), ", "))
 	return 0
+}
+
+// removeFile is os.Remove, which a test replaces to make the clean-up fail.
+var removeFile = os.Remove
+
+// removeEnv removes the .env after a failed run, and says so when the file
+// remains.
+func (o initOptions) removeEnv() {
+	if err := removeFile(o.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		fmt.Fprintf(o.stderr, "The gateway could not remove %s, so the file remains: %v. Remove it before you run -init again.\n", o.path, err)
+	}
 }
 
 // fillExample fills each generated setting of an example with a new value,
@@ -182,21 +197,48 @@ func emptySettings(env string) []string {
 
 // appendKeyLine adds line to the published key set at path, creating the
 // file if it is missing. The set is public, so the file is readable by all.
-func appendKeyLine(path, line string) error {
-	old, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+//
+// It opens the path once, without following a symbolic link and without
+// waiting on a FIFO, requires a regular file, and reads the existing set
+// through the same handle, so that the line lands only in the file it
+// checked. It writes the line in one call and, if that fails, truncates the
+// file back to its old length, so a half-written line never stops a start.
+func appendKeyLine(path, line string) (err error) {
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_APPEND|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0o644)
+	if errors.Is(err, syscall.ELOOP) {
+		return errors.New("the file is a symbolic link, which the gateway does not follow")
 	}
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o644)
 	if err != nil {
 		return err
 	}
-	if len(old) > 0 && !strings.HasSuffix(string(old), "\n") {
+	defer func() {
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+	}()
+	st, err := f.Stat()
+	if err != nil {
+		return err
+	}
+	if !st.Mode().IsRegular() {
+		return errors.New("the file is not a regular file")
+	}
+	old, err := io.ReadAll(f)
+	if err != nil {
+		return err
+	}
+	if len(old) > 0 && old[len(old)-1] != '\n' {
 		line = "\n" + line
 	}
-	_, err = io.WriteString(f, line+"\n")
-	if cerr := f.Close(); err == nil {
-		err = cerr
+	if _, err := writeKeyLine(f, []byte(line+"\n")); err != nil {
+		if terr := f.Truncate(int64(len(old))); terr != nil {
+			return fmt.Errorf("%v, and the gateway could not remove the partial line: %v", err, terr)
+		}
+		return err
 	}
-	return err
+	return nil
 }
+
+// writeKeyLine writes the key line in one call. A test replaces it to make
+// the write fail part-way.
+var writeKeyLine = func(f *os.File, b []byte) (int, error) { return f.Write(b) }

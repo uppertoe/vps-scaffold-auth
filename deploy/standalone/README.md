@@ -30,15 +30,26 @@ docker compose up -d
 `-init-profile` takes `personal`, `public` or `organisation`, and is
 `personal` when it is left out. `-init` refuses to replace an existing file,
 writes the `.env` with mode 0600, and uses neither the network nor the
-database. It never prints a secret: it prints the path it has written and the
-settings left empty, which are the domain, the administrator's address and the
-mail settings, and in `organisation` the organisation's name and the time zone.
+database. With a file path, it never prints a secret: it prints the path it
+has written and the empty settings, which the command lists.
 
 To pass the secrets straight to another tool, such as an encrypted secrets
 file, give `-` as the path. The gateway then writes the `.env` to standard
 output and the public key's line to standard error as
-`signing-keys.pub: <kid> <key>`, and prints nothing else. It refuses when
-standard output is a terminal, so the secrets are never shown on screen.
+`signing-keys.pub: <kid> <key>`, and prints nothing else. Send standard output
+straight to that tool, or to a file:
+
+```bash
+docker run --rm ghcr.io/uppertoe/vps-scaffold-auth:<tag> -init - -init-profile personal \
+  | sops --encrypt --input-type dotenv --output-type dotenv /dev/stdin > secrets.enc.env
+```
+
+`-init` refuses when it can tell that standard output is a terminal. It
+cannot tell when the terminal is at the far end of a pipe, as it is under
+`docker run` without `-t` or over `ssh`, so the secrets are shown on screen
+unless the output goes to a consumer or a file. A shell redirect such as
+`> .env` replaces an existing file, because the shell empties the file before
+`-init` runs.
 
 To write the `.env` by hand instead, copy [`.env.example`](.env.example) or an
 example to `.env` and fill in every empty setting.

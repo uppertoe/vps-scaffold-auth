@@ -3,11 +3,15 @@ package main
 import (
 	"bytes"
 	"encoding/hex"
+	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/assertion"
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
@@ -44,27 +48,39 @@ func parseEnv(t *testing.T, text string) (map[string]string, []string) {
 	return vals, order
 }
 
-// Every setting in an example is one the configuration reads, and none is
-// retired.
+// Every setting in an example is one the configuration uses: changing it
+// changes what config.Load returns, or makes it refuse. A setting that is
+// only mentioned, or retired and ignored, leaves the result as it was.
 func TestInitExamplesUseLiveSettings(t *testing.T) {
-	retired := map[string]bool{}
-	for _, r := range config.RetiredSettings {
-		retired[r.Name] = true
-	}
-	src, err := os.ReadFile(filepath.Join("internal", "config", "config.go"))
-	if err != nil {
-		t.Fatal(err)
-	}
+	const changed = "zz-changed-value"
 	for _, profile := range initProfiles {
-		_, order := parseEnv(t, mustExample(t, profile))
-		for _, k := range order {
-			if retired[k] {
-				t.Errorf("%s: %s is retired", profile, k)
+		t.Run(profile, func(t *testing.T) {
+			checkEnv(t)
+			env, _, err := fillExample(mustExample(t, profile))
+			if err != nil {
+				t.Fatal(err)
 			}
-			if !strings.Contains(string(src), `("`+k+`"`) {
-				t.Errorf("%s: config.go does not read %s", profile, k)
+			vals, order := parseEnv(t, env)
+			for k, v := range vals {
+				if v == "" {
+					v = placeholders[k]
+				}
+				t.Setenv(k, v)
 			}
-		}
+			base, err := config.Load()
+			if err != nil {
+				t.Fatalf("the filled example does not load: %v", err)
+			}
+			for _, k := range order {
+				was := os.Getenv(k)
+				t.Setenv(k, changed)
+				got, err := config.Load()
+				if err == nil && reflect.DeepEqual(got, base) {
+					t.Errorf("%s: config.Load ignores %s", profile, k)
+				}
+				t.Setenv(k, was)
+			}
+		})
 	}
 }
 
@@ -430,5 +446,148 @@ func TestInitUnknownProfile(t *testing.T) {
 	}
 	if _, err := os.Stat(path); err == nil {
 		t.Errorf("an unknown profile wrote %s", path)
+	}
+}
+
+// A signing-keys.pub that is a symbolic link, a FIFO or a directory is
+// refused with its path named, the link's target is left untouched, the
+// refusal does not wait on the FIFO, and the .env is removed.
+func TestInitRefusesAnOddKeySet(t *testing.T) {
+	cases := []struct {
+		name string
+		make func(t *testing.T, dir, pub string)
+		want string
+	}{
+		{"a symbolic link", func(t *testing.T, dir, pub string) {
+			if err := os.WriteFile(filepath.Join(dir, "victim"), []byte("keep me\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(filepath.Join(dir, "victim"), pub); err != nil {
+				t.Fatal(err)
+			}
+		}, "symbolic link"},
+		{"a dangling symbolic link", func(t *testing.T, dir, pub string) {
+			if err := os.Symlink(filepath.Join(dir, "nothing"), pub); err != nil {
+				t.Fatal(err)
+			}
+		}, "symbolic link"},
+		{"a FIFO", func(t *testing.T, _, pub string) {
+			if err := syscall.Mkfifo(pub, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}, "not a regular file"},
+		{"a directory", func(t *testing.T, _, pub string) {
+			if err := os.Mkdir(pub, 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}, "directory"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			pub := filepath.Join(dir, signingKeysName)
+			tc.make(t, dir, pub)
+			path := filepath.Join(dir, ".env")
+			type result struct {
+				code        int
+				out, errOut string
+			}
+			done := make(chan result, 1)
+			go func() {
+				code, out, errOut := runInitTest(t, path, "personal", false)
+				done <- result{code, out, errOut}
+			}()
+			var r result
+			select {
+			case r = <-done:
+			case <-time.After(5 * time.Second):
+				t.Fatal("-init is still waiting on signing-keys.pub")
+			}
+			if r.code != 1 || r.out != "" || !strings.Contains(r.errOut, pub) || !strings.Contains(r.errOut, tc.want) {
+				t.Errorf("code %d, stdout %q, stderr %q", r.code, r.out, r.errOut)
+			}
+			if _, err := os.Lstat(path); err == nil {
+				t.Errorf("the .env remains after a refusal")
+			}
+			if b, err := os.ReadFile(filepath.Join(dir, "victim")); err == nil && string(b) != "keep me\n" {
+				t.Errorf("the link's target was changed to %q", b)
+			}
+			if _, err := os.Lstat(filepath.Join(dir, "nothing")); err == nil {
+				t.Errorf("the dangling link's target was created")
+			}
+		})
+	}
+}
+
+// A write that fails part-way leaves signing-keys.pub as it was, so the set
+// still reads, and the .env is removed. When the .env cannot be removed, the
+// output says that it remains.
+func TestInitCleansUpAFailedAppend(t *testing.T) {
+	realWrite, realRemove := writeKeyLine, removeFile
+	t.Cleanup(func() { writeKeyLine, removeFile = realWrite, realRemove })
+	writeKeyLine = func(f *os.File, b []byte) (int, error) {
+		n, _ := f.Write(b[:len(b)/2])
+		return n, errors.New("disk full")
+	}
+	for _, removeFails := range []bool{false, true} {
+		dir := t.TempDir()
+		pub := filepath.Join(dir, signingKeysName)
+		_, otherLine := assertion.Generate()
+		old := "# The published keys.\n" + otherLine + "\n"
+		if err := os.WriteFile(pub, []byte(old), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		removeFile = realRemove
+		if removeFails {
+			removeFile = func(string) error { return errors.New("permission denied") }
+		}
+		path := filepath.Join(dir, ".env")
+		code, out, errOut := runInitTest(t, path, "personal", false)
+		if code != 1 || out != "" || !strings.Contains(errOut, "disk full") {
+			t.Errorf("remove fails %v: code %d, stdout %q, stderr %q", removeFails, code, out, errOut)
+		}
+		if b, _ := os.ReadFile(pub); string(b) != old {
+			t.Errorf("remove fails %v: signing-keys.pub is %q, want %q", removeFails, b, old)
+		}
+		if _, err := assertion.ReadKeySet(pub); err != nil {
+			t.Errorf("remove fails %v: the key set does not read: %v", removeFails, err)
+		}
+		_, statErr := os.Lstat(path)
+		remains := strings.Contains(errOut, "could not remove "+path+", so the file remains")
+		if removeFails != (statErr == nil) || removeFails != remains {
+			t.Errorf("remove fails %v: the .env exists %v, stderr %q", removeFails, statErr == nil, errOut)
+		}
+	}
+}
+
+// isTerminal treats a character device as a terminal, a pseudo-terminal and
+// /dev/null included, and a regular file or a pipe as not one.
+func TestIsTerminal(t *testing.T) {
+	for _, dev := range []string{"/dev/ptmx", "/dev/null"} {
+		f, err := os.OpenFile(dev, os.O_RDWR, 0)
+		if err != nil {
+			t.Logf("%s: %v", dev, err)
+			continue
+		}
+		if !isTerminal(f) {
+			t.Errorf("%s is not treated as a terminal", dev)
+		}
+		f.Close()
+	}
+	f, err := os.CreateTemp(t.TempDir(), "plain")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	defer w.Close()
+	for _, g := range []*os.File{f, w} {
+		if isTerminal(g) {
+			t.Errorf("%s is treated as a terminal", g.Name())
+		}
 	}
 }

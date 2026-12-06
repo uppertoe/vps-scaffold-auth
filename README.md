@@ -116,16 +116,27 @@ docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" \
 `-init-profile` takes `personal`, `public` or `organisation`, and is
 `personal` when it is left out. `-init` refuses to replace an existing file,
 writes the `.env` with mode 0600, and uses neither the network nor the
-database. It never prints a secret: it prints the path it has written and the
-settings left empty, which are the domain, the administrator's address and the
-mail settings. Fill those in, then run `docker compose up -d`. Each example's
-comments give the step to take on the admin pages once the gateway is running.
+database. With a file path, it never prints a secret: it prints the path it
+has written and the empty settings, which the command lists. Fill those in,
+then run `docker compose up -d`. Each example's comments give the step to take
+on the admin pages once the gateway is running.
 
 With `-` as the path, `-init` writes the `.env` to standard output and the
 public key's line to standard error as `signing-keys.pub: <kid> <key>`, and
-prints nothing else, so a setup script can pass the secrets straight to an
-encrypted file. It refuses when standard output is a terminal, so the secrets
-are never shown on screen.
+prints nothing else. Send standard output straight to a consumer, such as an
+encrypted secrets file, or to a file:
+
+```bash
+docker run --rm ghcr.io/uppertoe/vps-scaffold-auth:<tag> -init - -init-profile personal \
+  | sops --encrypt --input-type dotenv --output-type dotenv /dev/stdin > secrets.enc.env
+```
+
+`-init` refuses when it can tell that standard output is a terminal. It
+cannot tell when the terminal is at the far end of a pipe, as it is under
+`docker run` without `-t` or over `ssh`, so the secrets are shown on screen
+unless the output goes to a consumer or a file. A shell redirect such as
+`> .env` replaces an existing file, because the shell empties the file before
+`-init` runs.
 
 ## Using it in a server repo
 
@@ -444,7 +455,7 @@ for the annotated list. Key ones:
 | `MEMBER_READERS_FILE` | The scaffold-rendered list of the groups each app may read (`.generated/caddy/member-readers.tsv`, mounted read-only at `/etc/vps-auth/member-readers.tsv`); see [Group members for apps](#group-members-for-apps) |
 | `MEMBER_READER_TOKEN_<APP>` | Each reading app's own bearer token, from `openssl rand -hex 32` |
 | `AUTH_SIGNING_KEY` | Optional. The Ed25519 seed, 32 bytes in hex, that signs `Remote-Assertion`; make one with `-gen-signing-key`. See [Signed identity for apps](#signed-identity-for-apps) |
-| `AUTH_SIGNING_KEYS_FILE` | Optional. The published public-key set (`signing-keys.pub`). When it is set, the gateway refuses to start unless the file lists its own key |
+| `AUTH_SIGNING_KEYS_FILE` | Optional. The published public-key set (`signing-keys.pub`). When it is set, the gateway refuses to start unless `AUTH_SIGNING_KEY` is set and the file lists its key |
 | `DOMAIN` | The server domain (provided by the server `.env`) |
 
 The gateway refuses to start without `ADMIN_EMAILS` or `APP_ROLES_FILE`, with
@@ -992,8 +1003,8 @@ server's sops secrets as `AUTH_SIGNING_KEY`. The second is the public key's
 line, `kid x`, which goes in the server repo's `apps/auth/signing-keys.pub`,
 committed in the clear. Mount that file read-only into the gateway and point
 `AUTH_SIGNING_KEYS_FILE` at it, so that the gateway refuses to start with a
-key the apps were not given. The route renderer copies the same file into each
-app's environment.
+key the apps were not given, or with no key at all. The route renderer copies
+the same file into each app's environment.
 
 The file takes one key per line, a `kid`, a space and the key in base64url.
 Blank lines and lines starting with `#` are skipped. The gateway refuses a

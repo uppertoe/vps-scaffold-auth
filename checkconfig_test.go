@@ -154,6 +154,13 @@ func TestCheckConfigBad(t *testing.T) {
 			t.Setenv("AUTH_SIGNING_KEY", testSigningSeed)
 			t.Setenv("AUTH_SIGNING_KEYS_FILE", pub)
 		}, []string{"problem: server: AUTH_SIGNING_KEYS_FILE", "does not list the public half of AUTH_SIGNING_KEY", testSigningLine}},
+		{"a published set without a signing key", func(t *testing.T, dir string) {
+			pub := filepath.Join(dir, "signing-keys.pub")
+			if err := os.WriteFile(pub, []byte(testSigningLine+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("AUTH_SIGNING_KEYS_FILE", pub)
+		}, []string{"problem: server: AUTH_SIGNING_KEYS_FILE is set, but AUTH_SIGNING_KEY is empty", "remove AUTH_SIGNING_KEYS_FILE"}},
 		{"signing key not hex", func(t *testing.T, _ string) { t.Setenv("AUTH_SIGNING_KEY", "not-a-key") },
 			[]string{"problem: config: AUTH_SIGNING_KEY must be written in hex", "-gen-signing-key"}},
 		{"database from a later release", func(t *testing.T, dir string) {
