@@ -36,7 +36,7 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     read_only: true
-    tmpfs: [/tmp]
+    tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
     volumes:
       - auth_data:/data
       - ./app-roles.tsv:/etc/vps-auth/app-roles.tsv:ro

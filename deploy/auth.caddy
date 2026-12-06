@@ -12,6 +12,12 @@ auth.{$DOMAIN} {
 	@breakglass path /break /break/* /invite/*
 	log_skip @breakglass
 
+	# The guards ask the gateway at /verify, and the container's health check
+	# asks it at /healthz, both over the internal network; neither is for a
+	# browser, so the public host answers 404 for exactly these two paths.
+	@internal path /verify /healthz
+	respond @internal 404
+
 	reverse_proxy auth:8080 {
 		header_up X-Forwarded-For {http.request.remote.host}
 	}

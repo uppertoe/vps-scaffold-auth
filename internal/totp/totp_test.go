@@ -1,0 +1,109 @@
+package totp
+
+import (
+	"encoding/base32"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+)
+
+// rfcSecret is RFC 6238 Appendix B's SHA-1 seed, "12345678901234567890".
+var rfcSecret = base32.StdEncoding.EncodeToString([]byte("12345678901234567890"))
+
+// The RFC 6238 Appendix B test vectors for SHA-1 (eight digits). A six-digit
+// code is the same truncation taken modulo 10^6, so it is the vector's last
+// six digits.
+func TestRFC6238Vectors(t *testing.T) {
+	for _, v := range []struct {
+		unix  int64
+		eight string
+	}{
+		{59, "94287082"},
+		{1111111109, "07081804"},
+		{1111111111, "14050471"},
+		{1234567890, "89005924"},
+		{2000000000, "69279037"},
+		{20000000000, "65353130"},
+	} {
+		at := time.Unix(v.unix, 0)
+		want := v.eight[2:]
+		got, err := GenerateCode(rfcSecret, at)
+		if err != nil || got != want {
+			t.Errorf("T=%d: code %q, %v; want %q", v.unix, got, err, want)
+		}
+		if !validateAt(want, rfcSecret, at) {
+			t.Errorf("T=%d: %q is not accepted", v.unix, want)
+		}
+	}
+}
+
+// Validate accepts the current step and one either side, and nothing else.
+func TestValidateSkew(t *testing.T) {
+	at := time.Unix(1_800_000_000, 0)
+	for d, want := range map[int]bool{-2: false, -1: true, 0: true, 1: true, 2: false} {
+		code, _ := GenerateCode(rfcSecret, at.Add(time.Duration(d*period)*time.Second))
+		if got := validateAt(code, rfcSecret, at); got != want {
+			t.Errorf("step %+d: %v, want %v", d, got, want)
+		}
+	}
+	for _, bad := range []string{"", "12345", "1234567", "abcdef", " 12345 "} {
+		if validateAt(bad, rfcSecret, at) {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}
+
+// An enrolled secret is 20 random bytes in unpadded base32, and its URL
+// carries the parameters in key order, escaped as a path is.
+func TestEnrollAndURL(t *testing.T) {
+	en, err := Enroll("Example Hospital", "a.person@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw, err := b32NoPadding.DecodeString(en.Secret); err != nil || len(raw) != secretSize || strings.Contains(en.Secret, "=") {
+		t.Errorf("secret %q: %d bytes, %v", en.Secret, len(raw), err)
+	}
+	want := "otpauth://totp/Example%20Hospital:a.person@example.com?algorithm=SHA1&digits=6&issuer=Example%20Hospital&period=30&secret=" + en.Secret
+	if en.URL != want {
+		t.Errorf("URL = %q, want %q", en.URL, want)
+	}
+	if u, err := KeyURL("Example Hospital", "a.person@example.com", strings.ToLower(en.Secret)); err != nil || u != want {
+		t.Errorf("KeyURL = %q, %v", u, err)
+	}
+	for _, c := range [][3]string{{"", "a@example.com", en.Secret}, {"x", "", en.Secret}, {"x", "a@example.com", ""}, {"x", "a@example.com", "not base32!"}} {
+		if u, err := KeyURL(c[0], c[1], c[2]); err == nil {
+			t.Errorf("KeyURL(%q, %q, %q) = %q, want an error", c[0], c[1], c[2], u)
+		}
+	}
+}
+
+func ExampleGenerateCode() {
+	code, _ := GenerateCode(rfcSecret, time.Unix(59, 0))
+	fmt.Println(code)
+	// Output: 287082
+}
+
+// A secret that decodes to fewer than ten bytes, an empty or blank one
+// above all, is refused: its HMAC key would be empty or short, and its codes
+// computable by anyone. Ten bytes is accepted.
+func TestShortSecretsAreRefused(t *testing.T) {
+	at := time.Unix(1_800_000_000, 0)
+	emptyKeyCode := hotp(nil, uint64(stepAt(at)))
+	for _, secret := range []string{"", " ", "\t \n", "========", "MFRGG", "MFRGGZDFMZTWQ2I", "Ünïcode"} {
+		if validateAt(emptyKeyCode, secret, at) || validateAt("000000", secret, at) {
+			t.Errorf("a code was accepted for the secret %q", secret)
+		}
+		if _, err := GenerateCode(secret, at); err == nil {
+			t.Errorf("GenerateCode(%q) made a code", secret)
+		}
+		if _, err := KeyURL("example.com", "a@example.com", secret); err == nil {
+			t.Errorf("KeyURL(%q) wrote a URL", secret)
+		}
+	}
+	ten := "MFRGGZDFMZTWQ2LK" // ten bytes
+	code, err := GenerateCode(ten, at)
+	if err != nil || !validateAt(code, ten, at) {
+		t.Errorf("a ten-byte secret: %q, %v", code, err)
+	}
+}

@@ -81,8 +81,12 @@ func (a *Authenticator) head(rpID string, flags byte) []byte {
 
 // COSEKey is the authenticator's public key as a CBOR COSE_Key map.
 func (a *Authenticator) COSEKey() []byte {
-	x := a.Key.PublicKey.X.FillBytes(make([]byte, 32))
-	y := a.Key.PublicKey.Y.FillBytes(make([]byte, 32))
+	// The uncompressed point is 0x04, then X and Y, 32 bytes each.
+	pt, err := a.Key.PublicKey.Bytes()
+	if err != nil || len(pt) != 65 {
+		panic("passkeytest: the key is not a P-256 key")
+	}
+	x, y := pt[1:33], pt[33:65]
 	out := []byte{0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20}
 	out = append(out, x...)
 	out = append(out, 0x22, 0x58, 0x20)

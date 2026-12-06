@@ -311,7 +311,7 @@ func cardTokens(t *testing.T, labels ...string) map[string]string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	box, err := secretbox.NewFromConfig(nil, key)
+	box, err := secretbox.New(key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1117,6 +1117,28 @@ func TestChain(t *testing.T) {
 		r := newBrowser(t).get(authHost+"/verify", map[string]string{"X-Auth-App": "e2e-app", "X-Forwarded-Host": "app." + domain})
 		if r.header.Get("Remote-User") != "" || r.status == http.StatusOK {
 			t.Errorf("an anonymous /verify on the public host answered %d with Remote-User %q", r.status, r.header.Get("Remote-User"))
+		}
+	})
+
+	t.Run("the public host answers 404 for the check and health endpoints, and only for them", func(t *testing.T) {
+		if os.Getenv("E2E_INTERNAL_404") == "" {
+			t.Skip("the catalogue under test does not close /verify and /healthz on the public host")
+		}
+		for _, path := range []string{"/verify", "/healthz", "/healthz?x=1"} {
+			if r := newBrowser(t).get(authHost+path, nil); r.status != http.StatusNotFound {
+				t.Errorf("GET %s on the public host = %d, want 404", path, r.status)
+			}
+		}
+		// A path that shares the prefix still reaches the gateway.
+		if r := newBrowser(t).get(authHost+"/login", nil); r.status != http.StatusOK {
+			t.Errorf("GET /login on the public host = %d, want 200", r.status)
+		}
+		if r := newBrowser(t).do(http.MethodPost, authHost+"/verify-code", nil, nil); r.status == http.StatusNotFound {
+			t.Error("POST /verify-code on the public host = 404, want the gateway's answer")
+		}
+		// The guards and the health check still reach the gateway inside.
+		if out := fetchFrom(t, "caddy", "http://auth:8080/healthz"); !strings.Contains(out, "HTTP/1.1 200") {
+			t.Errorf("the internal /healthz did not answer 200:\n%s", out)
 		}
 	})
 
