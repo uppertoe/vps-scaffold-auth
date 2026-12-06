@@ -48,6 +48,7 @@ func TestTokens(t *testing.T) {
 	m := NewManager(testSecret, time.Hour, 30*time.Minute, "", true)
 	other := NewManager([]byte("ffffffffffffffffffffffffffffffff"), time.Hour, 30*time.Minute, "", true)
 	old := "payload.mac"
+	//lint:ignore SA4000 the test is that two calls give the same token.
 	if !IsLegacy(old) || m.MigratedToken(old) != m.MigratedToken(old) || m.MigratedToken(old) == other.MigratedToken(old) || IsLegacy(m.MigratedToken(old)) {
 		t.Fatal("MigratedToken is not stable, keyed and dot-free")
 	}
