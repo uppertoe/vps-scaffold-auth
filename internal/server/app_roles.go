@@ -41,6 +41,13 @@ const (
 // through the admin pages call forgetRoles, so they apply at once.
 const roleCacheTTL = 15 * time.Second
 
+// outageCeiling is how long /verify and renewal go on deciding from the copy
+// of the role data in memory once the database cannot be read. Past it,
+// counted from the last read that succeeded, they answer 503 until a read
+// succeeds again, so a role, domain or card withdrawn in the database can go
+// unapplied for no longer than this. It is fixed, not a setting.
+const outageCeiling = 15 * time.Minute
+
 // roleState is the store's role data as /verify reads it.
 type roleState struct {
 	assignments []store.RoleAssignment
@@ -79,6 +86,9 @@ type roleCache struct {
 	// have reports that state is a good copy: the role data has been read
 	// at least once. Until then the gateway cannot tell who is staff.
 	have bool
+	// stale records that the copy has outlived outageCeiling, so the
+	// crossing and the recovery are each logged once.
+	stale bool
 }
 
 // loadAppRoles reads APP_ROLES_FILE once at start; the gateway never reads
@@ -227,7 +237,37 @@ func (s *Server) roleData(ctx context.Context) roleState {
 	s.roleCache.at = now
 	s.roleCache.ok = true
 	s.roleCache.have = true
+	if s.roleCache.stale {
+		s.roleCache.stale = false
+		log.Printf("app roles: the database can be read again; /verify and renewal decide as before")
+	}
 	return s.roleCache.state
+}
+
+// pastOutageCeiling reports whether the role data in memory was last read
+// from the database outageCeiling or more ago, after trying to read it
+// afresh. /verify and renewal then refuse to decide from it. A copy that has
+// never been read is rolesUnavailable's case, not this one.
+func (s *Server) pastOutageCeiling(ctx context.Context) bool {
+	s.roleData(ctx)
+	now := s.now()
+	s.roleCache.mu.Lock()
+	defer s.roleCache.mu.Unlock()
+	if !s.roleCache.have || now.Sub(s.roleCache.at) < outageCeiling {
+		return false
+	}
+	if !s.roleCache.stale {
+		s.roleCache.stale = true
+		log.Printf("WARNING: app roles: the database has not been read since %s: /verify and renewal answer 503 until it can be read", s.roleCache.at.UTC().Format(time.RFC3339))
+	}
+	return true
+}
+
+// cannotDecide reports whether /verify or a renewal must answer 503 rather
+// than decide: the role data has never been read (rolesUnavailable), or the
+// copy in memory is past outageCeiling.
+func (s *Server) cannotDecide(ctx context.Context) bool {
+	return s.rolesUnavailable(ctx) || s.pastOutageCeiling(ctx)
 }
 
 // roleDataLoaded is roleData, with ok false while the role data has never

@@ -27,8 +27,9 @@ func (s *Server) renewSession(w http.ResponseWriter, r *http.Request, id *sessio
 // groups reads them here.
 func (s *Server) renewSessionWith(w http.ResponseWriter, r *http.Request, id *session.Identity, now time.Time, groups *string) bool {
 	// The domain groups decide who is staff; while they have never been
-	// read, the session is left as it is.
-	if s.rolesUnavailable(r.Context()) {
+	// read, or have not been read within outageCeiling, the session is left
+	// as it is.
+	if s.cannotDecide(r.Context()) {
 		s.renderUnavailable(w, s.reconstructOriginalURL(r))
 		return false
 	}
@@ -134,8 +135,10 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 		// Before the domain groups have ever been read, the gateway cannot
 		// tell staff from strangers: it answers 503 and keeps the session,
 		// rather than end it or treat staff as outsiders (see
-		// rolesUnavailable).
-		if s.rolesUnavailable(r.Context()) {
+		// rolesUnavailable). So it does once the role data in memory has
+		// not been read for outageCeiling, rather than go on deciding from
+		// a copy that may hold a role, domain or card since withdrawn.
+		if s.cannotDecide(r.Context()) {
 			s.renderUnavailable(w, s.reconstructOriginalURL(r))
 			return
 		}
@@ -194,9 +197,17 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 	// planted one, turning a one-app nuisance into a sign-out everywhere.
 	// A guard that names an app may admit a request with no session from a
 	// network its role is given to.
-	// A guard that asks for a person is never answered by a network.
-	if wantsRoles(r) && !requiresPerson(r) && s.verifyByNetwork(w, r) {
-		return
+	// A guard that asks for a person is never answered by a network. Past
+	// outageCeiling no network is admitted from the copy in memory, and the
+	// request is answered 503, as a session's would be.
+	if wantsRoles(r) && !requiresPerson(r) {
+		if s.pastOutageCeiling(r.Context()) {
+			s.renderUnavailable(w, s.reconstructOriginalURL(r))
+			return
+		}
+		if s.verifyByNetwork(w, r) {
+			return
+		}
 	}
 	n := 0
 	for _, ck := range r.Cookies() {
