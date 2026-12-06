@@ -29,7 +29,7 @@ func (s *Server) renewSessionWith(w http.ResponseWriter, r *http.Request, id *se
 	// The domain groups decide who is staff; while they have never been
 	// read, or have not been read within outageCeiling, the session is left
 	// as it is.
-	if s.cannotDecide(r.Context()) {
+	if s.rolesUnavailable(r.Context()) {
 		s.renderUnavailable(w, s.reconstructOriginalURL(r))
 		return false
 	}
@@ -138,7 +138,7 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 		// rolesUnavailable). So it does once the role data in memory has
 		// not been read for outageCeiling, rather than go on deciding from
 		// a copy that may hold a role, domain or card since withdrawn.
-		if s.cannotDecide(r.Context()) {
+		if s.rolesUnavailable(r.Context()) {
 			s.renderUnavailable(w, s.reconstructOriginalURL(r))
 			return
 		}
@@ -197,11 +197,12 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 	// planted one, turning a one-app nuisance into a sign-out everywhere.
 	// A guard that names an app may admit a request with no session from a
 	// network its role is given to.
-	// A guard that asks for a person is never answered by a network. Past
-	// outageCeiling no network is admitted from the copy in memory, and the
+	// A guard that asks for a person is never answered by a network. While
+	// the role data cannot be relied on (rolesUnavailable: never read, or
+	// past outageCeiling), no network is admitted from memory, and the
 	// request is answered 503, as a session's would be.
 	if wantsRoles(r) && !requiresPerson(r) {
-		if s.pastOutageCeiling(r.Context()) {
+		if s.rolesUnavailable(r.Context()) {
 			s.renderUnavailable(w, s.reconstructOriginalURL(r))
 			return
 		}
