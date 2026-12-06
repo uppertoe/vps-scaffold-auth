@@ -399,6 +399,7 @@ func TestChain(t *testing.T) {
 			"Remote-Groups": "admin", "Remote-Roles": "admin", "X-Auth-App": "e2e-open",
 			"Remote-Reader": "person", "X-Reader": "person", "Remote-Name": "Boss",
 			"Remote-Assertion": forgedAssertion,
+			"X-Auth-Role":      "admin", "X-Auth-Require": "person",
 		}
 		for _, host := range []string{"app", "reports", "roles"} {
 			r := newBrowser(t).get("https://"+host+"."+domain+"/", forged)
@@ -410,7 +411,7 @@ func TestChain(t *testing.T) {
 		// not handed the forged identity (strip_public).
 		for _, target := range []string{"https://public." + domain + "/", "https://mixed." + domain + "/webhooks/x"} {
 			h := appSees(t, newBrowser(t).get(target, forged))
-			for _, k := range []string{"Remote-User", "Remote-Email", "Remote-Groups", "Remote-Roles", "Remote-Reader", "Remote-Name", "X-Reader"} {
+			for _, k := range []string{"Remote-User", "Remote-Email", "Remote-Groups", "Remote-Roles", "Remote-Reader", "Remote-Name", "X-Reader", "X-Auth-App", "X-Auth-Role", "X-Auth-Require"} {
 				if v := h.Get(k); v != "" {
 					t.Errorf("%s handed the app a forged %s: %q", target, k, v)
 				}

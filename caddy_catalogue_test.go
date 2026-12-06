@@ -43,6 +43,16 @@ func TestCaddyCataloguesCarryTheAssertion(t *testing.T) {
 		lines := strings.Split(string(raw), "\n")
 		copies, strips := 0, 0
 		var sawClient, sawPublic bool
+		// strip_client_identity also deletes X-Auth-App, as a second layer;
+		// its own check is below, so its lines are not taken for a guard's.
+		inClient := map[int]bool{}
+		for i, l := range lines {
+			if strings.TrimSpace(l) == "(strip_client_identity) {" {
+				for j := i; j < len(lines) && strings.TrimSpace(lines[j]) != "}"; j++ {
+					inClient[j] = true
+				}
+			}
+		}
 		for i, l := range lines {
 			s := strings.TrimSpace(l)
 			switch {
@@ -54,7 +64,7 @@ func TestCaddyCataloguesCarryTheAssertion(t *testing.T) {
 						t.Errorf("%s:%d: a handle_response copies Remote-User but not Remote-Assertion", path, i+1)
 					}
 				}
-			case s == "request_header -X-Auth-App":
+			case s == "request_header -X-Auth-App" && !inClient[i]:
 				// A guard's own strips, which only the guard snippets write.
 				strips++
 				if !has(lines[max(0, i-3):min(len(lines), i+4)], "request_header -Remote-Assertion") {
