@@ -477,15 +477,11 @@ func (s *Server) verifyByRole(w http.ResponseWriter, r *http.Request, id *sessio
 		}
 	}
 	s.access.record(r.Context(), id.Email, r.Header.Get("X-Forwarded-Host"), id.Kind, now)
-	w.Header().Set("Remote-User", id.Email)
-	w.Header().Set("Remote-Email", id.Email)
-	w.Header().Set(headerRoles, strings.Join(held, ","))
 	reader := "person"
 	if id.Kind == session.KindBreakGlass {
 		reader = "card"
 	}
-	w.Header().Set(headerReader, reader)
-	w.WriteHeader(http.StatusOK)
+	s.admit(w, app, id.Email, strings.Join(held, ","), reader, now)
 }
 
 // blankIdentity sends each named identity header with an empty value. A guard
@@ -521,10 +517,7 @@ func (s *Server) verifyByNetwork(w http.ResponseWriter, r *http.Request) bool {
 	}
 	// No identity: the app sees an empty Remote-User and the roles the
 	// network holds.
-	w.Header().Set(headerRoles, strings.Join(held, ","))
-	w.Header().Set(headerReader, "network")
-	blankIdentity(w, "Remote-User", "Remote-Email")
-	w.WriteHeader(http.StatusOK)
+	s.admit(w, app, "", strings.Join(held, ","), "network", s.now())
 	return true
 }
 

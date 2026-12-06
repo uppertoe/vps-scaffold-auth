@@ -9,7 +9,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"github.com/uppertoe/vps-scaffold-auth/internal/netsplit"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -23,8 +23,10 @@ import (
 	// works on the distroless/static image, which ships no /usr/share/zoneinfo.
 	_ "time/tzdata"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/assertion"
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
+	"github.com/uppertoe/vps-scaffold-auth/internal/netsplit"
 	"github.com/uppertoe/vps-scaffold-auth/internal/secretbox"
 	"github.com/uppertoe/vps-scaffold-auth/internal/server"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
@@ -36,10 +38,14 @@ func main() {
 	checkConfig := flag.Bool("check-config", false, "load and check the configuration as a start would, without listening, writing the database or sending mail, and exit")
 	totpEnroll := flag.String("totp-enroll", "", "provision a TOTP secret for an admin `email`, print the otpauth URL, and exit")
 	totpRemove := flag.String("totp-remove", "", "remove the stored TOTP secret for an admin `email`, and exit")
+	genSigningKey := flag.Bool("gen-signing-key", false, "print a new AUTH_SIGNING_KEY (hex) on the first line and its signing-keys.pub line on the second, and exit")
 	flag.Parse()
 
 	if *healthcheck {
 		os.Exit(runHealthcheck())
+	}
+	if *genSigningKey {
+		os.Exit(runGenSigningKey(os.Stdout))
 	}
 	if *checkConfig {
 		os.Exit(runCheckConfig(os.Stdout, os.Stderr))
@@ -222,6 +228,22 @@ func runTOTPEnroll(rawEmail string) int {
 	fmt.Printf("  Setup key:    %s\n", en.Secret)
 	fmt.Printf("  otpauth URL:  %s\n\n", en.URL)
 	fmt.Println("Add this to the authenticator app, then sign in. Treat the above as a secret.")
+	return 0
+}
+
+// runGenSigningKey is -gen-signing-key: it prints a new Ed25519 seed in hex,
+// for AUTH_SIGNING_KEY in the server's sops secrets, and on the next line its
+// public half as a line of the published key set (signing-keys.pub). It reads
+// no configuration and uses neither the network nor the database, so a setup
+// script can run it in a throwaway container:
+//
+//	docker run --rm IMAGE -gen-signing-key
+//
+// The first line is a secret.
+func runGenSigningKey(w io.Writer) int {
+	seed, line := assertion.Generate()
+	fmt.Fprintln(w, seed)
+	fmt.Fprintln(w, line)
 	return 0
 }
 

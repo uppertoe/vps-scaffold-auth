@@ -46,6 +46,7 @@
 			request_header Remote-User {http.reverse_proxy.header.Remote-User}
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
 			header +Set-Cookie {http.reverse_proxy.header.Set-Cookie}
 		}
 		@allowed status 2xx
@@ -53,6 +54,7 @@
 			request_header Remote-User {http.reverse_proxy.header.Remote-User}
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
 		}
 	}
 }
@@ -67,6 +69,7 @@
 	route {
 		import strip_client_identity
 		request_header -Remote-Roles
+		request_header -Remote-Assertion
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
 		request_header -X-Auth-Require
@@ -106,6 +109,7 @@
 	header_up -Remote-Groups
 	header_up -Remote-Roles
 	header_up -Remote-Reader
+	header_up -Remote-Assertion
 	# The same as strip_client_identity: another sign-in service's name
 	# header, and the kind of reader a static gate tells the browser.
 	header_up -Remote-Name
@@ -138,6 +142,8 @@
 	request_header -Remote-Reader
 	request_header -X-Reader
 	request_header -X-Auth-Require
+	# The gateway's signed identity assertion; see deploy/auth.caddy.
+	request_header -Remote-Assertion
 }
 
 # The login site. No auth in front of this — it IS the login. Overwrite

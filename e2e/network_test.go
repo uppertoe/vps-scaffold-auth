@@ -52,6 +52,16 @@ func TestNetworkGates(t *testing.T) {
 		}
 	})
 
+	t.Run("a network reader reaches the app with an assertion that names nobody", func(t *testing.T) {
+		h := appSees(t, newBrowser(t).get("https://warehouse."+domain+"/home", map[string]string{
+			"Remote-User": "boss@admins.example", "Remote-Assertion": forgedAssertion,
+		}))
+		if h.Get("Remote-User") != "" || h.Get("Remote-Roles") != "user" {
+			t.Errorf("a network reader at the app: Remote-User %q, Remote-Roles %q", h.Get("Remote-User"), h.Get("Remote-Roles"))
+		}
+		appGotAssertion(t, "a network reader, with forged headers", h, "e2e-warehouse", "network")
+	})
+
 	t.Run("a client cannot ask the role gate for a person", func(t *testing.T) {
 		// Every guard deletes a client's X-Auth-Require, so the role gate
 		// still admits the network; a client's own copy would have closed it.

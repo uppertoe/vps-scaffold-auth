@@ -38,7 +38,7 @@ func checkEnv(t *testing.T) string {
 	t.Setenv("TOTP_ENABLED", "true")
 	t.Setenv("SQLITE_PATH", filepath.Join(dir, "auth.db"))
 	for _, k := range []string{"ALLOW_ADMIN_WITHOUT_TOTP", "COOKIE_INSECURE", "NETWORK_RANGES", "SESSION_TTL",
-		"MEMBER_READERS_FILE", "GROUP_FEEDS", "TOTP_SETUP_CODE"} {
+		"MEMBER_READERS_FILE", "GROUP_FEEDS", "TOTP_SETUP_CODE", "AUTH_SIGNING_KEY", "AUTH_SIGNING_KEYS_FILE"} {
 		t.Setenv(k, "")
 	}
 	return dir
@@ -59,6 +59,58 @@ func TestCheckConfigGood(t *testing.T) {
 	}
 	if errOut != "" {
 		t.Errorf("a good configuration printed to stderr: %q", errOut)
+	}
+}
+
+// RFC 8037's example key (appendix A), its line in a published key set, and
+// the line of another key.
+const (
+	testSigningSeed = "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60"
+	testSigningLine = "kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k 11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+	otherKeyLine    = "sShGOv8-Klm8PgzwcU0TpOXGju3K4lIvPeWNA-zCXsU L-zsksBghqoh95ey72LNt5-Ux5FMg3pVJSYbzAf0HQY"
+)
+
+// The signing key is optional: without it the check passes and says that no
+// assertion is sent; with it and a published set that lists it, the check
+// passes and says nothing about it.
+func TestCheckConfigSigningKey(t *testing.T) {
+	dir := checkEnv(t)
+	code, out, errOut := runCheck(t)
+	if code != 0 || !strings.Contains(out, "AUTH_SIGNING_KEY is not set, so the gateway sends the apps no signed identity assertion") {
+		t.Errorf("without a key: code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+	pub := filepath.Join(dir, "signing-keys.pub")
+	if err := os.WriteFile(pub, []byte(otherKeyLine+"\n"+testSigningLine+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("AUTH_SIGNING_KEY", testSigningSeed)
+	t.Setenv("AUTH_SIGNING_KEYS_FILE", pub)
+	code, out, errOut = runCheck(t)
+	if code != 0 || strings.Contains(out, "AUTH_SIGNING_KEY") || errOut != "" {
+		t.Errorf("with a published key: code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+}
+
+// -gen-signing-key prints a seed and the line of its public key, which
+// -check-config then accepts together.
+func TestGenSigningKey(t *testing.T) {
+	var b bytes.Buffer
+	if code := runGenSigningKey(&b); code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+	lines := strings.Split(strings.TrimSuffix(b.String(), "\n"), "\n")
+	if len(lines) != 2 || len(lines[0]) != 64 || len(strings.Fields(lines[1])) != 2 {
+		t.Fatalf("output %q, want a 64-character seed and a kid and key", b.String())
+	}
+	dir := checkEnv(t)
+	pub := filepath.Join(dir, "signing-keys.pub")
+	if err := os.WriteFile(pub, []byte(lines[1]+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("AUTH_SIGNING_KEY", lines[0])
+	t.Setenv("AUTH_SIGNING_KEYS_FILE", pub)
+	if code, out, errOut := runCheck(t); code != 0 {
+		t.Errorf("the generated pair: code %d, stdout %q, stderr %q", code, out, errOut)
 	}
 }
 
@@ -94,6 +146,16 @@ func TestCheckConfigBad(t *testing.T) {
 		{"manifest gives an app the auth host", func(t *testing.T, dir string) {
 			writeManifest(t, dir, "demo\tuser\tUser\tauth.{$DOMAIN}\n")
 		}, []string{"problem: server: APP_ROLES_FILE: app \"demo\" names the auth host"}},
+		{"signing key not in the published set", func(t *testing.T, dir string) {
+			pub := filepath.Join(dir, "signing-keys.pub")
+			if err := os.WriteFile(pub, []byte(otherKeyLine+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("AUTH_SIGNING_KEY", testSigningSeed)
+			t.Setenv("AUTH_SIGNING_KEYS_FILE", pub)
+		}, []string{"problem: server: AUTH_SIGNING_KEYS_FILE", "does not list the public half of AUTH_SIGNING_KEY", testSigningLine}},
+		{"signing key not hex", func(t *testing.T, _ string) { t.Setenv("AUTH_SIGNING_KEY", "not-a-key") },
+			[]string{"problem: config: AUTH_SIGNING_KEY must be written in hex", "-gen-signing-key"}},
 		{"database from a later release", func(t *testing.T, dir string) {
 			setUserVersion(t, filepath.Join(dir, "auth.db"), store.SchemaVersion+1)
 		}, []string{"problem: store: the database is at schema version"}},

@@ -41,6 +41,8 @@ services:
       - auth_data:/data
       - ./app-roles.tsv:/etc/vps-auth/app-roles.tsv:ro
       - ./member-readers.tsv:/etc/vps-auth/member-readers.tsv:ro
+      # The published key set, written by scripts/e2e.sh for this run's key.
+      - ./.signing-keys.pub:/etc/vps-auth/signing-keys.pub:ro
     mem_limit: 128m
     pids_limit: 128
     environment:
@@ -51,6 +53,9 @@ services:
       - TOTP_SETUP_CODE=${E2E_TOTP_SETUP_CODE:?set by scripts/e2e.sh}
       - SESSION_SECRET=${E2E_SESSION_SECRET:?set by scripts/e2e.sh}
       - DATA_ENCRYPTION_KEY=${E2E_DATA_KEY:?set by scripts/e2e.sh}
+      # The signing key for Remote-Assertion, and the key set that must list it.
+      - AUTH_SIGNING_KEY=${E2E_SIGNING_KEY:?set by scripts/e2e.sh}
+      - AUTH_SIGNING_KEYS_FILE=/etc/vps-auth/signing-keys.pub
       - EMAIL_BACKEND=log
       - EMAIL_FROM=Sign-in <auth@e2e.test>
       - COOKIE_INSECURE=true

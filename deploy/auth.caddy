@@ -30,7 +30,12 @@ auth.{$DOMAIN} {
 # stripped (see strip_auth_cookie), so an app needs no separate reverse_proxy
 # line. On an unauthenticated request /verify returns a 302 to the login page;
 # on a session that holds the role it returns 200 and Caddy forwards
-# Remote-User / Remote-Email / Remote-Roles upstream. Each guard
+# Remote-User / Remote-Email / Remote-Roles upstream, with Remote-Assertion, a
+# short-lived token the gateway signs whose claims repeat those headers. A
+# gateway without AUTH_SIGNING_KEY sends it empty; a gateway too old to know it
+# sends none, and the app then receives this snippet's placeholder text in its
+# place. Apps do not read it yet, so either is harmless until the apps verify
+# it, which must wait for the gateway release on every server. Each guard
 # deletes any client-supplied Remote-* and rule headers up front (import
 # strip_client_identity), so the app can never see a spoofed identity header.
 # A person who is signed in but holds no role in THIS app is sent to a
@@ -108,6 +113,7 @@ auth.{$DOMAIN} {
 			request_header Remote-User {http.reverse_proxy.header.Remote-User}
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
 			header +Set-Cookie {http.reverse_proxy.header.Set-Cookie}
 		}
 		@allowed status 2xx
@@ -115,6 +121,7 @@ auth.{$DOMAIN} {
 			request_header Remote-User {http.reverse_proxy.header.Remote-User}
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
 		}
 	}
 }
@@ -129,6 +136,7 @@ auth.{$DOMAIN} {
 	route {
 		import strip_client_identity
 		request_header -Remote-Roles
+		request_header -Remote-Assertion
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
 		request_header -X-Auth-Require
@@ -167,6 +175,7 @@ auth.{$DOMAIN} {
 			request_header Remote-User {http.reverse_proxy.header.Remote-User}
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
 			header +Set-Cookie {http.reverse_proxy.header.Set-Cookie}
 			header X-Reader {http.reverse_proxy.header.Remote-Reader}
 		}
@@ -178,6 +187,7 @@ auth.{$DOMAIN} {
 			request_header Remote-User {http.reverse_proxy.header.Remote-User}
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
 			header +Set-Cookie {http.reverse_proxy.header.Set-Cookie}
 		}
 		@allowed_known {
@@ -190,6 +200,7 @@ auth.{$DOMAIN} {
 			request_header Remote-User {http.reverse_proxy.header.Remote-User}
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
 			header X-Reader {http.reverse_proxy.header.Remote-Reader}
 		}
 		@allowed status 2xx
@@ -197,6 +208,7 @@ auth.{$DOMAIN} {
 			request_header Remote-User {http.reverse_proxy.header.Remote-User}
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
 		}
 	}
 }
@@ -225,6 +237,7 @@ auth.{$DOMAIN} {
 			request_header Remote-User {http.reverse_proxy.header.Remote-User}
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
 			header +Set-Cookie {http.reverse_proxy.header.Set-Cookie}
 			header X-Reader person
 		}
@@ -236,6 +249,7 @@ auth.{$DOMAIN} {
 			request_header Remote-User {http.reverse_proxy.header.Remote-User}
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
+			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
 			header X-Reader person
 		}
 	}
@@ -262,6 +276,7 @@ auth.{$DOMAIN} {
 	route {
 		import strip_client_identity
 		request_header -Remote-Roles
+		request_header -Remote-Assertion
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
 		request_header -X-Auth-Require
@@ -281,6 +296,7 @@ auth.{$DOMAIN} {
 	route {
 		import strip_client_identity
 		request_header -Remote-Roles
+		request_header -Remote-Assertion
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
 		request_header -X-Auth-Require
@@ -307,6 +323,7 @@ auth.{$DOMAIN} {
 	route {
 		import strip_client_identity
 		request_header -Remote-Roles
+		request_header -Remote-Assertion
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
 		request_header -X-Auth-Require
@@ -344,6 +361,7 @@ auth.{$DOMAIN} {
 	header_up -Remote-Groups
 	header_up -Remote-Roles
 	header_up -Remote-Reader
+	header_up -Remote-Assertion
 	# The same as strip_client_identity: another sign-in service's name
 	# header, and the kind of reader a static gate tells the browser.
 	header_up -Remote-Name
@@ -378,4 +396,8 @@ auth.{$DOMAIN} {
 	request_header -Remote-Reader
 	request_header -X-Reader
 	request_header -X-Auth-Require
+	# The gateway's signed identity assertion, which the guard copies from
+	# /verify's answer. A client's copy is deleted, so the only assertion an
+	# app ever receives is the one the gateway minted for this request.
+	request_header -Remote-Assertion
 }

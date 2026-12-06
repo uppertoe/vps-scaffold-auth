@@ -36,6 +36,8 @@ services:
       - DOMAIN=${DOMAIN}
     volumes:
       - auth_data:/data
+      # The published signing keys, for AUTH_SIGNING_KEYS_FILE (optional).
+      # - ./signing-keys.pub:/etc/vps-auth/signing-keys.pub:ro
     # This sample joins one shared "caddy" network to stay short. On the
     # scaffold's servers it is not the layout: the gateway shares auth_proxy with
     # Caddy, and each app sits on its own <app>_proxy network that only Caddy
