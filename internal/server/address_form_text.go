@@ -36,7 +36,7 @@ const (
 	msgAddressFormSaved     = "The address form has been saved."
 	msgAddressFormAudit     = "Address form changed"
 	// The email's subject; %s is the group's name.
-	msgAddressFormSubject = "The address form for %s has changed."
+	msgAddressFormSubject = "The address form for %s has changed"
 	// The email's line; %s is the option chosen, such as firstname.lastname.
 	msgAddressFormLine = "Set the address form to %s"
 )

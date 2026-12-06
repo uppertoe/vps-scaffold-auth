@@ -293,7 +293,7 @@ func TestAdminSessionsPage(t *testing.T) {
 	if verifyAny(t, srv, phone).Code != http.StatusFound || verifyAny(t, srv, laptop).Code != http.StatusOK {
 		t.Fatal("signing out one session did not end exactly that session")
 	}
-	waitNotice(t, sender, "other@example.com", "A session of amy@example.com has ended.")
+	waitNotice(t, sender, "other@example.com", "A session of amy@example.com has ended")
 
 	// Sign out everyone, from the confirmation.
 	if !strings.Contains(admin.get(sessionsPath+"?confirm=everyone", nil).Body.String(), msgSessAskEveryone) {

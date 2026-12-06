@@ -29,7 +29,7 @@ const (
 	msgDesignBadLogo    = "The logo has not been saved. Logos must be PNG, JPEG or SVG files under 2 MB, and no more than 1,000 pixels wide or high."
 	msgDesignInUse      = "The design has not been deleted, because %s. Give those cards another design first."
 	msgDesignLast       = "The design has not been deleted, because it is the only design and every card needs one."
-	msgDesignSubject    = "The card design %s has changed."
+	msgDesignSubject    = "The card design %s has changed"
 	msgAccentWarn       = "The accent colour is hard to see on white. Choose a darker accent."
 	msgLogoWarnWhite    = "The logo is hard to see on this header colour. Choose In white, or On a white panel."
 	msgLogoWarnAsIs     = "The logo is hard to see on this header colour. Choose As uploaded, or On a white panel."

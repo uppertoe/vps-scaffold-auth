@@ -218,7 +218,7 @@ func TestNewCardRoleChoiceAndRefusals(t *testing.T) {
 	if code.Role != store.RoleUser {
 		t.Errorf("card = %+v", code)
 	}
-	if mail := mailWithSubject(sender, "A break-glass card has been created for Warehouse."); len(mail) != 1 || !strings.Contains(mail[0].Text, " · User · ") {
+	if mail := mailWithSubject(sender, "A break-glass card has been created for Warehouse"); len(mail) != 1 || !strings.Contains(mail[0].Text, " · User · ") {
 		t.Errorf("emails = %+v", mail)
 	}
 }

@@ -131,7 +131,7 @@ func TestNewCardOpensOnlyCardPagesAsUser(t *testing.T) {
 	if len(events) == 0 || events[0].Action != store.AdminActionBreakCreate || events[0].Target != "Lab bench 4" {
 		t.Errorf("audit = %+v", events)
 	}
-	mail := mailWithSubject(sender, "A break-glass card has been created for Notebook.")
+	mail := mailWithSubject(sender, "A break-glass card has been created for Notebook")
 	if len(mail) != 1 || mail[0].To != "boss@example.com" {
 		t.Fatalf("emails = %+v", mail)
 	}
@@ -257,7 +257,7 @@ func TestWithdrawnAndReplacedCardPages(t *testing.T) {
 	if rec := c.postForm("/admin/break/"+sid+"/revoke", url.Values{"csrf": {csrfOf(t, c, "/admin/break/"+sid)}}); rec.Code != http.StatusFound {
 		t.Fatalf("withdraw = %d", rec.Code)
 	}
-	if mail := mailWithSubject(sender, "The break-glass card for Workshop 2 has been withdrawn."); len(mail) != 1 || mail[0].To != "boss@example.com" {
+	if mail := mailWithSubject(sender, "The break-glass card for Workshop 2 has been withdrawn"); len(mail) != 1 || mail[0].To != "boss@example.com" {
 		t.Errorf("emails = %+v", mail)
 	}
 	anon := newClient(t, srv.Handler())
@@ -342,7 +342,7 @@ func TestDesignInUseAndSave(t *testing.T) {
 	if got.Header != "#9b1c1c" || got.Title != "Code blue" || got.Size != "A4" {
 		t.Errorf("saved design = %+v", got)
 	}
-	mail := mailWithSubject(sender, "The card design Standard has changed.")
+	mail := mailWithSubject(sender, "The card design Standard has changed")
 	if len(mail) != 1 || !strings.Contains(mail[0].Text, "one card uses it") {
 		t.Fatalf("emails = %+v", mail)
 	}
@@ -498,7 +498,7 @@ func TestRemintRefusesAWithdrawnCard(t *testing.T) {
 	if len(events) > 0 && events[0].Action == store.AdminActionBreakRemint {
 		t.Errorf("a refused re-mint was audited: %+v", events[0])
 	}
-	if len(mailWithSubject(sender, "The break-glass card for Workshop 3 has been replaced.")) != 0 {
+	if len(mailWithSubject(sender, "The break-glass card for Workshop 3 has been replaced")) != 0 {
 		t.Error("a refused re-mint was emailed")
 	}
 	if rec := newClient(t, srv.Handler()).scan(token); rec.Code == http.StatusFound {
@@ -537,7 +537,7 @@ func TestCardThatOpensNothingIsNotReplaced(t *testing.T) {
 	if events, _ := srv.store.ListAdminEvents(ctx, 10, 0); len(events) > 0 && events[0].Action == store.AdminActionBreakRemint {
 		t.Errorf("a refused re-mint was audited: %+v", events[0])
 	}
-	if len(mailWithSubject(sender, "The break-glass card for Alex Morgan - Store 3 has been replaced.")) != 0 {
+	if len(mailWithSubject(sender, "The break-glass card for Alex Morgan - Store 3 has been replaced")) != 0 {
 		t.Error("a refused re-mint was emailed")
 	}
 }
