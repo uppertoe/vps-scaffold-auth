@@ -263,12 +263,11 @@ func (s *Server) handleWelcome(w http.ResponseWriter, r *http.Request) {
 }
 
 // isOpenHost reports whether a sign-in's destination is on a host open to
-// guests (openToGuests), where an address that is not staff and holds no
-// role may sign in as a guest. The destination is rd, and must be on the
-// domain. A sign-in that names none (a direct visit to the sign-in page), or
-// names one of the gateway's own pages (Your sessions, Your passkeys, the
-// links in its emails), is decided as one to DEFAULT_REDIRECT, so a guest
-// signed out there can sign in again where a direct visit could. The auth
+// guests (openToGuests). The destination is rd, and must be on the domain.
+// One that names none, or names one of the gateway's own pages, is judged by
+// DEFAULT_REDIRECT. It decides only the sign-in page's domain hint; whether a
+// sign-in may make a guest is openForSignIn, which opens the gateway's own
+// pages while any app gives guests a role. The auth
 // host itself is never an app's host (the manifest is refused at start if it
 // names it). The host decides only where a stranger may start, never what a
 // guest reaches.

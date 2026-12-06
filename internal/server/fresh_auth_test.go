@@ -436,51 +436,48 @@ func TestSignInAgainReturnsEachKindOfPerson(t *testing.T) {
 	}
 }
 
-// A guest is sent a code towards the gateway's own pages, where
-// DEFAULT_REDIRECT is closed to guests, only from a browser holding that
-// guest's live session while some app gives guests a role. Anyone else is
-// decided as before.
-func TestGuestSignsInAgainOnlyFromTheirOwnSession(t *testing.T) {
-	srv, sender := guestServer(t)
-	g, other := newClient(t, srv.Handler()), newClient(t, srv.Handler())
-	loginGuest(t, g, sender, strangerAddr)
-	loginGuest(t, other, sender, "someone@gmail.com")
-	amy := newClient(t, srv.Handler())
-	loginAs(t, amy, sender, "amy@example.com", nil)
-	// A member's session of the address, left from a role since taken away.
-	former := mintSession(t, srv, session.Identity{Email: strangerAddr, Groups: "user", Kind: session.KindMember}, time.Hour)
-
-	for _, rd := range []string{confirmOthersURL, ""} {
-		if !requestCodeAt(t, srv, sender, g, strangerAddr, rd) {
-			t.Errorf("the guest's own browser was sent no code towards %q", rd)
+// A sign-in towards the gateway's own pages, or towards none, is open to
+// guests while any app gives guests a role, whatever DEFAULT_REDIRECT is and
+// whether or not the browser holds a session; towards another app's host it
+// is decided by that host. Staff and members keep their kind. Once no app
+// gives guests a role, a stranger is sent a decoy, and its answer is the
+// same as a real code's.
+func TestGatewayPagesAreOpenWhileGuestsHoldARole(t *testing.T) {
+	srv, sender := guestServer(t) // DEFAULT_REDIRECT is closed to guests
+	testGuardApp(t, srv, "closed")
+	mustAssign(t, srv, store.RoleAssignment{App: "closed", Role: "user", Kind: store.AssignPerson, Ref: "p@elsewhere.org", How: store.AssignedByAdmin})
+	logoutURL := "https://auth.example.com/logout?rd=" + url.QueryEscape(closedHostRD)
+	for _, rd := range []string{confirmOthersURL, logoutURL, deleteURL, ""} {
+		if !requestCodeAt(t, srv, sender, newClient(t, srv.Handler()), strangerAddr, rd) {
+			t.Errorf("a signed-out stranger was sent no code towards %q", rd)
 		}
 	}
-	for name, c := range map[string]*client{
-		"no session":           newClient(t, srv.Handler()),
-		"another guest":        other,
-		"a member of staff":    amy,
-		"a former member":      former,
-		"the guest, to an app": g,
-	} {
-		rd := confirmOthersURL
-		if name == "the guest, to an app" {
-			rd = closedHostRD
-		}
-		if requestCodeAt(t, srv, sender, c, strangerAddr, rd) {
-			t.Errorf("%s: a code was sent to the guest towards %s", name, rd)
-		}
+	if requestCodeAt(t, srv, sender, newClient(t, srv.Handler()), strangerAddr, closedHostRD) {
+		t.Error("a stranger was sent a code towards an app closed to guests")
 	}
-	// "Send a new code" decides alike.
+	// Send a new code decides alike.
+	c := newClient(t, srv.Handler())
+	requestCodeAt(t, srv, sender, c, strangerAddr, confirmOthersURL)
 	sender.reset()
-	g.postForm("/request", url.Values{"email": {strangerAddr}, "rd": {confirmOthersURL}})
-	sender.code()
-	sender.reset()
-	g.postForm("/resend-code", url.Values{})
+	c.postForm("/resend-code", url.Values{})
 	if sender.code() == "" {
-		t.Error("Send a new code sent the guest no code towards Your sessions")
+		t.Error("Send a new code sent no code towards Your sessions")
 	}
-	// The sign-in page suggests no staff domain to the guest, and fills in
-	// the address.
+	// Staff, an administrator and a member keep their kind.
+	for addr, kind := range map[string]string{"amy@example.com": "", "admin@example.com": "", "p@elsewhere.org": session.KindMember, strangerAddr: session.KindGuest} {
+		p := newClient(t, srv.Handler())
+		if rec := signInTowards(t, p, sender, addr, confirmOthersURL); rec.Header().Get("Location") != confirmOthersURL {
+			t.Fatalf("%s towards Your sessions went to %q", addr, rec.Header().Get("Location"))
+		}
+		if id := sessionOf(t, srv, p); id.Kind != kind {
+			t.Errorf("%s signed in towards Your sessions as kind %q, want %q", addr, id.Kind, kind)
+		}
+	}
+	// A guest's own sign-in page suggests no staff domain and fills in the
+	// address; a signed-out visit still suggests the staff domain, and a
+	// sign-in towards an app is not filled in.
+	g := newClient(t, srv.Handler())
+	loginGuest(t, g, sender, strangerAddr)
 	login := g.get("/login?rd="+url.QueryEscape(confirmOthersURL), nil).Body.String()
 	if strings.Contains(login, "This page is for") || !strings.Contains(login, `value="`+strangerAddr+`"`) {
 		t.Error("the guest's sign-in page suggests a staff domain, or lacks the address")
@@ -491,10 +488,61 @@ func TestGuestSignsInAgainOnlyFromTheirOwnSession(t *testing.T) {
 	if !strings.Contains(newClient(t, srv.Handler()).get("/login?rd="+url.QueryEscape(confirmOthersURL), nil).Body.String(), "This page is for") {
 		t.Error("a signed-out visit no longer suggests the staff domain")
 	}
-	// Once no app gives guests a role, nobody is made a guest.
+
+	// Once no app gives guests a role, a stranger is sent a decoy, from any
+	// browser, and the answer is the same as a member of staff's real code.
 	noGuestsAnywhere(t, srv)
-	if requestCodeAt(t, srv, sender, g, strangerAddr, confirmOthersURL) {
-		t.Error("a guest was sent a code with no app giving guests a role")
+	for name, b := range map[string]*client{"signed out": newClient(t, srv.Handler()), "the guest's own": g} {
+		if requestCodeAt(t, srv, sender, b, strangerAddr, confirmOthersURL) {
+			t.Errorf("%s browser: a stranger was sent a code with no app giving guests a role", name)
+		}
+	}
+	answer := func(addr string) (int, string, int, string) {
+		b := newClient(t, srv.Handler())
+		req := b.postForm("/request", url.Values{"email": {addr}, "rd": {confirmOthersURL}})
+		wrong := b.postForm("/verify-code", url.Values{"code": {"000001"}, "rd": {confirmOthersURL}})
+		return req.Code, strings.ReplaceAll(req.Body.String(), addr, "ADDR"), wrong.Code, strings.ReplaceAll(wrong.Body.String(), addr, "ADDR")
+	}
+	rc1, rb1, wc1, wb1 := answer("nobody@gmail.com")
+	rc2, rb2, wc2, wb2 := answer("bob@example.com")
+	if rc1 != rc2 || wc1 != wc2 || rb1 != rb2 || wb1 != wb2 {
+		t.Errorf("a decoy is told apart from a real code: request %d/%d, wrong code %d/%d", rc1, rc2, wc1, wc2)
+	}
+}
+
+// A stale guest's Sign out on every device signs this browser out, and the
+// guest, now with no session, still gets a code where DEFAULT_REDIRECT is
+// closed to guests, comes back to the sign-out page and signs out everywhere.
+func TestStaleGuestSignsOutEverywhere(t *testing.T) {
+	srv, sender := guestServer(t)
+	clock := testClock(srv)
+	g, g2 := newClient(t, srv.Handler()), newClient(t, srv.Handler())
+	loginGuest(t, g, sender, strangerAddr)
+	loginGuest(t, g2, sender, strangerAddr)
+	advance(clock, staleAfter)
+	back := "https://auth.example.com/logout"
+	if rec := g.postForm("/logout", url.Values{"everywhere": {"1"}}); rec.Header().Get("Location") != reauthTo(back) {
+		t.Fatalf("a stale guest's press went to %q", rec.Header().Get("Location"))
+	}
+	if g.cookies[session.SessionCookie] != nil || liveCount(srv, strangerAddr) != 1 {
+		t.Fatal("a stale guest's press did not sign out exactly this browser")
+	}
+	if !requestCodeAt(t, srv, sender, g, strangerAddr, back) {
+		t.Fatal("the signed-out guest was sent no code towards the sign-out page")
+	}
+	rec := g.postForm("/verify-code", url.Values{"code": {sender.code()}, "rd": {back}})
+	if rec.Header().Get("Location") != back {
+		t.Fatalf("the guest's sign-in went to %q, want the sign-out page", rec.Header().Get("Location"))
+	}
+	if id := sessionOf(t, srv, g); id.Kind != session.KindGuest {
+		t.Errorf("the guest came back as kind %q", id.Kind)
+	}
+	if !strings.Contains(g.get("/logout", nil).Body.String(), `name="everywhere"`) {
+		t.Fatal("the sign-out page offers no Sign out on every device")
+	}
+	g.postForm("/logout", url.Values{"everywhere": {"1"}})
+	if n := liveCount(srv, strangerAddr); n != 0 {
+		t.Errorf("%d guest sessions left after signing out on every device", n)
 	}
 }
 

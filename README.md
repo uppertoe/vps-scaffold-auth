@@ -371,12 +371,12 @@ signs in on the way to one of them and their address is not staff and holds no
 app role, the gateway sends them a code as usual and, once they enter it, signs
 them in as a **guest**. A sign-in that names no destination (a direct visit to
 the sign-in page), or names one of the gateway's own pages such as Your
-sessions, is decided as one to `DEFAULT_REDIRECT`. Where that address is not
-on a host open to guests (the apex, say), a signed-out guest who follows a
-Your sessions or passkey link is not sent a code, and must start from the
-app's own address. A guest who is still signed in and is asked to sign in
-again (to end a session, delete their account or add a passkey) is sent a
-code wherever `DEFAULT_REDIRECT` points. A member of staff,
+sessions or the sign-out page, is open to guests while any app gives guests a
+role, wherever `DEFAULT_REDIRECT` points. This gives nothing a guest could not
+get by signing in on that app's host, and lets a guest who is asked to sign in
+again (to end a session, sign out on every device, delete their account or add
+a passkey) come straight back. Once no app gives guests a role, such a sign-in
+sends a stranger no code. A member of staff,
 an administrator or a member signs in with their usual role on such a host as
 anywhere else. The review step on the app's page says that saving opens
 sign-in on the app's hosts, and saving emails the other administrators.
