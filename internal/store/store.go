@@ -106,12 +106,15 @@ type Store interface {
 	// when reseal or a write fails, none is. Once the record exists it does
 	// nothing and reports ran false.
 	ResealSecrets(ctx context.Context, now time.Time, reseal func(column, value string) (string, bool, error)) (ran bool, err error)
-	// SealedValues returns every non-empty sealed value (SealedColumns).
-	SealedValues(ctx context.Context) ([]SealedValue, error)
-	// RotateSealed passes every sealed value to reseal and writes back each
-	// value reseal changes, in one transaction: every change is saved, or,
-	// when reseal or a write fails, none is. It records nothing.
-	RotateSealed(ctx context.Context, reseal func(column, value string) (string, bool, error)) error
+	// SealedValues returns every non-empty sealed value (SealedColumns) in a
+	// live row: an expired pending secret and a withdrawn card's code are
+	// left out, since neither is opened again.
+	SealedValues(ctx context.Context, now time.Time) ([]SealedValue, error)
+	// RotateSealed passes every sealed value SealedValues would return to
+	// reseal and writes back each value reseal changes, in one transaction:
+	// every change is saved, or, when reseal or a write fails, none is. It
+	// records nothing.
+	RotateSealed(ctx context.Context, now time.Time, reseal func(column, value string) (string, bool, error)) error
 
 	// --- Authenticator setup (totp_setup.go) ---
 
@@ -255,7 +258,8 @@ type Store interface {
 	// LookupBreakGlassByTokenHash finds a code by its token hash regardless of
 	// status, so the caller can distinguish active / revoked / unknown.
 	LookupBreakGlassByTokenHash(ctx context.Context, tokenHash string) (BreakGlassCode, bool, error)
-	// RevokeBreakGlassCode marks a code revoked.
+	// RevokeBreakGlassCode marks a code revoked and clears its sealed code,
+	// which nothing opens once the card is withdrawn.
 	RevokeBreakGlassCode(ctx context.Context, id int64) error
 	// RemintBreakGlassCode replaces an active code's token (ciphertext +
 	// hash). A withdrawn or unknown code is refused (ErrCardNotActive), so a

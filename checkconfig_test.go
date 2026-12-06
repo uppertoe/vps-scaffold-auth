@@ -69,10 +69,26 @@ func TestCheckConfigReportsTheKeyRotation(t *testing.T) {
 		t.Errorf("mid-rotation: code %d, stdout %q, stderr %q", code, out, errOut)
 	}
 
+	// Without the previous key, the one value it sealed opens with no key:
+	// a warning, not a problem, since the other value opens.
 	t.Setenv("DATA_ENCRYPTION_KEY_PREVIOUS", "")
 	code, out, errOut = runCheck(t)
-	if code != 1 || !strings.Contains(errOut, "problem: stored secrets: values (1 in totp_secrets.secret) do not open with DATA_ENCRYPTION_KEY") {
-		t.Errorf("without the previous key: code %d, stdout %q, stderr %q", code, out, errOut)
+	if code != 0 || !strings.Contains(errOut, "warning: 1 sealed values (1 in totp_secrets.secret) do not open with DATA_ENCRYPTION_KEY; they were left as they are") {
+		t.Errorf("one orphan: code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+	// A key that opens neither value is a problem.
+	t.Setenv("DATA_ENCRYPTION_KEY", strings.Repeat("ab", 32))
+	code, out, errOut = runCheck(t)
+	if code != 1 || !strings.Contains(errOut, "problem: stored secrets: none of the 2 sealed values (2 in totp_secrets.secret) opens with DATA_ENCRYPTION_KEY, so the key is wrong") {
+		t.Errorf("a wrong key: code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+	// So is a previous key that opens nothing while a value opens with
+	// neither key.
+	t.Setenv("DATA_ENCRYPTION_KEY", checkDataKey)
+	t.Setenv("DATA_ENCRYPTION_KEY_PREVIOUS", strings.Repeat("cd", 32))
+	code, out, errOut = runCheck(t)
+	if code != 1 || !strings.Contains(errOut, "problem: stored secrets: DATA_ENCRYPTION_KEY_PREVIOUS opens none of the stored secrets, and 1 (1 in totp_secrets.secret) open with neither key") {
+		t.Errorf("a wrong previous key: code %d, stdout %q, stderr %q", code, out, errOut)
 	}
 	for _, s := range []string{checkOldKey, checkDataKey, "JBSWY3DP", "v1:"} {
 		if strings.Contains(out+errOut, s) {
@@ -414,6 +430,27 @@ func TestCheckConfigLeavesDatabaseAlone(t *testing.T) {
 			t.Fatal("the check changed the database file")
 		}
 	})
+}
+
+// When the new key opens none of the stored secrets, as at the start of a
+// rotation, -check-config says that the next start re-seals every one of
+// them under it, so that a mistyped key is seen. It is a warning, never a
+// problem.
+func TestCheckConfigWarnsOfANewKeyThatOpensNothing(t *testing.T) {
+	dir := checkEnv(t)
+	st, err := store.OpenSQLite(filepath.Join(dir, "auth.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetTOTPSecret(context.Background(), "admin@example.com", sealedWith(t, checkOldKey, "JBSWY3DPEHPK3PXP")); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	t.Setenv("DATA_ENCRYPTION_KEY_PREVIOUS", checkOldKey)
+	code, out, errOut := runCheck(t)
+	if code != 0 || !strings.Contains(errOut, "warning: this start will re-seal 1 values under a DATA_ENCRYPTION_KEY that opens none of them today") {
+		t.Errorf("code %d, stdout %q, stderr %q", code, out, errOut)
+	}
 }
 
 // A LISTEN_ADDR on the members endpoint's port is a warning, not a problem:

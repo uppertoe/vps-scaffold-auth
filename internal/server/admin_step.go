@@ -252,7 +252,9 @@ func (s *Server) stepUpURL(rd string) string {
 
 // getTOTPSecret reads and decrypts the stored TOTP secret. A stored value
 // that cannot be opened, including one held in clear, is an error, so the
-// administrator cannot pass the step until the secret is set again.
+// administrator cannot pass the step until the secret is set again. The
+// gateway starts with such a value, which rotateSealed logs by column at
+// start; it is refused here, where it is used (G42, G77).
 func (s *Server) getTOTPSecret(ctx context.Context, emailAddr string) (string, bool, error) {
 	stored, ok, err := s.store.GetTOTPSecret(ctx, emailAddr)
 	if err != nil || !ok {

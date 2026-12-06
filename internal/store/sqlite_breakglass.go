@@ -94,10 +94,13 @@ func (s *SQLite) LookupBreakGlassByTokenHash(ctx context.Context, tokenHash stri
 	return c, true, nil
 }
 
-// RevokeBreakGlassCode marks a code revoked.
+// RevokeBreakGlassCode marks a code revoked and clears its sealed code. A
+// withdrawn card is never drawn, opened or brought back (RemintBreakGlassCode
+// refuses it), so its code would only sit at rest; its hash stays, so a scan
+// of it is still recognised and recorded.
 func (s *SQLite) RevokeBreakGlassCode(ctx context.Context, id int64) error {
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE break_glass_codes SET status = ?, updated_at = ? WHERE id = ?`,
+		`UPDATE break_glass_codes SET status = ?, token_enc = '', updated_at = ? WHERE id = ?`,
 		BreakGlassRevoked, time.Now().Unix(), id)
 	return err
 }

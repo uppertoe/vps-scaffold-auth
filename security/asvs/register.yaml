@@ -1546,12 +1546,13 @@
   evidence:
     - test TestKeyRotationFullCycle
     - test TestKeyRotationResumesAfterAnInterruptedReseal
-    - test TestKeyRotationRefusesAWrongKey
+    - test TestKeyRotationRefusesWrongKeys
+    - test TestKeyRotationOrphanDoesNotStopTheStart
     - test TestKeyringFallsBackUntilRetired
     - test TestCheckConfigReportsTheKeyRotation
-    - row G72
+    - row G77
     - doc security/policies/key-management.md
-  note: "Sealed values carry a v1: prefix, the signing key is rotated through AUTH_SIGNING_KEYS_FILE, and DATA_ENCRYPTION_KEY is rotated through DATA_ENCRYPTION_KEY_PREVIOUS: each start seals again with the new key, in one transaction, every stored secret that opens only with the old one, then stops opening with the old key, and refuses to start if any stored secret opens with neither. Member-reader tokens are rotated with an overlapping next token (G73)."
+  note: "Sealed values carry a v1: prefix, the signing key is rotated through AUTH_SIGNING_KEYS_FILE, and DATA_ENCRYPTION_KEY is rotated through DATA_ENCRYPTION_KEY_PREVIOUS: each start seals again with the new key, in one transaction, every stored secret that opens only with the old one, then stops opening with the old key. It refuses to start only when the keys are plainly wrong, and otherwise logs a value no key opens and refuses it where it is used (G77). Member-reader tokens are rotated with an overlapping next token (G78)."
 - id: V11.2.3
   level: 2
   status: reviewed
@@ -1776,13 +1777,13 @@
   evidence:
     - test TestMemberReaderNextTokens
     - test TestMembersEndpointAcceptsTheNextToken
-    - row G73
+    - row G78
     - row G32
     - row C2
     - row C9
     - row C16
     - doc deploy/auth.caddy
-  note: "Apps read members with their own token, and each token can be replaced without a gap: the gateway accepts a next token beside the current one, under the same checks, and logs which one each app reads with, so the old token is removed once it is no longer used (G73). Caddy's calls to /verify carry no credential by design, which is the owner's documented exception: only Caddy can reach the gateway, over a network no app or published port shares (C9); the public auth host answers 404 for /verify (deploy/auth.caddy, tested end to end); Caddy strips every client copy of the identity headers before the gateway's answer is copied to the app (C2); and, with AUTH_SIGNING_KEY set, each admission carries a signed assertion bound to its app (C16), so a credential between Caddy and the gateway would add little."
+  note: "Apps read members with their own token, and each token can be replaced without a gap: the gateway accepts a next token beside the current one, under the same checks, and logs which one each app reads with, so the old token is removed once it is no longer used (G78). Caddy's calls to /verify carry no credential by design, which is the owner's documented exception: only Caddy can reach the gateway, over a network no app or published port shares (C9); the public auth host answers 404 for /verify (deploy/auth.caddy, tested end to end); Caddy strips every client copy of the identity headers before the gateway's answer is copied to the app (C2); and, with AUTH_SIGNING_KEY set, each admission carries a signed assertion bound to its app (C16), so a credential between Caddy and the gateway would add little."
 - id: V13.2.2
   level: 2
   status: reviewed

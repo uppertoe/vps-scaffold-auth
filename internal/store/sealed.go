@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -28,10 +29,16 @@ const resealDerivedName = "derived-key"
 // secrets waiting to be confirmed, and break-glass card tokens.
 var SealedColumns = []string{"totp_secrets.secret", "totp_pending.secret", "break_glass_codes.token_enc"}
 
-var sealedColumnSQL = map[string][2]string{
-	"totp_secrets.secret":         {"totp_secrets", "secret"},
-	"totp_pending.secret":         {"totp_pending", "secret"},
-	"break_glass_codes.token_enc": {"break_glass_codes", "token_enc"},
+// sealedColumnSQL names each sealed column's table and column, and the
+// condition a row must meet to be live: a pending secret that has not
+// expired, a card that has not been withdrawn. A row that is not live is
+// never opened again, so the re-seals and the start-up check pass over it.
+// A "?" in live is the time now, in Unix seconds. Every name and condition
+// here is a constant, never input.
+var sealedColumnSQL = map[string]struct{ table, column, live string }{
+	"totp_secrets.secret":         {"totp_secrets", "secret", ""},
+	"totp_pending.secret":         {"totp_pending", "secret", "expires_at > ?"},
+	"break_glass_codes.token_enc": {"break_glass_codes", "token_enc", "status = '" + BreakGlassActive + "'"},
 }
 
 // ResealSecrets passes each non-empty sealed value to reseal and writes back
@@ -51,7 +58,7 @@ func (s *SQLite) ResealSecrets(ctx context.Context, now time.Time, reseal func(c
 	if done > 0 {
 		return false, nil
 	}
-	if err := resealColumns(ctx, tx, reseal); err != nil {
+	if err := resealColumns(ctx, tx, now, reseal); err != nil {
 		return false, err
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO secret_reseals (name, done_at) VALUES (?, ?)`, resealDerivedName, now.Unix()); err != nil {
@@ -78,14 +85,21 @@ type rowsQuerier interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
 }
 
-// readSealed reads every non-empty sealed value, column by column in the
-// order of SealedColumns. The table and column names are the constants of
-// sealedColumnSQL, never input.
-func readSealed(ctx context.Context, q rowsQuerier) ([]sealedRow, error) {
+// readSealed reads every non-empty sealed value in a live row (see
+// sealedColumnSQL), column by column in the order of SealedColumns.
+func readSealed(ctx context.Context, q rowsQuerier, now time.Time) ([]sealedRow, error) {
 	var out []sealedRow
 	for _, col := range SealedColumns {
 		tc := sealedColumnSQL[col]
-		rows, err := q.QueryContext(ctx, fmt.Sprintf(`SELECT rowid, %s FROM %s WHERE %s <> ''`, tc[1], tc[0], tc[1]))
+		query := fmt.Sprintf(`SELECT rowid, %s FROM %s WHERE %s <> ''`, tc.column, tc.table, tc.column)
+		var args []any
+		if tc.live != "" {
+			query += " AND " + tc.live
+			if strings.Contains(tc.live, "?") {
+				args = append(args, now.Unix())
+			}
+		}
+		rows, err := q.QueryContext(ctx, query, args...)
 		if err != nil {
 			return nil, err
 		}
@@ -104,10 +118,10 @@ func readSealed(ctx context.Context, q rowsQuerier) ([]sealedRow, error) {
 	return out, nil
 }
 
-// resealColumns passes each non-empty sealed value to reseal and writes back,
-// within tx, those it changes. An error from reseal stops it.
-func resealColumns(ctx context.Context, tx *sql.Tx, reseal func(column, value string) (string, bool, error)) error {
-	rows, err := readSealed(ctx, tx)
+// resealColumns passes each sealed value readSealed reads to reseal and
+// writes back, within tx, those it changes. An error from reseal stops it.
+func resealColumns(ctx context.Context, tx *sql.Tx, now time.Time, reseal func(column, value string) (string, bool, error)) error {
+	rows, err := readSealed(ctx, tx, now)
 	if err != nil {
 		return err
 	}
@@ -120,16 +134,16 @@ func resealColumns(ctx context.Context, tx *sql.Tx, reseal func(column, value st
 			continue
 		}
 		tc := sealedColumnSQL[r.column]
-		if _, err := tx.ExecContext(ctx, fmt.Sprintf(`UPDATE %s SET %s = ? WHERE rowid = ?`, tc[0], tc[1]), v, r.id); err != nil {
+		if _, err := tx.ExecContext(ctx, fmt.Sprintf(`UPDATE %s SET %s = ? WHERE rowid = ?`, tc.table, tc.column), v, r.id); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// SealedValues returns every non-empty sealed value the store holds.
-func (s *SQLite) SealedValues(ctx context.Context) ([]SealedValue, error) {
-	rows, err := readSealed(ctx, s.db)
+// SealedValues returns every non-empty sealed value in a live row.
+func (s *SQLite) SealedValues(ctx context.Context, now time.Time) ([]SealedValue, error) {
+	rows, err := readSealed(ctx, s.db, now)
 	if err != nil {
 		return nil, err
 	}
@@ -140,18 +154,18 @@ func (s *SQLite) SealedValues(ctx context.Context) ([]SealedValue, error) {
 	return out, nil
 }
 
-// RotateSealed passes each non-empty sealed value to reseal and writes back
+// RotateSealed passes each sealed value in a live row to reseal and writes back
 // those it changes, in one transaction: an error from reseal, or a failure
 // part-way, writes nothing, so the next start finds every value as it was
 // and does it all again. Unlike ResealSecrets it records nothing, and runs
 // whenever it is called.
-func (s *SQLite) RotateSealed(ctx context.Context, reseal func(column, value string) (string, bool, error)) error {
+func (s *SQLite) RotateSealed(ctx context.Context, now time.Time, reseal func(column, value string) (string, bool, error)) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
-	if err := resealColumns(ctx, tx, reseal); err != nil {
+	if err := resealColumns(ctx, tx, now, reseal); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -161,7 +175,7 @@ func (s *SQLite) RotateSealed(ctx context.Context, reseal func(column, value str
 // path, for -check-config, and whether the re-seal of the derived key's
 // values (ResealSecrets) has run on it. Like CheckSchema it never writes,
 // and returns an fs.ErrNotExist error when there is no file.
-func ReadSealedFile(path string) (values []SealedValue, derivedResealed bool, err error) {
+func ReadSealedFile(path string, now time.Time) (values []SealedValue, derivedResealed bool, err error) {
 	db, err := openReadOnly(path)
 	if err != nil {
 		return nil, false, err
@@ -179,7 +193,7 @@ func ReadSealedFile(path string) (values []SealedValue, derivedResealed bool, er
 		}
 		derivedResealed = done > 0
 	}
-	values, err = (&SQLite{db: db}).SealedValues(ctx)
+	values, err = (&SQLite{db: db}).SealedValues(ctx, now)
 	return values, derivedResealed, err
 }
 

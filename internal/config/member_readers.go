@@ -173,9 +173,10 @@ func tokenProblem(token string, secrets []string) string {
 // MemberReaderNextTokenEnv(app), which is accepted alongside the current one
 // (ASVS V13.2.1). It passes the same checks, and may not be shared with
 // another app's current or next token. A next token that fails them is
-// logged and ignored, and the app keeps its current token; a current token
-// that another app has as its next token leaves both apps' tokens refused,
-// as any shared token does.
+// logged and ignored, and the app keeps its current token. When one app's
+// next token is another app's current token, the second app is refused as
+// sharing its token, and the first app's next token is ignored while its
+// current token is still accepted.
 func fileMemberReaders(fileGroups map[string][]string, order []string, secrets []string, logf func(string, ...any)) ([]MemberReader, []UnusableMemberReader) {
 	var unusable []UnusableMemberReader
 	refuse := func(r MemberReader, problem string) {

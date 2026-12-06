@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
@@ -67,10 +68,13 @@ func runCheckConfig(stdout, stderr io.Writer) int {
 		default:
 			// The stored secrets against the at-rest keys, so that a
 			// wrong key, or a rotation's state, is known before a start.
-			if line, err := server.CheckSealed(cfg); err != nil {
+			if line, warnings, err := server.CheckSealed(cfg, time.Now()); err != nil {
 				problem("%v", err)
 			} else {
 				fmt.Fprintln(stdout, line)
+				for _, w := range warnings {
+					warn("%s", w)
+				}
 			}
 		}
 	}

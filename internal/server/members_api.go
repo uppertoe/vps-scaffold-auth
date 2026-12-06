@@ -47,17 +47,17 @@ type membersAPI struct {
 	// perApp bounds how often one app may read; perIP bounds requests that
 	// arrive without a valid token.
 	perApp, perIP *ratelimit.Limiter
-	// lastToken is, for each app with a next token, which of its tokens it
-	// read with last (noteToken).
-	lastMu    sync.Mutex
-	lastToken map[string]bool // app: true for the next token
+	// tokenLogged is when each app with a next token last had a line
+	// logged for each of its tokens (noteToken).
+	tokenMu     sync.Mutex
+	tokenLogged map[tokenUse]time.Time
 }
 
 func newMembersAPI(readers []config.MemberReader) *membersAPI {
 	api := &membersAPI{
-		perApp:    ratelimit.New(120, time.Minute),
-		perIP:     ratelimit.New(30, time.Minute),
-		lastToken: map[string]bool{},
+		perApp:      ratelimit.New(120, time.Minute),
+		perIP:       ratelimit.New(30, time.Minute),
+		tokenLogged: map[tokenUse]time.Time{},
 	}
 	for _, r := range readers {
 		mr := memberReader{app: r.App, hash: sha256.Sum256([]byte(r.Token)), groups: r.Groups}
@@ -87,26 +87,42 @@ func (a *membersAPI) reader(token string) (found memberReader, next, ok bool) {
 	return found, next, ok
 }
 
+// tokenUse is an app and which of its tokens it read with.
+type tokenUse struct {
+	app  string
+	next bool
+}
+
+// tokenLogEvery is how often, at most, noteToken logs one app's use of one
+// of its tokens.
+const tokenLogEvery = time.Minute
+
 // noteToken logs, for an app that has a next token, which of its tokens it
-// read with: at its first read after start and whenever it changes, so an
-// operator can tell from the log when the current token has stopped being
-// used. It names the setting, never the token.
-func (a *membersAPI) noteToken(r memberReader, next bool) {
+// read with, at most once a minute for each token, so that two replicas
+// part-way through a rotation cannot log at every read. The last line for
+// the current token is therefore within a minute of its last use, and once
+// no more such lines appear the operator can remove it. It names the
+// setting, never the token.
+func (a *membersAPI) noteToken(r memberReader, next bool, now time.Time) {
 	if !r.hasNext {
 		return
 	}
-	a.lastMu.Lock()
-	last, seen := a.lastToken[r.app]
-	a.lastToken[r.app] = next
-	a.lastMu.Unlock()
-	if seen && last == next {
+	use := tokenUse{r.app, next}
+	a.tokenMu.Lock()
+	last, seen := a.tokenLogged[use]
+	due := !seen || now.Sub(last) >= tokenLogEvery
+	if due {
+		a.tokenLogged[use] = now
+	}
+	a.tokenMu.Unlock()
+	if !due {
 		return
 	}
 	env, which := config.MemberReaderTokenEnv(r.app), "current"
 	if next {
 		env, which = config.MemberReaderNextTokenEnv(r.app), "next"
 	}
-	log.Printf("members: %s now reads with its %s token, %s", r.app, which, env)
+	log.Printf("members: %s read with its %s token, %s", r.app, which, env)
 }
 
 // MembersHandler serves the members endpoint. It is mounted on its own
@@ -166,11 +182,11 @@ func (s *Server) handleGroupMembers(w http.ResponseWriter, r *http.Request) {
 		membersError(w, http.StatusUnauthorized, "a valid bearer token is required")
 		return
 	}
-	api.noteToken(reader, next)
 	if !api.perApp.Allow(reader.app) {
 		membersError(w, http.StatusTooManyRequests, "too many requests")
 		return
 	}
+	api.noteToken(reader, next, s.now())
 	group := normalizeGroupName(r.PathValue("group"))
 	// A group the app may not read and a group that does not exist get the
 	// same answer, so an app cannot learn which groups exist.

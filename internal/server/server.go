@@ -102,7 +102,7 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 	if err := resealDerived(context.Background(), st, cfg.SessionSecret, p.secrets, logPrintf); err != nil {
 		return nil, err
 	}
-	if err := rotateSealed(context.Background(), st, p.secrets, logPrintf); err != nil {
+	if err := rotateSealed(context.Background(), st, p.secrets, time.Now(), logPrintf); err != nil {
 		return nil, err
 	}
 	live, err := loadSessions(context.Background(), st, time.Now())
