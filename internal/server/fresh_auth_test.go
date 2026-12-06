@@ -1,0 +1,555 @@
+package server
+
+import (
+	"context"
+	"html"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/uppertoe/vps-scaffold-auth/internal/config"
+	"github.com/uppertoe/vps-scaffold-auth/internal/passkey/passkeytest"
+	"github.com/uppertoe/vps-scaffold-auth/internal/session"
+	"github.com/uppertoe/vps-scaffold-auth/internal/store"
+)
+
+// Ending sessions needs a recent sign-in (ASVS V7.5.2, fresh_auth.go).
+
+// staleAfter is how far past the window a session is taken to be stale.
+const staleAfter = passkeyFreshness + time.Minute
+
+// testClock lets a test move the server's clock forward. It is set once,
+// before any request, so the notices sent off the request read it safely.
+func testClock(srv *Server) *atomic.Int64 {
+	var off atomic.Int64
+	srv.now = func() time.Time { return time.Now().Add(time.Duration(off.Load())) }
+	return &off
+}
+
+func advance(off *atomic.Int64, d time.Duration) { off.Add(int64(d)) }
+
+// The confirmations and the sign-in page that returns to them.
+const (
+	confirmOthersURL = "https://auth.example.com/sessions?confirm=others"
+	deleteURL        = "https://auth.example.com/account/delete"
+)
+
+func confirmOneURL(id int64) string {
+	return "https://auth.example.com/sessions?confirm=one&id=" + strconv.FormatInt(id, 10)
+}
+
+func reauthTo(dest string) string {
+	return "https://auth.example.com/login?rd=" + url.QueryEscape(dest)
+}
+
+// signInTowards signs addr in with an emailed code on the way to rd, and
+// returns the response to the code.
+func signInTowards(t *testing.T, c *client, sender *captureSender, addr, rd string) *httptest.ResponseRecorder {
+	t.Helper()
+	sender.reset()
+	c.postForm("/request", url.Values{"email": {addr}, "rd": {rd}})
+	code := sender.code()
+	if code == "" {
+		t.Fatalf("no code for %s towards %s", addr, rd)
+	}
+	return c.postForm("/verify-code", url.Values{"code": {code}, "rd": {rd}})
+}
+
+// The window: an emailed code or a passkey within passkeyFreshness, or an
+// administrator's admin step within it. Nothing else makes a session fresh.
+func TestRecentSignInWindow(t *testing.T) {
+	srv, _ := testServer(t)
+	srv.cfg.TOTPEnabled = true
+	now := time.Unix(1_000_000, 0)
+	srv.now = func() time.Time { return now }
+	w := int64(passkeyFreshness.Seconds())
+	n := now.Unix()
+	for _, c := range []struct {
+		name string
+		id   session.Identity
+		want bool
+	}{
+		{"signed in now", session.Identity{Auth: n}, true},
+		{"signed in at the edge of the window", session.Identity{Auth: n - w}, true},
+		{"signed in just before the window", session.Identity{Auth: n - w - 1}, false},
+		{"signed in with a passkey", session.Identity{Auth: n - 60, PK: 7}, true},
+		{"a guest", session.Identity{Auth: n - 60, Kind: session.KindGuest}, true},
+		{"a member", session.Identity{Auth: n - 60, Kind: session.KindMember}, true},
+		{"an old sign-in with a recent admin step", session.Identity{Auth: n - 3600, TOTP: true, Step: n - 60}, true},
+		{"an admin step at the edge of the window", session.Identity{Auth: n - 3600, TOTP: true, Step: n - w}, true},
+		{"an admin step just before the window", session.Identity{Auth: n - 3600, TOTP: true, Step: n - w - 1}, false},
+		{"a step time without the step", session.Identity{Auth: n - 3600, Step: n - 60}, false},
+		{"a member's step time", session.Identity{Auth: n - 3600, Kind: session.KindMember, TOTP: true, Step: n - 60}, false},
+		{"a guest's step time", session.Identity{Auth: n - 3600, Kind: session.KindGuest, TOTP: true, Step: n - 60}, false},
+	} {
+		if got := srv.recentSignIn(&c.id); got != c.want {
+			t.Errorf("%s: recentSignIn = %v, want %v", c.name, got, c.want)
+		}
+	}
+	// A sign-in time of 0 or 1 is a session from before sign-in times were
+	// recorded, never a recent one, even on a clock near the start of time.
+	now = time.Unix(500, 0)
+	for _, id := range []session.Identity{{Auth: 0}, {Auth: 1}, {Auth: 1, TOTP: true, Step: 1}} {
+		if srv.recentSignIn(&id) {
+			t.Errorf("%+v counts as a recent sign-in", id)
+		}
+	}
+	if id := (session.Identity{Auth: 2}); !srv.recentSignIn(&id) {
+		t.Error("a sign-in 498 seconds ago is not recent")
+	}
+	if id := (session.Identity{Auth: 1, TOTP: true, Step: 2}); !srv.recentSignIn(&id) {
+		t.Error("an admin step 498 seconds ago is not recent")
+	}
+}
+
+// A stale session's Your sessions sends each action through sign-in; its
+// confirmations and posts are sent there too, having changed nothing. The
+// sign-in, with the address already filled in, returns to the confirmation,
+// and the action then goes ahead.
+func TestEndingASessionNeedsARecentSignIn(t *testing.T) {
+	srv, sender := testServer(t)
+	clock := testClock(srv)
+	anyGuard(t, srv)
+	phone, laptop := newClient(t, srv.Handler()), newClient(t, srv.Handler())
+	loginOnPhone(t, phone, sender, "amy@example.com")
+	loginAs(t, laptop, sender, "amy@example.com", nil)
+	phoneID, before := sessionID(t, srv, phone), readSession(t, srv, laptop)
+	csrf := adminCSRF(t, laptop, "/sessions?confirm=others")
+
+	// Just inside the window, the confirmation is shown in place.
+	advance(clock, passkeyFreshness-time.Minute)
+	if rec := laptop.get("/sessions?confirm=others", nil); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `action="/sessions/end-others"`) {
+		t.Fatalf("a recent sign-in's confirmation = %d", rec.Code)
+	}
+
+	advance(clock, 2*time.Minute)
+	page := laptop.get("/sessions", nil).Body.String()
+	for _, want := range []string{reauthTo(confirmOneURL(phoneID)), reauthTo(confirmOthersURL)} {
+		if !strings.Contains(page, `href="`+html.EscapeString(want)+`"`) {
+			t.Errorf("a stale Your sessions does not link through sign-in to %s", want)
+		}
+	}
+	if !strings.Contains(page, `href="/logout"`) {
+		t.Error("a stale Your sessions has lost its sign-out link")
+	}
+	for q, want := range map[string]string{
+		"/sessions?confirm=one&id=" + strconv.FormatInt(phoneID, 10):  reauthTo(confirmOneURL(phoneID)),
+		"/sessions?confirm=one&id=x" + strconv.FormatInt(phoneID, 10): reauthTo(confirmOneURL(0)),
+		"/sessions?confirm=others":                                    reauthTo(confirmOthersURL),
+	} {
+		if rec := laptop.get(q, nil); rec.Code != http.StatusFound || rec.Header().Get("Location") != want {
+			t.Errorf("stale %s = %d to %q, want %q", q, rec.Code, rec.Header().Get("Location"), want)
+		}
+	}
+	rec := laptop.postForm("/sessions/end-one", url.Values{"csrf": {csrf}, "id": {strconv.FormatInt(phoneID, 10)}})
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != reauthTo(confirmOneURL(phoneID)) {
+		t.Errorf("stale sign out one = %d to %q", rec.Code, rec.Header().Get("Location"))
+	}
+	rec = laptop.postForm("/sessions/end-others", url.Values{"csrf": {csrf}})
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != reauthTo(confirmOthersURL) {
+		t.Errorf("stale sign out every other device = %d to %q", rec.Code, rec.Header().Get("Location"))
+	}
+	if verifyAny(t, srv, phone).Code != http.StatusOK || readSession(t, srv, laptop).SID != before.SID {
+		t.Fatal("a stale session ended or replaced a session")
+	}
+	if ev := authEvents(t, srv, "amy@example.com"); ev[store.AuthEventSessionEnd] != 0 || ev[store.AuthEventSessionsEndOthers] != 0 {
+		t.Errorf("a refused post was audited: %v", ev)
+	}
+
+	// The sign-in page has the address filled in, and returns to the
+	// confirmation.
+	login := laptop.get("/login?rd="+url.QueryEscape(confirmOneURL(phoneID)), nil).Body.String()
+	if !strings.Contains(login, `value="amy@example.com"`) {
+		t.Error("the sign-in page does not fill in the address of the session it renews")
+	}
+	back := signInTowards(t, laptop, sender, "amy@example.com", confirmOneURL(phoneID))
+	if back.Code != http.StatusFound || back.Header().Get("Location") != confirmOneURL(phoneID) {
+		t.Fatalf("re-sign-in = %d to %q, want the confirmation", back.Code, back.Header().Get("Location"))
+	}
+	csrf = adminCSRF(t, laptop, "/sessions?confirm=one&id="+strconv.FormatInt(phoneID, 10))
+	if rec := laptop.postForm("/sessions/end-one", url.Values{"csrf": {csrf}, "id": {strconv.FormatInt(phoneID, 10)}}); rec.Code != http.StatusFound || rec.Header().Get("Location") != ownSessionsPath {
+		t.Fatalf("sign out one after signing in again = %d %q", rec.Code, rec.Header().Get("Location"))
+	}
+	if verifyAny(t, srv, phone).Code != http.StatusFound {
+		t.Error("the session was not signed out after signing in again")
+	}
+}
+
+// Sign out on every device needs a recent sign-in; signing out this browser
+// needs nothing more.
+func TestSignOutEverywhereNeedsARecentSignIn(t *testing.T) {
+	srv, sender := testServer(t)
+	clock := testClock(srv)
+	anyGuard(t, srv)
+	phone, laptop, desk := newClient(t, srv.Handler()), newClient(t, srv.Handler()), newClient(t, srv.Handler())
+	loginOnPhone(t, phone, sender, "amy@example.com")
+	loginAs(t, laptop, sender, "amy@example.com", nil)
+	loginAs(t, desk, sender, "amy@example.com", nil)
+	if strings.Contains(laptop.get("/logout", nil).Body.String(), "/login?rd=") {
+		t.Error("a recent sign-in's sign-out page sends every device through sign-in")
+	}
+	advance(clock, staleAfter)
+
+	back := "https://auth.example.com/logout?rd=" + url.QueryEscape(closedHostRD)
+	page := laptop.get("/logout?rd="+url.QueryEscape(closedHostRD), nil).Body.String()
+	if !strings.Contains(page, `href="`+html.EscapeString(reauthTo(back))+`"`) || strings.Contains(page, `name="everywhere"`) {
+		t.Error("a stale sign-out page does not send Sign out on every device through sign-in")
+	}
+	rec := laptop.postForm("/logout", url.Values{"everywhere": {"1"}, "rd": {closedHostRD}})
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != reauthTo(back) {
+		t.Errorf("stale sign out on every device = %d to %q", rec.Code, rec.Header().Get("Location"))
+	}
+	if liveCount(srv, "amy@example.com") != 3 || authEvents(t, srv, "amy@example.com")[store.AuthEventSessionsEnd] != 0 {
+		t.Fatal("a stale sign out on every device signed something out")
+	}
+
+	// Signing out this browser alone needs no recent sign-in.
+	if rec := desk.postForm("/logout", url.Values{}); rec.Code != http.StatusFound || strings.Contains(rec.Header().Get("Location"), "rd=") {
+		t.Errorf("stale sign-out = %d to %q", rec.Code, rec.Header().Get("Location"))
+	}
+	if liveCount(srv, "amy@example.com") != 2 {
+		t.Fatal("a stale sign-out of this browser did not end exactly its session")
+	}
+
+	// After signing in again, the sign-out page offers the form, which ends
+	// every session.
+	if rec := signInTowards(t, laptop, sender, "amy@example.com", back); rec.Header().Get("Location") != back {
+		t.Fatalf("re-sign-in went to %q, want %q", rec.Header().Get("Location"), back)
+	}
+	if !strings.Contains(laptop.get("/logout?rd="+url.QueryEscape(closedHostRD), nil).Body.String(), `name="everywhere"`) {
+		t.Error("the sign-out page after signing in again has no Sign out on every device form")
+	}
+	laptop.postForm("/logout", url.Values{"everywhere": {"1"}, "rd": {closedHostRD}})
+	if n := liveCount(srv, "amy@example.com"); n != 0 {
+		t.Errorf("%d sessions left after signing out on every device", n)
+	}
+}
+
+// A guest's deletion of their account needs a recent sign-in, and the
+// guest's sign-in returns to the deletion page, where DEFAULT_REDIRECT is
+// closed to guests.
+func TestDeletingAGuestAccountNeedsARecentSignIn(t *testing.T) {
+	srv, sender := guestServer(t)
+	clock := testClock(srv)
+	g := newClient(t, srv.Handler())
+	loginGuest(t, g, sender, strangerAddr)
+	csrf := adminCSRF(t, g, accountDeletePath)
+	advance(clock, staleAfter)
+
+	if !strings.Contains(g.get("/sessions", nil).Body.String(), `href="`+html.EscapeString(reauthTo(deleteURL))+`"`) {
+		t.Error("a stale guest's Your sessions does not send Delete your account through sign-in")
+	}
+	if rec := g.get(accountDeletePath, nil); rec.Code != http.StatusFound || rec.Header().Get("Location") != reauthTo(deleteURL) {
+		t.Errorf("stale deletion page = %d to %q", rec.Code, rec.Header().Get("Location"))
+	}
+	if rec := g.postForm(accountDeletePath, url.Values{"csrf": {csrf}}); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != reauthTo(deleteURL) {
+		t.Errorf("stale deletion = %d to %q", rec.Code, rec.Header().Get("Location"))
+	}
+	if liveCount(srv, strangerAddr) != 1 || authEvents(t, srv, strangerAddr)[store.AuthEventAccountDelete] != 0 {
+		t.Fatal("a stale guest deleted their account")
+	}
+	if rec := signInTowards(t, g, sender, strangerAddr, deleteURL); rec.Header().Get("Location") != deleteURL {
+		t.Fatalf("the guest's re-sign-in went to %q", rec.Header().Get("Location"))
+	}
+	csrf = adminCSRF(t, g, accountDeletePath)
+	g.postForm(accountDeletePath, url.Values{"csrf": {csrf}})
+	if liveCount(srv, strangerAddr) != 0 || authEvents(t, srv, strangerAddr)[store.AuthEventAccountDelete] != 1 {
+		t.Error("the account was not deleted after signing in again")
+	}
+}
+
+// The round trip works for staff, an administrator, a member and a guest on
+// each shape of server: staff by domain group with DEFAULT_REDIRECT on an
+// app closed to guests, the apex as DEFAULT_REDIRECT, and an app open to
+// anyone as DEFAULT_REDIRECT. Each returns to the confirmation as the same
+// kind of person.
+func TestSignInAgainReturnsEachKindOfPerson(t *testing.T) {
+	type person struct{ addr, via, kind string }
+	shapes := map[string]struct {
+		make   func(t *testing.T) (*Server, *captureSender)
+		people []person
+	}{
+		"guests on one app": {
+			make: func(t *testing.T) (*Server, *captureSender) {
+				srv, sender := guestServer(t)
+				testGuardApp(t, srv, "closed")
+				mustAssign(t, srv, store.RoleAssignment{App: "closed", Role: "user", Kind: store.AssignPerson, Ref: "p@elsewhere.org", How: store.AssignedByAdmin})
+				return srv, sender
+			},
+			people: []person{
+				{"amy@example.com", "", ""},
+				{"admin@example.com", "", ""},
+				{"p@elsewhere.org", "", session.KindMember},
+				{strangerAddr, openHostRD, session.KindGuest},
+			},
+		},
+		"apex default": {
+			make: func(t *testing.T) (*Server, *captureSender) {
+				srv, sender := domainGroupServer(t, time.Now().Add(-time.Hour))
+				mustAssign(t, srv, store.RoleAssignment{App: "home", Role: "user", Kind: store.AssignPerson, Ref: "p@elsewhere.org", How: store.AssignedByAdmin})
+				return srv, sender
+			},
+			people: []person{
+				{"amy@example.com", "", ""},
+				{"p@elsewhere.org", "", session.KindMember},
+				{strangerAddr, "https://enquiries.example.com/", session.KindGuest},
+			},
+		},
+		"open to anyone": {
+			make: func(t *testing.T) (*Server, *captureSender) {
+				return guestOnlyServer(t, time.Now().Add(-time.Hour))
+			},
+			people: []person{
+				{"owner@example.net", "", session.KindMember},
+				{strangerAddr, "", session.KindGuest},
+			},
+		},
+	}
+	for name, shape := range shapes {
+		t.Run(name, func(t *testing.T) {
+			srv, sender := shape.make(t)
+			clock := testClock(srv)
+			for _, p := range shape.people {
+				c, other := newClient(t, srv.Handler()), newClient(t, srv.Handler())
+				for _, b := range []*client{c, other} {
+					if rec := signInTowards(t, b, sender, p.addr, p.via); rec.Code != http.StatusFound {
+						t.Fatalf("%s signing in = %d", p.addr, rec.Code)
+					}
+				}
+				if id := sessionOf(t, srv, c); id.Kind != p.kind {
+					t.Fatalf("%s signed in as kind %q, want %q", p.addr, id.Kind, p.kind)
+				}
+				advance(clock, staleAfter)
+				rec := c.get("/sessions?confirm=others", nil)
+				if rec.Header().Get("Location") != reauthTo(confirmOthersURL) {
+					t.Fatalf("%s: stale confirmation = %d to %q", p.addr, rec.Code, rec.Header().Get("Location"))
+				}
+				back := signInTowards(t, c, sender, p.addr, confirmOthersURL)
+				if back.Code != http.StatusFound || back.Header().Get("Location") != confirmOthersURL {
+					t.Fatalf("%s: re-sign-in = %d to %q", p.addr, back.Code, back.Header().Get("Location"))
+				}
+				if id := sessionOf(t, srv, c); id.Kind != p.kind {
+					t.Errorf("%s came back as kind %q, want %q", p.addr, id.Kind, p.kind)
+				}
+				csrf := adminCSRF(t, c, "/sessions?confirm=others")
+				c.postForm("/sessions/end-others", url.Values{"csrf": {csrf}})
+				if n := liveCount(srv, p.addr); n != 1 {
+					t.Errorf("%s: %d sessions after signing out every other device, want 1", p.addr, n)
+				}
+			}
+		})
+	}
+}
+
+// A guest is sent a code towards the gateway's own pages, where
+// DEFAULT_REDIRECT is closed to guests, only from a browser holding that
+// guest's live session while some app gives guests a role. Anyone else is
+// decided as before.
+func TestGuestSignsInAgainOnlyFromTheirOwnSession(t *testing.T) {
+	srv, sender := guestServer(t)
+	g, other := newClient(t, srv.Handler()), newClient(t, srv.Handler())
+	loginGuest(t, g, sender, strangerAddr)
+	loginGuest(t, other, sender, "someone@gmail.com")
+	amy := newClient(t, srv.Handler())
+	loginAs(t, amy, sender, "amy@example.com", nil)
+	// A member's session of the address, left from a role since taken away.
+	former := mintSession(t, srv, session.Identity{Email: strangerAddr, Groups: "user", Kind: session.KindMember}, time.Hour)
+
+	for _, rd := range []string{confirmOthersURL, ""} {
+		if !requestCodeAt(t, srv, sender, g, strangerAddr, rd) {
+			t.Errorf("the guest's own browser was sent no code towards %q", rd)
+		}
+	}
+	for name, c := range map[string]*client{
+		"no session":           newClient(t, srv.Handler()),
+		"another guest":        other,
+		"a member of staff":    amy,
+		"a former member":      former,
+		"the guest, to an app": g,
+	} {
+		rd := confirmOthersURL
+		if name == "the guest, to an app" {
+			rd = closedHostRD
+		}
+		if requestCodeAt(t, srv, sender, c, strangerAddr, rd) {
+			t.Errorf("%s: a code was sent to the guest towards %s", name, rd)
+		}
+	}
+	// "Send a new code" decides alike.
+	sender.reset()
+	g.postForm("/request", url.Values{"email": {strangerAddr}, "rd": {confirmOthersURL}})
+	sender.code()
+	sender.reset()
+	g.postForm("/resend-code", url.Values{})
+	if sender.code() == "" {
+		t.Error("Send a new code sent the guest no code towards Your sessions")
+	}
+	// The sign-in page suggests no staff domain to the guest, and fills in
+	// the address.
+	login := g.get("/login?rd="+url.QueryEscape(confirmOthersURL), nil).Body.String()
+	if strings.Contains(login, "This page is for") || !strings.Contains(login, `value="`+strangerAddr+`"`) {
+		t.Error("the guest's sign-in page suggests a staff domain, or lacks the address")
+	}
+	if strings.Contains(g.get("/login?rd="+url.QueryEscape(closedHostRD), nil).Body.String(), `value="`+strangerAddr+`"`) {
+		t.Error("a sign-in towards an app is filled in with the session's address")
+	}
+	if !strings.Contains(newClient(t, srv.Handler()).get("/login?rd="+url.QueryEscape(confirmOthersURL), nil).Body.String(), "This page is for") {
+		t.Error("a signed-out visit no longer suggests the staff domain")
+	}
+	// Once no app gives guests a role, nobody is made a guest.
+	noGuestsAnywhere(t, srv)
+	if requestCodeAt(t, srv, sender, g, strangerAddr, confirmOthersURL) {
+		t.Error("a guest was sent a code with no app giving guests a role")
+	}
+}
+
+// A guest's passkey signs them in again towards Your sessions, where
+// DEFAULT_REDIRECT is closed to guests, and a passkey sign-in is recent.
+func TestGuestPasskeySignsInAgain(t *testing.T) {
+	srv, sender := guestServerWith(t, func(c *config.Config) { c.PasskeysEnabled = true })
+	clock := testClock(srv)
+	g, other := newClient(t, srv.Handler()), newClient(t, srv.Handler())
+	loginGuest(t, g, sender, strangerAddr)
+	loginGuest(t, other, sender, strangerAddr)
+	a := passkeytest.New()
+	if rec := register(t, g, a, g.get("/passkeys", phone).Body.String(), nil); rec.Code != http.StatusOK {
+		t.Fatalf("guest passkey registration = %d", rec.Code)
+	}
+	advance(clock, staleAfter)
+	page := g.get("/login?rd="+url.QueryEscape(confirmOthersURL), phone).Body.String()
+	as := a.SignIn(pkRPID, pkOrigin, attr(t, page, "challenge"))
+	rec := g.postWith("/passkey/login", url.Values{
+		"id": {enc(as.CredentialID)}, "clientDataJSON": {enc(as.ClientDataJSON)}, "authenticatorData": {enc(as.AuthenticatorData)},
+		"signature": {enc(as.Signature)}, "userHandle": {enc(as.UserHandle)}, "rd": {confirmOthersURL},
+	}, phone)
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != confirmOthersURL {
+		t.Fatalf("guest passkey re-sign-in = %d to %q", rec.Code, rec.Header().Get("Location"))
+	}
+	if id := sessionOf(t, srv, g); id.Kind != session.KindGuest || id.PK == 0 {
+		t.Fatalf("passkey re-sign-in made kind %q pk %d", id.Kind, id.PK)
+	}
+	csrf := adminCSRF(t, g, "/sessions?confirm=others")
+	g.postForm("/sessions/end-others", url.Values{"csrf": {csrf}})
+	if liveCount(srv, strangerAddr) != 1 {
+		t.Error("a passkey sign-in did not let the guest sign out every other device")
+	}
+}
+
+// A card's session has none of these actions: it has no Your sessions, its
+// sign-in page is not filled in, and its sign-out signs out only itself,
+// whatever it posts, without being sent to sign in.
+func TestCardSessionSignsOutAsBefore(t *testing.T) {
+	srv, _ := testServer(t)
+	clock := testClock(srv)
+	srv.store.CreateGroup(context.Background(), "warehouse", "")
+	token := mintCode(t, srv, "Warehouse", "warehouse")
+	card, card2 := newClient(t, srv.Handler()), newClient(t, srv.Handler())
+	card.scan(token)
+	card2.scan(token)
+	advance(clock, staleAfter)
+	if rec := card.get("/sessions?confirm=others", nil); rec.Header().Get("Location") != reauthTo("https://auth.example.com/sessions") {
+		t.Errorf("a card's Your sessions = %d to %q", rec.Code, rec.Header().Get("Location"))
+	}
+	if strings.Contains(card.get("/login?rd="+url.QueryEscape(confirmOthersURL), nil).Body.String(), `value="breakglass:`) {
+		t.Error("a card's label was filled in as an address")
+	}
+	if page := card.get("/logout", nil).Body.String(); strings.Contains(page, "/login?rd=") || strings.Contains(page, `name="everywhere"`) {
+		t.Error("a card's sign-out page offers Sign out on every device")
+	}
+	if rec := card.postForm("/logout", url.Values{"everywhere": {"1"}}); rec.Code != http.StatusFound || strings.Contains(rec.Header().Get("Location"), "rd=") {
+		t.Errorf("a card's sign-out = %d to %q", rec.Code, rec.Header().Get("Location"))
+	}
+	if liveCount(srv, "breakglass:Warehouse") != 1 {
+		t.Error("a card's sign-out did not end exactly its own session")
+	}
+}
+
+// Nothing the browser sends makes a session fresher: not a form field, not
+// the new token that signing out on every other device gives, not renewal,
+// and not an old-format cookie claiming a recent sign-in that it cannot sign.
+func TestFreshnessCannotBeClaimed(t *testing.T) {
+	srv, sender := testServer(t)
+	clock := testClock(srv)
+	anyGuard(t, srv)
+	phone, laptop := newClient(t, srv.Handler()), newClient(t, srv.Handler())
+	loginOnPhone(t, phone, sender, "amy@example.com")
+	loginAs(t, laptop, sender, "amy@example.com", nil)
+
+	// Signing out every other device at minute 14 gives the laptop a new
+	// token but keeps its sign-in time.
+	advance(clock, passkeyFreshness-time.Minute)
+	before := readSession(t, srv, laptop)
+	laptop.postForm("/sessions/end-others", url.Values{"csrf": {adminCSRF(t, laptop, "/sessions?confirm=others")}})
+	if readSession(t, srv, laptop).SID == before.SID {
+		t.Fatal("signing out every other device gave no new token")
+	}
+	laptop.get("/sessions", nil) // shows, and clears, the notice
+	loginOnPhone(t, phone, sender, "amy@example.com")
+	phoneID := sessionID(t, srv, phone)
+	lcsrf := adminCSRF(t, laptop, "/sessions?confirm=others")
+	advance(clock, 2*time.Minute)
+	forged := url.Values{"csrf": {lcsrf}, "id": {strconv.FormatInt(phoneID, 10)}, "auth": {strconv.FormatInt(srv.now().Unix(), 10)}, "fresh": {"1"}, "step": {"1"}}
+	if rec := laptop.postForm("/sessions/end-one", forged); rec.Code != http.StatusSeeOther {
+		t.Errorf("a post claiming a recent sign-in = %d", rec.Code)
+	}
+	if verifyAny(t, srv, phone).Code != http.StatusOK {
+		t.Fatal("a session carried over to a new token was taken as recent")
+	}
+
+	// Renewal keeps the sign-in time.
+	advance(clock, srv.cfg.SessionRenew)
+	verifyAny(t, srv, laptop)
+	if rec := laptop.get("/sessions?confirm=others", nil); rec.Header().Get("Location") != reauthTo(confirmOthersURL) {
+		t.Errorf("a renewed session = %d to %q", rec.Code, rec.Header().Get("Location"))
+	}
+
+	// An old-format cookie keeps the sign-in time it was signed with, and one
+	// altered to claim a recent sign-in is no session at all.
+	now := srv.now()
+	old := session.Identity{Email: "amy@example.com", Groups: "user", Iat: now.Add(-time.Minute).Unix(), Auth: now.Add(-time.Hour).Unix(), TTL: 3600}
+	c := clientWith(t, srv, legacyCookie(t, srv, old, now.Add(time.Hour)))
+	if rec := c.get("/sessions?confirm=others", nil); rec.Header().Get("Location") != reauthTo(confirmOthersURL) {
+		t.Errorf("an old cookie an hour from its sign-in = %d to %q", rec.Code, rec.Header().Get("Location"))
+	}
+	recent := old
+	recent.Auth = now.Unix()
+	ck := legacyCookie(t, srv, recent, now.Add(time.Hour))
+	ck.Value = ck.Value[:len(ck.Value)-2] + flip(ck.Value[len(ck.Value)-2:])
+	if rec := clientWith(t, srv, ck).get("/sessions?confirm=others", nil); rec.Header().Get("Location") != reauthTo("https://auth.example.com/sessions") {
+		t.Errorf("an altered old cookie = %d to %q", rec.Code, rec.Header().Get("Location"))
+	}
+}
+
+// flip changes every character of s.
+func flip(s string) string {
+	b := []byte(s)
+	for i := range b {
+		if b[i] == 'A' {
+			b[i] = 'B'
+		} else {
+			b[i] = 'A'
+		}
+	}
+	return string(b)
+}
+
+// The sign-in page ticks "Keep me signed in" for a session that was kept, so
+// signing in again does not shorten it, and for no other.
+func TestSignInAgainKeepsTheRememberedLifetime(t *testing.T) {
+	srv, sender := testServerWith(t, func(c *config.Config) { c.SessionRememberTTL = 30 * 24 * time.Hour })
+	kept, short := newClient(t, srv.Handler()), newClient(t, srv.Handler())
+	loginAs(t, kept, sender, "amy@example.com", url.Values{"remember": {"1"}})
+	loginAs(t, short, sender, "bob@example.com", nil)
+	ticked := regexp.MustCompile(`name="remember" value="1"\s+checked`)
+	for c, want := range map[*client]bool{kept: true, short: false} {
+		if got := ticked.MatchString(c.get("/login?rd="+url.QueryEscape(confirmOthersURL), nil).Body.String()); got != want {
+			t.Errorf("Keep me signed in ticked = %v, want %v", got, want)
+		}
+	}
+}

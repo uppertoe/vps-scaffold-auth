@@ -97,6 +97,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	data := pageData{Redirect: rd}
 	applyAccessHint(&data, s.organisationDomains(r.Context(), r.URL.Query().Get("rqd")))
 	applyRoleHint(&data, r.URL.Query().Get("rqr"), s.organisationDomains(r.Context(), r.URL.Query().Get("rhd")))
+	s.fillSignInAgain(r, &data)
 	// A browser that reaches sign-in with an ended session's cookie is
 	// given the sign-out mark here too (signed_out_mark.go).
 	s.markIfEnded(w, r, s.now())
@@ -152,7 +153,7 @@ func (s *Server) applyLoginBranding(ctx context.Context, d *pageData) {
 	// so there is no domain to advertise: leave the hint empty and fall back
 	// to the generic placeholder. (A route may still have set
 	// RequireDomains/HintDomains above; those win and are kept.)
-	if s.isOpenHost(ctx, d.Redirect) {
+	if d.GuestAgain || s.isOpenHost(ctx, d.Redirect) {
 		if d.EmailPlaceholder == "" {
 			if dom := firstDomain(d.RequireDomains); dom != "" {
 				d.EmailPlaceholder = "you@" + dom

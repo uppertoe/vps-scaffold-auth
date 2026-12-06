@@ -107,7 +107,7 @@ func (s *Server) handleRequest(w http.ResponseWriter, r *http.Request) {
 		s.renderUnavailable(w, rd)
 		return
 	}
-	permitted := s.loginRole(r.Context(), emailAddr, s.isOpenHost(r.Context(), rd)) != authz.RoleDeny
+	permitted := s.loginRole(r.Context(), emailAddr, s.openForSignIn(r, rd, emailAddr)) != authz.RoleDeny
 	held := s.issueCode(r, emailAddr, permitted, s.powSolved(r, emailAddr, now), now)
 
 	// A code held for the pause is sent by "Send a new code" with a proof of
@@ -567,7 +567,7 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 		// strangers out: a guest session is the same whichever host minted it,
 		// and the boundary is a role guard admitting guests only where an app
 		// role is held by guests. The host check only decides where a guest login is offered.
-		role := s.loginRole(r.Context(), st.Email, s.isOpenHost(r.Context(), rd))
+		role := s.loginRole(r.Context(), st.Email, s.openForSignIn(r, rd, st.Email))
 		if role == authz.RoleDeny {
 			s.recordAuth(r, st.Email, store.AuthEventVerify, store.AuthOutcomeDenied)
 			s.sessions.ClearState(w)

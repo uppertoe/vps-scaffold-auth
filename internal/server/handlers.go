@@ -283,6 +283,12 @@ func (s *Server) handleLogoutConfirm(w http.ResponseWriter, r *http.Request) {
 		data.Identity = strings.TrimPrefix(id.Email, "breakglass:")
 	} else {
 		data.Identity = id.Email
+		// Signing out on every device needs a recent sign-in (fresh_auth.go):
+		// without one, its button goes through the sign-in page, which
+		// returns here.
+		if !s.recentSignIn(id) {
+			data.EverywhereReauth = s.loginURL(s.logoutURL(rd))
+		}
 	}
 	s.render(w, http.StatusOK, "logout", data)
 }
@@ -309,6 +315,13 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	now := s.now()
 	id, ok := s.readSession(r, now)
 	if ok && r.PostFormValue("everywhere") == "1" && id.Kind != session.KindBreakGlass {
+		// Without a recent sign-in (fresh_auth.go), nothing is signed out,
+		// not even this browser: the person signs in again and returns to
+		// the sign-out page to choose again.
+		if !s.recentSignIn(id) {
+			http.Redirect(w, r, s.loginURL(s.logoutURL(rd)), http.StatusSeeOther)
+			return
+		}
 		if err := s.endSessions(r.Context(), id.Email, now); err != nil {
 			slog.Error("sign out everywhere", "email", logValue(id.Email), "err", logErr(err))
 			s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong"})

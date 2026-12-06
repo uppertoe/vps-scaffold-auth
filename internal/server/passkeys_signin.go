@@ -93,7 +93,7 @@ func (s *Server) handlePasskeyLogin(w http.ResponseWriter, r *http.Request) {
 		s.renderUnavailable(w, rd)
 		return
 	}
-	role := s.loginRole(r.Context(), pk.Email, s.isOpenHost(r.Context(), rd))
+	role := s.loginRole(r.Context(), pk.Email, s.openForSignIn(r, rd, pk.Email))
 	if !mayHoldPasskey(role) {
 		s.recordAuth(r, pk.Email, store.AuthEventPasskey, store.AuthOutcomeDenied)
 		s.renderLogin(w, r, http.StatusForbidden, pageData{Error: "This account is not permitted.", Redirect: rd})
