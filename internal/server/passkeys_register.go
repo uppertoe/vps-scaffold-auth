@@ -3,6 +3,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/passkey"
+	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
@@ -160,7 +162,7 @@ func (s *Server) handlePasskeyRegister(w http.ResponseWriter, r *http.Request) {
 		s.passkeyNotAdded(w, r, id.Email, rd)
 		return
 	}
-	if _, err := s.store.CreatePasskey(r.Context(), store.Passkey{
+	if err := s.storePasskeyIfLive(r.Context(), id, store.Passkey{
 		Email:        id.Email,
 		CredentialID: cred.ID,
 		PublicKey:    cred.PublicKey,
@@ -278,4 +280,24 @@ func (s *Server) passkeyBlockedNetwork(r *http.Request) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// storePasskeyIfLive saves a new passkey only while the session that added it
+// is still live, under the lock every revocation takes (revokeAnd). A sign
+// out on every device or a deleted account that lands during the ceremony
+// therefore either ends the session before this check, and no passkey is
+// saved, or comes after the save, and removes the passkey with the rest.
+func (s *Server) storePasskeyIfLive(ctx context.Context, id *session.Identity, p store.Passkey) error {
+	l := s.live
+	l.write.Lock()
+	defer l.write.Unlock()
+	l.mu.RLock()
+	mine := l.byID[id.SID]
+	live := mine != nil && mine.Email == id.Email
+	l.mu.RUnlock()
+	if !live {
+		return errGrantGone
+	}
+	_, err := s.store.CreatePasskey(ctx, p)
+	return err
 }

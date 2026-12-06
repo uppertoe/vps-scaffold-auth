@@ -82,6 +82,9 @@ type ownSessionsView struct {
 	OthersHref string
 	CancelHref string
 	Passkeys   string // the passkeys page, when passkeys are on
+	// DeleteHref is the guest's confirmation that deletes their account,
+	// set only for a guest who may delete it (deletableGuest).
+	DeleteHref string
 	Btn        map[string]string
 }
 
@@ -144,10 +147,14 @@ func (s *Server) handleOwnSessions(w http.ResponseWriter, r *http.Request) {
 		Btn: map[string]string{
 			"One": msgSessSignOut, "Others": msgOwnSignOutOthers, "All": msgOwnSignOutAll,
 			"Cancel": msgSessCancel, "Mine": msgSessThisBrowser, "Passkeys": msgOwnPasskeysLink,
+			"Delete": msgDelLink,
 		},
 	}
 	if s.cfg.PasskeysEnabled {
 		v.Passkeys = s.passkeysURL()
+	}
+	if id.Kind == session.KindGuest && s.onlyAGuest(r.Context(), id.Email) {
+		v.DeleteHref = accountDeletePath
 	}
 	confirmID, _ := strconv.ParseInt(q.Get("id"), 10, 64)
 	others := 0

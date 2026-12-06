@@ -52,8 +52,13 @@ func (s *Server) writeCutoff(ctx context.Context, key string, now time.Time) err
 	}
 	l := s.live
 	l.mu.Lock()
-	if now.Unix() > l.cutoffs[key] {
+	// A cutoff only moves forward, except that one later than now, written
+	// while the clock ran ahead, is brought back to now.
+	if c := l.cutoffs[key]; now.Unix() > c || c > now.Unix() {
 		l.cutoffs[key] = now.Unix()
+	}
+	if at := l.cutoffAt[key]; now.After(at) || at.After(now) {
+		l.cutoffAt[key] = now
 	}
 	l.mu.Unlock()
 	return nil
@@ -165,6 +170,16 @@ func (s *Server) revokeAnd(ctx context.Context, keys []string, match func(*store
 	l := s.live
 	l.write.Lock()
 	defer l.write.Unlock()
+	return s.revokeLocked(ctx, keys, match, now, change)
+}
+
+// revokeLocked is revokeAnd for a caller holding l.write.
+func (s *Server) revokeLocked(ctx context.Context, keys []string, match func(*store.Session) bool, now time.Time, change func() error) error {
+	// The cutoff is the moment the lock is held, not the moment the request
+	// began, so a sign-in begun in between is refused too (signInEnded).
+	if held := s.now(); held.After(now) {
+		now = held
+	}
 	for _, k := range keys {
 		if err := s.writeCutoff(ctx, k, now); err != nil {
 			return err

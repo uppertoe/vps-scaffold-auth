@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -677,7 +678,14 @@ func (s *Server) completeLogin(w http.ResponseWriter, r *http.Request, emailAddr
 		ttl = s.cfg.SessionRememberTTL
 	}
 	next.Kind = kind
-	if err := s.startSession(w, r, next, ttl, now); err != nil {
+	if err := s.startSession(w, r, next, ttl, now); errors.Is(err, errGrantGone) {
+		// The address's sessions were ended, or the passkey removed, while
+		// this sign-in was under way. The code is spent, so the person
+		// starts again at the sign-in page, as the admin step does.
+		s.sessions.ClearState(w)
+		s.render(w, http.StatusConflict, "message", pageData{Title: msgSignInCutOffTitle, Message: msgSignInCutOff, Redirect: rd})
+		return
+	} else if err != nil {
 		s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong", Redirect: rd})
 		return
 	}
@@ -711,3 +719,10 @@ func (s *Server) completeLogin(w http.ResponseWriter, r *http.Request, emailAddr
 	}
 	http.Redirect(w, r, s.loginRedirect(rd), http.StatusFound)
 }
+
+// The owner's approved wording for a sign-in that a sign out on every device
+// (or an account deletion) cut off while the code was being checked.
+const (
+	msgSignInCutOffTitle = "We have not signed you in"
+	msgSignInCutOff      = "We have not signed you in, because you were signed out on every device while your code was being checked. Please sign in again with a new code."
+)

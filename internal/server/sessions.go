@@ -45,7 +45,12 @@ type liveSessions struct {
 	// refused old cookie sent again and again never waits on that lock or
 	// reaches the database (session_legacy.go).
 	cutoffs map[string]int64
-	refused map[string]time.Time
+	// cutoffAt is each cutoff written since the gateway started, to the
+	// instant, so a sign-in under way when its address's sessions are
+	// ended starts none after (signInEnded). Unlike cutoffs, it is not
+	// part of the old-cookie conversion, and stays when that goes.
+	cutoffAt map[string]time.Time
+	refused  map[string]time.Time
 	// ended mirrors ended_sessions: the sessions that were ended rather
 	// than left to expire, by token hash, until they would have expired
 	// (signed_out_mark.go).
@@ -80,7 +85,15 @@ func loadSessions(ctx context.Context, st store.Store, now time.Time) (*liveSess
 	if err != nil {
 		return nil, err
 	}
-	l := &liveSessions{byHash: map[string]*store.Session{}, byID: map[int64]*store.Session{}, groupsChangedAt: cut[groupsKey], cutoffs: cut, refused: map[string]time.Time{}, ended: ended}
+	// A cutoff stored while the clock ran ahead is brought back to now, so
+	// it cannot refuse sign-ins, or make every session renew, until the
+	// clock catches up.
+	for k, at := range cut {
+		if at > now.Unix() {
+			cut[k] = now.Unix()
+		}
+	}
+	l := &liveSessions{byHash: map[string]*store.Session{}, byID: map[int64]*store.Session{}, groupsChangedAt: cut[groupsKey], cutoffs: cut, cutoffAt: map[string]time.Time{}, refused: map[string]time.Time{}, ended: ended}
 	for i := range rows {
 		x := rows[i]
 		l.byHash[string(x.Hash)], l.byID[x.ID] = &x, &x
@@ -215,6 +228,9 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, id session
 	// lock every revocation takes (revokeAnd), so a sign-in already under
 	// way when it is removed or withdrawn cannot start a session after.
 	err = s.grantStillValid(r.Context(), id)
+	if err == nil && id.SID == 0 && s.signInEnded(id, now) {
+		err = errGrantGone
+	}
 	if err == nil && id.SID != 0 {
 		l.mu.RLock()
 		_, live := l.byID[id.SID]
@@ -243,6 +259,38 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, id session
 	s.sessions.SetSession(w, token, x.Expires, now)
 	s.sweepSessions(r.Context(), now)
 	return nil
+}
+
+// signInEnded reports whether a sign-in that began at began has since been
+// overtaken by an ending of every session of its address, or of everyone's:
+// a sign out on every device, a guest deleting their account, or a sign out
+// of everyone, written after the sign-in began. Its caller holds l.write, so
+// an ending lands either before this check, and refuses the sign-in, or
+// after the session is made, and ends it. A card's session is keyed by its
+// card, which grantStillValid checks. A session built from an existing one
+// (id.SID) is checked by that session's being live instead, since a
+// revocation may spare the session making it. A cutoff from before the gateway
+// started is known only to the second, so only a sign-in that began in an
+// earlier second is refused by it. A cutoff later than now cannot have been
+// written after the sign-in began; it is left over from a clock that ran
+// ahead, and refuses nothing.
+func (s *Server) signInEnded(id session.Identity, began time.Time) bool {
+	if id.Kind == session.KindBreakGlass {
+		return false
+	}
+	now := s.now()
+	l := s.live
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	for _, key := range []string{id.Email, everyoneKey} {
+		if at, ok := l.cutoffAt[key]; ok && !began.After(at) && !at.After(now) {
+			return true
+		}
+		if c := l.cutoffs[key]; began.Unix() < c && c <= now.Unix() {
+			return true
+		}
+	}
+	return false
 }
 
 // newSessionRow builds the row for a session under a new token. A session

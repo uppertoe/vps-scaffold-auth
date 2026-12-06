@@ -118,6 +118,9 @@ type pageData struct {
 	Resent     bool
 	// OwnSessions is Your sessions (own_sessions.go).
 	OwnSessions *ownSessionsView
+	// AccountDelete is a guest's confirmation that deletes their account
+	// (account_delete.go).
+	AccountDelete *accountDeleteView
 	// SessionsLink, on the welcome page, links to Your sessions.
 	SessionsLink bool
 	// Setup is the admin door for an administrator with no authenticator
@@ -156,7 +159,7 @@ func loadTemplates() (pages, error) {
 		return nil, err
 	}
 	out := make(pages)
-	for _, name := range []string{"login", "code", "totp", "message", "denied", "welcome", "logout", "passkey_offer", "passkey_added", "passkeys", "passkey_confirm", "break_confirm", "own_sessions", "totp_setup", "address_stop"} {
+	for _, name := range []string{"login", "code", "totp", "message", "denied", "welcome", "logout", "passkey_offer", "passkey_added", "passkeys", "passkey_confirm", "break_confirm", "own_sessions", "account_delete", "totp_setup", "address_stop"} {
 		t, err := base.Clone()
 		if err != nil {
 			return nil, err

@@ -187,7 +187,11 @@ func (s *Server) forgetRoles() {
 // when the copy is recent. A failed read keeps the last good copy; with none,
 // it returns an empty state, which admits nobody through a role.
 func (s *Server) roleData(ctx context.Context) roleState {
-	now := s.now()
+	return s.roleDataAt(ctx, s.now())
+}
+
+// roleDataAt is roleData, judging and stamping the copy at now.
+func (s *Server) roleDataAt(ctx context.Context, now time.Time) roleState {
 	s.roleCache.mu.Lock()
 	defer s.roleCache.mu.Unlock()
 	if s.roleCache.ok && now.Sub(s.roleCache.at) < roleCacheTTL && !now.Before(s.roleCache.at) {
@@ -243,6 +247,18 @@ func (s *Server) roleData(ctx context.Context) roleState {
 		log.Printf("app roles: the database can be read again; the gateway decides from it as before")
 	}
 	return s.roleCache.state
+}
+
+// roleDataFresh is roleData, with ok true only when the copy was read from
+// the store within roleCacheTTL of the same moment the refresh was judged
+// at: false while a read keeps failing and the cache is older, so a caller
+// that must fail closed can refuse.
+func (s *Server) roleDataFresh(ctx context.Context) (roleState, bool) {
+	now := s.now()
+	st := s.roleDataAt(ctx, now)
+	s.roleCache.mu.Lock()
+	defer s.roleCache.mu.Unlock()
+	return st, s.roleCache.ok && s.roleCache.have && now.Sub(s.roleCache.at) < roleCacheTTL && !now.Before(s.roleCache.at)
 }
 
 // copyUnreliable reports whether the copy of the role data in memory cannot

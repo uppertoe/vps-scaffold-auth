@@ -1,6 +1,7 @@
 {{define "title"}}{{.Title}}{{end}}
 {{define "content"}}
 <h1>{{.Title}}</h1>
+{{with .Passkey}}{{if .Gone}}<div id="passkey-gone" hidden data-rpid="{{.RPID}}" data-gone="{{.Gone}}"></div>{{end}}{{end}}
 {{if .Message}}<p class="sub">{{.Message}}</p>{{end}}
 {{if .Error}}<div class="err">{{.Error}}</div>{{end}}
 {{if .SignOutAgain}}<form method="post" action="/logout">{{if .Redirect}}<input type="hidden" name="rd" value="{{.Redirect}}">{{end}}<button type="submit">Try again</button></form>
