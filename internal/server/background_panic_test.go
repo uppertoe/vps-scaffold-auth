@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"log"
+	"net/http"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -119,5 +120,75 @@ func TestPanickingFeedRetryEnds(t *testing.T) {
 	// The line is logged just after the retry gives up its place.
 	waitFor(t, func() bool {
 		return strings.Contains(logs.String(), "panic in group feed rdh-advisers retry, recovered: test: the sync panicked")
+	})
+}
+
+// assignmentsStore panics the first time the role assignments are read,
+// and counts the reads.
+type assignmentsStore struct {
+	store.Store
+	reads atomic.Int32
+}
+
+func (a *assignmentsStore) ListRoleAssignments(ctx context.Context, app string) ([]store.RoleAssignment, error) {
+	if a.reads.Add(1) == 1 {
+		panic("test: the reminders panicked")
+	}
+	return a.Store.ListRoleAssignments(ctx, app)
+}
+
+// A round of reminders that panics is logged, and the next round runs.
+func TestPanickingReminderRoundRunsAgain(t *testing.T) {
+	srv, _ := testServer(t)
+	logs := logsTo(t)
+	st := &assignmentsStore{Store: srv.store}
+	srv.store = st
+	first, every := reminderFirst, reminderEvery
+	t.Cleanup(func() { reminderFirst, reminderEvery = first, every })
+	reminderFirst, reminderEvery = 5*time.Millisecond, 5*time.Millisecond
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	srv.StartReminders(ctx)
+	waitFor(t, func() bool { return st.reads.Load() >= 2 })
+	waitFor(t, func() bool {
+		return strings.Contains(logs.String(), "panic in reminders, recovered: test: the reminders panicked")
+	})
+}
+
+// A group whose scheduled sync panics is logged, and the next round syncs
+// it again.
+func TestPanickingFeedRoundRunsAgain(t *testing.T) {
+	srv, _, _, _ := retryServer(t, time.Hour)
+	logs := logsTo(t)
+	ps := &panicStore{Store: srv.store}
+	ps.armed.Store(true)
+	srv.store = ps
+	first := feedFirstDelay
+	t.Cleanup(func() { feedFirstDelay = first })
+	feedFirstDelay = 5 * time.Millisecond
+	srv.cfg.FeedInterval = 5 * time.Millisecond
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	srv.StartFeeds(ctx)
+	waitFor(t, func() bool {
+		return strings.Count(logs.String(), "panic in group feed rdh-advisers, recovered: test: the sync panicked") >= 2
+	})
+}
+
+// panicTransport panics on every request.
+type panicTransport struct{}
+
+func (panicTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	panic("test: the alert panicked")
+}
+
+// A feed alert whose delivery panics is logged, and the gateway carries on.
+func TestPanickingFeedAlertIsRecovered(t *testing.T) {
+	srv, _, _, _ := retryServer(t, time.Hour)
+	logs := logsTo(t)
+	srv.feeds.client = &http.Client{Transport: panicTransport{}}
+	srv.postFeedAlert("test", "a panicking alert")
+	waitFor(t, func() bool {
+		return strings.Contains(logs.String(), "panic in group feed alert, recovered: test: the alert panicked")
 	})
 }

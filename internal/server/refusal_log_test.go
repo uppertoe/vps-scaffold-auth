@@ -1,6 +1,7 @@
 package server
 
 import (
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -56,10 +57,11 @@ func TestRefusalsAreLogged(t *testing.T) {
 	}
 
 	for kind, want := range map[string][]string{
-		refusedRole:      {`person "nurse@example.com" holds no role in "caffeine" that admits "admin" on "caffeine.example.com"; client `},
-		refusedOrigin:    {`POST /logout from origin "https://evil.example.org", Sec-Fetch-Site "cross-site"; client `, `POST /admin/sessions/end from origin "https://evil.example.org"`},
-		refusedFormToken: {`POST /admin/sessions/end: the form token is missing, expired or not this session's; client `, `POST /admin/invitations/{id}/resend: the form token`},
-		refusedDots:      {`a guard for app "notebook" role "user" on "notebook.example.com": the path has a dot segment; client `},
+		refusedRole:           {`person "nurse@example.com" holds no role in "caffeine" that admits "admin" on "caffeine.example.com"; client `},
+		refusedOrigin:         {`POST /logout from origin "https://evil.example.org", Sec-Fetch-Site "cross-site"; client `},
+		refusedAdminOrigin:    {`POST /admin/sessions/end from origin "https://evil.example.org"`},
+		refusedAdminFormToken: {`POST /admin/sessions/end: the form token is missing, expired or not this session's; client `, `POST /admin/invitations/{id}/resend: the form token`},
+		refusedDots:           {`a guard for app "notebook" role "user" on "notebook.example.com": the path has a dot segment; client `},
 	} {
 		lines := refusalLines(logs, kind)
 		if len(lines) != len(want) {
@@ -81,20 +83,32 @@ func TestRefusalsAreLogged(t *testing.T) {
 }
 
 // A flood of refusals writes at most refusalLogBurst lines of each kind a
-// minute, so it cannot fill the disk; the next minute's first line counts
-// those left out. A flood of one kind does not silence another.
+// minute, and one address at most refusalLogPerClient of them, so it cannot
+// fill the disk; the next window's first line counts those left out, from
+// when the window began, and so does the flush at shutdown. A flood of one
+// kind silences no other, and a flood of anonymous posts to /logout does
+// not silence an admin page's refusal.
 func TestRefusalLogIsBounded(t *testing.T) {
-	srv, _, _ := cardsAdmin(t)
+	srv, _, admin := cardsAdmin(t)
 	logs := logsTo(t)
-	clock := time.Now()
+	start := time.Date(2026, 12, 6, 1, 2, 3, 0, time.UTC)
+	clock := start
 	srv.now = func() time.Time { return clock }
 	anon := newClient(t, srv.Handler())
-	cross := map[string]string{"Origin": "https://evil.example.org", "Sec-Fetch-Site": "cross-site"}
-	for range 3 * refusalLogBurst {
-		anon.postWith("/logout", url.Values{}, cross)
+	from := func(ip string) map[string]string {
+		return map[string]string{"Origin": "https://evil.example.org", "Sec-Fetch-Site": "cross-site", "X-Forwarded-For": ip}
+	}
+	for range 3 * refusalLogPerClient {
+		anon.postWith("/logout", url.Values{}, from("198.51.100.1"))
+	}
+	if n := len(refusalLines(logs, refusedOrigin)); n != refusalLogPerClient {
+		t.Fatalf("one address: %d lines for %d refusals, want %d", n, 3*refusalLogPerClient, refusalLogPerClient)
+	}
+	for i := range 3 * refusalLogBurst {
+		anon.postWith("/logout", url.Values{}, from(fmt.Sprintf("198.51.100.%d", 10+i)))
 	}
 	if n := len(refusalLines(logs, refusedOrigin)); n != refusalLogBurst {
-		t.Fatalf("%d lines for %d refusals in a minute, want %d", n, 3*refusalLogBurst, refusalLogBurst)
+		t.Fatalf("many addresses: %d lines in a minute, want %d", n, refusalLogBurst)
 	}
 	dots := roleGuard("notebook", "")
 	dots["X-Forwarded-Uri"] = "/a/../b"
@@ -102,11 +116,30 @@ func TestRefusalLogIsBounded(t *testing.T) {
 	if n := len(refusalLines(logs, refusedDots)); n != 1 {
 		t.Errorf("a dot segment after a flood of another kind: %d lines, want 1", n)
 	}
+	admin.postWith("/admin/sessions/end", url.Values{"csrf": {csrfOf(t, admin, "/admin/settings")}}, from("198.51.100.200"))
+	if n := len(refusalLines(logs, refusedAdminOrigin)); n != 1 {
+		t.Errorf("an admin post from another origin after the flood: %d lines, want 1", n)
+	}
+	left := 3*refusalLogPerClient + 3*refusalLogBurst - refusalLogBurst
 	clock = clock.Add(refusalLogWindow)
-	anon.postWith("/logout", url.Values{}, cross)
+	anon.postWith("/logout", url.Values{}, from("198.51.100.1"))
 	lines := refusalLines(logs, refusedOrigin)
-	if len(lines) != refusalLogBurst+1 || !strings.HasSuffix(lines[len(lines)-1], "(20 more refused in the minute before were not logged)") {
-		t.Errorf("the next minute's first line = %q, want the count of those left out", lines[len(lines)-1])
+	want := fmt.Sprintf("(%d more refused since 2026-12-06T01:02:03Z were not logged)", left)
+	if len(lines) != refusalLogBurst+1 || !strings.HasSuffix(lines[len(lines)-1], want) {
+		t.Errorf("the next window's first line = %q, want it to end %q", lines[len(lines)-1], want)
+	}
+	for range refusalLogPerClient + 2 {
+		anon.postWith("/logout", url.Values{}, from("198.51.100.1"))
+	}
+	srv.FlushRefusals()
+	want = "refused (origin): 3 more refused since 2026-12-06T01:03:03Z were not logged"
+	if !strings.Contains(logs.String(), want+"\n") {
+		t.Errorf("the flush did not log %q: %q", want, logs.String())
+	}
+	before := logs.String()
+	srv.FlushRefusals()
+	if logs.String() != before {
+		t.Error("a second flush logged the same refusals again")
 	}
 }
 
@@ -124,6 +157,9 @@ func TestRefusalLogStripsLineBreaks(t *testing.T) {
 	}
 	if strings.Contains(lines[0], strings.Repeat("x", maxLogValue+1)) || !strings.Contains(lines[0], "…") {
 		t.Errorf("a long value was not cut: %q", lines[0])
+	}
+	if got := logValue("x\u0080y\u009fz\u200e\u200f\u202a\u202e\u2066\u2069!"); got != "x y z      !" {
+		t.Errorf("logValue kept a C1 or bidirectional control: %q", got)
 	}
 	if got := logValue("a\r\nb\tc\u0085d e"); got != "a  b c d e" {
 		t.Errorf("logValue = %q", got)

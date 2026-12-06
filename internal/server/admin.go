@@ -228,9 +228,9 @@ func (s *Server) checkCSRF(w http.ResponseWriter, r *http.Request) bool {
 	if !sameOrigin || !s.sessions.VerifyCSRF(r, r.PostFormValue("csrf"), s.now()) {
 		// The token itself is never logged.
 		if !sameOrigin {
-			s.logCrossOrigin(r)
+			s.logCrossOrigin(refusedAdminOrigin, r)
 		} else {
-			s.logRefusal(refusedFormToken, r, "%s: the form token is missing, expired or not this session's", route(r))
+			s.logRefusal(refusedAdminFormToken, r, "%s: the form token is missing, expired or not this session's", route(r))
 		}
 		s.renderAdmin(w, r, http.StatusForbidden, "admin_message", adminData{
 			Title: "Request rejected", Message: "Invalid or expired form token. Please try again.",

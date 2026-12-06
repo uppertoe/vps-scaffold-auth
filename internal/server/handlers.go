@@ -166,17 +166,17 @@ func originOf(public string) string {
 }
 
 func (s *Server) refuseCrossOrigin(w http.ResponseWriter, r *http.Request) {
-	s.logCrossOrigin(r)
+	s.logCrossOrigin(refusedOrigin, r)
 	s.render(w, http.StatusForbidden, "message", pageData{
 		Title:   "Please start from the sign-in page",
 		Message: "This request did not come from the sign-in page, so it has not been acted on. Open the sign-in page and try again.",
 	})
 }
 
-// logCrossOrigin logs a post refused for its origin: the route, and the
-// Origin and Sec-Fetch-Site the browser sent.
-func (s *Server) logCrossOrigin(r *http.Request) {
-	s.logRefusal(refusedOrigin, r, "%s from origin %q, Sec-Fetch-Site %q", route(r), r.Header.Get("Origin"), r.Header.Get("Sec-Fetch-Site"))
+// logCrossOrigin logs, as kind, a post refused for its origin: the route,
+// and the Origin and Sec-Fetch-Site the browser sent.
+func (s *Server) logCrossOrigin(kind string, r *http.Request) {
+	s.logRefusal(kind, r, "%s from origin %q, Sec-Fetch-Site %q", route(r), r.Header.Get("Origin"), r.Header.Get("Sec-Fetch-Site"))
 }
 
 // servedTarget validates rawURL as a post-login destination the gateway can

@@ -161,21 +161,27 @@ func checkSVGSizes(t xml.StartElement) error {
 // ErrSVGTooComplex reports an SVG refused by CheckSVG.
 var ErrSVGTooComplex = errors.New("breakglass: svg too complex")
 
-// ErrSVGActive reports an SVG refused by CheckSVG because it holds script,
-// active content or a reference to anything outside itself.
-var ErrSVGActive = errors.New("breakglass: svg holds script or an external reference")
+// ErrSVGActive reports an SVG refused by CheckSVG because it holds an
+// element, attribute, processing instruction or reference outside what a
+// logo needs (svgElements, svgAttr, activeAttrs).
+var ErrSVGActive = errors.New("breakglass: svg holds content a logo does not need")
 
 // CheckSVG reads an SVG's XML tokens without building anything and refuses
 // <use> elements, DOCTYPE declarations (entities), nesting deeper than
 // maxSVGDepth, more than maxSVGElements elements or more than maxSVGStops
 // gradient stops, any dash (see dashed), and an <svg> element whose
 // viewBox, width or height is not finite, or is too small or too large to
-// draw (checkSVGSizes). It also refuses anything that could run or fetch
-// when the file is opened as a document (activeSVG, ASVS V1.3.4 and
-// V5.4.3). It is applied at upload and again before rasterising
-// (pdfImage) and before the site logo is served (servableLogo in the
-// server), so SVGs stored before the limits existed are refused rather
-// than drawn. The cost of drawing what passes is bounded by budgetScanner.
+// draw (checkSVGSizes). It accepts only what a logo needs, so that nothing
+// can run or fetch when the file is opened as a document (ASVS V1.3.4 and
+// V5.4.3): the elements in svgElements, in the SVG namespace or in none;
+// elements in another namespace (an editor's or the metadata's), which a
+// browser gives no behaviour; on an SVG element, only the attributes svgAttr
+// allows; no processing instruction but the XML declaration; and, in every
+// attribute and style sheet, nothing activeAttrs or cssLocal refuses. It is
+// applied at upload and again before rasterising (pdfImage) and before the
+// site logo is served (servableLogo in the server), so SVGs stored before
+// the limits existed are refused rather than drawn. The cost of drawing
+// what passes is bounded by budgetScanner.
 func CheckSVG(data []byte) error {
 	dec := xml.NewDecoder(bytes.NewReader(data))
 	depth, elements, stops, inStyle := 0, 0, 0, 0
@@ -193,27 +199,38 @@ func CheckSVG(data []byte) error {
 		switch t := tok.(type) {
 		case xml.Directive:
 			return ErrSVGTooComplex
+		case xml.ProcInst:
+			// <?xml-stylesheet?> would load a style sheet, or an XSLT
+			// transform that writes a new document.
+			if t.Target != "xml" {
+				return ErrSVGActive
+			}
 		case xml.StartElement:
 			depth++
 			elements++
-			name := strings.ToLower(t.Name.Local)
-			if activeElements[name] {
+			svg := svgSpace(t.Name.Space)
+			switch {
+			case svg && t.Name.Local == "use":
+				return ErrSVGTooComplex
+			case svg && !svgElements[t.Name.Local]:
+				return ErrSVGActive
+			case !svg && !foreignSpace(t.Name.Space):
 				return ErrSVGActive
 			}
-			switch name {
-			case "use":
-				return ErrSVGTooComplex
-			case "stop":
-				stops++
-			case "svg":
-				if err := checkSVGSizes(t); err != nil {
-					return err
+			if svg {
+				switch t.Name.Local {
+				case "stop":
+					stops++
+				case "svg":
+					if err := checkSVGSizes(t); err != nil {
+						return err
+					}
+				case "style":
+					if inStyle == 0 {
+						sheet.Reset()
+					}
+					inStyle++
 				}
-			case "style":
-				if inStyle == 0 {
-					sheet.Reset()
-				}
-				inStyle++
 			}
 			if dashed(t.Attr) {
 				return ErrSVGTooComplex
@@ -221,12 +238,19 @@ func CheckSVG(data []byte) error {
 			if activeAttrs(t.Attr) {
 				return ErrSVGActive
 			}
+			if svg {
+				for _, a := range t.Attr {
+					if !svgAttr(a.Name) {
+						return ErrSVGActive
+					}
+				}
+			}
 			if depth > maxSVGDepth || elements > maxSVGElements || stops > maxSVGStops {
 				return ErrSVGTooComplex
 			}
 		case xml.EndElement:
 			depth--
-			if strings.EqualFold(t.Name.Local, "style") {
+			if svgSpace(t.Name.Space) && t.Name.Local == "style" {
 				inStyle--
 				if inStyle == 0 {
 					// A sheet can set a dash through a class.
@@ -246,36 +270,102 @@ func CheckSVG(data []byte) error {
 	}
 }
 
-// activeElements are the elements that run script or hold another
-// document: refused in any case and any namespace, since the decoder gives
-// the name without its prefix.
-var activeElements = map[string]bool{
-	"script":        true,
-	"foreignobject": true,
-	"iframe":        true,
-	"embed":         true,
-	"object":        true,
+// The namespaces CheckSVG tells apart.
+const (
+	nsSVG   = "http://www.w3.org/2000/svg"
+	nsXLink = "http://www.w3.org/1999/xlink"
+	nsXML   = "http://www.w3.org/XML/1998/namespace"
+)
+
+// svgSpace reports whether an element's namespace is SVG's, or none: a
+// file without xmlns is read by a browser as plain XML, which draws and
+// runs nothing, and the same names are allowed in it.
+func svgSpace(space string) bool { return space == "" || space == nsSVG }
+
+// browserSpaces are the namespaces whose elements a browser gives
+// behaviour to: XHTML (script, img, iframe, form, meta), MathML, and XUL.
+var browserSpaces = map[string]bool{
+	"http://www.w3.org/1999/xhtml":                                  true,
+	"http://www.w3.org/1998/Math/MathML":                            true,
+	"http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul": true,
 }
 
-// activeSchemes are the URL schemes refused anywhere in an attribute.
-var activeSchemes = []string{"javascript:", "data:", "vbscript:"}
+// foreignSpace reports whether an element in namespace space is inert: a
+// namespace a browser gives no behaviour, such as Inkscape's, Sodipodi's,
+// Illustrator's or the metadata's (RDF, Dublin Core, Creative Commons).
+// The decoder gives a bound prefix as its namespace's URI, and an unbound
+// one as the bare prefix, which a browser refuses to parse; that is
+// refused here too.
+func foreignSpace(space string) bool {
+	return strings.Contains(space, ":") && space != nsSVG && !browserSpaces[space]
+}
+
+// svgElements are the SVG elements a logo uses, as Illustrator, Inkscape
+// and Figma export a plain SVG of shapes. <use> is refused separately
+// (CheckSVG). Text is not among them: the rasteriser draws no fonts, so a
+// logo with lettering should be a PNG or have its text outlined. Nothing
+// here runs script, loads a resource or holds another document; references
+// between them are fragments (activeAttrs).
+var svgElements = map[string]bool{
+	"svg": true, "g": true, "defs": true, "title": true, "desc": true, "metadata": true,
+	"path": true, "rect": true, "circle": true, "ellipse": true, "line": true, "polyline": true, "polygon": true,
+	"linearGradient": true, "radialGradient": true, "stop": true,
+	"clipPath": true, "mask": true, "symbol": true, "style": true,
+}
+
+// svgAttrs are the attributes without a namespace allowed on an SVG
+// element: geometry, presentation, gradients and transforms, the root's
+// sizing, and a style sheet's type. href is allowed only as a fragment
+// (activeAttrs). stroke-leadlinecap and stroke-linegap are the
+// rasteriser's own, and inert in a browser.
+var svgAttrs = map[string]bool{
+	"id": true, "class": true, "style": true, "type": true, "href": true,
+	"version": true, "baseProfile": true, "viewBox": true, "preserveAspectRatio": true,
+	"width": true, "height": true, "x": true, "y": true, "x1": true, "y1": true, "x2": true, "y2": true,
+	"cx": true, "cy": true, "r": true, "rx": true, "ry": true, "fx": true, "fy": true, "fr": true,
+	"d": true, "points": true, "pathLength": true, "transform": true, "refX": true, "refY": true,
+	"gradientTransform": true, "gradientUnits": true, "spreadMethod": true, "offset": true,
+	"stop-color": true, "stop-opacity": true,
+	"clipPathUnits": true, "clip-path": true, "clip-rule": true,
+	"mask": true, "maskUnits": true, "maskContentUnits": true,
+	"fill": true, "fill-opacity": true, "fill-rule": true, "color": true, "opacity": true,
+	"stroke": true, "stroke-width": true, "stroke-linecap": true, "stroke-linejoin": true,
+	"stroke-miterlimit": true, "stroke-opacity": true, "stroke-leadlinecap": true, "stroke-linegap": true,
+	"display": true, "visibility": true, "overflow": true, "enable-background": true,
+	"shape-rendering": true, "vector-effect": true, "paint-order": true, "isolation": true, "mix-blend-mode": true,
+}
+
+// svgAttr reports whether an SVG element may carry attribute n: one of
+// svgAttrs or a data- attribute, without a namespace; a namespace
+// declaration; xlink:href (a fragment, activeAttrs); xml:space or
+// xml:lang; or one in an inert namespace (foreignSpace), such as an
+// editor's. Any other xlink: or xml: attribute (xml:base) is refused.
+func svgAttr(n xml.Name) bool {
+	switch n.Space {
+	case "":
+		return svgAttrs[n.Local] || n.Local == "xmlns" || strings.HasPrefix(n.Local, "data-")
+	case "xmlns":
+		return true
+	case nsXLink, "xlink":
+		return n.Local == "href"
+	case nsXML, "xml":
+		return n.Local == "space" || n.Local == "lang"
+	}
+	return foreignSpace(n.Space)
+}
 
 // activeAttrs reports whether attrs hold an event handler (any attribute
-// named on…), a script or data URL in any attribute (an <animate> or <set>
-// can write one into an href), an href that is not a fragment of this
-// document (#id), or a CSS reference outside it (cssLocal). The decoder
-// has already decoded entities and character references in the values.
+// named on…, in any namespace and any case), an href that is not a
+// fragment of this document (#id; so no javascript:, data: or other URL,
+// however it is spelt), or a CSS reference outside it (cssLocal). The
+// decoder has already decoded entities and character references in the
+// values. It applies to every element, an inert one's included; svgAttr
+// then limits an SVG element's attributes.
 func activeAttrs(attrs []xml.Attr) bool {
 	for _, a := range attrs {
 		name := strings.ToLower(a.Name.Local)
 		if strings.HasPrefix(name, "on") {
 			return true
-		}
-		bare := urlBare(a.Value)
-		for _, scheme := range activeSchemes {
-			if strings.Contains(bare, scheme) {
-				return true
-			}
 		}
 		if name == "href" && !strings.HasPrefix(strings.TrimSpace(a.Value), "#") {
 			return true
@@ -285,18 +375,6 @@ func activeAttrs(attrs []xml.Attr) bool {
 		}
 	}
 	return false
-}
-
-// urlBare is v as a browser reads it as a URL, lower-cased: it ignores
-// tabs and line breaks anywhere in a URL, and spaces and control
-// characters around it, so all of these are removed.
-func urlBare(v string) string {
-	return strings.ToLower(strings.Map(func(r rune) rune {
-		if r <= ' ' || r == 0x7f {
-			return -1
-		}
-		return r
-	}, v))
 }
 
 // cssLocal reports whether CSS text css refers to nothing outside its own

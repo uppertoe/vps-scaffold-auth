@@ -17,10 +17,13 @@ import (
 // records each reminder by assignment and end date, so a restart sends
 // nothing twice, and an extended role is reminded again before its new end.
 
-// reminderLead is how long before the end a reminder is sent, and
-// reminderEvery how often the gateway looks.
-const (
-	reminderLead  = 7 * 24 * time.Hour
+// reminderLead is how long before the end a reminder is sent.
+const reminderLead = 7 * 24 * time.Hour
+
+// reminderFirst is how soon after start the gateway first looks, and
+// reminderEvery how often after that; variables so a test can shorten them.
+var (
+	reminderFirst = time.Minute
 	reminderEvery = time.Hour
 )
 
@@ -36,8 +39,9 @@ const (
 // StartReminders checks for roles about to end shortly after start and then
 // every reminderEvery, until ctx ends.
 func (s *Server) StartReminders(ctx context.Context) {
+	first, every := reminderFirst, reminderEvery
 	safego.Go("reminders", func() {
-		t := time.NewTimer(time.Minute)
+		t := time.NewTimer(first)
 		defer t.Stop()
 		for {
 			select {
@@ -47,7 +51,7 @@ func (s *Server) StartReminders(ctx context.Context) {
 			}
 			// A round that panics is logged, and the next runs as usual.
 			safego.Run("reminders", func() { s.sendReminders(ctx) })
-			t.Reset(reminderEvery)
+			t.Reset(every)
 		}
 	})
 }

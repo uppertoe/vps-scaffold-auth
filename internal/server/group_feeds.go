@@ -34,7 +34,6 @@ const (
 	feedFetchTimeout = 20 * time.Second
 	feedMaxBody      = 1 << 20 // 1 MiB: tens of thousands of addresses
 	feedMaxAddresses = 20000
-	feedFirstDelay   = time.Minute
 	// A scheduled fetch that cannot reach the feed, or gets an answer other
 	// than 200, is tried again feedRetries times, feedRetryDelay apart, before
 	// the failure is recorded and alerted. The feed's host may simply be
@@ -149,14 +148,19 @@ func (s *Server) feedFor(group string) (config.GroupFeed, bool) {
 	return f, ok
 }
 
+// feedFirstDelay is how soon after start the feeds are first synced; a
+// variable so a test can shorten it.
+var feedFirstDelay = time.Minute
+
 // StartFeeds syncs every feed shortly after start and then every
 // FeedInterval, until ctx ends.
 func (s *Server) StartFeeds(ctx context.Context) {
 	if len(s.feeds.feeds) == 0 {
 		return
 	}
+	first, every := feedFirstDelay, s.cfg.FeedInterval
 	safego.Go("group feeds", func() {
-		t := time.NewTimer(feedFirstDelay)
+		t := time.NewTimer(first)
 		defer t.Stop()
 		for {
 			select {
@@ -174,7 +178,7 @@ func (s *Server) StartFeeds(ctx context.Context) {
 				// and the next round, run as usual.
 				safego.Run("group feed "+g, func() { s.scheduledSync(ctx, g) })
 			}
-			t.Reset(s.cfg.FeedInterval)
+			t.Reset(every)
 		}
 	})
 }

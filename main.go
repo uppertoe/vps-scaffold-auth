@@ -179,7 +179,11 @@ func run() error {
 		if membersServer != nil {
 			_ = membersServer.Shutdown(shutdownCtx)
 		}
-		return httpServer.Shutdown(shutdownCtx)
+		err := httpServer.Shutdown(shutdownCtx)
+		// Refusals left out of the log by its allowance are counted on the
+		// way out, once no request can add to them.
+		srv.FlushRefusals()
+		return err
 	}
 }
 
