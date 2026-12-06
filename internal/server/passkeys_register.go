@@ -6,7 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -112,7 +112,7 @@ func (s *Server) handlePasskeyRegister(w http.ResponseWriter, r *http.Request) {
 	// minted.
 	if ch.Computer {
 		if msg, blocked := s.passkeyBlockedNetwork(r); blocked {
-			log.Printf("passkey registration for %s refused: a computer on a listed network", logValue(id.Email))
+			slog.Warn("passkey registration refused: a computer on a listed network", "email", logValue(id.Email))
 			s.recordAuth(r, id.Email, store.AuthEventPasskeyAdd, store.AuthOutcomeDenied)
 			s.render(w, http.StatusForbidden, "message", pageData{
 				Title:    "Your passkey has not been added",
@@ -135,7 +135,7 @@ func (s *Server) handlePasskeyRegister(w http.ResponseWriter, r *http.Request) {
 	}
 	cred, err := s.relyingParty().VerifyRegistration(reg, ch.Challenge)
 	if err != nil {
-		log.Printf("passkey registration for %s refused: %v", logValue(id.Email), logErr(err))
+		slog.Warn("passkey registration refused", "email", logValue(id.Email), "err", logErr(err))
 		s.recordAuth(r, id.Email, store.AuthEventPasskeyAdd, store.AuthOutcomeBadPasskey)
 		s.passkeyNotAdded(w, r, id.Email, rd)
 		return
@@ -147,7 +147,7 @@ func (s *Server) handlePasskeyRegister(w http.ResponseWriter, r *http.Request) {
 	if ch.Computer {
 		device = store.DeviceComputer
 		if !reg.HeldByThisDevice() {
-			log.Printf("passkey registration for %s refused: held elsewhere (%q, %v)", logValue(id.Email), logValue(reg.Attachment), logValue(fmt.Sprint(reg.Transports)))
+			slog.Warn("passkey registration refused: held elsewhere", "email", logValue(id.Email), "attachment", logValue(reg.Attachment), "transports", logValue(fmt.Sprint(reg.Transports)))
 			s.recordAuth(r, id.Email, store.AuthEventPasskeyAdd, store.AuthOutcomeBadPasskey)
 			s.render(w, http.StatusBadRequest, "message", pageData{
 				Title:    "Your passkey has not been added",
@@ -175,7 +175,7 @@ func (s *Server) handlePasskeyRegister(w http.ResponseWriter, r *http.Request) {
 		Transports:   strings.Join(reg.Transports, ","),
 		CreatedAt:    now,
 	}); err != nil {
-		log.Printf("store passkey for %s: %v", logValue(id.Email), logErr(err))
+		slog.Error("store passkey", "email", logValue(id.Email), "err", logErr(err))
 		s.passkeyNotAdded(w, r, id.Email, rd)
 		return
 	}

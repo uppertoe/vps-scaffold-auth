@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/url"
 	"strings"
 	"sync"
@@ -103,7 +103,7 @@ func (s *Server) alertAboutCodes(addr string, kind codeAlert, now time.Time) {
 		return
 	}
 	if !s.alertsPerDay.allow(maxCodeAlertsPerDay, now) {
-		log.Printf("code alert for %s not sent: %d alerts have been sent in the past day", logValue(addr), maxCodeAlertsPerDay)
+		slog.Warn("code alert not sent: the day's alerts have been sent", "email", logValue(addr), "count", maxCodeAlertsPerDay)
 		// Someone could spend the cap on other addresses first and then
 		// work on the one they want unseen, so the first alert held back
 		// says that alerts have stopped, once a day.
@@ -112,7 +112,7 @@ func (s *Server) alertAboutCodes(addr string, kind codeAlert, now time.Time) {
 		}
 		return
 	}
-	log.Printf("code alert for %s (%s)", logValue(addr), kind)
+	slog.Info("code alert", "email", logValue(addr), "kind", kind)
 	s.sendCodeAlerts(func(to string) email.Message { return s.codeAlertEmail(to, addr, kind, now) })
 }
 
@@ -129,7 +129,7 @@ func (s *Server) alertSitePaused(now time.Time) {
 	if len(s.cfg.AdminEmails) == 0 || !s.codeAlerts.due(sitePausedKey, now) {
 		return
 	}
-	log.Printf("code alert: the day's budget of %d wrong codes for all addresses is spent", s.maxSiteDailyWrong())
+	slog.Warn("code alert: the day's budget of wrong codes for all addresses is spent", "count", s.maxSiteDailyWrong())
 	s.sendCodeAlerts(func(to string) email.Message { return s.sitePausedEmail(to, now) })
 }
 

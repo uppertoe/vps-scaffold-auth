@@ -1,14 +1,11 @@
 package server
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"reflect"
 	"strings"
 	"sync"
@@ -17,6 +14,7 @@ import (
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
+	"github.com/uppertoe/vps-scaffold-auth/internal/proclog/proclogtest"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
@@ -104,7 +102,7 @@ type outageRig struct {
 	sender *captureSender
 	fs     *readsFailStore
 	clock  time.Time
-	logs   *bytes.Buffer
+	logs   *proclogtest.Buffer
 	person *client
 	anon   *client
 	guards map[string]map[string]string
@@ -118,12 +116,10 @@ func newOutageRig(t *testing.T) *outageRig {
 	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
 	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "admin", Kind: store.AssignPerson, Ref: "user@example.com", How: store.AssignedByAdmin})
 	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
-	o := &outageRig{srv: srv, sender: sender, clock: time.Now().Truncate(time.Second), logs: &bytes.Buffer{}, t: t}
+	o := &outageRig{srv: srv, sender: sender, clock: time.Now().Truncate(time.Second), logs: proclogtest.Capture(t), t: t}
 	srv.now = func() time.Time { return o.clock }
 	o.fs = &readsFailStore{Store: srv.store}
 	srv.store = o.fs
-	log.SetOutput(o.logs)
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
 	o.person = mintSession(t, srv, session.Identity{Email: "user@example.com", Groups: "user"}, 24*time.Hour)
 	o.anon = newClient(t, srv.Handler())
 	o.guards = map[string]map[string]string{
@@ -319,9 +315,7 @@ func TestOutageCeilingOutsideVerify(t *testing.T) {
 	if st, err := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); err != nil || st.Status != store.GroupSyncOK {
 		t.Fatalf("sync = %+v, %v", st, err)
 	}
-	logs := &bytes.Buffer{}
-	log.SetOutput(logs)
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	proclogtest.Capture(t)
 	fs := &readsFailStore{Store: srv.store}
 	srv.store = fs
 	srv.forgetRoles()
@@ -387,8 +381,7 @@ func TestOutageCeilingRefusesPasskeySignIn(t *testing.T) {
 	srv.now = func() time.Time { return clock }
 	srv.forgetRoles()
 	srv.roleData(context.Background())
-	log.SetOutput(&bytes.Buffer{})
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	proclogtest.Capture(t)
 	fs := &readsFailStore{Store: srv.store}
 	srv.store = fs
 	fs.fail(readAssignments)

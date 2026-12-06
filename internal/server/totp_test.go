@@ -3,11 +3,9 @@ package server
 import (
 	"context"
 	"errors"
-	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -15,6 +13,7 @@ import (
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
+	"github.com/uppertoe/vps-scaffold-auth/internal/proclog/proclogtest"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/totp"
@@ -349,25 +348,6 @@ func TestTOTPRefusesWhenAttemptCannotBeRecorded(t *testing.T) {
 	}
 }
 
-// lockedBuffer collects log output that request goroutines may write while
-// the test reads it.
-type lockedBuffer struct {
-	mu  sync.Mutex
-	buf strings.Builder
-}
-
-func (b *lockedBuffer) Write(p []byte) (int, error) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.Write(p)
-}
-
-func (b *lockedBuffer) String() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.buf.String()
-}
-
 // An authenticator secret stored in clear is never used: the administrator
 // cannot pass the step, even with a right code, the refusal is logged, and
 // the stored value is left as it was rather than sealed in place.
@@ -384,9 +364,7 @@ func TestUnsealedTOTPSecretFailsClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	setTOTPSecret(t, srv.store, "admin@example.com", sealed)
-	var logs lockedBuffer
-	log.SetOutput(&logs)
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	logs := proclogtest.Capture(t)
 
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
@@ -407,7 +385,7 @@ func TestUnsealedTOTPSecretFailsClosed(t *testing.T) {
 	if rec := c.get("/admin/break", nil); rec.Code == http.StatusOK {
 		t.Fatal("a secret in clear gave the admin tier")
 	}
-	if !strings.Contains(logs.String(), "totp secret for admin@example.com cannot be opened") {
+	if !strings.Contains(logs.Text(t), "ERROR totp secret cannot be opened email=admin@example.com ") {
 		t.Errorf("the refusal was not logged: %q", logs.String())
 	}
 	if stored, _, _ := srv.store.GetTOTPSecret(ctx, "admin@example.com"); stored != en.Secret {

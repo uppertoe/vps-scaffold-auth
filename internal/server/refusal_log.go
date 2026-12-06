@@ -3,14 +3,14 @@
 package server
 
 import (
-	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/logsafe"
+	"github.com/uppertoe/vps-scaffold-auth/internal/proclog"
 )
 
 // The kinds of refusal the log records. Each kind has its own allowance, so
@@ -99,36 +99,65 @@ func (l *refusalLog) flush() map[string]refusalWindow {
 // unlogged since its window began. The gateway calls it as it shuts down.
 func (s *Server) FlushRefusals() {
 	for kind, w := range s.refusals.flush() {
-		log.Printf("refused (%s): %s", kind, droppedNote(w.dropped, w.start))
+		slog.Warn("refused ("+kind+"): more refusals were not logged", "unlogged", w.dropped, "unlogged_since", w.start.UTC().Format(time.RFC3339))
 	}
 }
 
-// droppedNote is how the log counts refusals left out.
-func droppedNote(n int, since time.Time) string {
-	return fmt.Sprintf("%d more refused since %s were not logged", n, since.UTC().Format(time.RFC3339))
-}
-
 // logRefusal logs a refused request of kind, within the kind's allowance:
-// the refusal, the route or host, and the client address. The caller passes
-// only values that hold no secret: never a cookie, a form token, a code or
-// a path, which may carry a card's or an invitation's token. Every value is
+// what was refused, as msg, with attrs (key and value pairs) naming the
+// route or host, and the client address. The caller passes only values
+// that hold no secret: never a cookie, a form token, a code or a path,
+// which may carry a card's or an invitation's token. Every string value is
 // passed through logValue, so a request cannot write a line of its own.
-func (s *Server) logRefusal(kind string, r *http.Request, format string, args ...any) {
+func (s *Server) logRefusal(kind string, r *http.Request, msg string, attrs ...any) {
 	client := clientIP(r)
 	ok, dropped, since := s.refusals.allow(kind, client, s.now())
 	if !ok {
 		return
 	}
-	for i, a := range args {
-		if v, isString := a.(string); isString {
-			args[i] = logValue(v)
+	attrs = refusalAttrs(attrs)
+	attrs = append(attrs, "client", logValue(client))
+	if dropped > 0 {
+		attrs = append(attrs, "unlogged", dropped, "unlogged_since", since.UTC().Format(time.RFC3339))
+	}
+	slog.Warn("refused ("+kind+"): "+msg, attrs...)
+}
+
+// refusalAttrs is attrs, given as key and value pairs or as slog.Attr
+// values, mixed as slog allows, with every value that can carry text
+// cleaned by logValue. A key without a value is kept as slog keeps it,
+// under !BADKEY.
+func refusalAttrs(attrs []any) []any {
+	out := make([]any, 0, len(attrs))
+	for i := 0; i < len(attrs); i++ {
+		switch a := attrs[i].(type) {
+		case slog.Attr:
+			out = append(out, cleanRefusalAttr(a))
+		case string:
+			if i+1 == len(attrs) {
+				out = append(out, slog.String("!BADKEY", logValue(a)))
+				continue
+			}
+			out = append(out, cleanRefusalAttr(slog.Any(a, attrs[i+1])))
+			i++
+		default:
+			out = append(out, cleanRefusalAttr(slog.Any("!BADKEY", a)))
 		}
 	}
-	line := fmt.Sprintf("refused (%s): %s; client %s", kind, fmt.Sprintf(format, args...), logValue(client))
-	if dropped > 0 {
-		line += " (" + droppedNote(dropped, since) + ")"
+	return out
+}
+
+// cleanRefusalAttr is a with a string, or any value that is not a number,
+// a boolean, a time or a duration, formatted by proclog.Format, which
+// never follows a cycle, and cleaned by logValue.
+func cleanRefusalAttr(a slog.Attr) slog.Attr {
+	switch v := a.Value.Resolve(); v.Kind() {
+	case slog.KindString:
+		return slog.String(a.Key, logValue(v.String()))
+	case slog.KindAny, slog.KindGroup:
+		return slog.String(a.Key, logValue(proclog.Format(v.Any())))
 	}
-	log.Print(line)
+	return a
 }
 
 // maxLogValue bounds a request value in the log, in bytes.

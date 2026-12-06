@@ -5,18 +5,18 @@ import (
 	"context"
 	"encoding/json"
 	"io"
-	"log"
 	"mime"
 	"mime/multipart"
 	"net"
 	"net/http"
 	"net/mail"
-	"os"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/uppertoe/vps-scaffold-auth/internal/proclog/proclogtest"
 )
 
 func TestNewBackendSelection(t *testing.T) {
@@ -283,14 +283,13 @@ func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f
 // The log backend writes the OTP-Token value after the text of a code email,
 // and nothing for any other email.
 func TestLogSenderOTPToken(t *testing.T) {
-	var buf bytes.Buffer
-	log.SetOutput(&buf)
-	defer log.SetOutput(os.Stderr)
+	buf := proclogtest.Capture(t)
 	s := &LogSender{}
 	_ = s.Send(context.Background(), Message{To: "a@example.com", Subject: "s", Text: "t", OTPCode: "282397", OTPOrigin: "https://auth.example.com"})
 	_ = s.Send(context.Background(), Message{To: "b@example.com", Subject: "s", Text: "t"})
 	out := buf.String()
-	if !strings.Contains(out, `to=a@example.com subject="s" text="t" otp_token="\"282397\"; origin=\"https://auth.example.com\""`) {
+	if recs := buf.Records(t); len(recs) != 2 || recs[0]["to"] != "a@example.com" || recs[0]["subject"] != "s" || recs[0]["text"] != "t" ||
+		recs[0]["otp_token"] != `"282397"; origin="https://auth.example.com"` {
 		t.Errorf("log lacks the OTP-Token value:\n%s", out)
 	}
 	if strings.Count(out, "otp_token") != 1 {

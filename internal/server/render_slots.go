@@ -2,7 +2,7 @@ package server
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"net/http"
 	"sync"
 	"sync/atomic"
@@ -87,7 +87,7 @@ func (l *renderLimiter) releaser() func() {
 // with renderBusy or renderBusyText.
 func (s *Server) renderDraw(ctx context.Context, draw func()) (ok bool) {
 	if !s.drawWithin(ctx, s.renderWait, draw) {
-		log.Printf("render: no drawing slot came free within %s; answered 503", s.renderWait)
+		slog.Warn("render: no drawing slot came free in time; answered 503", "wait", s.renderWait.String())
 		return false
 	}
 	return true

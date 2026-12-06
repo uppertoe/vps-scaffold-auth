@@ -6,7 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"sort"
@@ -268,14 +268,14 @@ func (s *Server) sendInvitations(invs []store.Invitation, tokens []string) {
 		for _, m := range msgs {
 			if err := s.sender.Send(ctx, m.msg); err != nil {
 				failed++
-				log.Printf("send invitation to %s: %v", logValue(m.inv.Email), logErr(err))
+				slog.Error("send invitation", "email", logValue(m.inv.Email), "err", logErr(err))
 				if err := s.store.MarkInvitationUndelivered(context.Background(), m.inv.ID, m.inv.TokenHash); err != nil {
-					log.Printf("record undelivered invitation to %s: %v", logValue(m.inv.Email), logErr(err))
+					slog.Error("record undelivered invitation", "email", logValue(m.inv.Email), "err", logErr(err))
 				}
 				continue
 			}
 			if err := s.store.MarkInvitationDelivered(context.Background(), m.inv.ID, m.inv.TokenHash); err != nil {
-				log.Printf("record delivered invitation to %s: %v", logValue(m.inv.Email), logErr(err))
+				slog.Error("record delivered invitation", "email", logValue(m.inv.Email), "err", logErr(err))
 			}
 		}
 		// A delivery closes or reopens an invitation, which decides whether

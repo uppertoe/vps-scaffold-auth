@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -271,7 +271,7 @@ func (s *Server) handleOwnEndSession(w http.ResponseWriter, r *http.Request) {
 	}
 	ended, mineLive, err := s.endOwnSessions(r.Context(), id, func(x *store.Session) bool { return target != 0 && x.ID == target })
 	if err != nil {
-		log.Printf("end a session of %s: %v", logValue(id.Email), logErr(err))
+		slog.Error("end a session", "email", logValue(id.Email), "err", logErr(err))
 		s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Please try again", Message: msgOwnFailed})
 		return
 	}
@@ -303,7 +303,7 @@ func (s *Server) handleOwnEndOtherSessions(w http.ResponseWriter, r *http.Reques
 	}
 	ended, mineLive, err := s.endOthersAndRotate(w, r, id, s.now(), func(x *store.Session) bool { return ownMatch(id.Email, x) })
 	if err != nil {
-		log.Printf("sign out every other device for %s: %v", logValue(id.Email), logErr(err))
+		slog.Error("sign out every other device", "email", logValue(id.Email), "err", logErr(err))
 		s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Please try again", Message: msgOwnFailed})
 		return
 	}

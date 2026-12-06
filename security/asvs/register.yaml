@@ -2086,28 +2086,33 @@
   evidence:
     - code internal/server/signin_code.go recordAuth
     - code internal/server/access_audit.go record
-  note: "Audit rows record the time, address, network address, browser, event and outcome. Process log lines are free text with a time and the subject where there is one."
+  note: "Audit rows record the time, address, network address, browser, event and outcome. Each process log record carries its time, level and message, with the subject and the client address as attributes where there are any."
 - id: V16.2.2
   level: 2
   status: automated
   evidence:
-    - test TestLogTimesAreUTC
-    - test TestMainLogsInUTC
-    - code logtime.go utcLog
+    - test TestRecordShape
+    - test TestMainLogsJSONInUTC
+    - code internal/proclog/proclog.go New
     - row G67
-  note: "Every process log line starts with its time in UTC as RFC 3339, and audit rows are stored as instants. Synchronising the host's clock belongs to the server platform."
+  note: "Every process log record's time is in UTC as RFC 3339, to the millisecond, and audit rows are stored as instants. Synchronising the host's clock belongs to the server platform."
 - id: V16.2.3
   level: 2
   status: reviewed
   evidence:
     - doc design-docs/what-the-gateway-holds.md
-  note: "The gateway writes only to its database tables and to standard output."
+  note: "The gateway writes only to its database tables and to standard error, which Docker passes to the server's journal."
 - id: V16.2.4
   level: 2
-  status: fail
+  status: automated
   evidence:
-    - code main.go main
-  note: "Process log lines are free text from log.Printf, not a common format. Smallest fix: switch to slog's JSON handler."
+    - test TestRecordShape
+    - test TestMainLogsJSONInUTC
+    - test TestLogPackageAndErrorLogWriteJSON
+    - test TestPanicLineMatchesTheAlert
+    - code internal/proclog/proclog.go Setup
+    - row G75
+  note: "The process log is JSON Lines from log/slog, the gateway's one logger: each record has time, level, msg and named attributes, and net/http's error log and the log package write through the same handler. The message keeps its words, so the server platform's alert on recovered panics still matches."
 - id: V16.2.5
   level: 2
   status: automated
@@ -2124,13 +2129,20 @@
   note: "Every code check, passkey sign-in, authenticator check and setup, session start and card scan is recorded with its outcome and method."
 - id: V16.3.2
   level: 2
-  status: fail
+  status: automated
   evidence:
+    - test TestDecisionLogCoversEveryReader
+    - test TestDecisionLogGuest
+    - test TestDecisionLogCard
+    - test TestDecisionLogDropsRatherThanBlocks
+    - test TestDecisionLogReportsDropsDuringAFlood
     - test TestRefusalsAreLogged
     - test TestRefusalLogIsBounded
+    - code internal/server/decision_log.go logDecision
     - code internal/server/access_audit.go record
     - row G68
-  note: "A role guard's refusal of a signed-in reader is now logged, within a per-kind allowance, which meets the Level 2 text. The Level 3 clause, which the target includes for V16, asks for every authorisation decision: admissions are recorded once per person, app and hour, and refusals past the allowance are counted rather than written."
+    - row G76
+  note: "Met at Level 3 when the deployment sets LOG_DECISIONS=all, which logs every /verify decision, allow or deny, with the app, role, kind of reader, a keyed hash of the subject, the reason and the client address. Each deployment chooses it: it is off by default because at full load the gateway on one CPU makes 45,000 to 50,000 decisions a second, 9 to 10 MB of log a second, more than a small server's journal should take, and formatting them adds about a fifth to the CPU time of each /verify. Without it the Level 2 text is met: refusals are logged within a per-kind allowance and admissions are recorded once per person, app and hour. A decision that finds the log's buffer full is counted and the count logged, so /verify never waits for the log."
 - id: V16.3.3
   level: 2
   status: automated
@@ -2163,8 +2175,14 @@
     - test TestLogLinesCarryNoLineBreaks
     - test TestNotifierLogLines
     - test TestRunPanicValueCannotForgeALine
+    - test TestNoRawLineBreaksOrHiddenCharacters
+    - test TestDecisionLineCannotBeForged
+    - test TestEveryTextValueIsCleaned
+    - test TestSelfReferentialValuesDoNotCrash
+    - test TestHTTPPanicValueStaysInTheMessage
+    - test TestRefusalAttrsCleanEveryForm
     - row G68
-  note: "Every log line in non-test code was reviewed (December 2026). Each value from a request, the database or another server (addresses, labels, group and app names, client addresses, feed and relay replies, panic values) and every error is written through logsafe.Value or logsafe.Err (logValue and logErr in the server), which turn control, line-separator, bidirectional and zero-width characters into spaces and cut at 120 bytes, or 400 for an error. The tests prove the cleaning, including a cut that never splits a character, and a sample of the call sites: a store's error in the line for a code that could not be saved, a relay's reply in a sign-in code's error, the recipient in the development log mail backend, a recipient and reply in the card-use email, the webhook's error, which no longer carries its address, and a panic's value. Left as they are: integers, durations and the program's constants; r.RemoteAddr and the netsplit peer, which come from the socket; values from the operator's own environment, APP_ROLES_FILE and MEMBER_READERS_FILE (app names are validated at load, and most are quoted with %q), and the start-up errors in main that concern them; the stack after a recovered panic, which is the program's own and keeps its lines; and the subject and text of the development log mail backend, quoted with %q, which escapes these characters, and not cut, since the end-to-end tests read the code from it."
+  note: "Every log line in non-test code was reviewed (December 2026). Each value from a request, the database or another server (addresses, labels, group and app names, client addresses, feed and relay replies, panic values) and every error is written through logsafe.Value or logsafe.Err (logValue and logErr in the server), which turn control, line-separator, bidirectional and zero-width characters into spaces and cut at 120 bytes, or 400 for an error. The tests prove the cleaning, including a cut that never splits a character, and a sample of the call sites: a store's error in the line for a code that could not be saved, a relay's reply in a sign-in code's error, the recipient in the development log mail backend, a recipient and reply in the card-use email, the webhook's error, which no longer carries its address, and a panic's value. Left as they are: integers, durations and the program's constants; r.RemoteAddr and the netsplit peer, which come from the socket; values from the operator's own environment, APP_ROLES_FILE and MEMBER_READERS_FILE (app names are validated at load, and most are quoted with %q), and the start-up errors in main that concern them; the stack after a recovered panic, which is the program's own and keeps its lines; and the subject and text of the development log mail backend. Since December 2026 the process log's handler (internal/proclog) also passes every message through logsafe.Line, and every attribute key and every value that can carry text (strings, errors, Stringers, named string types, and maps, slices and structs as JSON, which a value that refers to itself cannot loop) through logsafe at 400 bytes, and JSON escapes what remains, so a call site that forgets to clean a value can neither break the line nor hide characters in it."
 - id: V16.4.2
   level: 2
   status: not-applicable

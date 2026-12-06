@@ -71,6 +71,11 @@ func (s *Server) logSigner(logf func(string, ...any)) {
 // (see blankIdentity). Every 2xx from /verify is written here, so the
 // assertion and the headers cannot differ.
 func (s *Server) admit(w http.ResponseWriter, app, user, roles, reader string, now time.Time) {
+	if reader == "network" {
+		noteReason(w, reasonNetwork)
+	} else {
+		noteReason(w, reasonRole)
+	}
 	h := w.Header()
 	h["Remote-User"] = []string{user}
 	h["Remote-Email"] = []string{user}

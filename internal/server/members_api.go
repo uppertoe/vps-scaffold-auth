@@ -5,7 +5,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"slices"
@@ -91,7 +91,7 @@ func (s *Server) MembersHandler() http.Handler {
 		// address through Docker's NAT, so this refuses it; the token is the
 		// boundary between containers on the network.
 		if !privateSource(r.RemoteAddr) {
-			log.Printf("members: refused a request from outside the private network (%s)", r.RemoteAddr)
+			slog.Warn("members: refused a request from outside the private network", "client", r.RemoteAddr)
 			membersError(w, http.StatusForbidden, "this endpoint answers only the server's own network")
 			return
 		}
@@ -100,7 +100,7 @@ func (s *Server) MembersHandler() http.Handler {
 		// wiring mistake.
 		for _, h := range []string{"X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "Forwarded", "X-Real-Ip"} {
 			if r.Header.Get(h) != "" {
-				log.Printf("members: refused a proxied request (%s) from %s", h, r.RemoteAddr)
+				slog.Warn("members: refused a proxied request", "header", h, "client", r.RemoteAddr)
 				membersError(w, http.StatusForbidden, "this endpoint is not served through a proxy")
 				return
 			}
@@ -122,7 +122,7 @@ func (s *Server) handleGroupMembers(w http.ResponseWriter, r *http.Request) {
 			membersError(w, http.StatusTooManyRequests, "too many requests")
 			return
 		}
-		log.Printf("members: refused a request with no valid token from %s", logValue(ip))
+		slog.Warn("members: refused a request with no valid token", "client", logValue(ip))
 		w.Header().Set("WWW-Authenticate", `Bearer realm="members"`)
 		membersError(w, http.StatusUnauthorized, "a valid bearer token is required")
 		return
@@ -136,7 +136,7 @@ func (s *Server) handleGroupMembers(w http.ResponseWriter, r *http.Request) {
 	// same answer, so an app cannot learn which groups exist.
 	const notPermitted = "this app may not read that group, or the group does not exist"
 	if !slices.Contains(reader.groups, group) {
-		log.Printf("members: %s asked for %q, which it may not read", reader.app, logValue(group))
+		slog.Warn("members: an app asked for a group it may not read", "app", reader.app, "group", logValue(group))
 		membersError(w, http.StatusForbidden, notPermitted)
 		return
 	}
@@ -146,12 +146,12 @@ func (s *Server) handleGroupMembers(w http.ResponseWriter, r *http.Request) {
 	// read, and is not recorded.
 	approved, err := s.store.MemberReaderApproved(r.Context(), reader.app, group)
 	if err != nil {
-		log.Printf("members: %s reading %q: %v", reader.app, logValue(group), logErr(err))
+		slog.Error("members: reading", "app", reader.app, "group", logValue(group), "err", logErr(err))
 		membersError(w, http.StatusInternalServerError, "the members could not be read")
 		return
 	}
 	if !approved {
-		log.Printf("members: %s asked for %q, which an administrator has not approved", reader.app, logValue(group))
+		slog.Warn("members: an app asked for a group an administrator has not approved", "app", reader.app, "group", logValue(group))
 		membersError(w, http.StatusForbidden, notPermitted)
 		return
 	}
@@ -160,7 +160,7 @@ func (s *Server) handleGroupMembers(w http.ResponseWriter, r *http.Request) {
 	// read, because a group can be replaced by one of the other kind.
 	kind, exists, err := s.store.GroupKind(r.Context(), group)
 	if err != nil {
-		log.Printf("members: %s reading %q: %v", reader.app, logValue(group), logErr(err))
+		slog.Error("members: reading", "app", reader.app, "group", logValue(group), "err", logErr(err))
 		membersError(w, http.StatusInternalServerError, "the members could not be read")
 		return
 	}
@@ -169,13 +169,13 @@ func (s *Server) handleGroupMembers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if kind == store.GroupKindDomain {
-		log.Printf("ERROR members: %s asked for %q, which is a domain group and has no member list", reader.app, logValue(group))
+		slog.Error("members: an app asked for a domain group, which has no member list", "app", reader.app, "group", logValue(group))
 		membersError(w, http.StatusConflict, "domain group has no member list")
 		return
 	}
 	all, exists, err := s.store.GroupMembersResolved(r.Context(), group)
 	if err != nil {
-		log.Printf("members: %s reading %q: %v", reader.app, logValue(group), logErr(err))
+		slog.Error("members: reading", "app", reader.app, "group", logValue(group), "err", logErr(err))
 		membersError(w, http.StatusInternalServerError, "the members could not be read")
 		return
 	}
@@ -202,7 +202,7 @@ func (s *Server) handleGroupMembers(w http.ResponseWriter, r *http.Request) {
 	now := s.now()
 	if err := s.store.RecordMemberRead(r.Context(), reader.app, group, ip, now); err != nil {
 		// The audit is part of the contract: no record, no answer.
-		log.Printf("members: recording %s reading %q: %v", reader.app, logValue(group), logErr(err))
+		slog.Error("members: recording a read", "app", reader.app, "group", logValue(group), "err", logErr(err))
 		membersError(w, http.StatusInternalServerError, "the members could not be read")
 		return
 	}
@@ -251,7 +251,7 @@ func (s *Server) logDomainGroupReads(ctx context.Context) {
 	}
 	slices.Sort(apps)
 	for _, app := range apps {
-		log.Printf("ERROR member readers: %q is listed to read %s; a domain group has no member list, so the gateway refuses reads of it", app, strings.Join(found[app], ", "))
+		slog.Error("member readers: an app is listed to read a domain group; a domain group has no member list, so the gateway refuses reads of it", "app", app, "groups", strings.Join(found[app], ", "))
 	}
 }
 

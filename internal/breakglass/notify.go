@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
@@ -173,7 +173,7 @@ func (n *Notifier) sendEmails(ctx context.Context, ev UseEvent) {
 	for _, to := range n.recipients {
 		msg := email.Message{To: to, Subject: subject, Text: text, HTML: htmlBody}
 		if err := n.sender.Send(ctx, msg); err != nil {
-			log.Printf("breakglass notify: email to %s: %v", logsafe.Value(to), logsafe.Err(err))
+			slog.Error("breakglass notify: email", "email", logsafe.Value(to), "err", logsafe.Err(err))
 		}
 	}
 }
@@ -184,13 +184,13 @@ func (n *Notifier) sendWebhook(ctx context.Context, ev UseEvent) {
 	}
 	body, err := json.Marshal(ev)
 	if err != nil {
-		log.Printf("breakglass notify: marshal: %v", logsafe.Err(err))
+		slog.Error("breakglass notify: marshal", "err", logsafe.Err(err))
 		return
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, n.webhookURL, bytes.NewReader(body))
 	if err != nil {
 		// A URL that does not parse may carry a token: it is not logged.
-		log.Printf("breakglass notify: build webhook request: %v", logsafe.Err(withoutURL(err)))
+		slog.Error("breakglass notify: build webhook request", "err", logsafe.Err(withoutURL(err)))
 		return
 	}
 	req.Header.Set("Content-Type", "application/json")
@@ -198,12 +198,12 @@ func (n *Notifier) sendWebhook(ctx context.Context, ev UseEvent) {
 	defer n.httpClient.CloseIdleConnections()
 	resp, err := n.httpClient.Do(req)
 	if err != nil {
-		log.Printf("breakglass notify: webhook POST: %v", logsafe.Err(withoutURL(err)))
+		slog.Error("breakglass notify: webhook POST", "err", logsafe.Err(withoutURL(err)))
 		return
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		log.Printf("breakglass notify: webhook returned %s", logsafe.Value(resp.Status))
+		slog.Error("breakglass notify: webhook returned an error", "status", logsafe.Value(resp.Status))
 	}
 }
 

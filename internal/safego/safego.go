@@ -7,10 +7,11 @@ package safego
 
 import (
 	"fmt"
-	"log"
+	"log/slog"
 	"runtime/debug"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/logsafe"
+	"github.com/uppertoe/vps-scaffold-auth/internal/proclog"
 )
 
 // Go runs f on a new goroutine, as Run does. Every goroutine the gateway
@@ -30,8 +31,11 @@ func Run(what string, f func()) (panicked bool) {
 			panicked = true
 			// The panic's value may carry a request's or the database's
 			// value, so it is cleaned; the stack is the program's own and
-			// keeps its lines.
-			log.Printf("panic in %s, recovered: %s\n%s", what, logsafe.Err(fmt.Errorf("%v", r)), debug.Stack())
+			// keeps its lines, which JSON escapes. The message keeps the
+			// words "panic in <what>, recovered: " that the server
+			// platform's alert matches.
+			slog.Error("panic in "+what+", recovered: "+logsafe.Err(fmt.Errorf("%v", r)),
+				"task", what, proclog.StackKey, string(debug.Stack()))
 		}
 	}()
 	f()

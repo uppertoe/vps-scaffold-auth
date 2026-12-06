@@ -4,7 +4,7 @@ package server
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -35,7 +35,7 @@ func (s *Server) recordEnded(ctx context.Context, rows []store.Session, now time
 		xs = append(xs, store.EndedSession{Hash: x.Hash, At: now, Until: x.Expires})
 	}
 	if err := s.store.RecordEndedSessions(ctx, xs); err != nil {
-		log.Printf("record ended sessions: %v", logErr(err))
+		slog.Error("record ended sessions", "err", logErr(err))
 		return
 	}
 	l := s.live

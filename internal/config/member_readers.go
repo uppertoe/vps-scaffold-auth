@@ -3,13 +3,13 @@ package config
 import (
 	"bufio"
 	"fmt"
-	"log"
 	"net"
 	"os"
 	"sort"
 	"strings"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
+	"github.com/uppertoe/vps-scaffold-auth/internal/proclog"
 )
 
 // MemberReader is an app allowed to ask the gateway who is in some groups,
@@ -213,4 +213,4 @@ func containsString(list []string, s string) bool {
 }
 
 // logPrintf is the logger the file reading uses; tests replace it.
-var logPrintf = log.Printf
+var logPrintf = proclog.Printf

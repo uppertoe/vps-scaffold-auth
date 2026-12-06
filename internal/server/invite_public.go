@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -270,7 +270,7 @@ func (s *Server) handleInviteSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.store.DeleteExpiredCodes(r.Context(), now); err != nil {
-		log.Printf("prune expired codes: %v", logErr(err))
+		slog.Error("prune expired codes", "err", logErr(err))
 	}
 	// The address may sign in here, and only here, while the invitation is
 	// open: the code step accepts the invitation before the session is made
@@ -334,11 +334,11 @@ func (s *Server) renderInviteCodeError(w http.ResponseWriter, r *http.Request, s
 func (s *Server) acceptInvite(r *http.Request, id int64, emailAddr string, now time.Time) {
 	v, ok, err := s.store.GetInvitation(r.Context(), id)
 	if err != nil || !ok {
-		log.Printf("accept invitation %d for %s: not found (%v)", id, logValue(emailAddr), logErr(err))
+		slog.Warn("accept invitation: not found", "id", id, "email", logValue(emailAddr), "err", logErr(err))
 		return
 	}
 	if s.appRoles.CardRole(v.App, v.Role) {
-		log.Printf("accept invitation %d for %s: %s:%s is kept for cards, so it is not accepted", id, logValue(emailAddr), logValue(v.App), logValue(v.Role))
+		slog.Warn("accept invitation: the role is kept for cards, so it is not accepted", "id", id, "email", logValue(emailAddr), "app", logValue(v.App), "role", logValue(v.Role))
 		return
 	}
 	ev := store.AdminEvent{
@@ -347,7 +347,7 @@ func (s *Server) acceptInvite(r *http.Request, id int64, emailAddr string, now t
 	}
 	if _, err := s.store.AcceptInvitation(r.Context(), id, emailAddr, now, ev); err != nil {
 		if !errors.Is(err, store.ErrInvitationClosed) {
-			log.Printf("accept invitation %d for %s: %v", id, logValue(emailAddr), logErr(err))
+			slog.Error("accept invitation", "id", id, "email", logValue(emailAddr), "err", logErr(err))
 		}
 		return
 	}

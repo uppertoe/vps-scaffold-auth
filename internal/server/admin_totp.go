@@ -8,7 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
-	"log"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -76,11 +76,11 @@ func (s *Server) totpAdminViews(ctx context.Context) []totpAdminView {
 	for _, e := range s.cfg.AdminEmails {
 		_, ok, err := s.store.GetTOTPSecret(ctx, e)
 		if err != nil {
-			log.Printf("totp status for %s: %v", logValue(e), logErr(err))
+			slog.Error("totp status", "email", logValue(e), "err", logErr(err))
 		}
 		v := totpAdminView{Email: e, Enrolled: ok}
 		if c, found, err := s.store.GetTOTPSetupCode(ctx, e); err != nil {
-			log.Printf("setup code status for %s: %v", logValue(e), logErr(err))
+			slog.Error("setup code status", "email", logValue(e), "err", logErr(err))
 		} else if found && now.Before(c.ExpiresAt) && !ok {
 			v.CodeUntil = fmt.Sprintf(msgTOTPCodeWaiting, s.noticeStamp(c.ExpiresAt))
 		}
@@ -143,7 +143,7 @@ func (s *Server) renderTOTPPage(w http.ResponseWriter, r *http.Request, status i
 	}
 	v, admins, err := s.totpPage(r, id)
 	if err != nil {
-		log.Printf("admin 2fa page for %s: %v", logValue(id.Email), logErr(err))
+		slog.Error("admin 2fa page", "email", logValue(id.Email), "err", logErr(err))
 		s.adminError(w, r)
 		return
 	}
@@ -253,7 +253,7 @@ func (s *Server) handleAdminTOTPOwn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.newPending(ctx, id, store.TOTPSourceReplace, "", now); err != nil {
-		log.Printf("new authenticator for %s: %v", logValue(id.Email), logErr(err))
+		slog.Error("new authenticator", "email", logValue(id.Email), "err", logErr(err))
 		s.adminError(w, r)
 		return
 	}
@@ -287,7 +287,7 @@ func (s *Server) handleAdminTOTPOwnCancel(w http.ResponseWriter, r *http.Request
 	}
 	if _, live, expired, err := s.pendingFor(r.Context(), id, s.now(), store.TOTPSourceReplace); err == nil && (live || expired) {
 		if err := s.store.DeleteTOTPPending(r.Context(), id.SID); err != nil {
-			log.Printf("drop new authenticator for %s: %v", logValue(id.Email), logErr(err))
+			slog.Error("drop new authenticator", "email", logValue(id.Email), "err", logErr(err))
 		}
 	}
 	http.Redirect(w, r, "/admin/totp", http.StatusSeeOther)
@@ -322,7 +322,7 @@ func (s *Server) handleAdminTOTPOwnConfirm(w http.ResponseWriter, r *http.Reques
 	}
 	secret, err := s.secrets.Open(p.Secret)
 	if err != nil {
-		log.Printf("new authenticator for %s cannot be opened: %v", logValue(id.Email), logErr(err))
+		slog.Error("new authenticator cannot be opened", "email", logValue(id.Email), "err", logErr(err))
 		s.adminError(w, r)
 		return
 	}
@@ -350,12 +350,12 @@ func (s *Server) handleAdminTOTPOwnConfirm(w http.ResponseWriter, r *http.Reques
 		s.renderTOTPPage(w, r, http.StatusConflict, msgTOTPOwnExpired, nil)
 		return
 	} else if err != nil {
-		log.Printf("save authenticator for %s: %v", logValue(id.Email), logErr(err))
+		slog.Error("save authenticator", "email", logValue(id.Email), "err", logErr(err))
 		s.renderTOTPPage(w, r, http.StatusInternalServerError, msgSetupFailed, nil)
 		return
 	}
 	if _, err := s.spendFirstCode(ctx); err != nil {
-		log.Printf("spend TOTP_SETUP_CODE: %v", logErr(err))
+		slog.Error("spend TOTP_SETUP_CODE", "err", logErr(err))
 	}
 	if had {
 		s.auditAdmin(r, store.AdminActionTOTPReplace, id.Email, "")
@@ -370,7 +370,7 @@ func (s *Server) handleAdminTOTPOwnConfirm(w http.ResponseWriter, r *http.Reques
 		http.Redirect(w, r, s.loginURL(s.cfg.PublicURL+"/admin/totp"), http.StatusFound)
 		return
 	} else if err != nil {
-		log.Printf("admin step after a new authenticator for %s: %v", logValue(id.Email), logErr(err))
+		slog.Error("admin step after a new authenticator", "email", logValue(id.Email), "err", logErr(err))
 	}
 	notice := "totp-saved"
 	if had {

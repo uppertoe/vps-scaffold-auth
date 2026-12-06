@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 	"html/template"
-	"log"
+	"log/slog"
 	"net/http"
 	"sort"
 	"strconv"
@@ -365,7 +365,7 @@ func (s *Server) handleAdminBreakPDF(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.store.MarkCardPDF(r.Context(), c.ID, s.now()); err != nil {
-		log.Printf("record the PDF download of card %d: %v", c.ID, logErr(err))
+		slog.Error("record the PDF download of a card", "card", c.ID, "err", logErr(err))
 	}
 	w.Header().Set("Content-Type", "application/pdf")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+pdfFilename(c.Label)+`"`)

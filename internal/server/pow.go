@@ -10,7 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
-	"log"
+	"log/slog"
 	"math/bits"
 	"net/http"
 	"strconv"
@@ -115,7 +115,7 @@ func (s *Server) newPoW(emailAddr string, now time.Time, auto bool) *powPage {
 	head[9] = byte(s.cfg.OTPPoWBits)
 	salt := head[10:powHeadLen]
 	if _, err := rand.Read(salt); err != nil {
-		log.Printf("proof of work: %v", logErr(err))
+		slog.Error("proof of work", "err", logErr(err))
 		return nil
 	}
 	tok := append(head, s.powMAC(head, emailAddr)...)
@@ -132,7 +132,7 @@ func (s *Server) newPoW(emailAddr string, now time.Time, auto bool) *powPage {
 func (s *Server) siteSpent(r *http.Request, now time.Time) bool {
 	n, err := s.store.WrongCodesToday(r.Context(), store.SiteWrongCodes, s.codeDay(now))
 	if err != nil {
-		log.Printf("site wrong-code count: %v (treating as spent)", logErr(err))
+		slog.Error("site wrong-code count (treating as spent)", "err", logErr(err))
 		return true
 	}
 	return n >= s.maxSiteDailyWrong()
@@ -235,7 +235,7 @@ func (g *powGuard) use(salt []byte, exp int64, now time.Time) bool {
 		// per filling, so an operator sees it.
 		if !g.fullLogged {
 			g.fullLogged = true
-			log.Printf("warning: proof of work: %d proofs spent in the last %s, so every proof is refused until some expire; sign-in codes are paused for new devices", powGuardMax, powTTL)
+			slog.Warn("proof of work: the most proofs are spent in the window, so every proof is refused until some expire; sign-in codes are paused for new devices", "count", powGuardMax, "window", powTTL.String())
 		}
 		return false
 	}

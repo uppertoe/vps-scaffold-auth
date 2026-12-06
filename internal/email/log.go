@@ -2,7 +2,7 @@ package email
 
 import (
 	"context"
-	"log"
+	"log/slog"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/logsafe"
 )
@@ -15,9 +15,9 @@ type LogSender struct{}
 // Send logs the message (including the body that carries the code).
 func (s *LogSender) Send(ctx context.Context, msg Message) error {
 	if v := OTPTokenHeader(msg); v != "" {
-		log.Printf("[email:log] to=%s subject=%q text=%q otp_token=%q", logsafe.Value(msg.To), msg.Subject, msg.Text, v)
+		slog.Info("[email:log]", "to", logsafe.Value(msg.To), "subject", msg.Subject, "text", msg.Text, "otp_token", v)
 		return nil
 	}
-	log.Printf("[email:log] to=%s subject=%q text=%q", logsafe.Value(msg.To), msg.Subject, msg.Text)
+	slog.Info("[email:log]", "to", logsafe.Value(msg.To), "subject", msg.Subject, "text", msg.Text)
 	return nil
 }

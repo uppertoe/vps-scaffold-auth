@@ -6,7 +6,9 @@ package server
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,6 +20,7 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
+	"github.com/uppertoe/vps-scaffold-auth/internal/proclog"
 	"github.com/uppertoe/vps-scaffold-auth/internal/ratelimit"
 	"github.com/uppertoe/vps-scaffold-auth/internal/roles"
 	"github.com/uppertoe/vps-scaffold-auth/internal/secretbox"
@@ -45,6 +48,7 @@ type Server struct {
 	viewLimiter   *ratelimit.Limiter // per-IP limiter for the scan's page, so one use spends one grant token
 	logoLimiter   *ratelimit.Limiter // per-IP limiter for a card design's logo (card_scan.go)
 	refusals      *refusalLog        // bounds the refused requests logged (refusal_log.go)
+	decisions     *decisionLog       // every /verify decision, when LOG_DECISIONS=all (decision_log.go)
 	cardLogos     cardLogoCache
 	inviteLimiter *ratelimit.Limiter // per-IP limiter for an invitation's page (invite_public.go)
 	totpReplay    *totpReplay
@@ -86,7 +90,9 @@ type Server struct {
 
 // New constructs a Server from its dependencies.
 func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, error) {
-	p, err := prepare(cfg, logPrintf)
+	// Each manifest line the parser skips is a fault in the manifest, so it
+	// is logged as an error.
+	p, err := prepare(cfg, proclog.Errorf)
 	if err != nil {
 		return nil, err
 	}
@@ -171,6 +177,10 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 	s.logSigner(logPrintf)
 	s.logDomainGroupReads(context.Background())
 	s.clearStaleReaderApprovals(context.Background())
+	if cfg.LogDecisions {
+		s.decisions = newDecisionLog(subjectKey(cfg.SessionSecret), os.Stderr)
+		slog.Info("decision log: every /verify decision is logged (LOG_DECISIONS=all)")
+	}
 	s.handler = s.routes()
 	return s, nil
 }

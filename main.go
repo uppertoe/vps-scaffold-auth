@@ -10,7 +10,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/netip"
@@ -27,6 +27,7 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
 	"github.com/uppertoe/vps-scaffold-auth/internal/netsplit"
+	"github.com/uppertoe/vps-scaffold-auth/internal/proclog"
 	"github.com/uppertoe/vps-scaffold-auth/internal/secretbox"
 	"github.com/uppertoe/vps-scaffold-auth/internal/server"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
@@ -42,7 +43,8 @@ func main() {
 	initPath := flag.String("init", "", "write a new .env at `path` from an example, with new secrets, and the public signing key to signing-keys.pub beside it, and exit; - writes the .env to stdout, which must not be a terminal")
 	initProfile := flag.String("init-profile", "personal", "the example -init starts from: "+strings.Join(initProfiles, ", "))
 	flag.Parse()
-	utcLog(os.Stderr)
+	// The process log is JSON lines with times in UTC (internal/proclog).
+	proclog.Setup(os.Stderr)
 
 	if *initPath != "" {
 		os.Exit(runInit(initOptions{path: *initPath, profile: *initProfile,
@@ -64,7 +66,8 @@ func main() {
 		os.Exit(runTOTPRemove(*totpRemove))
 	}
 	if err := run(); err != nil {
-		log.Fatalf("fatal: %v", err)
+		slog.Error("fatal", "err", err)
+		os.Exit(1)
 	}
 }
 
@@ -89,7 +92,7 @@ func run() error {
 		return fmt.Errorf("store: %w", err)
 	}
 	defer st.Close()
-	log.Printf("store: schema %d", store.SchemaVersion)
+	slog.Info("store: schema", "schema", store.SchemaVersion)
 
 	sender, err := email.New(email.Config{
 		Backend:      cfg.EmailBackend,
@@ -120,6 +123,7 @@ func run() error {
 		// megabyte of headers per request (Go's default ceiling) is far more
 		// than any browser sends and needlessly costly to parse.
 		MaxHeaderBytes: 64 << 10,
+		ErrorLog:       proclog.ErrorLog(),
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -152,10 +156,11 @@ func run() error {
 			WriteTimeout:      15 * time.Second,
 			IdleTimeout:       60 * time.Second,
 			MaxHeaderBytes:    16 << 10,
+			ErrorLog:          proclog.ErrorLog(),
 		}
 		for _, ln := range membersLns {
 			go func(ln net.Listener) {
-				log.Printf("members endpoint listening on %s for %d app(s)", ln.Addr(), len(cfg.MemberReaders))
+				slog.Info("members endpoint listening", "addr", ln.Addr().String(), "apps", len(cfg.MemberReaders))
 				if err := membersServer.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 					errCh <- fmt.Errorf("members endpoint: %w", err)
 				}
@@ -163,7 +168,7 @@ func run() error {
 		}
 	}
 	go func() {
-		log.Printf("listening on %s (email backend: %s, totp: %v)", cfg.ListenAddr, cfg.EmailBackend, cfg.TOTPEnabled)
+		slog.Info("listening", "addr", cfg.ListenAddr, "email_backend", cfg.EmailBackend, "totp", cfg.TOTPEnabled)
 		if err := httpServer.Serve(publicLn); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 		}
@@ -172,9 +177,10 @@ func run() error {
 	select {
 	case err := <-errCh:
 		srv.FlushRefusals()
+		srv.FlushDecisions()
 		return err
 	case <-ctx.Done():
-		log.Print("shutting down")
+		slog.Info("shutting down")
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		if membersServer != nil {
@@ -184,6 +190,7 @@ func run() error {
 		// Refusals left out of the log by its allowance are counted on the
 		// way out, once no request can add to them.
 		srv.FlushRefusals()
+		srv.FlushDecisions()
 		return err
 	}
 }
@@ -350,7 +357,7 @@ func splitMembers(ctx context.Context, cfg *config.Config, publicLn net.Listener
 	// app, which is worse than a missing members endpoint, so this is never
 	// fatal: the gateway logs it and runs without the split.
 	if err == nil && namesEveryAddress(own, local) {
-		log.Printf("ERROR members endpoint: %q names every one of the gateway's addresses, including the one Caddy reaches, so the gateway neither refuses public connections on it nor starts the members listener. Give the gateway a name of its own on each members network, such as auth-members, that Caddy's network does not use.", cfg.MembersAlias)
+		slog.Error("members endpoint: the alias names every one of the gateway's addresses, including the one Caddy reaches, so the gateway neither refuses public connections on it nor starts the members listener. Give the gateway a name of its own on each members network, such as auth-members, that Caddy's network does not use.", "alias", cfg.MembersAlias)
 		return publicLn, nil
 	}
 	if len(own) > 0 {
@@ -362,7 +369,7 @@ func splitMembers(ctx context.Context, cfg *config.Config, publicLn net.Listener
 			// the normal case, and needs no log line.
 			return publicLn, nil
 		}
-		log.Printf("ERROR members endpoint: %v; the gateway runs without the members listener. Give the gateway the name %q on each members network, then recreate it.", err, cfg.MembersAlias)
+		slog.Error("members endpoint: the gateway runs without the members listener. Give the gateway the alias on each members network, then recreate it.", "err", err, "alias", cfg.MembersAlias)
 		return publicLn, nil
 	}
 	if cfg.MembersListenAddr == "" {
@@ -376,7 +383,7 @@ func splitMembers(ctx context.Context, cfg *config.Config, publicLn net.Listener
 			for _, l := range lns {
 				l.Close()
 			}
-			log.Printf("ERROR members endpoint: %v; the gateway runs without the members listener", err)
+			slog.Error("members endpoint: the gateway runs without the members listener", "err", err)
 			return publicLn, nil
 		}
 		lns = append(lns, ln)

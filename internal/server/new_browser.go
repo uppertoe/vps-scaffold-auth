@@ -6,7 +6,7 @@ package server
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
@@ -59,7 +59,7 @@ func (s *Server) notifyNewBrowser(addr, device string, passkey bool, now time.Ti
 		}
 		if err := sender.Send(ctx, s.newBrowserEmail(addr, device, passkey, now)); err != nil {
 			if uerr := st.UnmarkNewBrowserNotice(context.Background(), addr, day); uerr != nil {
-				log.Printf("forget the new browser notice to %s: %v", logValue(addr), logErr(uerr))
+				slog.Error("forget the new browser notice", "email", logValue(addr), "err", logErr(uerr))
 			}
 			return err
 		}

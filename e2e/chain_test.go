@@ -18,6 +18,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"html"
 	"io"
@@ -209,7 +210,7 @@ func compose(t *testing.T, args ...string) string {
 // gateway's log (the test stack uses the log mail backend).
 func codeFor(t *testing.T, addr string, after int) (string, int) {
 	t.Helper()
-	re := regexp.MustCompile(`to=` + regexp.QuoteMeta(addr) + ` subject="(\d+) is your sign-in code"`)
+	re := regexp.MustCompile(`"to":"` + regexp.QuoteMeta(addr) + `","subject":"(\d+) is your sign-in code"`)
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
 		logs := compose(t, "logs", "--no-log-prefix", "auth")
@@ -226,12 +227,12 @@ func codeFor(t *testing.T, addr string, after int) (string, int) {
 // waits to pass. Other mail to the address, such as the notice that an
 // authenticator was set up, is not counted.
 func codesTo(t *testing.T, addr string) int {
-	re := regexp.MustCompile(`to=` + regexp.QuoteMeta(addr) + ` subject="\d+ is your sign-in code"`)
+	re := regexp.MustCompile(`"to":"` + regexp.QuoteMeta(addr) + `","subject":"\d+ is your sign-in code"`)
 	return len(re.FindAllString(compose(t, "logs", "--no-log-prefix", "auth"), -1))
 }
 
 func mailsTo(t *testing.T, addr string) int {
-	re := regexp.MustCompile(`to=` + regexp.QuoteMeta(addr) + ` subject=`)
+	re := regexp.MustCompile(`"to":"` + regexp.QuoteMeta(addr) + `","subject":`)
 	return len(re.FindAllString(compose(t, "logs", "--no-log-prefix", "auth"), -1))
 }
 
@@ -691,6 +692,33 @@ func TestChain(t *testing.T) {
 		}
 		// The session survives a refusal.
 		appSees(t, alice.get("https://app."+domain+"/", nil))
+	})
+
+	t.Run("each decision is logged, without the person's address", func(t *testing.T) {
+		// LOG_DECISIONS=all in e2e/compose.yml: alice's admissions and
+		// refusals above are each a JSON record that names her by a hash.
+		allow, deny := 0, 0
+		for _, line := range strings.Split(compose(t, "logs", "--no-log-prefix", "auth"), "\n") {
+			var rec map[string]any
+			if json.Unmarshal([]byte(line), &rec) != nil || rec["msg"] != "decision" {
+				continue
+			}
+			if strings.Contains(line, "alice") || strings.Contains(line, "@") {
+				t.Errorf("a decision record names an address: %s", line)
+			}
+			if rec["reader"] != "person" || rec["subject"] == "" {
+				continue
+			}
+			switch {
+			case rec["decision"] == "allow" && rec["app"] == "e2e-app" && rec["reason"] == "role":
+				allow++
+			case rec["decision"] == "deny" && rec["reason"] == "no_role":
+				deny++
+			}
+		}
+		if allow == 0 || deny == 0 {
+			t.Errorf("%d admissions and %d refusals of a person logged, want some of each", allow, deny)
+		}
 	})
 
 	t.Run("a guarded site that names no gateway admits nobody", func(t *testing.T) {
@@ -1203,7 +1231,7 @@ func TestChain(t *testing.T) {
 			t.Fatalf("add a passkey: %d: %.300s", added.status, added.body)
 		}
 		// The account holder is told by email.
-		notice := regexp.MustCompile(`to=carol@example\.org subject="A passkey has been added to your account"`)
+		notice := regexp.MustCompile(`"to":"carol@example\.org","subject":"A passkey has been added to your account"`)
 		for deadline := time.Now().Add(10 * time.Second); !notice.MatchString(compose(t, "logs", "--no-log-prefix", "auth")); time.Sleep(200 * time.Millisecond) {
 			if time.Now().After(deadline) {
 				t.Fatal("no email told the account holder that a passkey was added")

@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -55,6 +56,17 @@ func benchVerify(b *testing.B, srv *Server, ck *http.Cookie, guard map[string]st
 
 func BenchmarkVerifyPerson(b *testing.B) {
 	srv, _ := benchServer(b)
+	c := mintSession(b, srv, session.Identity{Email: "amy@example.com", Groups: "user"}, 24*time.Hour)
+	benchVerify(b, srv, c.cookies[session.SessionCookie], roleGuard("caffeine", ""), http.StatusOK)
+}
+
+// BenchmarkVerifyPersonDecisionLog is BenchmarkVerifyPerson with the
+// decision log on, writing to io.Discard. Run it with -cpu 1 so that the
+// writer's work is counted against /verify, as on a server with one CPU.
+func BenchmarkVerifyPersonDecisionLog(b *testing.B) {
+	srv, _ := benchServer(b)
+	srv.decisions = newDecisionLog(subjectKey(srv.cfg.SessionSecret), io.Discard)
+	b.Cleanup(srv.FlushDecisions)
 	c := mintSession(b, srv, session.Identity{Email: "amy@example.com", Groups: "user"}, 24*time.Hour)
 	benchVerify(b, srv, c.cookies[session.SessionCookie], roleGuard("caffeine", ""), http.StatusOK)
 }

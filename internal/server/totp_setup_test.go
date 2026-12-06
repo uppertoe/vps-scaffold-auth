@@ -1,13 +1,10 @@
 package server
 
 import (
-	"bytes"
 	"context"
-	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"regexp"
 	"strings"
 	"sync"
@@ -18,6 +15,7 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
 	"github.com/uppertoe/vps-scaffold-auth/internal/otp"
+	"github.com/uppertoe/vps-scaffold-auth/internal/proclog/proclogtest"
 	"github.com/uppertoe/vps-scaffold-auth/internal/ratelimit"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
@@ -144,9 +142,7 @@ func findAudit(es []store.AdminEvent, action string) *store.AdminEvent {
 // until a right code from the new authenticator is entered, after a wrong
 // one. Saving it spends the code, records the audit and sends the emails.
 func TestSetupCodeEnrolment(t *testing.T) {
-	var logged bytes.Buffer
-	log.SetOutput(&logged)
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	logged := proclogtest.Capture(t)
 	srv, sender, admin := setupServer(t, nil)
 	ctx := context.Background()
 	code := createSetupCode(t, admin, "boss@example.com")
@@ -662,9 +658,7 @@ func TestFirstAdministratorCodeRace(t *testing.T) {
 // The start-up log says whether TOTP_SETUP_CODE will be accepted, warns the
 // owner to remove it once it will not, and never prints it.
 func TestFirstAdministratorCodeStartUpLog(t *testing.T) {
-	var buf bytes.Buffer
-	log.SetOutput(&buf)
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	buf := proclogtest.Capture(t)
 	srv, _ := testServerWith(t, func(c *config.Config) { c.TOTPSetupCode = firstCodeForTest })
 	restart := func() string {
 		buf.Reset()

@@ -2,7 +2,7 @@ package server
 
 import (
 	"bufio"
-	"log"
+	"log/slog"
 	"os"
 	"sort"
 	"strings"
@@ -70,7 +70,7 @@ func (s *Server) readRouteAccess() []siteAccessView {
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		log.Printf("route access: %v", logErr(err))
+		slog.Error("route access", "err", logErr(err))
 		return nil
 	}
 	defer f.Close()
@@ -114,7 +114,7 @@ func (s *Server) readRouteAccess() []siteAccessView {
 		}
 	}
 	if err := sc.Err(); err != nil {
-		log.Printf("route access: %v", logErr(err))
+		slog.Error("route access", "err", logErr(err))
 		return nil
 	}
 	out := make([]siteAccessView, 0, len(byHost))

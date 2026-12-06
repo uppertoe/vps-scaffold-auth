@@ -44,13 +44,33 @@ func Err(err error) string {
 	return clean(err.Error(), MaxError)
 }
 
-func clean(v string, limit int) string {
-	v = strings.Map(func(r rune) rune {
+// Line is v cleaned as Value cleans it, but never cut: for a sentence in
+// the program's own words that may carry a value.
+func Line(v string) string {
+	return strings.Map(func(r rune) rune {
 		if Unsafe(r) {
 			return ' '
 		}
 		return r
 	}, v)
+}
+
+// Stack is v cleaned as Line cleans it, but keeping its line breaks and
+// tabs: for a goroutine stack, which the log writes whole and JSON escapes.
+func Stack(v string) string {
+	return strings.Map(func(r rune) rune {
+		if r != '\n' && r != '\t' && Unsafe(r) {
+			return ' '
+		}
+		return r
+	}, v)
+}
+
+// Clip is v cleaned as Value cleans it and cut at limit bytes.
+func Clip(v string, limit int) string { return clean(v, limit) }
+
+func clean(v string, limit int) string {
+	v = Line(v)
 	if len(v) > limit {
 		cut := limit
 		for cut > 0 && v[cut]&0xC0 == 0x80 {

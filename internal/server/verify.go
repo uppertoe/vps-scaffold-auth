@@ -4,7 +4,7 @@ package server
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"time"
@@ -46,6 +46,7 @@ func (s *Server) renewSessionWith(w http.ResponseWriter, r *http.Request, id *se
 		// The person no longer holds a role or is no longer admitted by the
 		// policy: the session is ended, and the sites are asked to delete
 		// what they saved for it (signed_out_mark.go).
+		noteReason(w, reasonWithdrawn)
 		s.endThisSession(w, r, id)
 		s.markIfEnded(w, r, now)
 		s.redirectToLogin(w, r)
@@ -95,7 +96,7 @@ func (s *Server) currentGroups(r *http.Request, id *session.Identity) (groups st
 	}
 	dbGroups, err := s.store.GroupsForEmail(r.Context(), id.Email)
 	if err != nil {
-		log.Printf("refusal-path groups for %s: %v", logValue(id.Email), logErr(err))
+		slog.Error("refusal-path groups", "email", logValue(id.Email), "err", logErr(err))
 		return "", false
 	}
 	tier := s.tierRole(id, role)
@@ -104,9 +105,22 @@ func (s *Server) currentGroups(r *http.Request, id *session.Identity) (groups st
 
 // handleVerify is the forward_auth target. Caddy calls it on every request to a
 // protected app. A valid session yields 200 + identity headers; otherwise the
-// user is redirected to the login page.
+// user is redirected to the login page. With the decision log on, every
+// decision is logged (decision_log.go).
 func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 	now := s.now()
+	if s.decisions == nil {
+		s.verify(w, r, now)
+		return
+	}
+	dw := &decisionWriter{ResponseWriter: w}
+	subject := s.verify(dw, r, now)
+	s.logDecision(dw, r, subject, now)
+}
+
+// verify decides a /verify request and returns its subject: the session's
+// address, or a card's label, or "" for a request with no session.
+func (s *Server) verify(w http.ResponseWriter, r *http.Request, now time.Time) (subject string) {
 	x, token, legacy, err := s.resolveSession(r, now)
 	if err != nil {
 		// An old cookie could not be converted because the database could
@@ -116,12 +130,15 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 	}
 	if x != nil {
 		id := identityOf(x)
+		noteReader(w, id)
+		subject = id.Email
 		// Fail closed on a kind this build does not know. Only this service
 		// writes a session, but a row left by a newer build (a rollback) must
 		// not be read as a normal session: anything that is neither
 		// break-glass nor guest would pass for a department login. Such a
 		// session is ended and sent to sign in.
 		if !knownSessionKind(id.Kind) {
+			noteReason(w, reasonUnknownKind)
 			s.endThisSession(w, r, id)
 			s.markIfEnded(w, r, now)
 			s.redirectToLogin(w, r)
@@ -162,7 +179,8 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 		// they are already signed in, and their cookie is left untouched, so
 		// access to the apps they are allowed on keeps working.
 		if !wantsRoles(r) {
-			s.logRefusal(refusedGuard, r, "a guard that names no app on %q", r.Header.Get("X-Forwarded-Host"))
+			s.logRefusal(refusedGuard, r, "a guard that names no app", "host", r.Header.Get("X-Forwarded-Host"))
+			noteReason(w, reasonNoApp)
 			s.redirectToDenied(w, r)
 			return
 		}
@@ -171,7 +189,8 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 		// names the page its card opens and offers sign-in, so the holder is
 		// told what to do rather than sent round to sign in again.
 		if requiresPerson(r) && id.Kind == session.KindBreakGlass {
-			s.logRefusal(refusedRole, r, "a card %q at a guard on %q that admits only a person", id.Email, r.Header.Get("X-Forwarded-Host"))
+			s.logRefusal(refusedRole, r, "a card at a guard that admits only a person", "card", id.Email, "host", r.Header.Get("X-Forwarded-Host"))
+			noteReason(w, reasonPersonOnly)
 			s.redirectToDeniedPerson(w, r)
 			return
 		}
@@ -222,6 +241,7 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 	// 2xx, and the sites see the reader change from person to network.
 	s.markIfEnded(w, r, now)
 	s.redirectToLogin(w, r)
+	return ""
 }
 
 // headerRequire is sent by the person guard (role_gate_person in
@@ -240,6 +260,7 @@ func requiresPerson(r *http.Request) bool {
 // redirectToLogin sends an unauthenticated request to the login page,
 // preserving the originally-requested URL as a validated redirect target.
 func (s *Server) redirectToLogin(w http.ResponseWriter, r *http.Request) {
+	noteReason(w, reasonSignIn)
 	orig := s.reconstructOriginalURL(r)
 	rd := authz.SafeRedirect(orig, s.cfg.Domain, s.cfg.DefaultRedirect)
 	loginURL := s.cfg.PublicURL + "/login?rd=" + url.QueryEscape(rd)
@@ -256,6 +277,7 @@ func (s *Server) redirectToLogin(w http.ResponseWriter, r *http.Request) {
 // rather than that the card opens another app. The mark changes only the
 // wording.
 func (s *Server) redirectToDeniedPerson(w http.ResponseWriter, r *http.Request) {
+	noteReason(w, reasonNoAccess)
 	orig := s.reconstructOriginalURL(r)
 	rd := authz.SafeRedirect(orig, s.cfg.Domain, s.cfg.DefaultRedirect)
 	http.Redirect(w, r, s.cfg.PublicURL+"/denied?rd="+url.QueryEscape(rd)+"&rp=1", http.StatusFound)
@@ -266,6 +288,7 @@ func (s *Server) redirectToDeniedPerson(w http.ResponseWriter, r *http.Request) 
 // sign-in link all resolve correctly), carrying the app they were trying to
 // reach so the page's sign-in button returns them there afterwards.
 func (s *Server) redirectToDenied(w http.ResponseWriter, r *http.Request) {
+	noteReason(w, reasonNoAccess)
 	orig := s.reconstructOriginalURL(r)
 	rd := authz.SafeRedirect(orig, s.cfg.Domain, s.cfg.DefaultRedirect)
 	http.Redirect(w, r, s.cfg.PublicURL+"/denied?rd="+url.QueryEscape(rd), http.StatusFound)

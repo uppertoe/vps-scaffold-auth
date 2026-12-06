@@ -1,17 +1,15 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"log"
 	"net"
 	"net/netip"
-	"os"
 	"strings"
 	"testing"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
+	"github.com/uppertoe/vps-scaffold-auth/internal/proclog/proclogtest"
 )
 
 // The gateway's address on a members network, under the alias auth-members.
@@ -106,9 +104,7 @@ func TestSplitMembers(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			var logs bytes.Buffer
-			log.SetOutput(&logs)
-			defer log.SetOutput(os.Stderr)
+			logs := proclogtest.Capture(t)
 			pub := publicListener(t)
 			var bound []string
 			got, lns := splitMembers(context.Background(), &tc.cfg, pub, tc.resolve, ownLocal, fakeListen(t, &bound))
@@ -118,7 +114,7 @@ func TestSplitMembers(t *testing.T) {
 			if strings.Join(bound, " ") != strings.Join(tc.wantBound, " ") || len(lns) != len(tc.wantBound) {
 				t.Errorf("bound %v (%d listeners), want %v", bound, len(lns), tc.wantBound)
 			}
-			if tc.wantLog != "" && !strings.Contains(logs.String(), "ERROR members endpoint: \""+tc.cfg.MembersAlias+"\" "+tc.wantLog) {
+			if tc.wantLog != "" && (!strings.Contains(logs.Text(t), "ERROR members endpoint: the alias "+tc.wantLog) || !strings.Contains(logs.Text(t), " alias="+tc.cfg.MembersAlias)) {
 				t.Errorf("log = %q", logs.String())
 			}
 		})

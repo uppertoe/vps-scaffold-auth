@@ -4,7 +4,7 @@ package server
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"sort"
@@ -87,7 +87,7 @@ func rankOf(rank map[string]int, d string) int {
 func (s *Server) mayHoldRoleNow(ctx context.Context, email string, invitations bool) bool {
 	lists, err := s.store.GroupsForEmail(ctx, email)
 	if err != nil {
-		log.Printf("app roles: reading groups for sign-in: %v", logErr(err))
+		slog.Error("app roles: reading groups for sign-in", "err", logErr(err))
 		return false
 	}
 	set := make(map[string]bool, len(lists))
@@ -213,18 +213,18 @@ func (s *Server) logWhoSignsIn(ctx context.Context) {
 	st, ok := s.roleDataLoaded(ctx)
 	switch {
 	case !ok:
-		log.Printf("warning: authz: the domain groups could not be read: sign-in and session checks answer 503, and no session is ended, until they can be read")
+		slog.Warn("authz: the domain groups could not be read: sign-in and session checks answer 503, and no session is ended, until they can be read")
 		return
 	case len(st.staffOrder) == 0:
-		log.Printf("authz: no domain group with a domain holds an app role: only the administrators in ADMIN_EMAILS and people who hold an app role through a list or a person assignment can sign in")
+		slog.Info("authz: no domain group with a domain holds an app role: only the administrators in ADMIN_EMAILS and people who hold an app role through a list or a person assignment can sign in")
 	default:
-		log.Printf("authz: addresses at the domains of the domain groups that hold an app role (%s) sign in as staff, as do the administrators in ADMIN_EMAILS; others who hold an app role sign in as members", logList(st.staffOrder))
+		slog.Info("authz: addresses at the domains of the domain groups that hold an app role sign in as staff, as do the administrators in ADMIN_EMAILS; others who hold an app role sign in as members", "domain_groups", logList(st.staffOrder))
 	}
 	if hosts := s.guestHosts(st); len(hosts) > 0 {
-		log.Printf("authz: guest sign-in is open on %s, the hosts of the apps whose User role is held by guests: an address that is not staff and holds no app role signs in there as a guest", strings.Join(hosts, ", "))
+		slog.Info("authz: guest sign-in is open on the hosts of the apps whose User role is held by guests: an address that is not staff and holds no app role signs in there as a guest", "hosts", strings.Join(hosts, ", "))
 	}
 	if s.guestsStranded(ctx) {
-		log.Printf("warning: authz: guests hold a role in an app that APP_ROLES_FILE no longer declares, and in no app it does: guest sessions are kept and answered 503 until the app is declared again")
+		slog.Warn("authz: guests hold a role in an app that APP_ROLES_FILE no longer declares, and in no app it does: guest sessions are kept and answered 503 until the app is declared again")
 	}
 }
 

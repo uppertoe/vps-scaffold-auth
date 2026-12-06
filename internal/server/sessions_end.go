@@ -5,7 +5,7 @@ package server
 import (
 	"context"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strconv"
@@ -96,7 +96,7 @@ func (s *Server) renewSessionRow(w http.ResponseWriter, r *http.Request, id *ses
 	if err := s.store.UpdateSession(r.Context(), next); err != nil {
 		// The session goes on as it was until its expiry; the renewal is
 		// tried again at the next request.
-		log.Printf("session renewal for %s: %v", logValue(id.Email), logErr(err))
+		slog.Error("session renewal", "email", logValue(id.Email), "err", logErr(err))
 		return true
 	}
 	l.mu.Lock()
@@ -221,7 +221,7 @@ func sessionsForKey(key string) func(*store.Session) bool {
 // next request. The ordinary sign-out uses endOwnSession, and reports one.
 func (s *Server) endThisSession(w http.ResponseWriter, r *http.Request, id *session.Identity) {
 	if err := s.endOwnSession(r, id); err != nil {
-		log.Printf("end session of %s: %v", logValue(id.Email), logErr(err))
+		slog.Error("end session", "email", logValue(id.Email), "err", logErr(err))
 	}
 	s.sessions.ClearSession(w)
 }
@@ -268,7 +268,7 @@ func (s *Server) sweepSessions(ctx context.Context, now time.Time) {
 	}
 	l.swept = now
 	if err := s.store.DeleteExpiredSessions(ctx, now); err != nil {
-		log.Printf("delete expired sessions: %v", logErr(err))
+		slog.Error("delete expired sessions", "err", logErr(err))
 		return
 	}
 	var gone []int64
@@ -299,7 +299,7 @@ func (s *Server) markGroupsChanged(at time.Time) {
 	// Stored first, so a restart cannot forget the change. If the write
 	// fails, the change still reaches every session in this process.
 	if err := s.writeCutoff(context.Background(), groupsKey, at); err != nil {
-		log.Printf("record membership change: %v", logErr(err))
+		slog.Error("record membership change", "err", logErr(err))
 	}
 	l := s.live
 	l.mu.Lock()
