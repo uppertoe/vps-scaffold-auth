@@ -62,6 +62,13 @@ browser ──▶ Caddy (app.example.com)
    plus `Remote-User`, `Remote-Email` and `Remote-Roles`, which Caddy
    forwards to the app.
 
+An emailed code is the lower-assurance way to sign in, because it proves only
+that the person can read the mailbox. NIST SP 800-63B-4 does not accept email
+as an out-of-band authenticator, so this method meets no authenticator
+assurance level (see the [NIST mapping](security/nist/authentication-profiles.md)).
+Passkeys are the stronger way in, and the admin pages always need an
+authenticator code or an admin passkey as well.
+
 `Remote-Roles` is a **comma-separated set** of the roles the person holds in
 that app (e.g. `user,admin`), and only roles the app's snippet declares: an
 assignment left behind for a retired role is neither sent nor admits anyone,
@@ -717,12 +724,12 @@ fxamacker/cbor, which decodes the credential's COSE key.
   second step at sign-in and at the admin door. One added before its owner
   became an administrator, or while TOTP was off, is not; after the code at
   the admin door, the door offers a new one, which replaces it on the phone.
-- A session started with a passkey loses the admin pages and `/passkeys` at
-  once when the passkey is removed, and the apps at its next renewal.
+- A session started with a passkey ends at once, everywhere, when the
+  passkey is removed.
 - The account holder is emailed whenever a passkey is added.
-- This is the only setting that puts a script on the sign-in pages:
-  `/passkey.js`, allowed by `script-src 'self'` on the pages that run a
-  ceremony and nowhere else.
+- This is the only setting that adds a script to the sign-in pages:
+  `/passkey.js`, allowed by its exact address in `script-src` on the pages
+  that run a ceremony and nowhere else.
 
 ### Admin two-factor
 
@@ -1154,7 +1161,10 @@ origin), `aud` (the app named in the guard), `sub` (the same value as
 `Remote-Reader`), `iat`, `exp` (60 seconds later) and a random `jti`.
 
 This is phase 1: the gateway signs and the guards pass the token through,
-but no app checks it yet. The apps' kit will verify it first in log-only mode,
+but no app checks it yet. Checking it belongs to the apps' kit, and the
+[app identity contract](security/app-identity-contract.md) lists the checks
+an app must make. Until an app enforces it, that app relies on Caddy's
+strips and on its network being reachable only through Caddy. The apps' kit will verify it first in log-only mode,
 then refuse a request without a valid assertion. Without `AUTH_SIGNING_KEY`,
 the gateway sends `Remote-Assertion` empty, and `-check-config` and the start
 log say so. A gateway too old to sign sends none, and its guards then hand the
@@ -1201,7 +1211,12 @@ lists each requirement the gateway does not yet meet. The
 each way of signing in against the authenticator assurance levels. The
 [security policies](security/policies/) cover key management, the
 cryptographic inventory, vulnerability remediation, the log inventory and
-session lifetimes. None of these is a certification.
+session lifetimes. The [assurance case](security/assurance-case.md) draws
+these together into claims, each with its evidence, assumptions and remaining
+risks; the [app identity contract](security/app-identity-contract.md) is the
+interface an app relies on; and [security/defaults.md](security/defaults.md)
+records each security setting's default. None of these is a certification,
+and the gateway has not been independently audited.
 
 - **Every app on the cookie domain is trusted equally.** The session cookie is
   scoped to `.<domain>` so one login serves every app, which also means any
@@ -1297,7 +1312,9 @@ session lifetimes. None of these is a certification.
   apex) lands on the auth host's own signed-in page instead — that host always
   has a valid certificate, so a missing/misconfigured `DEFAULT_REDIRECT` can never
   strand a user on a TLS error.
-- Tight CSP, `Secure`/`HttpOnly`/`SameSite=Lax` cookies, no inline scripts.
+- Tight CSP and `Secure`/`HttpOnly`/`SameSite=Lax` cookies. No page runs an
+  inline script except the admin pages' own, which the policy allows by its
+  hash.
   Admin state-changing actions require a signed CSRF token bound to the
   session that asked for it, so a token dies with its session, and a post from
   the gateway's own origin. Under TLS the sign-in state, the break-glass offer

@@ -7,7 +7,7 @@ settings keys; the gateway never writes them to its database or its log.
 
 | Key | Made by | Kept in | Backed up in | Replaced by |
 |---|---|---|---|---|
-| `SESSION_SECRET` | The operator, with `openssl rand -hex 32` | The server's encrypted secrets, passed to the gateway as a setting | The server's secrets repository | Setting a new value and restarting |
+| `SESSION_SECRET` | The operator, with `openssl rand -hex 32` | The server's encrypted secrets, passed to the gateway as a setting | The server's secrets repository | Setting a new value and restarting, then "Sign out everyone" if it leaked |
 | `DATA_ENCRYPTION_KEY` | The operator, with `openssl rand -hex 32` | The server's encrypted secrets | The server's secrets repository | Setting the old key as `DATA_ENCRYPTION_KEY_PREVIOUS` and a new key as `DATA_ENCRYPTION_KEY`, restarting, then removing the previous key (G77) |
 | Member-reader tokens (`MEMBER_READER_TOKEN_<APP>`) | The operator, with `openssl rand -hex 32` | The server's encrypted secrets and the reading app's settings | The server's secrets repository | Adding `MEMBER_READER_TOKEN_<APP>_NEXT`, moving the app to it, then swapping it into the current setting (G78) |
 | `AUTH_SIGNING_KEY` | The gateway image, with `-gen-signing-key` | The server's encrypted secrets; the public key in `signing-keys.pub` | The server's secrets repository and the server repo | Three deployments, as the README's "Signed identity for apps" describes |
@@ -17,14 +17,22 @@ settings keys; the gateway never writes them to its database or its log.
 `SESSION_SECRET` keys the HMACs on the gateway's short-lived cookies, the
 keyed hash of each emailed code, the known-device entries, the seen-browser
 entries, the proof-of-work challenges and the decision log's subject hashes
-(G76). Sessions do not depend on it,
+(G76). Sessions in the sessions table do not depend on it,
 because a session is a random token whose hash is stored (G36). Changing it
-therefore signs nobody out, but it voids every sign-in under way, every live
-emailed code, every form token, every known-device entry and every
-seen-browser entry, so it is best done in a quiet hour. After a change, a
-person's next sign-in from a browser they already use may send a new-browser
-notice (G70). The decision log's subject hashes also change, so one
-person's decisions before and after the change carry different hashes.
+therefore signs out nobody whose session is in that table, but it voids every
+sign-in under way, every live emailed code, every form token, every
+known-device entry and every seen-browser entry, so it is best done in a
+quiet hour. After a change, a person's next sign-in from a browser they
+already use may send a new-browser notice (G70). The decision log's subject
+hashes also change, so one person's decisions before and after the change
+carry different hashes.
+
+Until the old session format is retired, `SESSION_SECRET` also signs the
+old-format session cookies that the gateway still converts into sessions
+(G38). A browser still holding an unconverted old cookie is signed out by a
+change, and anyone who held the secret could have signed such a cookie for
+any identity. A leaked `SESSION_SECRET` is therefore replaced at once and
+followed by "Sign out everyone", as SECURITY.md describes.
 
 `DATA_ENCRYPTION_KEY` seals the two secrets the gateway must read back: the
 authenticator secrets and the cards' codes. It is replaced in four steps:
