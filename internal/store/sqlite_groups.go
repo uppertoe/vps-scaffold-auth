@@ -354,6 +354,26 @@ func (s *SQLite) RemoveGroupMember(ctx context.Context, group, email string) err
 	return err
 }
 
+// GroupMembershipsOf returns the groups that hold email as a member of their
+// own, ordered, without the groups that include them.
+func (s *SQLite) GroupMembershipsOf(ctx context.Context, email string) ([]string, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT group_name FROM group_members WHERE email = ? ORDER BY group_name`, email)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var g string
+		if err := rows.Scan(&g); err != nil {
+			return nil, err
+		}
+		out = append(out, g)
+	}
+	return out, rows.Err()
+}
+
 // ListGroupMembers returns a group's member emails, ordered.
 func (s *SQLite) ListGroupMembers(ctx context.Context, group string) ([]string, error) {
 	rows, err := s.db.QueryContext(ctx,

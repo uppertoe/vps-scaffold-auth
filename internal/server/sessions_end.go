@@ -165,6 +165,11 @@ func (s *Server) revokeAnd(ctx context.Context, keys []string, match func(*store
 	l := s.live
 	l.write.Lock()
 	defer l.write.Unlock()
+	return s.revokeLocked(ctx, keys, match, now, change)
+}
+
+// revokeLocked is revokeAnd for a caller holding l.write.
+func (s *Server) revokeLocked(ctx context.Context, keys []string, match func(*store.Session) bool, now time.Time, change func() error) error {
 	for _, k := range keys {
 		if err := s.writeCutoff(ctx, k, now); err != nil {
 			return err

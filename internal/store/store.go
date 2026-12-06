@@ -68,6 +68,9 @@ type Store interface {
 	// opportunistically so decoys for never-verified addresses cannot accumulate
 	// without bound.
 	DeleteExpiredCodes(ctx context.Context, now time.Time) error
+	// DeleteCode removes email's live code, if any, and leaves its
+	// wrong-code counters.
+	DeleteCode(ctx context.Context, email string) error
 
 	// GetTOTPSecret returns the stored TOTP secret for an admin email. The value
 	// is opaque to the store (encrypted by the caller).
@@ -154,6 +157,9 @@ type Store interface {
 	DeleteGroup(ctx context.Context, name string) error
 	// RemoveGroupMember removes an email from a group.
 	RemoveGroupMember(ctx context.Context, group, email string) error
+	// GroupMembershipsOf returns the groups that hold email as a member of
+	// their own, without the groups that include them.
+	GroupMembershipsOf(ctx context.Context, email string) ([]string, error)
 	// ListGroupMembers returns the member emails of a group, ordered.
 	ListGroupMembers(ctx context.Context, group string) ([]string, error)
 	// GroupsForEmail returns the group names an email belongs to.

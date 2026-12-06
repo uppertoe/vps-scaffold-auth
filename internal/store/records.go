@@ -95,6 +95,8 @@ const (
 	// the person's own.
 	AuthEventSessionEnd        = "session_end"
 	AuthEventSessionsEndOthers = "sessions_end_others"
+	// A guest deleted their own account (account_delete.go).
+	AuthEventAccountDelete = "account_delete"
 )
 
 // Human-login audit event outcomes.

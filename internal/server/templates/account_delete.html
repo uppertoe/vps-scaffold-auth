@@ -1,0 +1,14 @@
+{{define "title"}}{{.Title}}{{end}}
+{{define "content"}}
+<h1>{{.Title}}</h1>
+{{with .AccountDelete}}
+<p class="sub">{{.First}}</p>
+<p class="sub">{{.Second}}</p>
+<p class="sub">{{.Third}}</p>
+<form method="post" action="/account/delete" class="sess-ask">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+  <button type="submit" class="danger">{{.Button}}</button>
+  <a class="btn quiet" href="{{.CancelHref}}">{{.Cancel}}</a>
+</form>
+{{end}}
+{{end}}

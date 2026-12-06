@@ -36,6 +36,6 @@
 {{end}}
 {{if and .OthersHref (ne .Asking "others")}}<a class="btn quiet" href="{{.OthersHref}}">{{.Btn.Others}}</a>{{end}}
 <a class="btn quiet" href="/logout">{{.Btn.All}}</a>
-{{if .Passkeys}}<div class="links"><a href="{{.Passkeys}}">{{.Btn.Passkeys}}</a></div>{{end}}
+{{if or .Passkeys .DeleteHref}}<div class="links">{{if .Passkeys}}<a href="{{.Passkeys}}">{{.Btn.Passkeys}}</a>{{end}}{{if .DeleteHref}}<a href="{{.DeleteHref}}">{{.Btn.Delete}}</a>{{end}}</div>{{end}}
 {{end}}
 {{end}}

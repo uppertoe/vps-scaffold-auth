@@ -355,8 +355,15 @@ func (s *Server) noticeStamp(now time.Time) string {
 // personalNotice is an email to the account holder about a change to their
 // account (a passkey added or removed, sessions signed out): a heading, three
 // sentences and a button to the page where they can check it.
+// A notice with no notYou line or no link leaves each out.
 func (s *Server) personalNotice(to, subject, first, ok, notYou, linkLabel, link string, now time.Time) email.Message {
-	text := first + "\n\n" + ok + "\n\n" + notYou + "\n\n" + linkLabel + ": " + link + "\n"
+	text := first + "\n\n" + ok + "\n"
+	if notYou != "" {
+		text += "\n" + notYou + "\n"
+	}
+	if link != "" {
+		text += "\n" + linkLabel + ": " + link + "\n"
+	}
 	htmlBody := s.renderPasskeyNoticeHTML(subject, first, ok, notYou, linkLabel, link, now)
 	return email.Message{To: to, Subject: subject, Text: text, HTML: htmlBody}
 }
