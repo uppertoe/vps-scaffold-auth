@@ -400,6 +400,33 @@ func buildCorpus() []corpusCase {
 		m["topOrigin"] = rp.Origin
 	})))
 	signIn("sign-in: empty top origin", phone, syncedKey, 0, phone.SignWith(phone.Head(rp.ID, 0x05), get(func(m map[string]any) { m["topOrigin"] = "" })))
+
+	// Client-data members missing, empty or of the wrong JSON type, in both
+	// ceremonies: the shapes the FIDO server conformance tests send. Each is
+	// refused. A malformed tokenBinding is accepted, because the member is not
+	// read (see byDesign in differential_test.go).
+	for _, s := range []struct{ name, members string }{
+		{"type missing", `"challenge":"CH","origin":"ORIGIN"`},
+		{"type empty", `"type":"","challenge":"CH","origin":"ORIGIN"`},
+		{"type as a number", `"type":1,"challenge":"CH","origin":"ORIGIN"`},
+		{"challenge missing", `"type":"TYPE","origin":"ORIGIN"`},
+		{"challenge empty", `"type":"TYPE","challenge":"","origin":"ORIGIN"`},
+		{"challenge as a number", `"type":"TYPE","challenge":1,"origin":"ORIGIN"`},
+		{"origin missing", `"type":"TYPE","challenge":"CH"`},
+		{"origin empty", `"type":"TYPE","challenge":"CH","origin":""`},
+		{"origin as a number", `"type":"TYPE","challenge":"CH","origin":1`},
+		{"crossOrigin empty", `"type":"TYPE","challenge":"CH","origin":"ORIGIN","crossOrigin":""`},
+		{"crossOrigin as a number", `"type":"TYPE","challenge":"CH","origin":"ORIGIN","crossOrigin":0`},
+		{"tokenBinding as a string", `"type":"TYPE","challenge":"CH","origin":"ORIGIN","tokenBinding":"present"`},
+		{"tokenBinding without a status", `"type":"TYPE","challenge":"CH","origin":"ORIGIN","tokenBinding":{}`},
+		{"tokenBinding with an unknown status", `"type":"TYPE","challenge":"CH","origin":"ORIGIN","tokenBinding":{"status":"bogus"}`},
+	} {
+		cd := func(typ string) []byte {
+			return rawCD(strings.NewReplacer("TYPE", typ, "ORIGIN", rp.Origin).Replace("{" + s.members + "}"))
+		}
+		reg("register: client data "+s.name, passkeytest.New(), func(r *passkey.Registration) { r.ClientDataJSON = cd("webauthn.create") })
+		signIn("sign-in: client data "+s.name, phone, syncedKey, 0, phone.SignWith(phone.Head(rp.ID, 0x05), cd("webauthn.get")))
+	}
 	signIn("sign-in: relying party is the whole domain", phone, syncedKey, 0, phone.SignIn("example.org", rp.Origin, ch))
 	signIn("sign-in: no user verification", phone, syncedKey, 0, phone.SignWith(phone.Head(rp.ID, 0x01), get(keep)))
 	signIn("sign-in: verified but not present", phone, syncedKey, 0, phone.SignWith(phone.Head(rp.ID, 0x04), get(keep)))
