@@ -24,7 +24,7 @@ const testAppRoles = "caffeine\tuser\tUser\tcaffeine.{$DOMAIN}\n" +
 // rolesServer is the standard test server with the app-roles manifest above
 // and, when networks is not empty, NETWORK_RANGES. The test client connects
 // from 10.0.0.1.
-func rolesServer(t *testing.T, networks string) (*Server, *captureSender) {
+func rolesServer(t testing.TB, networks string) (*Server, *captureSender) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "app-roles.tsv")
 	if err := os.WriteFile(path, []byte(testAppRoles), 0o600); err != nil {
@@ -50,7 +50,7 @@ func roleGuard(app, role string) map[string]string {
 	return h
 }
 
-func mustAssign(t *testing.T, srv *Server, a store.RoleAssignment) {
+func mustAssign(t testing.TB, srv *Server, a store.RoleAssignment) {
 	t.Helper()
 	if err := addRoleAssignment(context.Background(), srv.store, a); err != nil {
 		t.Fatalf("assign %+v: %v", a, err)
@@ -58,7 +58,7 @@ func mustAssign(t *testing.T, srv *Server, a store.RoleAssignment) {
 	srv.forgetRoles()
 }
 
-func mustDomainGroup(t *testing.T, srv *Server, name string, domains ...string) {
+func mustDomainGroup(t testing.TB, srv *Server, name string, domains ...string) {
 	t.Helper()
 	ctx := context.Background()
 	if err := srv.store.CreateGroupOfKind(ctx, name, "", store.GroupKindDomain); err != nil {
