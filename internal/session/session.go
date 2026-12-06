@@ -423,8 +423,9 @@ func (m *Manager) HasOneSessionCookie(r *http.Request) bool {
 // sessionCookie returns the session cookie SessionToken reads, and whether
 // it is the only one by its name.
 //
-// Transitional, to be removed after 5 April 2027 (SESSION_MAX_AGE of 90 days
-// from the release, and 30 more): under TLS a request that carries no cookie
+// Transitional, to be removed after 30 June 2027 (at least the last server's
+// pin of this release, plus SESSION_MAX_AGE, plus 30 days; checked again at
+// each pin): under TLS a request that carries no cookie
 // at all under the __Secure- name is read by the old name, so a person
 // signed in before the release stays signed in, and is moved to the new name
 // at the next renewal (SetSession). The new name always wins: a cookie under
@@ -433,9 +434,14 @@ func (m *Manager) HasOneSessionCookie(r *http.Request) bool {
 // planted one beside a real one no longer makes the request ambiguous. A
 // browser that holds no cookie under the new name can still be handed one
 // under the old name by any host on the cookie domain, as before the
-// release; that ends when this fallback goes. Remove the fallback,
-// expireOldSessionName and OneSessionCookie after that date, once every
-// server has had the release for SESSION_MAX_AGE and 30 days more.
+// release; that ends when this fallback goes. The reverse holds too: a
+// sibling app served over TLS can plant a __Secure- cookie that outranks a
+// browser's real cookie under the old name, either fixing the browser to a
+// session of its choosing or, with an expired value, signing the person
+// out. That is accepted under G73's limit, since such a sibling could
+// already overwrite the Domain cookie outright. Remove the fallback,
+// expireOldSessionName and OneSessionCookie after that date, and the old
+// name in cmd/benchload/main.go (lines 184 and 259).
 func (m *Manager) sessionCookie(r *http.Request) (*http.Cookie, bool) {
 	c, n := onlyCookie(r, m.SessionName())
 	if n == 0 && m.secure {
@@ -576,7 +582,7 @@ const SignedOutTTL = 30 * 24 * time.Hour
 // names nobody, so a script that reads it learns only when this browser last
 // signed out.
 //
-// Transitional, to be removed after 5 April 2027: under TLS the mark is also
+// Transitional, to be removed after 30 June 2027: under TLS the mark is also
 // set under its old name, with the same value, because the sites read only
 // that name until they are rebuilt to read both. Remove the old name once
 // every site reads the new one, and not before that date.

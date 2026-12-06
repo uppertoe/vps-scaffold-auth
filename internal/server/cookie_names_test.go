@@ -13,7 +13,7 @@ import (
 )
 
 // The session cookie's names under TLS: the __Secure- name, and the plain
-// name the release before set (read until 5 April 2027).
+// name the release before set (read until 30 June 2027).
 const (
 	newSessionName = "__Secure-" + session.SessionCookie
 	oldSessionName = session.SessionCookie

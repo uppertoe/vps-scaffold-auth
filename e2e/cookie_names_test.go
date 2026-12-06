@@ -45,7 +45,7 @@ func noSessionCookieAtApp(t *testing.T, h http.Header) {
 // main pass gave still hold: alice@example.org holds the staff app's User
 // role through her domain and the e2e app's Manager role in person.
 //
-// Until 5 April 2027 the gateway reads a cookie under the old name when there
+// Until 30 June 2027 the gateway reads a cookie under the old name when there
 // is none under the new one, so a person signed in before the release stays
 // signed in, and moves it to the new name at the next renewal. The guards
 // copy the renewal and strip the cookie under either name.

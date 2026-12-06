@@ -46,7 +46,7 @@ func TestSignOutMarksTheMomentForTheSites(t *testing.T) {
 	if ck.Name != "__Secure-vps_signed_out" || ck.HttpOnly || !ck.Secure || ck.Path != "/" || ck.Domain != "example.com" || ck.SameSite != http.SameSiteLaxMode || ck.MaxAge != 2592000 {
 		t.Errorf("mark = %+v, want __Secure-, readable by script, Secure, Path /, the cookie domain, Lax, 30 days", ck)
 	}
-	// Until 5 April 2027 the mark is also set under its old name, for the
+	// Until 30 June 2027 the mark is also set under its old name, for the
 	// sites that read only that name.
 	var plain *http.Cookie
 	for _, c := range rec.Result().Cookies() {

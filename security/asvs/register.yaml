@@ -352,11 +352,11 @@
     - test TestEveryCookieKeepsItsNameAndAttributes
     - test TestEveryServerCookieKeepsItsNameAndAttributes
     - test TestSessionCookieNamesUnderTLS
-    - test TestOldCookieNamesAreRemovedAfter5April2027
+    - test TestOldCookieNamesAreRemovedAfter30June2027
     - code internal/session/session.go SharedCookie
-    - row G72
     - row G73
-  note: "Under TLS every cookie is Secure, every host-only cookie is __Host-, and the shared session cookie and sign-out mark are __Secure-vps_auth_session and __Secure-vps_signed_out. Until 5 April 2027 the gateway also sets the sign-out mark under its old name, vps_signed_out, because the sites read only that name, and reads a session cookie under the old name vps_auth_session when there is none under the new one, so that nobody is signed out. That copy of the mark is the remaining failure. Smallest fix: once every site reads __Secure-vps_signed_out, and after that date, remove the old names (TestOldCookieNamesAreRemovedAfter5April2027 fails then, as a reminder)."
+    - row G74
+  note: "Under TLS every cookie is Secure, every host-only cookie is __Host-, and the shared session cookie and sign-out mark are __Secure-vps_auth_session and __Secure-vps_signed_out. Until 30 June 2027 the gateway also sets the sign-out mark under its old name, vps_signed_out, because the sites read only that name, and reads a session cookie under the old name vps_auth_session when there is none under the new one, so that nobody is signed out. That copy of the mark is the remaining failure. Smallest fix: once every site reads __Secure-vps_signed_out, and after that date, remove the old names (TestOldCookieNamesAreRemovedAfter30June2027 fails then, as a reminder)."
 - id: V3.3.2
   level: 2
   status: automated
@@ -371,14 +371,14 @@
     - test TestEveryCookieKeepsItsNameAndAttributes
     - test TestEveryServerCookieKeepsItsNameAndAttributes
     - row G58
-  note: "Every host-only cookie uses __Host- under TLS. The session cookie and the sign-out mark are shared with the apps' hosts by design, so they use __Secure- instead (G72, G73)."
+  note: "Every host-only cookie uses __Host- under TLS. The session cookie and the sign-out mark are shared with the apps' hosts by design, so they use __Secure- instead (G73, G74)."
 - id: V3.3.4
   level: 2
   status: automated
   evidence:
     - test TestEveryCookieKeepsItsNameAndAttributes
     - row C15
-  note: "Every cookie is HttpOnly except the sign-out mark (__Secure-vps_signed_out, and vps_signed_out until 5 April 2027), which page scripts must read and which carries no secret. The session token is sent only in Set-Cookie."
+  note: "Every cookie is HttpOnly except the sign-out mark (__Secure-vps_signed_out, and vps_signed_out until 30 June 2027), which page scripts must read and which carries no secret. The session token is sent only in Set-Cookie."
 - id: V3.3.5
   level: 3
   status: not-applicable
@@ -1929,7 +1929,7 @@
   evidence:
     - test TestSignOutMarksTheMomentForTheSites
     - row C15
-  note: "Signing out sets the sign-out mark (__Secure-vps_signed_out, and vps_signed_out until 5 April 2027), which tells the sites to delete what they kept. The gateway sends no Clear-Site-Data."
+  note: "Signing out sets the sign-out mark (__Secure-vps_signed_out, and vps_signed_out until 30 June 2027), which tells the sites to delete what they kept. The gateway sends no Clear-Site-Data."
 - id: V14.3.2
   level: 2
   status: reviewed

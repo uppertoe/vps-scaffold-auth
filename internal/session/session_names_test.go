@@ -7,21 +7,27 @@ import (
 	"time"
 )
 
-// oldNamesEnd is when the transition to the __Secure- names ends: SESSION_MAX_AGE
-// (90 days) after the release, and 30 days more. No cookie set under the old
-// session name by an earlier release can still be a session after it.
-var oldNamesEnd = time.Date(2027, 4, 5, 0, 0, 0, 0, time.UTC)
+// oldNamesEnd is when the transition to the __Secure- names ends. It must be
+// at least the date the last server pinned this release, plus SESSION_MAX_AGE
+// (90 days at most on the servers), plus 30 days, so that no cookie set under
+// the old session name by an earlier release can still be a session after
+// it. 30 June 2027 covers a pin by 1 March 2027; check it again when each
+// server pins the release, and move it later if a pin comes after that.
+var oldNamesEnd = time.Date(2027, 6, 30, 0, 0, 0, 0, time.UTC)
 
 // A reminder: after oldNamesEnd this test fails until the transition is
 // removed. Remove the fallback in sessionCookie, expireOldSessionName and
 // OneSessionCookie, the old mark in MarkSignedOut and LatestSignedOut, and
-// this test; rows G72 and G73 say what goes. The plain names in the Caddy
-// catalogues stay: development, without TLS, uses them. Check first that
-// every server took the release at least 120 days earlier, and that every
-// site reads __Secure-vps_signed_out; if not, move the date.
-func TestOldCookieNamesAreRemovedAfter5April2027(t *testing.T) {
+// this test; rows G73 and G74 say what goes. cmd/benchload/main.go sends the
+// session under the old name (session.SessionCookie, lines 184 and 259) and
+// must send session.SharedCookie(true, session.SessionCookie) against a
+// gateway under TLS. The plain names in the Caddy catalogues stay:
+// development, without TLS, uses them. Check first that the last server's
+// pin was at least SESSION_MAX_AGE plus 30 days earlier, and that every site
+// reads __Secure-vps_signed_out; if not, move the date.
+func TestOldCookieNamesAreRemovedAfter30June2027(t *testing.T) {
 	if time.Now().After(oldNamesEnd) {
-		t.Fatal("the old session cookie and sign-out mark names were to be removed after 5 April 2027; see the comment on this test")
+		t.Fatal("the old session cookie and sign-out mark names were to be removed after 30 June 2027; see the comment on this test")
 	}
 }
 

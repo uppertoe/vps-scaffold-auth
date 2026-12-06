@@ -277,9 +277,11 @@ the next time that browser is sent to sign in, as does a session the gateway
 ends because the person no longer holds a role. A session that simply expires
 never sets it, so the saved pages stay readable offline. Any host or script on
 the cookie domain can set or overwrite it, so a site takes the latest of every
-value it sees. Until 5 April 2027 the gateway also sets the mark under its old
+value it sees. Until 30 June 2027 the gateway also sets the mark under its old
 name, `vps_signed_out`, for the sites that read only that name; a site should
-read both names and take the latest.
+read both names and take the latest. That date, like the session cookie's
+below, must be at least the last server's pin of the release plus
+`SESSION_MAX_AGE` plus 30 days, and is checked again at each pin.
 
 An app may also keep a role for break-glass cards, so that a card can open a
 few emergency pages without the rest of the app (see
@@ -743,14 +745,22 @@ Rolling back to an earlier release signs out everyone whose cookie has been
 converted.
 
 **Moving the session cookie to `__Secure-vps_auth_session` signs nobody
-out.** Until 5 April 2027 a browser that holds no cookie under the new name
+out.** Until 30 June 2027 a browser that holds no cookie under the new name
 is read by the old name, `vps_auth_session`, and is moved to the new name at
 its next renewal; answers from the sign-in host also expire the old name, and
-signing out clears both. Update each server's `auth.caddy` first (see the
-release order above). Rolling back to an earlier release signs out everyone
-who signed in after the upgrade, and everyone whose old cookie the sign-in
-host has since expired; a browser moved only at a guard keeps its old cookie
-until that cookie's own expiry, and stays signed in.
+signing out clears both. The date must be at least the last server's pin of
+the release, plus `SESSION_MAX_AGE`, plus 30 days; check it again whenever a
+server pins the release, and move it later if needed. Update each server's
+`auth.caddy` first (see the release order above). Rolling back to an earlier
+release signs out everyone who signed in after the upgrade, and everyone whose
+old cookie the sign-in host has since expired; a browser moved only at a guard
+keeps its old cookie until that cookie's own expiry, and stays signed in.
+Rolling forward again within `SESSION_MAX_AGE` brings back the sessions that
+the rollback signed out, because their browsers still hold the new cookie and
+the gateway still holds the session. A person who left a shared computer
+believing the rollback had signed them out would then find that computer
+signed in as them again. To prevent this, end every session with "sign out
+everyone" before rolling forward.
 
 ### Staying signed in
 
