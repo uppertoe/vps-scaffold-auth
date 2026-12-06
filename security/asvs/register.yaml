@@ -682,12 +682,12 @@
   note: "pdfFilename keeps only a to z, 0 to 9 and hyphens."
 - id: V5.4.3
   level: 2
-  status: fail
+  status: excepted
   evidence:
     - test TestScriptedStoredSVGIsNeitherServedNorDrawn
     - code internal/breakglass/image.go CheckSVG
     - row G64
-  note: "No antivirus scanner checks uploads. Raster logos are re-encoded and SVG logos must pass the allowlist in G64, so nothing active is stored or served, but that is validation rather than scanning. The owner may record it as an exception on that basis."
+  note: "The owner's decision (6 December 2026): no antivirus scanner checks uploads. The only uploads are logos, which only administrators can upload; raster logos are re-encoded and SVG logos must pass the allowlist in G64, so nothing active is stored or served. Validation stands in for scanning."
 - id: V6.1.1
   level: 1
   status: reviewed

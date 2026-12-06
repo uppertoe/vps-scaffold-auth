@@ -15,9 +15,9 @@ The target is Level 2 in every chapter and Level 3 in V6, V7, V8, V9, V11 and V1
 |---|---:|---:|
 | automated | 79 | 79 |
 | reviewed | 96 | 96 |
-| excepted | 8 | 8 |
+| excepted | 9 | 9 |
 | not-applicable | 91 | 153 |
-| fail | 7 | 7 |
+| fail | 6 | 6 |
 | unverified | 2 | 2 |
 
 Of the 345 requirements, 283 are within the target. Every requirement outside it is not-applicable with the note "Outside target level."
@@ -30,7 +30,7 @@ Of the 345 requirements, 283 are within the target. Every requirement outside it
 | V2 Validation and Business Logic | 7 | 4 | 0 | 0 | 0 | 0 |
 | V3 Web Frontend Security | 10 | 7 | 0 | 1 | 1 | 0 |
 | V4 API and Web Service | 2 | 1 | 0 | 7 | 0 | 0 |
-| V5 File Handling | 2 | 5 | 0 | 1 | 1 | 0 |
+| V5 File Handling | 2 | 5 | 1 | 1 | 0 | 0 |
 | V6 Authentication | 11 | 10 | 3 | 23 | 0 | 0 |
 | V7 Session Management | 13 | 3 | 1 | 0 | 1 | 1 |
 | V8 Authorization | 7 | 4 | 1 | 1 | 0 | 0 |
@@ -51,7 +51,6 @@ The gateway does not meet these requirements. Each note gives the reason and, wh
 | Requirement | Level | Reason |
 |---|---:|---|
 | V3.3.1 | 1 | Every cookie is Secure under TLS, but the shared session cookie vps_auth_session and the sign-out mark vps_signed_out carry neither the __Host- nor the __Secure- prefix. Smallest fix: rename both with __Secure-, reading the old names for one release so that nobody is signed out. |
-| V5.4.3 | 2 | No antivirus scanner checks uploads. Raster logos are re-encoded and SVG logos must pass the allowlist in G64, so nothing active is stored or served, but that is validation rather than scanning. The owner may record it as an exception on that basis. |
 | V7.5.2 | 2 | People can view and end their sessions on Your sessions, but ending them needs no fresh authentication. Smallest fix: require a sign-in within 15 minutes, as adding a passkey does. |
 | V11.2.2 | 2 | Sealed values carry a v1: prefix and the signing key can be rotated through AUTH_SIGNING_KEYS_FILE, but DATA_ENCRYPTION_KEY cannot be changed while secrets are stored, as the key-management page records. Smallest fix: accept a previous data key at start and seal again with the new one, as resealDerived does for the derived key. |
 | V13.2.1 | 2 | Caddy's calls to /verify carry no credential and rely on the private network, and apps read members with long-lived static tokens. Meeting this needs short-lived or certificate-based credentials. |
@@ -64,6 +63,7 @@ Each of these is a deliberate, documented deviation.
 
 | Requirement | Level | Reason |
 |---|---:|---|
+| V5.4.3 | 2 | The owner's decision (6 December 2026): no antivirus scanner checks uploads. The only uploads are logos, which only administrators can upload; raster logos are re-encoded and SVG logos must pass the allowlist in G64, so nothing active is stored or served. Validation stands in for scanning. |
 | V6.3.3 | 2 | Sign-in by emailed code alone is the owner's deliberate primary method. The apps are of low risk, the gateway holds no passwords, passkeys are offered as a phishing-resistant way in, and administrators always need an authenticator code or an admin passkey for the admin pages. A passkey does not meet the Level 3 clause on a hardware-based factor: the gateway requests attestation "none" and ignores any attestation statement it receives, so it cannot show that a key is held in hardware, and registration is only as strong as the signed-in session that asks for it (G18). |
 | V6.3.6 | 3 | Email is the owner's deliberate primary sign-in factor, for the reasons recorded under V6.3.3: low-risk apps, no passwords, passkeys offered for phishing resistance, and a second step always required of administrators. |
 | V6.5.5 | 2 | The gateway refuses OTP_TTL above 10 minutes, so an emailed code lives at most 10 minutes. An authenticator code is accepted one 30-second step either side of now, for up to 90 seconds; the owner keeps that window for clock skew, as a documented exception. |
