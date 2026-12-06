@@ -28,6 +28,7 @@ const DefaultOTPPoWBits = 17
 // setting never stops the gateway starting. Each entry goes one release after
 // it was added, once no server sets the setting.
 var RetiredSettings = []struct{ Name, Warning string }{
+	{"ALLOW_ADMIN_WITHOUT_TOTP", "ALLOW_ADMIN_WITHOUT_TOTP is no longer read, so remove it from the environment. The gateway starts only with TOTP_ENABLED=true while ADMIN_EMAILS names an administrator."},
 	{"BREAKGLASS_REFUSED_GROUPS", "BREAKGLASS_REFUSED_GROUPS is no longer read, so remove it from the environment. A list is staff only when it holds an app role other than User."},
 	{"RATELIMIT_PER_EMAIL_DAILY", "RATELIMIT_PER_EMAIL_DAILY is no longer read, so remove it from the environment. One address is sent at most 20 codes a day."},
 	{"RATELIMIT_WRONG_CODES_PER_IP", "RATELIMIT_WRONG_CODES_PER_IP is no longer read, so remove it from the environment. One client address may enter 60 wrong codes in 15 minutes."},
@@ -200,8 +201,8 @@ type Config struct {
 	// SESSION_REMEMBER_TTL and seven days.
 	SessionMaxAge time.Duration
 
-	// DataEncryptionKey, if set (32 bytes), encrypts at-rest secrets; otherwise
-	// the key is derived from SessionSecret. Decoded from a hex env value.
+	// DataEncryptionKey (32 bytes, from DATA_ENCRYPTION_KEY in hex) seals the
+	// secrets kept at rest. Required.
 	DataEncryptionKey []byte
 
 	OTPTTL         time.Duration
@@ -241,11 +242,7 @@ type Config struct {
 	ResendAPIKey string
 
 	TOTPEnabled bool
-	// AllowAdminWithoutTOTP lets the gateway start with administrators and
-	// TOTP off (ALLOW_ADMIN_WITHOUT_TOTP), when an emailed code alone opens
-	// the admin pages. Without it, that configuration is refused.
-	AllowAdminWithoutTOTP bool
-	TOTPIssuer            string
+	TOTPIssuer  string
 	// TOTPSetupCode is the first-administrator setup code (TOTP_SETUP_CODE),
 	// set by the owner. The gateway accepts it at the admin door only while
 	// no administrator has an authenticator, and only once.
@@ -337,9 +334,6 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 	if c.TOTPEnabled, err = getbool("TOTP_ENABLED", false); err != nil {
 		return nil, err
 	}
-	if c.AllowAdminWithoutTOTP, err = getbool("ALLOW_ADMIN_WITHOUT_TOTP", false); err != nil {
-		return nil, err
-	}
 	if c.PasskeysEnabled, err = getbool("PASSKEYS_ENABLED", false); err != nil {
 		return nil, err
 	}
@@ -390,6 +384,9 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 	}
 	if c.DataEncryptionKey, err = gethexkey("DATA_ENCRYPTION_KEY"); err != nil {
 		return nil, err
+	}
+	if len(c.DataEncryptionKey) == 0 {
+		return nil, fmt.Errorf("DATA_ENCRYPTION_KEY is required: set it to the output of openssl rand -hex 32. A gateway that ran without it seals its stored secrets again with it at the next start")
 	}
 	if c.OTPTTL, err = getdur("OTP_TTL", 10*time.Minute); err != nil {
 		return nil, err

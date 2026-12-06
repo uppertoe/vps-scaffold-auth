@@ -24,6 +24,9 @@ var reDigits = regexp.MustCompile(`\d{6}`)
 // captureSender records the last message so tests can read back the OTP code.
 // Sends now happen on a detached goroutine (see sendCode), so code() blocks
 // briefly for a message to arrive rather than assuming one is already present.
+// testDataKey is the test servers' DATA_ENCRYPTION_KEY.
+var testDataKey = []byte("fedcba9876543210fedcba9876543210")
+
 type captureSender struct {
 	mu      sync.Mutex
 	last    *email.Message
@@ -207,6 +210,7 @@ func testServerNoStaff(t *testing.T, adjust func(*config.Config)) (*Server, *cap
 		DefaultRedirect:   "https://app.example.com/",
 		AdminEmails:       []string{"admin@example.com"},
 		SessionSecret:     []byte("0123456789abcdef0123456789abcdef"),
+		DataEncryptionKey: testDataKey,
 		CookieDomain:      ".example.com",
 		CookieInsecure:    true,
 		SessionTTL:        time.Hour,

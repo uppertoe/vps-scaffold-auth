@@ -72,6 +72,8 @@ func TestCheckConfigBad(t *testing.T) {
 			[]string{"problem: config: SESSION_TTL"}},
 		{"bad network range", func(t *testing.T, _ string) { t.Setenv("NETWORK_RANGES", "rch=10.0.0.0/33") },
 			[]string{"problem: config: NETWORK_RANGES", `"10.0.0.0/33"`}},
+		{"no at-rest key", func(t *testing.T, _ string) { t.Setenv("DATA_ENCRYPTION_KEY", "") },
+			[]string{"problem: config: DATA_ENCRYPTION_KEY is required", "openssl rand -hex 32"}},
 		{"admins without TOTP", func(t *testing.T, _ string) { t.Setenv("TOTP_ENABLED", "false") },
 			[]string{"problem: config: TOTP_ENABLED is off"}},
 		{"an issuer that would change the authenticator link", func(t *testing.T, _ string) { t.Setenv("TOTP_ISSUER", "a&secret=EVIL") },

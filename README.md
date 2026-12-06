@@ -386,10 +386,10 @@ for the annotated list. Key ones:
 | `ADMIN_EMAILS` | CSV of explicit admin addresses. Required |
 | `APP_ROLES_FILE` | The scaffold-rendered app-roles manifest. Required; see [Who is staff](#who-is-staff) |
 | `SESSION_SECRET` | 32+ random bytes (`openssl rand -hex 32`) |
+| `DATA_ENCRYPTION_KEY` | Required. The key that seals the secrets kept at rest, 32 bytes in hex (`openssl rand -hex 32`). A gateway that ran without it seals its stored secrets again with it at the first start that has it |
 | `COOKIE_DOMAIN` | Leading-dot domain for the shared session cookie |
 | `EMAIL_BACKEND` | `smtp` \| `resend` \| `log` (`log` is dev-only; refused unless `COOKIE_INSECURE=true`) |
-| `TOTP_ENABLED` | Admin TOTP at the admin door (off by default, but required unless `ALLOW_ADMIN_WITHOUT_TOTP=true`) |
-| `ALLOW_ADMIN_WITHOUT_TOTP` | Set `true` to start with `TOTP_ENABLED` off, when an emailed code alone opens the admin pages; without it the gateway refuses to start that way |
+| `TOTP_ENABLED` | Admin TOTP at the admin door; required, because `ADMIN_EMAILS` always names an administrator |
 | `TOTP_SETUP_CODE` | One-time code for the first administrator's authenticator (32+ characters, `openssl rand -hex 16`); accepted only while no administrator has one; see [Admin two-factor](#admin-two-factor) |
 | `PASSKEYS_ENABLED` | Offer passkey sign-in on phones (off by default); see [Passkeys](#passkeys-optional) |
 | `DISPLAY_TIMEZONE` | IANA name for admin-UI timestamps (e.g. `Australia/Melbourne`); empty = UTC |
@@ -398,7 +398,7 @@ for the annotated list. Key ones:
 | `DOMAIN` | The server domain (provided by the server `.env`) |
 
 The gateway refuses to start without `ADMIN_EMAILS` or `APP_ROLES_FILE`, with
-`TOTP_ENABLED` off unless `ALLOW_ADMIN_WITHOUT_TOTP=true`, and
+`TOTP_ENABLED` off, and
 when the manifest cannot be read, declares no app, or gives an app the auth
 host. The manifest is read only at start.
 The gateway no longer reads `ALLOWED_EMAIL_DOMAINS` or
@@ -544,9 +544,7 @@ fxamacker/cbor, which decodes the credential's COSE key.
 
 Magic codes inherit the security of the user's inbox, so the admin tier needs
 TOTP: set `TOTP_ENABLED=true`. With it off, an emailed code alone would open
-the admin pages, and the gateway refuses to start unless you also set
-`ALLOW_ADMIN_WITHOUT_TOTP=true` to say that this is what you want (a local
-trial, for example). Signing in never asks
+the admin pages, so the gateway refuses to start. Signing in never asks
 for it: an admin signs in like anyone else and holds ordinary `user` groups. The
 admin door (`/totp`) asks for a 6-digit authenticator code, or an admin passkey,
 when an admin opens `/admin` or a route whose `groups=` names `admin`; only then
@@ -1033,10 +1031,10 @@ CGO_ENABLED=0 go build -o auth .    # static binary
 docker build -t vps-scaffold-auth . # image
 
 # Run standalone with the log email backend (codes printed to stdout):
-SESSION_SECRET=$(openssl rand -hex 32) \
+SESSION_SECRET=$(openssl rand -hex 32) DATA_ENCRYPTION_KEY=$(openssl rand -hex 32) \
 AUTH_PUBLIC_URL=https://localhost DOMAIN=localhost \
 ADMIN_EMAILS=you@example.com APP_ROLES_FILE=deploy/app-roles.sample.tsv EMAIL_BACKEND=log \
-COOKIE_INSECURE=true ALLOW_ADMIN_WITHOUT_TOTP=true SQLITE_PATH=./auth.db \
+COOKIE_INSECURE=true TOTP_ENABLED=true TOTP_SETUP_CODE=$(openssl rand -hex 16) SQLITE_PATH=./auth.db \
 ./auth
 ```
 

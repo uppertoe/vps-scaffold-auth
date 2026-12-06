@@ -15,39 +15,37 @@ func setValid(t *testing.T) {
 	t.Setenv("ADMIN_EMAILS", "admin@example.com")
 	t.Setenv("APP_ROLES_FILE", "/etc/vps-auth/app-roles.tsv")
 	t.Setenv("SESSION_SECRET", "0123456789abcdef0123456789abcdef") // 32 bytes
+	t.Setenv("DATA_ENCRYPTION_KEY", "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff")
 	t.Setenv("EMAIL_BACKEND", "log")
 	// The log backend is dev-only (it writes OTP codes to the process log) and
 	// is gated behind the insecure-cookie dev flag; a minimal *valid* config
 	// using it must therefore also be in dev mode.
 	t.Setenv("COOKIE_INSECURE", "true")
-	// These tests are not about the admin second step, which is off by
-	// default; TestAdminsWithoutTOTPAreRefused is.
-	t.Setenv("ALLOW_ADMIN_WITHOUT_TOTP", "true")
+	// Administrators need the admin second step; TestAdminsWithoutTOTPAreRefused
+	// is about that.
+	t.Setenv("TOTP_ENABLED", "true")
 }
 
 // Administrators with TOTP off would open the admin pages with an emailed
-// code alone, so the gateway refuses to start that way unless the operator
-// opts in by name, and the refusal says why.
+// code alone, so the gateway always refuses to start that way, and the
+// refusal says why. The retired opt-out changes nothing.
 func TestAdminsWithoutTOTPAreRefused(t *testing.T) {
 	setValid(t)
-	t.Setenv("ALLOW_ADMIN_WITHOUT_TOTP", "")
-	_, err := Load()
-	if err == nil || !strings.Contains(err.Error(), "emailed code alone would open the admin pages") || !strings.Contains(err.Error(), "ALLOW_ADMIN_WITHOUT_TOTP=true") {
-		t.Fatalf("Load with administrators and TOTP off: %v, want a refusal that says why", err)
+	t.Setenv("TOTP_ENABLED", "false")
+	for _, optOut := range []string{"", "true"} {
+		t.Setenv("ALLOW_ADMIN_WITHOUT_TOTP", optOut)
+		_, err := Load()
+		if err == nil || !strings.Contains(err.Error(), "emailed code alone would open the admin pages") || !strings.Contains(err.Error(), "set TOTP_ENABLED=true") {
+			t.Fatalf("Load with administrators and TOTP off (ALLOW_ADMIN_WITHOUT_TOTP=%q): %v, want a refusal that says why", optOut, err)
+		}
 	}
 	t.Setenv("TOTP_ENABLED", "true")
-	if _, err := Load(); err != nil {
-		t.Errorf("Load with TOTP on: %v", err)
-	}
-	t.Setenv("TOTP_ENABLED", "false")
-	t.Setenv("ALLOW_ADMIN_WITHOUT_TOTP", "true")
 	c, err := Load()
-	if err != nil || !c.AllowAdminWithoutTOTP {
-		t.Errorf("Load with the opt-out: %v", err)
+	if err != nil {
+		t.Fatalf("Load with TOTP on: %v", err)
 	}
-	t.Setenv("ALLOW_ADMIN_WITHOUT_TOTP", "yes")
-	if _, err := Load(); err == nil {
-		t.Error("ALLOW_ADMIN_WITHOUT_TOTP=yes was accepted; a malformed opt-out must not be read as either value")
+	if len(c.RetiredSet) != 1 || c.RetiredSet[0] != "ALLOW_ADMIN_WITHOUT_TOTP" {
+		t.Errorf("RetiredSet = %v, want the opt-out named for the start warning", c.RetiredSet)
 	}
 }
 
@@ -468,5 +466,15 @@ func TestTOTPIssuerRefusesLinkCharacters(t *testing.T) {
 		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "TOTP_ISSUER must not contain") {
 			t.Errorf("TOTP_ISSUER=%q: %v, want a refusal", bad, err)
 		}
+	}
+}
+
+// The gateway does not start without DATA_ENCRYPTION_KEY, and the refusal
+// says how to make one.
+func TestDataEncryptionKeyRequired(t *testing.T) {
+	setValid(t)
+	t.Setenv("DATA_ENCRYPTION_KEY", "")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "DATA_ENCRYPTION_KEY is required") || !strings.Contains(err.Error(), "openssl rand -hex 32") {
+		t.Fatalf("Load without DATA_ENCRYPTION_KEY = %v, want the refusal", err)
 	}
 }
