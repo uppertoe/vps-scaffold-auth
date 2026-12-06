@@ -11,7 +11,7 @@ import (
 )
 
 // testLogo is a dark logo on a transparent background, 300 by 80 pixels.
-func testLogo(t *testing.T) []byte {
+func testLogo(t testing.TB) []byte {
 	t.Helper()
 	img := image.NewNRGBA(image.Rect(0, 0, 300, 80))
 	for y := 10; y < 70; y++ {

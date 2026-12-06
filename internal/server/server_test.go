@@ -88,12 +88,12 @@ func (c *captureSender) reset() {
 
 // client threads cookies across requests like a browser would.
 type client struct {
-	t       *testing.T
+	t       testing.TB
 	h       http.Handler
 	cookies map[string]*http.Cookie
 }
 
-func newClient(t *testing.T, h http.Handler) *client {
+func newClient(t testing.TB, h http.Handler) *client {
 	return &client{t: t, h: h, cookies: map[string]*http.Cookie{}}
 }
 
@@ -150,7 +150,7 @@ func withoutViews(events []store.BreakGlassEvent, err error) ([]store.BreakGlass
 	return out, err
 }
 
-func testServer(t *testing.T) (*Server, *captureSender) {
+func testServer(t testing.TB) (*Server, *captureSender) {
 	t.Helper()
 	return testServerWith(t, nil)
 }
@@ -161,7 +161,7 @@ func testServer(t *testing.T) (*Server, *captureSender) {
 // the User role of an app of its own (staffHarnessApp, on
 // harness.example.com), as a server's department domain group would. A test
 // that decides who is staff itself uses testServerNoStaff.
-func testServerWith(t *testing.T, adjust func(*config.Config)) (*Server, *captureSender) {
+func testServerWith(t testing.TB, adjust func(*config.Config)) (*Server, *captureSender) {
 	t.Helper()
 	srv, sender := testServerNoStaff(t, adjust)
 	seedStaff(t, srv, "example.com")
@@ -176,7 +176,7 @@ const (
 
 // seedStaff makes the addresses at domains staff, through staffHarnessGroup
 // and staffHarnessApp, which no test otherwise names.
-func seedStaff(t *testing.T, srv *Server, domains ...string) {
+func seedStaff(t testing.TB, srv *Server, domains ...string) {
 	t.Helper()
 	testGuardApp(t, srv, staffHarnessApp)
 	mustDomainGroup(t, srv, staffHarnessGroup, domains...)
@@ -196,7 +196,7 @@ func unseedStaff(t *testing.T, srv *Server) {
 // testServerNoStaff is testServerWith without the harness's staff: only the
 // administrators in ADMIN_EMAILS, and whoever the test gives a role, may
 // sign in.
-func testServerNoStaff(t *testing.T, adjust func(*config.Config)) (*Server, *captureSender) {
+func testServerNoStaff(t testing.TB, adjust func(*config.Config)) (*Server, *captureSender) {
 	t.Helper()
 	st, err := store.OpenSQLite(filepath.Join(t.TempDir(), "auth.db"))
 	if err != nil {
