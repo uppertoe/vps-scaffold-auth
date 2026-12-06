@@ -13,11 +13,11 @@ The target is Level 2 in every chapter and Level 3 in V6, V7, V8, V9, V11 and V1
 
 | Status | Within the target | All requirements |
 |---|---:|---:|
-| automated | 80 | 80 |
+| automated | 82 | 82 |
 | reviewed | 96 | 96 |
 | excepted | 10 | 10 |
 | not-applicable | 91 | 153 |
-| fail | 4 | 4 |
+| fail | 2 | 2 |
 | unverified | 2 | 2 |
 
 Of the 345 requirements, 283 are within the target. Every requirement outside it is not-applicable with the note "Outside target level."
@@ -41,7 +41,7 @@ Of the 345 requirements, 283 are within the target. Every requirement outside it
 | V13 Configuration | 2 | 6 | 1 | 4 | 0 | 0 |
 | V14 Data Protection | 1 | 7 | 1 | 0 | 0 | 0 |
 | V15 Secure Coding and Architecture | 4 | 9 | 0 | 0 | 0 | 0 |
-| V16 Security Logging and Error Handling | 6 | 7 | 0 | 2 | 2 | 0 |
+| V16 Security Logging and Error Handling | 8 | 7 | 0 | 2 | 0 | 0 |
 | V17 WebRTC | 0 | 0 | 0 | 7 | 0 | 0 |
 
 ## Fails
@@ -52,8 +52,6 @@ The gateway does not meet these requirements. Each note gives the reason and, wh
 |---|---:|---|
 | V3.3.1 | 1 | Under TLS every cookie is Secure, every host-only cookie is __Host-, and the shared session cookie and sign-out mark are __Secure-vps_auth_session and __Secure-vps_signed_out. Until 30 June 2027 the gateway also sets the sign-out mark under its old name, vps_signed_out, because the sites read only that name, and reads a session cookie under the old name vps_auth_session when there is none under the new one, so that nobody is signed out. That copy of the mark is the remaining failure. Smallest fix: once every site reads __Secure-vps_signed_out, and after that date, remove the old names (TestOldCookieNamesAreRemovedAfter30June2027 fails then, as a reminder). |
 | V7.5.2 | 2 | People can view and end their sessions on Your sessions, but ending them needs no fresh authentication. Smallest fix: require a sign-in within 15 minutes, as adding a passkey does. |
-| V16.2.4 | 2 | Process log lines are free text from log.Printf, not a common format. Smallest fix: switch to slog's JSON handler. |
-| V16.3.2 | 2 | A role guard's refusal of a signed-in reader is now logged, within a per-kind allowance, which meets the Level 2 text. The Level 3 clause, which the target includes for V16, asks for every authorisation decision: admissions are recorded once per person, app and hour, and refusals past the allowance are counted rather than written. |
 
 ## Exceptions
 
