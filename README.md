@@ -1,14 +1,34 @@
 # vps-scaffold-auth
 
-A minimal **email one-time-code `forward_auth` gateway** for the
-[vps-scaffold](https://github.com/uppertoe/vps-base-template) family. It puts a
-passwordless login wall in front of any web app behind Caddy: users enter their
-email, receive a one-time code (`OTP_LENGTH` digits), type it in, and get a session — no passwords
-and no third-party identity provider. Passkeys on phones can be switched on as a
-faster way back in (`PASSKEYS_ENABLED`; see "Passkeys" below).
+vps-scaffold-auth is a sign-in gateway for web apps behind Caddy, built for
+the [vps-scaffold](https://github.com/uppertoe/vps-base-template) family.
+For each request to an app, Caddy first asks the gateway whether the person
+may reach that app. A person signs in with their email address and a one-time
+code sent to it, so the gateway stores no passwords and needs no outside
+identity provider. Passkeys on phones can be switched on as a quicker way to
+sign in again.
 
-It runs as a normal app under `apps/auth/` in a server repo and is consumed as
-a prebuilt image from GHCR.
+Each app declares its roles, such as User or Administrator. On the gateway's
+admin pages, an administrator gives each role to the people who should hold
+it: everyone at an email domain, a list, named people, or anyone who confirms
+an email address. The gateway keeps its state in one SQLite file.
+
+The quickest way to start is the standalone compose in
+[`deploy/standalone/`](deploy/standalone/), which brings its own Caddy and a
+demo app. Three starting configurations suit it:
+
+- [Personal](deploy/standalone/examples/personal.env) is one app for one
+  administrator, and nobody else signs in.
+- [Public](deploy/standalone/examples/public.env) is one app that anyone can
+  sign in to with their email address.
+- [Organisation](deploy/standalone/examples/organisation.env) is several apps,
+  with roles given to everyone at the organisation's email domains, to lists
+  and to people, and the organisation's name on the sign-in email.
+
+The gateway's `-init` flag writes a new `.env` from any of them, with new
+secrets; [Starting standalone](#starting-standalone) gives the command. In a
+server repo, the gateway runs as the app `apps/auth/`, from the prebuilt image
+on GHCR.
 
 ## Why this exists
 
@@ -78,6 +98,34 @@ keeps every column that earlier releases read, so an earlier release still
 starts on the file. A column added since version 1, such as a
 domain group's expected address form, is added at start without a new version,
 so the release before it still starts on the file and ignores the column.
+
+## Starting standalone
+
+The standalone compose in [`deploy/standalone/`](deploy/standalone/) runs
+Caddy, the gateway and a demo app. The `-init` flag writes its `.env` from one
+of the three starting configurations, with a new `SESSION_SECRET`,
+`DATA_ENCRYPTION_KEY`, `AUTH_SIGNING_KEY` and `TOTP_SETUP_CODE`, and adds the
+signing key's public line to `signing-keys.pub` beside the `.env`, where the
+compose mounts it. Run it from `deploy/standalone/`:
+
+```bash
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" \
+  ghcr.io/uppertoe/vps-scaffold-auth:<tag> -init /work/.env -init-profile personal
+```
+
+`-init-profile` takes `personal`, `public` or `organisation`, and is
+`personal` when it is left out. `-init` refuses to replace an existing file,
+writes the `.env` with mode 0600, and uses neither the network nor the
+database. It never prints a secret: it prints the path it has written and the
+settings left empty, which are the domain, the administrator's address and the
+mail settings. Fill those in, then run `docker compose up -d`. Each example's
+comments give the step to take on the admin pages once the gateway is running.
+
+With `-` as the path, `-init` writes the `.env` to standard output and the
+public key's line to standard error as `signing-keys.pub: <kid> <key>`, and
+prints nothing else, so a setup script can pass the secrets straight to an
+encrypted file. It refuses when standard output is a terminal, so the secrets
+are never shown on screen.
 
 ## Using it in a server repo
 
@@ -1100,6 +1148,7 @@ protected app, see the auth doc in the scaffold (`docs/07-auth.md`).
 ```
 main.go                 entrypoint + graceful shutdown + -healthcheck probe
 checkconfig.go          -check-config: the start-up checks, without serving
+init.go                 -init: a new .env from an example, with new secrets
 internal/config         env parsing + validation (fail fast)
 internal/server         routes, handlers, embedded HTML templates
 internal/session        session token cookie; signed state / pending / CSRF cookies
@@ -1114,6 +1163,7 @@ internal/breakglass     token gen, QR (boombuler), branded PDF (go-pdf/fpdf
                         + oksvg), async notifier
 internal/ratelimit      in-memory token-bucket limiter
 deploy/                 reference server wiring (compose, caddy, env)
+deploy/standalone/      a runnable stack, with the starting configurations in examples/
 ```
 
 ## License

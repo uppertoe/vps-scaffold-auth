@@ -4,10 +4,44 @@ A complete, runnable deployment that brings its own Caddy reverse proxy, pulls
 the prebuilt gateway image from GHCR, and includes a demo protected app — so you
 can see the whole email-OTP `forward_auth` flow end to end.
 
+Three starting configurations are in [`examples/`](examples/), each with
+comments on what to fill in and on the step to take on the admin pages:
+
+- [`personal.env`](examples/personal.env) is one app for one administrator,
+  and nobody else signs in.
+- [`public.env`](examples/public.env) is one app that anyone can sign in to
+  with their email address.
+- [`organisation.env`](examples/organisation.env) is several apps, with roles
+  given to domain groups, lists and people, and the organisation's name on the
+  sign-in email.
+
+The gateway's `-init` flag writes a new `.env` from one of them, with a new
+`SESSION_SECRET`, `DATA_ENCRYPTION_KEY`, `AUTH_SIGNING_KEY` and
+`TOTP_SETUP_CODE`, and adds the signing key's public line to
+`signing-keys.pub` beside the `.env`. Run it from this directory, then fill in
+the settings it lists and start the stack:
+
 ```bash
-cp .env.example .env     # edit DOMAIN, SESSION_SECRET, DATA_ENCRYPTION_KEY, TOTP_SETUP_CODE, email
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/work" \
+  ghcr.io/uppertoe/vps-scaffold-auth:<tag> -init /work/.env -init-profile personal
 docker compose up -d
 ```
+
+`-init-profile` takes `personal`, `public` or `organisation`, and is
+`personal` when it is left out. `-init` refuses to replace an existing file,
+writes the `.env` with mode 0600, and uses neither the network nor the
+database. It never prints a secret: it prints the path it has written and the
+settings left empty, which are the domain, the administrator's address and the
+mail settings, and the organisation's name in `organisation`.
+
+To pass the secrets straight to another tool, such as an encrypted secrets
+file, give `-` as the path. The gateway then writes the `.env` to standard
+output and the public key's line to standard error as
+`signing-keys.pub: <kid> <key>`, and prints nothing else. It refuses when
+standard output is a terminal, so the secrets are never shown on screen.
+
+To write the `.env` by hand instead, copy [`.env.example`](.env.example) or an
+example to `.env` and fill in every empty setting.
 
 First sign in to the admin pages at `https://auth.<DOMAIN>/admin` with an
 address in `ADMIN_EMAILS`. The admin door asks once for `TOTP_SETUP_CODE`, to
@@ -34,6 +68,8 @@ Files:
 | `Caddyfile` | TLS, the role guard, and the two sites |
 | `app-roles.tsv` | the demo app's roles (`APP_ROLES_FILE`) |
 | `.env.example` | the settings; copy to `.env` |
+| `examples/` | the three starting configurations, which `-init` copies |
+| `signing-keys.pub` | the published signing keys (`AUTH_SIGNING_KEYS_FILE`); `-init` adds to it |
 
 Notes:
 - **Pin the image** to a `:vX.Y.Z` tag in production instead of `:latest`.
