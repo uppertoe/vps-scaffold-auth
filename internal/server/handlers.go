@@ -396,11 +396,20 @@ func writeImage(w http.ResponseWriter, mime string, data []byte) {
 	w.Write(data)
 }
 
+// svgContentType is the Content-Type an SVG is served with: it is XML text,
+// so it names its charset (ASVS V4.1.1).
+const svgContentType = "image/svg+xml; charset=utf-8"
+
 // setImageHeaders sets the headers writeImage sends, for a handler that may
 // answer 304 instead of writing the bytes.
 func setImageHeaders(w http.ResponseWriter, mime string) {
-	if mime == "" {
+	switch mime {
+	case "":
 		mime = "application/octet-stream"
+	case "image/svg+xml":
+		// An SVG is XML text, so it names its charset (ASVS V4.1.1). The
+		// stored type stays bare, since the card code reads it.
+		mime = svgContentType
 	}
 	w.Header().Set("Content-Type", mime)
 	w.Header().Set("X-Content-Type-Options", "nosniff")

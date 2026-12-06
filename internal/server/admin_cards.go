@@ -287,7 +287,7 @@ var sizeWords = map[string]string{
 // writeSVG serves a card drawing. The drawing embeds its images as data:
 // addresses and holds no script, so its policy allows those images only.
 func writeSVG(w http.ResponseWriter, svg []byte) {
-	w.Header().Set("Content-Type", "image/svg+xml")
+	w.Header().Set("Content-Type", svgContentType)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src data:; sandbox; "+noFraming)
 	w.Header().Set("Content-Disposition", "inline")

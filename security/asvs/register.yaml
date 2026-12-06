@@ -523,7 +523,7 @@
     - test TestTextResponsesNameCharset
     - code internal/server/handlers.go handleHealthz
     - code internal/server/members_api.go handleGroupMembers
-  note: "Every text response names charset=utf-8: the pages, the scripts, search.json, http.Error's refusals and /healthz. The test sweeps the public and admin routes and fails on a text Content-Type without it. The members endpoint answers application/json, which defines no charset parameter and is UTF-8 (RFC 8259); images, fonts and the card PDF are not text."
+  note: "Every text response names charset=utf-8: the pages, the scripts, search.json, http.Error's refusals, /healthz, and the SVGs, which are XML text (a card drawing and an uploaded SVG logo). The test sweeps the public and admin routes and fails on a text or SVG Content-Type without it. The members endpoint answers application/json, which defines no charset parameter and is UTF-8 (RFC 8259); images, fonts and the card PDF are not text."
 - id: V4.1.2
   level: 2
   status: not-applicable
@@ -2148,12 +2148,16 @@
     - code internal/logsafe/logsafe.go Err
     - code internal/server/refusal_log.go logValue
     - test TestValueAndErr
+    - test TestCutKeepsWholeCharacters
+    - test TestUnsafeCoversInvisibleCharacters
+    - test TestSendCodeLogLineCarriesNoLineBreak
+    - test TestLogSenderCannotForgeALine
     - test TestRefusalLogStripsLineBreaks
     - test TestLogLinesCarryNoLineBreaks
     - test TestNotifierLogLines
     - test TestRunPanicValueCannotForgeALine
     - row G68
-  note: "Every log line in non-test code was reviewed (December 2026). Each value from a request, the database or another server (addresses, labels, group and app names, client addresses, feed and relay replies, panic values) and every error is written through logsafe.Value or logsafe.Err (logValue and logErr in the server), which turn control, line-separator and bidirectional characters into spaces and cut at 120 bytes, or 400 for an error. The tests prove the cleaning and a sample of the call sites: a relay's reply in a sign-in code's error, a recipient and reply in the card-use email, the webhook's error, which no longer carries its address, and a panic's value. Left as they are: integers, durations and the program's constants; r.RemoteAddr and the netsplit peer, which come from the socket; values from the operator's own environment, APP_ROLES_FILE and MEMBER_READERS_FILE (app names are validated at load, and most are quoted with %q), and the start-up errors in main that concern them; the stack after a recovered panic, which is the program's own and keeps its lines; and the subject and text of the development log mail backend, quoted with %q, which escapes these characters, and not cut, since the end-to-end tests read the code from it."
+  note: "Every log line in non-test code was reviewed (December 2026). Each value from a request, the database or another server (addresses, labels, group and app names, client addresses, feed and relay replies, panic values) and every error is written through logsafe.Value or logsafe.Err (logValue and logErr in the server), which turn control, line-separator, bidirectional and zero-width characters into spaces and cut at 120 bytes, or 400 for an error. The tests prove the cleaning, including a cut that never splits a character, and a sample of the call sites: a store's error in the line for a code that could not be saved, a relay's reply in a sign-in code's error, the recipient in the development log mail backend, a recipient and reply in the card-use email, the webhook's error, which no longer carries its address, and a panic's value. Left as they are: integers, durations and the program's constants; r.RemoteAddr and the netsplit peer, which come from the socket; values from the operator's own environment, APP_ROLES_FILE and MEMBER_READERS_FILE (app names are validated at load, and most are quoted with %q), and the start-up errors in main that concern them; the stack after a recovered panic, which is the program's own and keeps its lines; and the subject and text of the development log mail backend, quoted with %q, which escapes these characters, and not cut, since the end-to-end tests read the code from it."
 - id: V16.4.2
   level: 2
   status: not-applicable

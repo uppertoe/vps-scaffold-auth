@@ -173,7 +173,7 @@ func TestCardPagesRender(t *testing.T) {
 	for _, path := range []string{"/admin/break/" + sid + "/card.svg", "/admin/break/preview.svg?design=" + did + "&label=X&app=Notebook",
 		"/admin/break/designs/" + did + "/card.svg", "/admin/break/designs/preview.svg?id=" + did + "&draft=1&size=A4&name=x&steps=One"} {
 		rec := c.get(path, nil)
-		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/svg+xml" || !strings.HasPrefix(rec.Body.String(), "<svg") {
+		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != svgContentType || !strings.HasPrefix(rec.Body.String(), "<svg") {
 			t.Errorf("%s = %d %q", path, rec.Code, rec.Header().Get("Content-Type"))
 		}
 	}

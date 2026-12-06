@@ -150,7 +150,7 @@ func (s *Server) handleAccountDelete(w http.ResponseWriter, r *http.Request) {
 		s.markGroupsChanged(now)
 	}
 	s.recordAuth(r, id.Email, store.AuthEventAccountDelete, store.AuthOutcomeOK)
-	log.Printf("guest account deleted: %s, %d passkeys removed, lists left: %v", logValue(id.Email), len(gone.Passkeys), logValue(fmt.Sprint(gone.Lists)))
+	log.Printf("guest account deleted: %s, %d passkeys removed, lists left: %v", logValue(id.Email), len(gone.Passkeys), logList(gone.Lists))
 	msg := s.accountDeletedEmail(id.Email, now)
 	s.sendNotice("account deleted notice to "+id.Email, func(ctx context.Context) error { return s.sender.Send(ctx, msg) })
 	s.sessions.ClearSession(w)

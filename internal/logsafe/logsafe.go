@@ -14,13 +14,17 @@ const MaxError = 400
 
 // Unsafe reports whether r could break or disguise a log line: a C0 or C1
 // control character (line breaks included), DEL, a Unicode line or paragraph
-// separator, or a bidirectional control, which can make a line read in
-// another order than it was written.
+// separator, a bidirectional control (the Arabic letter mark U+061C
+// included), which can make a line read in another order than it was
+// written, or a zero-width character (U+200B to U+200D, U+2060, U+FEFF),
+// which can make two values that differ look the same.
 func Unsafe(r rune) bool {
 	switch {
 	case r < ' ', r >= 0x7f && r <= 0x9f, r == 0x2028, r == 0x2029:
 		return true
-	case r == 0x200e, r == 0x200f, r >= 0x202a && r <= 0x202e, r >= 0x2066 && r <= 0x2069:
+	case r == 0x061c, r == 0x200e, r == 0x200f, r >= 0x202a && r <= 0x202e, r >= 0x2066 && r <= 0x2069:
+		return true
+	case r >= 0x200b && r <= 0x200d, r == 0x2060, r == 0xfeff:
 		return true
 	}
 	return false
