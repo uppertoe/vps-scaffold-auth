@@ -1,0 +1,58 @@
+{{define "email_notice"}}<!DOCTYPE html>
+<html lang="en" xmlns:o="urn:schemas-microsoft-com:office:office">
+<head>
+{{template "email_head" .}}
+<title>{{.Heading}}</title>
+</head>
+<body class="eb" style="margin:0;padding:0;width:100%;background:#f2f4f6;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
+{{template "email_preheader" .Preheader}}
+{{template "email_open" .}}
+        <tr>
+          <td class="ep" style="padding:24px 28px 26px;font-family:Helvetica,Arial,sans-serif;">
+            <h1 class="ei" style="margin:0 0 14px;font-family:Helvetica,Arial,sans-serif;font-size:21px;line-height:27px;font-weight:700;color:#18202a;">{{.Heading}}</h1>
+{{- range .Blocks}}
+{{- if eq .Kind "p"}}
+            <p class="ei" style="margin:0 0 {{if .Last}}0{{else}}14px{{end}};font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:22px;color:#18202a;">{{.Text}}</p>
+{{- else if eq .Kind "muted"}}
+            <p class="es" style="margin:0 0 {{if .Last}}0{{else}}10px{{end}};font-family:Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#5b6470;">{{.Text}}</p>
+{{- else if eq .Kind "note"}}
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 {{if .Last}}0{{else}}16px{{end}};">
+              <tr>
+                <td class="en ei" bgcolor="#f6f7f9" style="background:#f6f7f9;border-left:3px solid {{$.Accent}};border-radius:0 8px 8px 0;padding:12px 14px;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:22px;color:#18202a;white-space:pre-wrap;">{{.Text}}</td>
+              </tr>
+            </table>
+{{- else if eq .Kind "list"}}
+            <table class="ef er" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f6f7f9" style="margin:0 0 {{if .Last}}0{{else}}16px{{end}};background:#f6f7f9;border:1px solid #e3e7eb;border-radius:8px;border-collapse:separate;">
+{{- range $i, $item := .Items}}
+              <tr>
+                <td class="ei{{if $i}} er{{end}}" style="padding:10px 14px;{{if $i}}border-top:1px solid #e3e7eb;{{end}}font-family:Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#18202a;">{{$item}}</td>
+              </tr>
+{{- end}}
+            </table>
+{{- else if eq .Kind "facts"}}
+            <table class="ef er" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f6f7f9" style="margin:0 0 {{if .Last}}0{{else}}16px{{end}};background:#f6f7f9;border:1px solid #e3e7eb;border-radius:8px;border-collapse:separate;table-layout:fixed;">
+{{- range $i, $f := .Facts}}
+              <tr>
+                <td class="es{{if $i}} er{{end}}" width="34%" valign="top" style="width:34%;padding:10px 0 10px 14px;{{if $i}}border-top:1px solid #e3e7eb;{{end}}font-family:Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#5b6470;">{{$f.Label}}</td>
+                <td class="ei{{if $i}} er{{end}}" valign="top" style="padding:10px 14px 10px 10px;{{if $i}}border-top:1px solid #e3e7eb;{{end}}font-family:Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#18202a;word-break:break-word;overflow-wrap:anywhere;">{{if $f.Value}}{{$f.Value}}{{else}}<span class="es" style="color:#5b6470;">&#8212;</span>{{end}}</td>
+              </tr>
+{{- end}}
+            </table>
+{{- else if eq .Kind "button"}}
+{{- if .Text}}
+            <p class="ei" style="margin:0 0 14px;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:22px;color:#18202a;">{{.Text}}</p>
+{{- end}}
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:{{if .AfterText}}8px{{else}}0{{end}} 0 {{if .Last}}0{{else}}18px{{end}};">
+              <tr>
+                <td class="em" bgcolor="{{$.Accent}}" style="background:{{$.Accent}};border-radius:8px;">
+                  <a class="em" href="{{.Link}}" style="display:inline-block;padding:12px 22px;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:700;color:{{$.AccentInk}};text-decoration:none;border-radius:8px;background:{{$.Accent}};">{{.Label}}</a>
+                </td>
+              </tr>
+            </table>
+{{- end}}
+{{- end}}
+          </td>
+        </tr>
+{{template "email_close"}}
+</body>
+</html>{{end}}

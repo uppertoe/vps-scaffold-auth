@@ -133,14 +133,38 @@ func (s *Server) alertSitePaused(now time.Time) {
 	s.sendCodeAlerts(func(to string) email.Message { return s.sitePausedEmail(to, now) })
 }
 
-// sitePausedEmail is the plain-text alert that the site's budget is spent.
+// sitePausedEmail is the alert that the site's budget is spent.
 func (s *Server) sitePausedEmail(to string, now time.Time) email.Message {
 	when := now.In(s.loc)
 	stamp := strings.ToLower(when.Format("3:04 pm")) + " on " + when.Format("2 January 2006")
-	text := fmt.Sprintf("At %s, the wrong sign-in codes for all addresses together reached the daily limit of %d. Until the end of the day, the gateway will send and check codes only for people on the organisation's network or on a device they have signed in from in the past 30 days. Passkeys still work.\n\n", stamp, s.maxSiteDailyWrong()) +
-		"This may be a scripted attempt to guess codes for many addresses.\n\n" +
-		"The access log shows each attempt: " + s.cfg.PublicURL + "/admin/access\n"
-	return email.Message{To: to, Subject: "Sign-in codes are paused for new devices today", Text: text}
+	return s.adminAlert(to, "Sign-in codes are paused for new devices today", []string{
+		fmt.Sprintf("At %s, the wrong sign-in codes for all addresses together reached the daily limit of %d. Until the end of the day, the gateway will send and check codes only for people on the organisation's network or on a device they have signed in from in the past 30 days. Passkeys still work.", stamp, s.maxSiteDailyWrong()),
+		"This may be a scripted attempt to guess codes for many addresses.",
+	}, s.cfg.PublicURL+"/admin/access", "", now)
+}
+
+// msgAccessLogLead leads to the access log in an alert: in the plain text it
+// is followed by the address, and in the HTML by a button named for the page.
+const msgAccessLogLead = "The access log shows each attempt:"
+
+// adminAlert is an alert to one administrator: its paragraphs, the line
+// leading to the access log at link, and an optional quieter last line. The
+// plain text has the same sentences in the same order, the access log's
+// address after its lead.
+func (s *Server) adminAlert(to, subject string, paras []string, link, last string, now time.Time) email.Message {
+	var text strings.Builder
+	blocks := make([]emailBlock, 0, len(paras)+2)
+	for _, p := range paras {
+		text.WriteString(p + "\n\n")
+		blocks = append(blocks, para(p))
+	}
+	text.WriteString(msgAccessLogLead + " " + link + "\n")
+	blocks = append(blocks, button(msgAccessLogLead, tabAccessLog, link))
+	if last != "" {
+		text.WriteString("\n" + last + "\n")
+		blocks = append(blocks, muted(last))
+	}
+	return email.Message{To: to, Subject: subject, Text: text.String(), HTML: s.renderNoticeHTML(subject, paras[0], blocks, now)}
 }
 
 // overflowKey marks the day's "alerts have stopped" notice among the
@@ -164,7 +188,7 @@ func (k codeAlert) String() string {
 	return "daily ceiling reached"
 }
 
-// codeAlertEmail is the plain-text alert to one administrator.
+// codeAlertEmail is the alert to one administrator.
 func (s *Server) codeAlertEmail(to, addr string, kind codeAlert, now time.Time) email.Message {
 	when := now.In(s.loc)
 	stamp := strings.ToLower(when.Format("3:04 pm")) + " on " + when.Format("2 January 2006")
@@ -181,17 +205,15 @@ func (s *Server) codeAlertEmail(to, addr string, kind codeAlert, now time.Time) 
 		first = fmt.Sprintf("At %s, %s reached the daily limit on sign-in codes. The gateway will send no more codes to this address today, except to a network it has recently signed in from.", stamp, addr)
 	}
 	link := s.cfg.PublicURL + "/admin/access?email=" + url.QueryEscape(addr)
-	text := first + "\n\n" +
-		"If the person was not trying to sign in, someone else may be trying to guess their codes, and you may wish to ask them.\n\n" +
-		"The access log shows each attempt: " + link + "\n\n" +
-		"The gateway sends this alert at most once a day for each address.\n"
-	return email.Message{To: to, Subject: subject, Text: text}
+	return s.adminAlert(to, subject, []string{first,
+		"If the person was not trying to sign in, someone else may be trying to guess their codes, and you may wish to ask them.",
+	}, link, "The gateway sends this alert at most once a day for each address.", now)
 }
 
 // codeAlertOverflowEmail tells an administrator that the day's alerts have
 // stopped.
 func (s *Server) codeAlertOverflowEmail(to string, now time.Time) email.Message {
-	text := fmt.Sprintf("More than %d addresses have reached the daily limit on sign-in codes, or had a code destroyed by wrong guesses, in the past day. The gateway will send no further alerts of this kind for up to a day. This may be a scripted attempt on many accounts.\n\n", maxCodeAlertsPerDay) +
-		"The access log shows each attempt: " + s.cfg.PublicURL + "/admin/access\n"
-	return email.Message{To: to, Subject: "Sign-in codes for many addresses have reached their limits", Text: text}
+	return s.adminAlert(to, "Sign-in codes for many addresses have reached their limits", []string{
+		fmt.Sprintf("More than %d addresses have reached the daily limit on sign-in codes, or had a code destroyed by wrong guesses, in the past day. The gateway will send no further alerts of this kind for up to a day. This may be a scripted attempt on many accounts.", maxCodeAlertsPerDay),
+	}, s.cfg.PublicURL+"/admin/access", "", now)
 }

@@ -5,7 +5,7 @@
 <title>{{.Heading}}</title>
 </head>
 <body class="eb" style="margin:0;padding:0;width:100%;background:#f2f4f6;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%;">
-<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;opacity:0;">{{.Preheader}}&#8203;&#8203;&#8203;&#8203;&#8203;&#8203;&#8203;&#8203;</div>
+{{template "email_preheader" .Preheader}}
 {{template "email_open" .}}
         <tr>
           <td class="ep" style="padding:24px 28px 24px;font-family:Helvetica,Arial,sans-serif;">

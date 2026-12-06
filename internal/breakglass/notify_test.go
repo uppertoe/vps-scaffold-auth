@@ -149,3 +149,46 @@ func TestWebhookLeavesNoIdleConnection(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 }
+
+// recordingSender keeps every message.
+type recordingSender struct {
+	mu  sync.Mutex
+	got []email.Message
+}
+
+func (r *recordingSender) Send(_ context.Context, m email.Message) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.got = append(r.got, m)
+	return nil
+}
+
+// The email about a use keeps its plain text exactly, and carries the HTML
+// that WithHTML lays out from the same sentence and facts.
+func TestUseEmailTextAndHTML(t *testing.T) {
+	rs := &recordingSender{}
+	at := time.Date(2026, 12, 7, 3, 4, 5, 0, time.UTC)
+	var seen []Fact
+	n := NewNotifier(rs, []string{"oncall@example.com"}, "", time.Second).WithHTML(func(subject, first string, facts []Fact, when time.Time) string {
+		seen = facts
+		return "<p>" + subject + "|" + first + "|" + when.Format(time.RFC3339) + "</p>"
+	})
+	n.sendEmails(context.Background(), UseEvent{Label: "Lab 1", Outcome: "granted", ClientIP: "10.0.0.9", UserAgent: "UA", Time: at})
+	if len(rs.got) != 1 {
+		t.Fatalf("sent %d", len(rs.got))
+	}
+	m := rs.got[0]
+	want := "A break-glass code was used.\n\nLocation: Lab 1\nOutcome: granted\nClient IP: 10.0.0.9\nUser agent: UA\nTime: 2026-12-07T03:04:05Z\n"
+	if m.Subject != "Break-glass used: Lab 1" || m.Text != want {
+		t.Fatalf("subject %q, text %q", m.Subject, m.Text)
+	}
+	if m.HTML != "<p>Break-glass used: Lab 1|A break-glass code was used.|2026-12-07T03:04:05Z</p>" || len(seen) != 5 || seen[3] != (Fact{"User agent", "UA"}) {
+		t.Fatalf("html %q, facts %+v", m.HTML, seen)
+	}
+	// Without WithHTML, the email is plain text alone.
+	rs.got = nil
+	NewNotifier(rs, []string{"oncall@example.com"}, "", time.Second).sendEmails(context.Background(), UseEvent{Label: "Lab 1", Time: at})
+	if len(rs.got) != 1 || rs.got[0].HTML != "" {
+		t.Fatalf("got %+v", rs.got)
+	}
+}

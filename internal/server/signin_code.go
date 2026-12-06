@@ -697,6 +697,12 @@ func (s *Server) completeLogin(w http.ResponseWriter, r *http.Request, emailAddr
 	// the address (known_device.go); a guest's does not, and a card never
 	// comes through here.
 	if kind != session.KindGuest {
+		// A browser without an entry for the address is new to it, and the
+		// person is told (new_browser.go). The check reads only the cookie;
+		// the rest happens after the response.
+		if !s.knownDevice(r, emailAddr, now) {
+			s.notifyNewBrowser(emailAddr, deviceSummary(r.UserAgent()), pk != 0, now)
+		}
 		s.rememberKnownDevice(w, r, emailAddr, now)
 	}
 	s.sessions.ClearState(w)

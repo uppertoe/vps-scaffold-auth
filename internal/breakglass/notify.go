@@ -33,6 +33,33 @@ type Notifier struct {
 	httpClient     *http.Client
 	// blocked decides which resolved webhook addresses may not be dialled.
 	blocked func(net.IP) bool
+	// html, when set, lays the email out (WithHTML).
+	html func(subject, first string, facts []Fact, at time.Time) string
+}
+
+// Fact is one labelled value in the email about a use.
+type Fact struct{ Label, Value string }
+
+// WithHTML sets the function that lays out the email's HTML from its subject,
+// its first sentence and its facts, which it must escape. It runs on the
+// email's own goroutine, after the scan has been answered. Without one the
+// email is plain text alone.
+func (n *Notifier) WithHTML(f func(subject, first string, facts []Fact, at time.Time) string) *Notifier {
+	n.html = f
+	return n
+}
+
+// useEmail is the email about one use: its subject, its first sentence and
+// its facts, in a fixed order. The plain text is the sentence, then a line
+// for each fact.
+func useEmail(ev UseEvent) (subject, first string, facts []Fact) {
+	return fmt.Sprintf("Break-glass used: %s", ev.Label), "A break-glass code was used.", []Fact{
+		{"Location", ev.Label},
+		{"Outcome", ev.Outcome},
+		{"Client IP", ev.ClientIP},
+		{"User agent", ev.UserAgent},
+		{"Time", ev.Time.UTC().Format(time.RFC3339)},
+	}
 }
 
 // NewNotifier builds a Notifier. sender and recipients may be empty (no email);
@@ -142,12 +169,17 @@ func (n *Notifier) sendEmails(ctx context.Context, ev UseEvent) {
 	if n.sender == nil || len(n.recipients) == 0 {
 		return
 	}
-	subject := fmt.Sprintf("Break-glass used: %s", ev.Label)
-	text := fmt.Sprintf(
-		"A break-glass code was used.\n\nLocation: %s\nOutcome: %s\nClient IP: %s\nUser agent: %s\nTime: %s\n",
-		ev.Label, ev.Outcome, ev.ClientIP, ev.UserAgent, ev.Time.UTC().Format(time.RFC3339))
+	subject, first, facts := useEmail(ev)
+	text := first + "\n\n"
+	for _, f := range facts {
+		text += f.Label + ": " + f.Value + "\n"
+	}
+	var htmlBody string
+	if n.html != nil {
+		htmlBody = n.html(subject, first, facts, ev.Time)
+	}
 	for _, to := range n.recipients {
-		msg := email.Message{To: to, Subject: subject, Text: text}
+		msg := email.Message{To: to, Subject: subject, Text: text, HTML: htmlBody}
 		if err := n.sender.Send(ctx, msg); err != nil {
 			log.Printf("breakglass notify: email to %s: %v", to, err)
 		}
