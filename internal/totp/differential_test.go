@@ -62,7 +62,9 @@ func TestDifferentialAgainstPquerna(t *testing.T) {
 				}
 			}
 		}
-		issuer := []string{"example.com", "Example Hospital", "a&b=c", "Ünïcode", "x/y?z#"}[i%5]
+		// The URL is compared for issuers TOTP_ISSUER now refuses as well (&,
+		// =, ?, #, :), since KeyURL itself writes them as the library did.
+		issuer := []string{"example.com", "Example Hospital", "a&b=c", "Ünïcode", "x/y?z#", "a:b"}[i%6]
 		account := []string{"a@example.com", "first.last+tag@example.org", "a b@example.com"}[i%3]
 		key, err := pq.Generate(pq.GenerateOpts{Issuer: issuer, AccountName: account, Secret: raw})
 		if err != nil {
@@ -73,6 +75,21 @@ func TestDifferentialAgainstPquerna(t *testing.T) {
 		}
 		if got, err := keyURL(issuer, account, secret); err != nil || got != key.URL() {
 			t.Fatalf("keyURL(%q, %q): %q, %v; pquerna %q", issuer, account, got, err, key.URL())
+		}
+	}
+	// An empty, blank or non-ASCII secret, or one shorter than ten bytes,
+	// is refused by the new code. pquerna/otp accepted an empty or blank
+	// secret as an empty HMAC key, whose codes anyone can compute, so these
+	// are the one place the two differ on purpose; the rest of the refusals
+	// match (below).
+	for _, short := range []string{"", " ", "\t", "Ünïcode", "MFRGG", "MFRGGZDFMZTWQ2I"} {
+		for _, at := range []int64{0, 1_800_000_000} {
+			when := time.Unix(at, 0)
+			c, _ := pq.GenerateCode(short, when)
+			checks++
+			if c != "" && validateAt(c, short, when) {
+				t.Errorf("secret %q: a code was accepted", short)
+			}
 		}
 	}
 	// Malformed secrets are refused by both.

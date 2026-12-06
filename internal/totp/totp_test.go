@@ -83,3 +83,27 @@ func ExampleGenerateCode() {
 	fmt.Println(code)
 	// Output: 287082
 }
+
+// A secret that decodes to fewer than ten bytes, an empty or blank one
+// above all, is refused: its HMAC key would be empty or short, and its codes
+// computable by anyone. Ten bytes is accepted.
+func TestShortSecretsAreRefused(t *testing.T) {
+	at := time.Unix(1_800_000_000, 0)
+	emptyKeyCode := hotp(nil, uint64(stepAt(at)))
+	for _, secret := range []string{"", " ", "\t \n", "========", "MFRGG", "MFRGGZDFMZTWQ2I", "Ünïcode"} {
+		if validateAt(emptyKeyCode, secret, at) || validateAt("000000", secret, at) {
+			t.Errorf("a code was accepted for the secret %q", secret)
+		}
+		if _, err := GenerateCode(secret, at); err == nil {
+			t.Errorf("GenerateCode(%q) made a code", secret)
+		}
+		if _, err := KeyURL("example.com", "a@example.com", secret); err == nil {
+			t.Errorf("KeyURL(%q) wrote a URL", secret)
+		}
+	}
+	ten := "MFRGGZDFMZTWQ2LK" // ten bytes
+	code, err := GenerateCode(ten, at)
+	if err != nil || !validateAt(code, ten, at) {
+		t.Errorf("a ten-byte secret: %q, %v", code, err)
+	}
+}

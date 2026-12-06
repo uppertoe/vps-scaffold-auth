@@ -57,8 +57,8 @@ func KeyURL(issuer, account, secret string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if len(raw) == 0 {
-		return "", errors.New("totp: empty secret")
+	if len(raw) < minSecretSize {
+		return "", errors.New("totp: the secret is too short")
 	}
 	return keyURL(issuer, account, b32NoPadding.EncodeToString(raw))
 }
@@ -139,15 +139,21 @@ func stepAt(t time.Time) int64 {
 	return step
 }
 
+// minSecretSize is the shortest key accepted: 80 bits, below which a code
+// is too easy to work out. An empty secret would otherwise give an empty
+// HMAC key, whose codes anyone can compute (pquerna/otp accepted one).
+const minSecretSize = 10
+
 // decodeSecret reads a stored base32 secret, tolerating surrounding spaces,
-// lower case and missing padding.
+// lower case and missing padding. A key shorter than minSecretSize bytes is
+// refused.
 func decodeSecret(secret string) ([]byte, bool) {
 	secret = strings.ToUpper(strings.TrimSpace(secret))
 	if n := len(secret) % 8; n != 0 {
 		secret += strings.Repeat("=", 8-n)
 	}
 	key, err := base32.StdEncoding.DecodeString(secret)
-	return key, err == nil
+	return key, err == nil && len(key) >= minSecretSize
 }
 
 // hotp is the RFC 4226 code for counter: HMAC-SHA1, dynamic truncation, and

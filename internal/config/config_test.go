@@ -448,3 +448,25 @@ func TestRateLimitDefaultsWrittenOnce(t *testing.T) {
 		t.Errorf("defaults = %v, %v", loaded.RateLimitPerEmail, loaded.RateLimitBreakGlassPerIP)
 	}
 }
+
+// TOTP_ISSUER is refused when it holds a character that would change the
+// otpauth:// link (a second secret through & and =, or a split label through
+// :). The default, DOMAIN, passes, and so does an ordinary name.
+func TestTOTPIssuerRefusesLinkCharacters(t *testing.T) {
+	setValid(t)
+	t.Setenv("TOTP_ENABLED", "true")
+	c, err := Load()
+	if err != nil || c.TOTPIssuer != "example.com" {
+		t.Fatalf("default issuer = %q, %v", c.TOTPIssuer, err)
+	}
+	t.Setenv("TOTP_ISSUER", "Royal Children's Hospital Anaesthesia")
+	if _, err := Load(); err != nil {
+		t.Errorf("an ordinary issuer: %v", err)
+	}
+	for _, bad := range []string{"a&secret=EVIL", "a=b", "a?b", "a#b", "Hospital:admin", "100%"} {
+		t.Setenv("TOTP_ISSUER", bad)
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "TOTP_ISSUER must not contain") {
+			t.Errorf("TOTP_ISSUER=%q: %v, want a refusal", bad, err)
+		}
+	}
+}
