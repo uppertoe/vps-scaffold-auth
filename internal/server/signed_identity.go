@@ -37,6 +37,7 @@ func loadSigner(cfg *config.Config, origin string) (*assertion.Signer, error) {
 		return signer, nil
 	}
 	if signer == nil {
+		//lint:ignore ST1005 the owner's approved wording ends with a full stop
 		return nil, fmt.Errorf("AUTH_SIGNING_KEYS_FILE is set but AUTH_SIGNING_KEY is empty, so the gateway would sign nothing. "+
 			"Set AUTH_SIGNING_KEY to a key that %s lists, or remove AUTH_SIGNING_KEYS_FILE.", cfg.SigningKeysFile)
 	}
