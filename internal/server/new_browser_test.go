@@ -2,6 +2,9 @@ package server
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/http"
@@ -556,5 +559,60 @@ func TestSeenBrowserKeepsTheNewest(t *testing.T) {
 		if want := i >= 5; srv.seenBrowser(req, fmt.Sprintf("p%d@example.com", i)) != want {
 			t.Errorf("p%d: seen = %v, want %v", i, !want, want)
 		}
+	}
+}
+
+// A sign out on every device makes every browser new again for the address:
+// a browser that signed in before it, an intruder's included, causes a
+// notice at its next sign-in. An ordinary sign-out does not.
+func TestNewBrowserNoticeAfterSignOutEverywhere(t *testing.T) {
+	srv, sender := testServer(t)
+	at := time.Date(2026, 12, 7, 10, 0, 0, 0, srv.loc)
+	onClock(srv, &at)
+	const addr = "user@example.com"
+	mine := newClient(t, srv.Handler())
+	codeSignIn(t, mine, sender, addr, nil)
+	at = at.Add(time.Minute)
+	other := newClient(t, srv.Handler())
+	codeSignIn(t, other, sender, addr, phone)
+	if n := newBrowserNotices(t, srv, sender, addr); len(n) != 1 {
+		t.Fatalf("the second browser: %d notices, want 1", len(n))
+	}
+
+	// An ordinary sign-out on the other browser keeps it known.
+	at = at.Add(time.Minute)
+	other.postForm("/logout", nil)
+	codeSignIn(t, other, sender, addr, phone)
+	if n := newBrowserNotices(t, srv, sender, addr); len(n) != 1 {
+		t.Fatalf("after an ordinary sign-out: %d notices, want still 1", len(n))
+	}
+
+	// A sign out on every device, from this browser while its session is
+	// live, makes the other new; the next day's sign-in on it is notified.
+	at = at.Add(time.Minute)
+	if rec := mine.postForm("/logout", url.Values{"everywhere": {"1"}}); rec.Code != http.StatusFound || srv.seenBrowserCutoff(addr) == 0 {
+		t.Fatalf("sign out everywhere = %d, cutoff %d", rec.Code, srv.seenBrowserCutoff(addr))
+	}
+	at = at.Add(24 * time.Hour)
+	codeSignIn(t, other, sender, addr, phone)
+	if n := newBrowserNotices(t, srv, sender, addr); len(n) != 2 {
+		t.Fatalf("a browser that signed in before the sign out everywhere: %d notices, want 2", len(n))
+	}
+}
+
+// The entry is keyed under its own label, so it equals no MAC of the bare
+// address made with the same secret.
+func TestSeenBrowserEntryHasItsOwnLabel(t *testing.T) {
+	secret := []byte("0123456789abcdef0123456789abcdef")
+	got := seenBrowserMAC(secret, "user@example.com", 0)
+	for _, input := range []string{"user@example.com", "user@example.com\x000", "seen-browser\x00user@example.com"} {
+		m := hmac.New(sha256.New, secret)
+		m.Write([]byte(input))
+		if base64.RawURLEncoding.EncodeToString(m.Sum(nil)[:seenBrowserMACLen]) == got {
+			t.Errorf("the entry equals the MAC of %q", input)
+		}
+	}
+	if seenBrowserMAC(secret, "user@example.com", 1) == got {
+		t.Error("the entry does not change with the cutoff")
 	}
 }

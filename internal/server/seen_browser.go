@@ -9,6 +9,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"net/http"
+	"strconv"
 	"strings"
 )
 
@@ -39,11 +40,36 @@ const (
 // app can neither plant nor shadow it.
 func (s *Server) seenBrowserName() string { return s.hostCookie(seenBrowserCookie) }
 
-// seenBrowserEntry is addr's entry.
+// seenBrowserEntry is addr's entry. It also covers the address's latest
+// sign-out cutoff and the one for everyone, so a sign out on every device,
+// an account deletion or an administrator ending everyone's sessions makes
+// every browser new again: a browser that signed in before the cutoff, an
+// intruder's included, causes a notice at its next sign-in.
 func (s *Server) seenBrowserEntry(addr string) string {
-	m := hmac.New(sha256.New, s.cfg.SessionSecret)
+	return seenBrowserMAC(s.cfg.SessionSecret, addr, s.seenBrowserCutoff(addr))
+}
+
+// seenBrowserCutoff is the later of addr's cutoff and everyone's, in seconds.
+func (s *Server) seenBrowserCutoff(addr string) int64 {
+	l := s.live
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	c := l.cutoffs[addr]
+	if e := l.cutoffs[everyoneKey]; e > c {
+		c = e
+	}
+	return c
+}
+
+// seenBrowserMAC is the entry for addr under cutoff, keyed with the session
+// secret under the seen-browser label, so it can match no other MAC made
+// with that secret.
+func seenBrowserMAC(secret []byte, addr string, cutoff int64) string {
+	m := hmac.New(sha256.New, secret)
 	m.Write([]byte("seen-browser\x00"))
 	m.Write([]byte(addr))
+	m.Write([]byte{0})
+	m.Write([]byte(strconv.FormatInt(cutoff, 10)))
 	return base64.RawURLEncoding.EncodeToString(m.Sum(nil)[:seenBrowserMACLen])
 }
 
