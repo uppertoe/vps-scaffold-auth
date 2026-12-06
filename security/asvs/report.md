@@ -13,11 +13,11 @@ The target is Level 2 in every chapter and Level 3 in V6, V7, V8, V9, V11 and V1
 
 | Status | Within the target | All requirements |
 |---|---:|---:|
-| automated | 82 | 82 |
+| automated | 83 | 83 |
 | reviewed | 96 | 96 |
 | excepted | 10 | 10 |
 | not-applicable | 91 | 153 |
-| fail | 2 | 2 |
+| fail | 1 | 1 |
 | unverified | 2 | 2 |
 
 Of the 345 requirements, 283 are within the target. Every requirement outside it is not-applicable with the note "Outside target level."
@@ -32,7 +32,7 @@ Of the 345 requirements, 283 are within the target. Every requirement outside it
 | V4 API and Web Service | 2 | 1 | 0 | 7 | 0 | 0 |
 | V5 File Handling | 2 | 5 | 1 | 1 | 0 | 0 |
 | V6 Authentication | 11 | 10 | 3 | 23 | 0 | 0 |
-| V7 Session Management | 13 | 3 | 1 | 0 | 1 | 1 |
+| V7 Session Management | 14 | 3 | 1 | 0 | 0 | 1 |
 | V8 Authorization | 7 | 4 | 1 | 1 | 0 | 0 |
 | V9 Self-contained Tokens | 4 | 3 | 0 | 0 | 0 | 0 |
 | V10 OAuth and OIDC | 0 | 0 | 0 | 29 | 0 | 0 |
@@ -51,7 +51,6 @@ The gateway does not meet these requirements. Each note gives the reason and, wh
 | Requirement | Level | Reason |
 |---|---:|---|
 | V3.3.1 | 1 | Under TLS every cookie is Secure, every host-only cookie is __Host-, and the shared session cookie and sign-out mark are __Secure-vps_auth_session and __Secure-vps_signed_out. Until 30 June 2027 the gateway also sets the sign-out mark under its old name, vps_signed_out, because the sites read only that name, and reads a session cookie under the old name vps_auth_session when there is none under the new one, so that nobody is signed out. That copy of the mark is the remaining failure. Smallest fix: once every site reads __Secure-vps_signed_out, and after that date, remove the old names (TestOldCookieNamesAreRemovedAfter30June2027 fails then, as a reminder). |
-| V7.5.2 | 2 | People can view and end their sessions on Your sessions, but ending them needs no fresh authentication. Smallest fix: require a sign-in within 15 minutes, as adding a passkey does. |
 
 ## Exceptions
 

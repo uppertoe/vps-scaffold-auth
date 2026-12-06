@@ -541,9 +541,25 @@ func TestGuestSignsInTowardsTheGatewaysOwnPages(t *testing.T) {
 		t.Error("a guest reached the admin pages")
 	}
 
+	// Where DEFAULT_REDIRECT is closed to guests (the apex), a sign-in towards
+	// one of the gateway's pages a guest is sent to is open while any app
+	// gives guests a role (openForSignIn), and closed once none does; a bare
+	// visit to the sign-in page, and any other page on the auth host, is
+	// still decided by DEFAULT_REDIRECT.
 	rdh, rsender := domainGroupServer(t, time.Now().Add(-time.Hour))
-	if requestCodeAt(t, rdh, rsender, newClient(t, rdh.Handler()), "reader@gmail.com", "https://auth.example.com/sessions") {
-		t.Error("a stranger was sent a code towards the auth host where DEFAULT_REDIRECT is closed to guests")
+	for i, rd := range []string{"https://auth.example.com/sessions", "https://auth.example.com/passkeys", "https://auth.example.com/logout?rd=" + url.QueryEscape("https://enquiries.example.com/"), "https://auth.example.com/account/delete"} {
+		if !requestCodeAt(t, rdh, rsender, newClient(t, rdh.Handler()), fmt.Sprintf("reader%d@gmail.com", i), rd) {
+			t.Errorf("a stranger was sent no code towards %s while an app gives guests a role", rd)
+		}
+	}
+	for i, rd := range []string{"", "https://auth.example.com/", "https://auth.example.com/welcome", "https://auth.example.com/sessionsx", "https://evil.org/sessions", "https://home.example.com/sessions", "https://example.com/logout"} {
+		if requestCodeAt(t, rdh, rsender, newClient(t, rdh.Handler()), fmt.Sprintf("bare%d@gmail.com", i), rd) {
+			t.Errorf("a stranger was sent a code towards %q where DEFAULT_REDIRECT is closed to guests", rd)
+		}
+	}
+	noGuestsAnywhere(t, rdh)
+	if requestCodeAt(t, rdh, rsender, newClient(t, rdh.Handler()), "reader9@gmail.com", "https://auth.example.com/sessions") {
+		t.Error("a stranger was sent a code towards Your sessions with no app giving guests a role")
 	}
 }
 

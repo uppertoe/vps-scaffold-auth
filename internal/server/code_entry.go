@@ -74,7 +74,7 @@ func (s *Server) handleResendCode(w http.ResponseWriter, r *http.Request) {
 	}
 	resent, sent, auto := false, st.Sent, false
 	if s.resendWait(st.Sent, now) == 0 {
-		permitted := s.loginRole(r.Context(), st.Email, s.isOpenHost(r.Context(), rd)) != authz.RoleDeny
+		permitted := s.loginRole(r.Context(), st.Email, s.openForSignIn(r, rd)) != authz.RoleDeny
 		held := s.issueCode(r, st.Email, permitted, s.powSolved(r, st.Email, now), now)
 		// The state lasts as long as the new code. A code held for the pause
 		// leaves the wait unstarted, as /request does.
