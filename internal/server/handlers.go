@@ -308,7 +308,14 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	// out here.
 	now := s.now()
 	id, ok := s.readSession(r, now)
-	if ok && r.PostFormValue("everywhere") == "1" && id.Kind != session.KindBreakGlass {
+	everywhere := ok && r.PostFormValue("everywhere") == "1" && id.Kind != session.KindBreakGlass
+	// Signing out on every device needs a recent sign-in (fresh_auth.go).
+	// Without one, only this browser is signed out, as by "Sign out", and the
+	// sign-in page returns to the sign-out page, where the person can choose
+	// every device once signed in again. A browser left signed in behind the
+	// sign-in page would look signed out on a shared computer.
+	stale := everywhere && !s.recentSignIn(id)
+	if everywhere && !stale {
 		if err := s.endSessions(r.Context(), id.Email, now); err != nil {
 			slog.Error("sign out everywhere", "email", logValue(id.Email), "err", logErr(err))
 			s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong"})
@@ -342,6 +349,10 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	// A pending admin notice belongs to the person signing out; on a shared
 	// browser the next admin must not see it.
 	s.clearNotice(w)
+	if stale {
+		http.Redirect(w, r, s.loginURL(s.logoutURL(rd)), http.StatusFound)
+		return
+	}
 	http.Redirect(w, r, s.loginURL(rd), http.StatusFound)
 }
 

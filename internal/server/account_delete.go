@@ -28,7 +28,9 @@ import (
 // card session never has the link and is refused by the post. The post needs
 // a same-origin form with a valid token, and runs only while the guest's own
 // session is still live under the lock, so a second tab or a second press
-// deletes nothing more.
+// deletes nothing more. Both the page and the post need a recent sign-in
+// (recentSignIn); without one, they send the guest to sign in again, which
+// returns to the page.
 
 const accountDeletePath = "/account/delete"
 
@@ -100,8 +102,13 @@ func (s *Server) guestSession(r *http.Request) (*session.Identity, bool) {
 
 // handleAccountDeletePage draws the confirmation. It changes nothing.
 func (s *Server) handleAccountDeletePage(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.guestSession(r); !ok {
+	id, ok := s.guestSession(r)
+	if !ok {
 		http.Redirect(w, r, ownSessionsPath, http.StatusFound)
+		return
+	}
+	if !s.recentSignIn(id) {
+		http.Redirect(w, r, s.reauthURL(accountDeletePath), http.StatusFound)
 		return
 	}
 	csrf, err := s.sessions.EnsureCSRF(w, r, csrfTTL, s.now())
@@ -128,6 +135,10 @@ func (s *Server) handleAccountDelete(w http.ResponseWriter, r *http.Request) {
 	id, ok := s.guestSession(r)
 	if !ok {
 		http.Redirect(w, r, ownSessionsPath, http.StatusFound)
+		return
+	}
+	if !s.recentSignIn(id) {
+		http.Redirect(w, r, s.reauthURL(accountDeletePath), http.StatusSeeOther)
 		return
 	}
 	gone, mineLive, err := s.deleteGuestAccount(r.Context(), id, now)

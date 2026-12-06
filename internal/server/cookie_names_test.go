@@ -113,7 +113,9 @@ func TestOldSessionNameStaysSignedInAndMovesAtRenewal(t *testing.T) {
 	}
 
 	// A new token from the sign-in host (signing out every other device)
-	// expires the old name.
+	// expires the old name. Signing out every other device needs a recent
+	// sign-in (fresh_auth.go), so the clock is taken back to the sign-in's.
+	srv.now = time.Now
 	loginAs(t, newClient(t, srv.Handler()), sender, "amy@example.com", nil)
 	old2 := asOldRelease(t, srv, signedIn)
 	csrf := adminCSRF(t, old2, "/sessions?confirm=others")

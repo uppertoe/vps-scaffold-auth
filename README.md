@@ -371,10 +371,12 @@ signs in on the way to one of them and their address is not staff and holds no
 app role, the gateway sends them a code as usual and, once they enter it, signs
 them in as a **guest**. A sign-in that names no destination (a direct visit to
 the sign-in page), or names one of the gateway's own pages such as Your
-sessions, is decided as one to `DEFAULT_REDIRECT`. Where that address is not
-on a host open to guests (the apex, say), a signed-out guest who follows a
-Your sessions or passkey link is not sent a code, and must start from the
-app's own address. A member of staff,
+sessions or the sign-out page, is open to guests while any app gives guests a
+role, wherever `DEFAULT_REDIRECT` points. This gives nothing a guest could not
+get by signing in on that app's host, and lets a guest who is asked to sign in
+again (to end a session, sign out on every device, delete their account or add
+a passkey) come straight back. Once no app gives guests a role, such a sign-in
+sends a stranger no code. A member of staff,
 an administrator or a member signs in with their usual role on such a host as
 anywhere else. The review step on the app's page says that saving opens
 sign-in on the app's hosts, and saving emails the other administrators.
@@ -734,8 +736,13 @@ page and the passkeys page) lists their sessions with the same facts and marks
 this browser. It signs out one other session, or every session but this
 browser's, which carries on under a new cookie so that a copy of the old one
 ends too. Each is confirmed on the page, recorded in the sign-in audit and
-emailed to the person. A break-glass card's session and a guest's have no such
-page. A session also ends at once when:
+emailed to the person. Ending a session there, signing out on every device and
+a guest deleting their account each need a sign-in, by emailed code or
+passkey, within the last 15 minutes; otherwise the person is sent to sign in
+again and comes back to the confirmation. Signing out on every device without
+such a sign-in signs out this browser first. Signing out this browser alone
+needs nothing more. A guest has the page too; a break-glass card's session has
+none. A session also ends at once when:
 
 - the person's administrator authenticator is replaced or removed;
 - the passkey it was started with is removed;
