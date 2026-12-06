@@ -99,6 +99,13 @@ const (
 	AuthEventAccountDelete = "account_delete"
 )
 
+// GuestDeletion is what DeleteGuestAccount removed: the credential IDs of the
+// passkeys, and the groups the address was taken off, in name order.
+type GuestDeletion struct {
+	Passkeys [][]byte
+	Lists    []string
+}
+
 // Human-login audit event outcomes.
 const (
 	AuthOutcomeOK        = "ok"

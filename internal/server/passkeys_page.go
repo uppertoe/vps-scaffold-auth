@@ -314,7 +314,21 @@ func (s *Server) renderPasskeyNoticeHTML(heading, first, ok, notYou, linkLabel, 
 		return buf.String()
 	}
 	log.Printf("render passkey notice: %v", err)
-	return `<p>` + esc(first) + `</p><p>` + esc(ok) + `</p><p>` + esc(notYou) + `</p><p><a href="` + esc(link) + `">` + esc(linkLabel) + `</a></p>`
+	return noticeFallbackHTML(first, ok, notYou, linkLabel, link)
+}
+
+// noticeFallbackHTML is a notice as plain paragraphs, leaving out an empty
+// notYou line and an empty link, as the template does.
+func noticeFallbackHTML(first, ok, notYou, linkLabel, link string) string {
+	esc := html.EscapeString
+	out := `<p>` + esc(first) + `</p><p>` + esc(ok) + `</p>`
+	if notYou != "" {
+		out += `<p>` + esc(notYou) + `</p>`
+	}
+	if link != "" {
+		out += `<p><a href="` + esc(link) + `">` + esc(linkLabel) + `</a></p>`
+	}
+	return out
 }
 
 // passkeyDevice names the kind of phone or computer for the notice, or "" if

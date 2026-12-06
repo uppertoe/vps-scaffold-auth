@@ -55,6 +55,9 @@ func (s *Server) writeCutoff(ctx context.Context, key string, now time.Time) err
 	if now.Unix() > l.cutoffs[key] {
 		l.cutoffs[key] = now.Unix()
 	}
+	if now.After(l.cutoffAt[key]) {
+		l.cutoffAt[key] = now
+	}
 	l.mu.Unlock()
 	return nil
 }

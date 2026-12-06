@@ -494,3 +494,63 @@ func (s *SQLite) GroupMembersResolved(ctx context.Context, group string) (member
 	}
 	return members, true, rows.Err()
 }
+
+// DeleteGuestAccount removes email's passkeys, its live code and its
+// memberships of the groups keep does not keep, in one transaction, so a
+// failure part-way removes nothing. keep runs inside the transaction, which
+// holds the store's one connection, so it must not use the store.
+func (s *SQLite) DeleteGuestAccount(ctx context.Context, email string, keep func(group string) bool) (GuestDeletion, error) {
+	var out GuestDeletion
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return out, err
+	}
+	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
+	creds, err := queryColumn[[]byte](ctx, tx, `SELECT credential_id FROM passkeys WHERE email = ? ORDER BY id`, email)
+	if err != nil {
+		return out, err
+	}
+	groups, err := queryColumn[string](ctx, tx, `SELECT group_name FROM group_members WHERE email = ? ORDER BY group_name`, email)
+	if err != nil {
+		return out, err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM passkeys WHERE email = ?`, email); err != nil {
+		return out, err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM codes WHERE email = ?`, email); err != nil {
+		return out, err
+	}
+	var lists []string
+	for _, g := range groups {
+		if keep != nil && keep(g) {
+			continue
+		}
+		if _, err := tx.ExecContext(ctx, `DELETE FROM group_members WHERE group_name = ? AND email = ?`, g, email); err != nil {
+			return out, err
+		}
+		lists = append(lists, g)
+	}
+	if err := tx.Commit(); err != nil {
+		return out, err
+	}
+	out.Passkeys, out.Lists = creds, lists
+	return out, nil
+}
+
+// queryColumn reads one column of every row a query returns.
+func queryColumn[T any](ctx context.Context, tx *sql.Tx, query string, args ...any) ([]T, error) {
+	rows, err := tx.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []T
+	for rows.Next() {
+		var v T
+		if err := rows.Scan(&v); err != nil {
+			return nil, err
+		}
+		out = append(out, v)
+	}
+	return out, rows.Err()
+}

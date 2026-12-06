@@ -126,12 +126,13 @@ func TestGuestDeletesTheirAccount(t *testing.T) {
 	}
 
 	// A second press in the same tab, and a press in the other browser with
-	// the token it drew before, find no guest session and delete nothing.
+	// the token it drew before, find the session ended, get the approved
+	// expiry message and delete nothing.
 	for _, c := range []struct {
 		c    *client
 		csrf string
 	}{{tab, tabCSRF}, {other, otherCSRF}} {
-		if rec := c.c.postForm("/account/delete", url.Values{"csrf": {c.csrf}}); rec.Code != http.StatusFound {
+		if rec := c.c.postForm("/account/delete", url.Values{"csrf": {c.csrf}}); rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), msgDelExpired) {
 			t.Errorf("a repeated delete = %d", rec.Code)
 		}
 	}
@@ -155,13 +156,13 @@ func TestGuestDeletesTheirAccount(t *testing.T) {
 func TestAccountDeleteTwoTabsAtOnce(t *testing.T) {
 	srv, _, tab, _ := guestAccount(t)
 	id := readSession(t, srv, tab)
-	first, _, live, err := srv.deleteGuestAccount(context.Background(), id, srv.now())
-	if err != nil || !live || first != 1 {
-		t.Fatalf("first: %d passkeys, live %v, err %v", first, live, err)
+	first, live, err := srv.deleteGuestAccount(context.Background(), id, srv.now())
+	if err != nil || !live || len(first.Passkeys) != 1 {
+		t.Fatalf("first: %d passkeys, live %v, err %v", len(first.Passkeys), live, err)
 	}
-	n, lists, live, err := srv.deleteGuestAccount(context.Background(), id, srv.now())
-	if err != nil || live || n != 0 || lists != nil {
-		t.Fatalf("second: %d passkeys, lists %v, live %v, err %v", n, lists, live, err)
+	second, live, err := srv.deleteGuestAccount(context.Background(), id, srv.now())
+	if err != nil || live || second.Passkeys != nil || second.Lists != nil {
+		t.Fatalf("second: %+v, live %v, err %v", second, live, err)
 	}
 }
 

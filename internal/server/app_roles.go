@@ -230,6 +230,17 @@ func (s *Server) roleData(ctx context.Context) roleState {
 	return s.roleCache.state
 }
 
+// roleDataFresh is roleData, with ok true only when the copy was read from
+// the store within roleCacheTTL: false while a read keeps failing and the
+// cache is older, so a caller that must fail closed can refuse.
+func (s *Server) roleDataFresh(ctx context.Context) (roleState, bool) {
+	st := s.roleData(ctx)
+	now := s.now()
+	s.roleCache.mu.Lock()
+	defer s.roleCache.mu.Unlock()
+	return st, s.roleCache.ok && s.roleCache.have && now.Sub(s.roleCache.at) < roleCacheTTL && !now.Before(s.roleCache.at)
+}
+
 // roleDataLoaded is roleData, with ok false while the role data has never
 // been read: the store failed at every attempt so far.
 func (s *Server) roleDataLoaded(ctx context.Context) (roleState, bool) {

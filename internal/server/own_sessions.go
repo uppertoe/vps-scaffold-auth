@@ -152,7 +152,7 @@ func (s *Server) handleOwnSessions(w http.ResponseWriter, r *http.Request) {
 	if s.cfg.PasskeysEnabled {
 		v.Passkeys = s.passkeysURL()
 	}
-	if s.deletableGuest(r.Context(), id) {
+	if id.Kind == session.KindGuest && s.onlyAGuest(r.Context(), id.Email) {
 		v.DeleteHref = accountDeletePath
 	}
 	confirmID, _ := strconv.ParseInt(q.Get("id"), 10, 64)

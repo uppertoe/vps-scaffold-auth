@@ -62,13 +62,6 @@ func (s *SQLite) HasRecentCode(ctx context.Context, email string, minExpiry time
 	return true, nil
 }
 
-// DeleteCode removes email's live code, if any. The wrong-code counters are
-// kept until they lapse.
-func (s *SQLite) DeleteCode(ctx context.Context, email string) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM codes WHERE email = ?`, email)
-	return err
-}
-
 // DeleteExpiredCodes prunes code rows past their expiry.
 func (s *SQLite) DeleteExpiredCodes(ctx context.Context, now time.Time) error {
 	if _, err := s.db.ExecContext(ctx, `DELETE FROM codes WHERE expires_at < ?`, now.Unix()); err != nil {
