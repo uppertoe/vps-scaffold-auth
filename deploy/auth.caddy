@@ -375,6 +375,11 @@ auth.{$DOMAIN} {
 	# header, and the kind of reader a static gate tells the browser.
 	header_up -Remote-Name
 	header_up -X-Reader
+	# The headers a guard sends the gateway to name the app, the role and a
+	# request for a person: a public app must never receive a client's copy.
+	header_up -X-Auth-App
+	header_up -X-Auth-Role
+	header_up -X-Auth-Require
 }
 
 # Delete any client-supplied identity headers from the request BEFORE forward_auth
@@ -405,6 +410,8 @@ auth.{$DOMAIN} {
 	request_header -Remote-Reader
 	request_header -X-Reader
 	request_header -X-Auth-Require
+	request_header -X-Auth-App
+	request_header -X-Auth-Role
 	# The gateway's signed identity assertion, which the guard copies from
 	# /verify's answer. A client's copy is deleted, so the only assertion an
 	# app ever receives is the one the gateway minted for this request.
