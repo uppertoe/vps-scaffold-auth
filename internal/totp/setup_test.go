@@ -26,8 +26,20 @@ func TestSetupCodes(t *testing.T) {
 	if got := NormalizeSetupCode("abcd efgh-oil0"); got != "ABCDEFGH0110" {
 		t.Errorf("NormalizeSetupCode = %q", got)
 	}
-	if got := FormatSetupCode("ABCDEFGHJKMNPQRS"); got != "ABCD-EFGH-JKMN-PQRS" {
+	if got := FormatSetupCode("ABCDEFGHJKMNPQRSTVWXYZ0123"); got != "ABCD-EFGH-JKMN-PQRS-TVWX-YZ01-23" {
 		t.Errorf("FormatSetupCode = %q", got)
+	}
+	// A code made before the length rose to 26 is still shown and read the
+	// same way, so one still pending works until it expires.
+	if got := FormatSetupCode("ABCDEFGHJKMNPQRS"); got != "ABCD-EFGH-JKMN-PQRS" {
+		t.Errorf("FormatSetupCode of a 16-character code = %q", got)
+	}
+	if got := NormalizeSetupCode("abcd-efgh-jkmn-pqrs"); got != "ABCDEFGHJKMNPQRS" {
+		t.Errorf("NormalizeSetupCode of a 16-character code = %q", got)
+	}
+	// ASVS V11.5.1: at least 128 bits, five per Crockford character.
+	if bits := 5 * SetupCodeLength; bits < 128 {
+		t.Errorf("a setup code carries %d bits, want at least 128", bits)
 	}
 }
 

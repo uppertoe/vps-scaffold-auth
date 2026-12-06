@@ -153,7 +153,7 @@ func (s *Server) withoutStaffOnlyListsForOutsider(ctx context.Context, email, ti
 	}
 	staffOnly, loaded := s.staffOnlyLists(ctx)
 	if !loaded {
-		log.Printf("role data unreadable: keeping none of the lists of %s", email)
+		log.Printf("role data unreadable: keeping none of the lists of %s", logValue(email))
 	}
 	out := groups[:0:0]
 	for _, g := range groups {

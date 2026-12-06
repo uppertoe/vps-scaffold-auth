@@ -265,7 +265,7 @@ func (s *Server) handleAdminEndAllSessions(w http.ResponseWriter, r *http.Reques
 	// ended and the administrator is told.
 	ended, mineLive, err := s.endOthersAndRotate(w, r, id, now, func(*store.Session) bool { return true })
 	if err != nil {
-		log.Printf("sign out everyone: %v", err)
+		log.Printf("sign out everyone: %v", logErr(err))
 		s.adminError(w, r)
 		return
 	}

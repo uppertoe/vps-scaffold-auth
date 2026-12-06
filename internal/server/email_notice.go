@@ -95,7 +95,7 @@ func (s *Server) renderNoticeHTMLAt(origin, heading, preheader string, blocks []
 	if err == nil {
 		return buf.String()
 	}
-	log.Printf("render notice email: %v", err)
+	log.Printf("render notice email: %v", logErr(err))
 	return noticeFallbackHTML(heading, blocks)
 }
 

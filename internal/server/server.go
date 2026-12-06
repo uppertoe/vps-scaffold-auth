@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	texttemplate "text/template"
 	"time"
 
@@ -78,6 +79,9 @@ type Server struct {
 	// lostApps are the apps the previous start's manifest declared and this
 	// one does not (guestsStranded).
 	lostApps map[string]bool
+	// plainWebhookWarned is set once the warning about an http card-use
+	// webhook has been logged, so it is logged once per process start.
+	plainWebhookWarned atomic.Bool
 }
 
 // New constructs a Server from its dependencies.
@@ -162,6 +166,7 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 	s.logWhoSignsIn(context.Background())
 	s.warnCardRoleAssignments(context.Background(), logPrintf)
 	s.logFirstCode(context.Background())
+	s.warnPlainWebhookAtStart(context.Background())
 	s.logRetiredSettings(logPrintf)
 	s.logSigner(logPrintf)
 	s.logDomainGroupReads(context.Background())

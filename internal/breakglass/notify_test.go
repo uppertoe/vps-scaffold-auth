@@ -1,12 +1,16 @@
 package breakglass
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -207,3 +211,53 @@ func TestUseEmailAndWebhook(t *testing.T) {
 		t.Fatal("no webhook")
 	}
 }
+
+// refusingSender refuses every message with an error that tries to write a
+// log line of its own, as a relay's reply could.
+type refusingSender struct{}
+
+func (refusingSender) Send(context.Context, email.Message) error {
+	return errors.New("550 refused\nFORGED line\u2028\u202e")
+}
+
+// The notifier's log lines carry no line break from a relay's reply or a
+// recipient (ASVS V16.4.1), and never the webhook's address, which may carry
+// a token, even when the request to it fails.
+func TestNotifierLogLines(t *testing.T) {
+	var mu sync.Mutex
+	var buf bytes.Buffer
+	log.SetOutput(writerFunc(func(p []byte) (int, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		return buf.Write(p)
+	}))
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+
+	n := NewNotifier(refusingSender{}, []string{"on\ncall@example.com"}, "http://127.0.0.1:1/hook/t0ken", time.Second)
+	n.sendEmails(context.Background(), UseEvent{Label: "Lab 1", Time: time.Now()})
+	n.sendWebhook(context.Background(), UseEvent{Label: "Lab 1", Time: time.Now()})
+	bad := NewNotifier(nil, nil, "http://exa mple.com/t0ken", time.Second)
+	bad.sendWebhook(context.Background(), UseEvent{Label: "Lab 1", Time: time.Now()})
+
+	mu.Lock()
+	got := buf.String()
+	mu.Unlock()
+	for _, line := range strings.Split(strings.TrimSuffix(got, "\n"), "\n") {
+		if !strings.Contains(line, "breakglass notify: ") {
+			t.Errorf("a log line was written by a value: %q", line)
+		}
+	}
+	if strings.ContainsAny(got, "\u2028\u202e") {
+		t.Errorf("log carries a line separator or a bidirectional control: %q", got)
+	}
+	if strings.Count(got, "breakglass notify: ") != 3 {
+		t.Errorf("log = %q, want the email, the webhook and the bad address", got)
+	}
+	if strings.Contains(got, "t0ken") {
+		t.Errorf("log carries the webhook's address: %q", got)
+	}
+}
+
+type writerFunc func([]byte) (int, error)
+
+func (f writerFunc) Write(p []byte) (int, error) { return f(p) }

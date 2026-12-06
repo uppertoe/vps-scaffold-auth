@@ -632,7 +632,7 @@ another's secret:
 
 - **Other administrators.** An administrator who holds the admin tier opens
   **`/admin/totp`** (Admin 2FA) and creates a setup code for an address in
-  `ADMIN_EMAILS` that has no authenticator. The code is 16 characters, shown
+  `ADMIN_EMAILS` that has no authenticator. The code is 26 characters, shown
   once, works once and only for that address, and lasts 24 hours; only its
   SHA-256 hash is stored, and a new code for the same address replaces the
   old one. Give it to the person in person or by phone, never by email. They

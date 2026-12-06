@@ -78,3 +78,14 @@ func TestGoSurvivesAPanic(t *testing.T) {
 		}
 	}
 }
+
+// A panic's value may carry a request's value, so it cannot write a log
+// line of its own (ASVS V16.4.1); the stack keeps its lines.
+func TestRunPanicValueCannotForgeALine(t *testing.T) {
+	b := captureLog(t)
+	Run("the test task", func() { panic("boom\nFORGED line\u2028\u202e") })
+	got := b.String()
+	if !strings.HasPrefix(got, "panic in the test task, recovered: boom FORGED line  \n") || strings.Contains(got, "\nFORGED") {
+		t.Errorf("log = %q, want the panic value on the first line", got)
+	}
+}

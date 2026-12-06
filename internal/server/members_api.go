@@ -122,7 +122,7 @@ func (s *Server) handleGroupMembers(w http.ResponseWriter, r *http.Request) {
 			membersError(w, http.StatusTooManyRequests, "too many requests")
 			return
 		}
-		log.Printf("members: refused a request with no valid token from %s", ip)
+		log.Printf("members: refused a request with no valid token from %s", logValue(ip))
 		w.Header().Set("WWW-Authenticate", `Bearer realm="members"`)
 		membersError(w, http.StatusUnauthorized, "a valid bearer token is required")
 		return
@@ -136,7 +136,7 @@ func (s *Server) handleGroupMembers(w http.ResponseWriter, r *http.Request) {
 	// same answer, so an app cannot learn which groups exist.
 	const notPermitted = "this app may not read that group, or the group does not exist"
 	if !slices.Contains(reader.groups, group) {
-		log.Printf("members: %s asked for %q, which it may not read", reader.app, group)
+		log.Printf("members: %s asked for %q, which it may not read", reader.app, logValue(group))
 		membersError(w, http.StatusForbidden, notPermitted)
 		return
 	}
@@ -146,12 +146,12 @@ func (s *Server) handleGroupMembers(w http.ResponseWriter, r *http.Request) {
 	// read, and is not recorded.
 	approved, err := s.store.MemberReaderApproved(r.Context(), reader.app, group)
 	if err != nil {
-		log.Printf("members: %s reading %q: %v", reader.app, group, err)
+		log.Printf("members: %s reading %q: %v", reader.app, logValue(group), logErr(err))
 		membersError(w, http.StatusInternalServerError, "the members could not be read")
 		return
 	}
 	if !approved {
-		log.Printf("members: %s asked for %q, which an administrator has not approved", reader.app, group)
+		log.Printf("members: %s asked for %q, which an administrator has not approved", reader.app, logValue(group))
 		membersError(w, http.StatusForbidden, notPermitted)
 		return
 	}
@@ -160,7 +160,7 @@ func (s *Server) handleGroupMembers(w http.ResponseWriter, r *http.Request) {
 	// read, because a group can be replaced by one of the other kind.
 	kind, exists, err := s.store.GroupKind(r.Context(), group)
 	if err != nil {
-		log.Printf("members: %s reading %q: %v", reader.app, group, err)
+		log.Printf("members: %s reading %q: %v", reader.app, logValue(group), logErr(err))
 		membersError(w, http.StatusInternalServerError, "the members could not be read")
 		return
 	}
@@ -169,13 +169,13 @@ func (s *Server) handleGroupMembers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if kind == store.GroupKindDomain {
-		log.Printf("ERROR members: %s asked for %q, which is a domain group and has no member list", reader.app, group)
+		log.Printf("ERROR members: %s asked for %q, which is a domain group and has no member list", reader.app, logValue(group))
 		membersError(w, http.StatusConflict, "domain group has no member list")
 		return
 	}
 	all, exists, err := s.store.GroupMembersResolved(r.Context(), group)
 	if err != nil {
-		log.Printf("members: %s reading %q: %v", reader.app, group, err)
+		log.Printf("members: %s reading %q: %v", reader.app, logValue(group), logErr(err))
 		membersError(w, http.StatusInternalServerError, "the members could not be read")
 		return
 	}
@@ -202,7 +202,7 @@ func (s *Server) handleGroupMembers(w http.ResponseWriter, r *http.Request) {
 	now := s.now()
 	if err := s.store.RecordMemberRead(r.Context(), reader.app, group, ip, now); err != nil {
 		// The audit is part of the contract: no record, no answer.
-		log.Printf("members: recording %s reading %q: %v", reader.app, group, err)
+		log.Printf("members: recording %s reading %q: %v", reader.app, logValue(group), logErr(err))
 		membersError(w, http.StatusInternalServerError, "the members could not be read")
 		return
 	}

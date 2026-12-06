@@ -115,7 +115,7 @@ func (s *Server) newPoW(emailAddr string, now time.Time, auto bool) *powPage {
 	head[9] = byte(s.cfg.OTPPoWBits)
 	salt := head[10:powHeadLen]
 	if _, err := rand.Read(salt); err != nil {
-		log.Printf("proof of work: %v", err)
+		log.Printf("proof of work: %v", logErr(err))
 		return nil
 	}
 	tok := append(head, s.powMAC(head, emailAddr)...)
@@ -132,7 +132,7 @@ func (s *Server) newPoW(emailAddr string, now time.Time, auto bool) *powPage {
 func (s *Server) siteSpent(r *http.Request, now time.Time) bool {
 	n, err := s.store.WrongCodesToday(r.Context(), store.SiteWrongCodes, s.codeDay(now))
 	if err != nil {
-		log.Printf("site wrong-code count: %v (treating as spent)", err)
+		log.Printf("site wrong-code count: %v (treating as spent)", logErr(err))
 		return true
 	}
 	return n >= s.maxSiteDailyWrong()

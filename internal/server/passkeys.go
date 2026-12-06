@@ -245,7 +245,7 @@ func (g *challengeGuard) use(ctx context.Context, ch []byte) bool {
 	if now.After(g.nextSweep) {
 		n, err := g.store.PruneChallenges(ctx, now)
 		if err != nil {
-			log.Printf("passkey challenges: %v", err)
+			log.Printf("passkey challenges: %v", logErr(err))
 			return false
 		}
 		g.count, g.nextSweep = n, now.Add(time.Minute)
@@ -255,7 +255,7 @@ func (g *challengeGuard) use(ctx context.Context, ch []byte) bool {
 	}
 	fresh, err := g.store.UseChallenge(ctx, key[:], now.Add(passkeyChallengeTTL), now)
 	if err != nil {
-		log.Printf("passkey challenges: %v", err)
+		log.Printf("passkey challenges: %v", logErr(err))
 		return false
 	}
 	if fresh {
@@ -387,7 +387,7 @@ func mayHoldPasskey(role string) bool {
 func (s *Server) offerPasskey(w http.ResponseWriter, r *http.Request, email, rd string) bool {
 	pp, err := s.passkeyRegisterOptions(w, r, email)
 	if err != nil {
-		log.Printf("passkey offer for %s: %v", email, err)
+		log.Printf("passkey offer for %s: %v", logValue(email), logErr(err))
 		return false
 	}
 	pp.Next = s.loginRedirect(rd)
@@ -404,7 +404,7 @@ func (s *Server) offerPasskey(w http.ResponseWriter, r *http.Request, email, rd 
 func (s *Server) offerAdminPasskey(w http.ResponseWriter, r *http.Request, email, next string) bool {
 	pp, err := s.passkeyRegisterOptionsFor(w, r, email, true)
 	if err != nil {
-		log.Printf("admin passkey offer for %s: %v", email, err)
+		log.Printf("admin passkey offer for %s: %v", logValue(email), logErr(err))
 		return false
 	}
 	pp.Next = next

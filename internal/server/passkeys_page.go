@@ -138,7 +138,7 @@ func (s *Server) handlePasskeyRemove(w http.ResponseWriter, r *http.Request) {
 			return err
 		})
 		if err != nil {
-			log.Printf("remove passkey %d: %v", pid, err)
+			log.Printf("remove passkey %d: %v", pid, logErr(err))
 			s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Please try again", Message: msgPkRemoveFailed})
 			return
 		}

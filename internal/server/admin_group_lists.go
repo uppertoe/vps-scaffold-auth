@@ -217,7 +217,7 @@ func (s *Server) handleAdminAddInclude(w http.ResponseWriter, r *http.Request) {
 	after, err := s.staffOnlyListOutsiders(r)
 	if err != nil || gainedOutsider(before, after) {
 		if rmErr := s.store.RemoveGroupInclude(r.Context(), group, included); rmErr != nil {
-			log.Printf("undo include %s <- %s: %v", group, included, rmErr)
+			log.Printf("undo include %s <- %s: %v", logValue(group), logValue(included), logErr(rmErr))
 		}
 		if err != nil {
 			s.adminError(w, r)

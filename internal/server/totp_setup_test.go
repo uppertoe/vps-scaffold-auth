@@ -21,6 +21,7 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/ratelimit"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
+	"github.com/uppertoe/vps-scaffold-auth/internal/totp"
 )
 
 // firstCodeForTest is a TOTP_SETUP_CODE of the accepted shape.
@@ -255,6 +256,34 @@ func TestSetupCodeExpires(t *testing.T) {
 	loginAs(t, boss, sender, "boss@example.com", nil)
 	if rec := enterSetupCode(t, boss, code); rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), msgSetupWrong) {
 		t.Fatalf("expired code = %d", rec.Code)
+	}
+}
+
+// A setup code is shown as 26 Crockford characters (130 bits, ASVS
+// V11.5.1) in groups of four, and a 16-character code made before the
+// length rose, still pending in the database, works until it expires.
+func TestSetupCodeLengthAndOlderCodes(t *testing.T) {
+	srv, sender, admin := setupServer(t, nil)
+	shown := createSetupCode(t, admin, "boss@example.com")
+	if raw := strings.ReplaceAll(shown, "-", ""); len(raw) != totp.SetupCodeLength || totp.SetupCodeLength < 26 {
+		t.Fatalf("setup code %q has %d characters, want at least 26", shown, len(raw))
+	}
+	if !regexp.MustCompile(`^([0-9A-Z]{4}-){6}[0-9A-Z]{2}$`).MatchString(shown) {
+		t.Fatalf("setup code shown as %q, want groups of four", shown)
+	}
+
+	older := "ABCD-EFGH-JKMN-PQRS"
+	now := time.Now()
+	if err := srv.store.SaveTOTPSetupCode(context.Background(), store.TOTPSetupCode{
+		Email: "boss@example.com", CodeHash: otp.Hash(totp.NormalizeSetupCode(older)),
+		CreatedBy: "admin@example.com", CreatedAt: now, ExpiresAt: now.Add(totpSetupCodeTTL),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	boss := newClient(t, srv.Handler())
+	loginAs(t, boss, sender, "boss@example.com", nil)
+	if rec := enterSetupCode(t, boss, strings.ToLower(older)); rec.Code != http.StatusSeeOther {
+		t.Fatalf("a pending 16-character code = %d:\n%s", rec.Code, rec.Body.String())
 	}
 }
 

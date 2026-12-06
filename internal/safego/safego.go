@@ -6,8 +6,11 @@
 package safego
 
 import (
+	"fmt"
 	"log"
 	"runtime/debug"
+
+	"github.com/uppertoe/vps-scaffold-auth/internal/logsafe"
 )
 
 // Go runs f on a new goroutine, as Run does. Every goroutine the gateway
@@ -25,7 +28,10 @@ func Run(what string, f func()) (panicked bool) {
 	defer func() {
 		if r := recover(); r != nil {
 			panicked = true
-			log.Printf("panic in %s, recovered: %v\n%s", what, r, debug.Stack())
+			// The panic's value may carry a request's or the database's
+			// value, so it is cleaned; the stack is the program's own and
+			// keeps its lines.
+			log.Printf("panic in %s, recovered: %s\n%s", what, logsafe.Err(fmt.Errorf("%v", r)), debug.Stack())
 		}
 	}()
 	f()

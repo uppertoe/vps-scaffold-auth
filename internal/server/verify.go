@@ -95,7 +95,7 @@ func (s *Server) currentGroups(r *http.Request, id *session.Identity) (groups st
 	}
 	dbGroups, err := s.store.GroupsForEmail(r.Context(), id.Email)
 	if err != nil {
-		log.Printf("refusal-path groups for %s: %v", id.Email, err)
+		log.Printf("refusal-path groups for %s: %v", logValue(id.Email), logErr(err))
 		return "", false
 	}
 	tier := s.tierRole(id, role)

@@ -237,7 +237,7 @@ func hostOf(raw string) string {
 func (s *Server) computeGroups(ctx context.Context, emailAddr, role string) string {
 	dbGroups, err := s.store.GroupsForEmail(ctx, emailAddr)
 	if err != nil {
-		log.Printf("groups for %s: %v", emailAddr, err)
+		log.Printf("groups for %s: %v", logValue(emailAddr), logErr(err))
 	}
 	return authz.BuildGroups(role, s.withoutStaffOnlyListsForOutsider(ctx, emailAddr, role, dbGroups))
 }
@@ -310,7 +310,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	id, ok := s.readSession(r, now)
 	if ok && r.PostFormValue("everywhere") == "1" && id.Kind != session.KindBreakGlass {
 		if err := s.endSessions(r.Context(), id.Email, now); err != nil {
-			log.Printf("sign out everywhere for %s: %v", id.Email, err)
+			log.Printf("sign out everywhere for %s: %v", logValue(id.Email), logErr(err))
 			s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong"})
 			return
 		}
@@ -322,7 +322,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	// out while the session goes on.
 	if ok {
 		if err := s.endOwnSession(r, id); err != nil {
-			log.Printf("sign out for %s: %v", id.Email, err)
+			log.Printf("sign out for %s: %v", logValue(id.Email), logErr(err))
 			s.render(w, http.StatusServiceUnavailable, "message", pageData{
 				Title: msgSignOutFailedTitle, Message: msgSignOutFailed, Redirect: rd, SignOutAgain: true,
 			})
@@ -411,7 +411,7 @@ func setImageHeaders(w http.ResponseWriter, mime string) {
 // handleHealthz is a liveness probe. It never touches the mail backend so a
 // transient email outage can't fail the container healthcheck.
 func (s *Server) handleHealthz(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/plain")
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	fmt.Fprintln(w, "ok")
 }

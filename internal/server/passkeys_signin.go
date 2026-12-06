@@ -58,7 +58,7 @@ func (s *Server) handlePasskeyLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !found {
-		log.Printf("passkey sign-in with an unknown credential from %s", ip)
+		log.Printf("passkey sign-in with an unknown credential from %s", logValue(ip))
 		unknown = b64(credID)
 		s.forgetPasskeyHere(w, r, credID)
 		failed("This passkey can no longer be used to sign in. Please sign in with an email code.")
@@ -77,13 +77,13 @@ func (s *Server) handlePasskeyLogin(w http.ResponseWriter, r *http.Request) {
 		if err == passkey.ErrCounter {
 			outcome = store.AuthOutcomePasskeyCounter
 		}
-		log.Printf("passkey sign-in for %s refused: %v", pk.Email, err)
+		log.Printf("passkey sign-in for %s refused: %v", logValue(pk.Email), logErr(err))
 		s.recordAuth(r, pk.Email, store.AuthEventPasskey, outcome)
 		failed("")
 		return
 	}
 	if err := s.store.TouchPasskey(r.Context(), pk.ID, count, now); err != nil {
-		log.Printf("touch passkey %d: %v", pk.ID, err)
+		log.Printf("touch passkey %d: %v", pk.ID, logErr(err))
 	}
 	// The role comes from the current policy, exactly as for an email code
 	// to the same destination (loginRole). A passkey is never a way in for an
@@ -226,7 +226,7 @@ func (s *Server) prunePasskeysHere(w http.ResponseWriter, r *http.Request, excep
 		id, _ := unb64(c)
 		_, found, err := s.store.PasskeyByCredentialID(r.Context(), id)
 		if err != nil {
-			log.Printf("passkey here check: %v", err)
+			log.Printf("passkey here check: %v", logErr(err))
 		}
 		if found || err != nil {
 			live = append(live, c)
@@ -287,7 +287,7 @@ func (s *Server) adminPasskeysHere(r *http.Request, email string) string {
 	}
 	list, err := s.store.ListPasskeys(r.Context(), email)
 	if err != nil {
-		log.Printf("passkeys for %s: %v", email, err)
+		log.Printf("passkeys for %s: %v", logValue(email), logErr(err))
 		return ""
 	}
 	var out []string

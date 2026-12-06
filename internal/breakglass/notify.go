@@ -4,13 +4,16 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
+	"github.com/uppertoe/vps-scaffold-auth/internal/logsafe"
 	"github.com/uppertoe/vps-scaffold-auth/internal/safego"
 )
 
@@ -170,7 +173,7 @@ func (n *Notifier) sendEmails(ctx context.Context, ev UseEvent) {
 	for _, to := range n.recipients {
 		msg := email.Message{To: to, Subject: subject, Text: text, HTML: htmlBody}
 		if err := n.sender.Send(ctx, msg); err != nil {
-			log.Printf("breakglass notify: email to %s: %v", to, err)
+			log.Printf("breakglass notify: email to %s: %v", logsafe.Value(to), logsafe.Err(err))
 		}
 	}
 }
@@ -181,12 +184,13 @@ func (n *Notifier) sendWebhook(ctx context.Context, ev UseEvent) {
 	}
 	body, err := json.Marshal(ev)
 	if err != nil {
-		log.Printf("breakglass notify: marshal: %v", err)
+		log.Printf("breakglass notify: marshal: %v", logsafe.Err(err))
 		return
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, n.webhookURL, bytes.NewReader(body))
 	if err != nil {
-		log.Printf("breakglass notify: build webhook request: %v", err)
+		// A URL that does not parse may carry a token: it is not logged.
+		log.Printf("breakglass notify: build webhook request: %v", logsafe.Err(withoutURL(err)))
 		return
 	}
 	req.Header.Set("Content-Type", "application/json")
@@ -194,11 +198,22 @@ func (n *Notifier) sendWebhook(ctx context.Context, ev UseEvent) {
 	defer n.httpClient.CloseIdleConnections()
 	resp, err := n.httpClient.Do(req)
 	if err != nil {
-		log.Printf("breakglass notify: webhook POST: %v", err)
+		log.Printf("breakglass notify: webhook POST: %v", logsafe.Err(withoutURL(err)))
 		return
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		log.Printf("breakglass notify: webhook returned %s", resp.Status)
+		log.Printf("breakglass notify: webhook returned %s", logsafe.Value(resp.Status))
 	}
+}
+
+// withoutURL drops the address from an error the HTTP client wrapped in a
+// *url.Error, keeping the cause, since the webhook's address may carry a
+// token. Any other error is returned as it is.
+func withoutURL(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return fmt.Errorf("%s: %w", ue.Op, ue.Err)
+	}
+	return err
 }

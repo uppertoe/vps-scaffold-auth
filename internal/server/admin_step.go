@@ -111,7 +111,7 @@ func (s *Server) renderStepUp(w http.ResponseWriter, r *http.Request, id *sessio
 func (s *Server) hasAdminPasskey(r *http.Request, email string) bool {
 	list, err := s.store.ListPasskeys(r.Context(), email)
 	if err != nil {
-		log.Printf("passkeys for %s: %v", email, err)
+		log.Printf("passkeys for %s: %v", logValue(email), logErr(err))
 		return false
 	}
 	for _, p := range list {
@@ -260,7 +260,7 @@ func (s *Server) getTOTPSecret(ctx context.Context, emailAddr string) (string, b
 	}
 	plain, err := s.secrets.Open(stored)
 	if err != nil {
-		log.Printf("totp secret for %s cannot be opened: %v", emailAddr, err)
+		log.Printf("totp secret for %s cannot be opened: %v", logValue(emailAddr), logErr(err))
 		return "", false, err
 	}
 	return plain, true, nil

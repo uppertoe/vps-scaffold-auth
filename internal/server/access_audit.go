@@ -72,7 +72,7 @@ func (a *accessAudit) record(ctx context.Context, email, host, kind string, now 
 	if err := a.store.RecordAppAccess(ctx, store.AppAccess{
 		Email: email, Host: host, Kind: kind, Bucket: bucket, CreatedAt: now,
 	}); err != nil {
-		log.Printf("record app access %s -> %s: %v", email, host, err)
+		log.Printf("record app access %s -> %s: %v", logValue(email), logValue(host), logErr(err))
 		// Un-mark so the next sighting retries; otherwise one failed write
 		// would hide this principal's visits to this app for the rest of the
 		// hour. Only clear it if the hour has not rolled over meanwhile.
@@ -103,7 +103,7 @@ func (a *accessAudit) kickPruneLocked(now time.Time) {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		if err := a.store.PruneAuditBefore(ctx, cutoff); err != nil {
-			log.Printf("prune audit log: %v", err)
+			log.Printf("prune audit log: %v", logErr(err))
 		}
 	})
 }
