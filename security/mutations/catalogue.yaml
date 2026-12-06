@@ -1,0 +1,856 @@
+# Security mutation catalogue.
+#
+# Each entry breaks one security control on purpose and names the tests that
+# must notice. `go run ./cmd/secmutate` (or scripts/security-mutate.sh) applies
+# each entry to a copy of the module, runs `go test -run '^(TESTS)$' PACKAGE`,
+# and fails if any mutation survives, that is, if the tests still pass.
+# `go test ./security/mutations` checks on every run that each snippet still
+# occurs exactly once and that each named test, row and requirement exists.
+#
+# Keys, in this order:
+#   id       SM and a number, never reused
+#   control  what the control guarantees, one sentence
+#   row      the row of docs/security-assumptions.md it serves
+#   asvs     the ASVS 5.0.0 requirement it serves (security/asvs/register.yaml)
+#   file     the non-test Go file to change
+#   package  the package whose tests must fail
+#   tests    the top-level tests in that package, one per line
+#   find     the exact source to replace; it must occur once in the file
+#   replace  the mutation
+# find and replace are literal blocks indented by four spaces; Go's tabs
+# follow the indentation.
+
+# One-time codes (internal/store/sqlite_signin.go)
+
+- id: SM01
+  control: "An emailed code past its expiry is refused and destroyed."
+  row: G10
+  asvs: V6.5.5
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestConsumeCodeExpired
+  find: |
+    	if now.Unix() > expiresAt {
+  replace: |
+    	if false && now.Unix() > expiresAt {
+
+- id: SM02
+  control: "A right code is consumed, so it cannot be replayed."
+  row: G10
+  asvs: V6.5.1
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestConsumeCodeHappyPath
+  find: |
+    	if subtle.ConstantTimeCompare([]byte(storedHash), []byte(candidateHash)) == 1 {
+    		if err := clear(); err != nil {
+  replace: |
+    	if subtle.ConstantTimeCompare([]byte(storedHash), []byte(candidateHash)) == 1 {
+    		if err := error(nil); err != nil {
+
+- id: SM03
+  control: "A wrong code is refused: only the stored code's hash matches."
+  row: G10
+  asvs: V6.6.3
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestConsumeCodeHappyPath
+    - TestConsumeCodeAttemptCapPerIP
+  find: |
+    	if subtle.ConstantTimeCompare([]byte(storedHash), []byte(candidateHash)) == 1 {
+  replace: |
+    	if subtle.ConstantTimeCompare([]byte(storedHash), []byte(candidateHash)) >= 0 {
+
+- id: SM04
+  control: "One network gets a fixed number of wrong guesses at a code, and the code stays for its owner."
+  row: G10
+  asvs: V6.3.1
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestConsumeCodeAttemptCapPerIP
+  find: |
+    	if attempts >= maxAttempts {
+    		// This source has spent its budget. Leave the code for other clients.
+  replace: |
+    	if false {
+    		// This source has spent its budget. Leave the code for other clients.
+
+- id: SM05
+  control: "A code's total of wrong guesses across every network burns it."
+  row: G10
+  asvs: V6.3.1
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestConsumeCodeAggregateCapAcrossIPs
+  find: |
+    	if maxTotalAttempts > 0 && total >= maxTotalAttempts {
+    		if err := clear(); err != nil {
+    			return ConsumeBurned, true, err
+  replace: |
+    	if false {
+    		if err := clear(); err != nil {
+    			return ConsumeBurned, true, err
+
+- id: SM06
+  control: "An address that has had its day's wrong codes has no code compared until tomorrow."
+  row: G10
+  asvs: V6.3.1
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestDailyWrongCodeCapAcrossCodesNetworksAndRestarts
+  find: |
+    	if maxDailyWrong > 0 && counts.Address >= maxDailyWrong {
+  replace: |
+    	if false {
+
+- id: SM07
+  control: "Once the site's daily budget of wrong codes is spent, no code is compared for a new device."
+  row: G59
+  asvs: V6.3.1
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestSiteWrongCodeBudget
+  find: |
+    	if siteDailyWrong > 0 && counts.Site >= siteDailyWrong {
+  replace: |
+    	if false {
+
+# Sign-in limits (internal/server)
+
+- id: SM08
+  control: "Wrong codes are limited per client network before any code is compared."
+  row: G10
+  asvs: V6.3.1
+  file: internal/server/signin_code.go
+  package: ./internal/server
+  tests:
+    - TestWrongCodesLimitedPerAddress
+  find: |
+    	if !s.wrongCodes.Allow(clientIP(r)) {
+  replace: |
+    	if false {
+
+- id: SM09
+  control: "One client network can cause only a fixed number of code emails."
+  row: G10
+  asvs: V2.4.1
+  file: internal/server/signin_code.go
+  package: ./internal/server
+  tests:
+    - TestSendsPerIPCap
+  find: |
+    	if s.sendsPerIP.Allow(ip) {
+  replace: |
+    	if true {
+
+- id: SM10
+  control: "Code requests are limited per client network."
+  row: G15
+  asvs: V2.4.1
+  file: internal/server/signin_code.go
+  package: ./internal/server
+  tests:
+    - TestCodeRequestsLimitedPerAddress
+  find: |
+    	if !s.ipLimiter.Allow(clientIP(r)) {
+  replace: |
+    	if false {
+
+# The site pause and proof of work (G59, G60)
+
+- id: SM11
+  control: "While the site is paused, a new device without a proof of work is sent no code."
+  row: G60
+  asvs: V6.3.1
+  file: internal/server/signin_code.go
+  package: ./internal/server
+  tests:
+    - TestSiteBudgetPausesNewDevicesOnly
+    - TestPoWNewDeviceSignsInWhilePaused
+  find: |
+    	return s.siteSpent(r, now) && !solved && !s.exemptFromSitePause(r, emailAddr, now)
+  replace: |
+    	return false && s.siteSpent(r, now) && !solved && !s.exemptFromSitePause(r, emailAddr, now)
+
+- id: SM12
+  control: "While the site is paused, a code from a new device is compared only with a proof of work."
+  row: G60
+  asvs: V6.3.1
+  file: internal/server/signin_code.go
+  package: ./internal/server
+  tests:
+    - TestSiteBudgetPausesNewDevicesOnly
+    - TestPoWRefusesBadProofs
+  find: |
+    	if s.exemptFromSitePause(r, st.Email, now) || s.powSolved(r, st.Email, now) {
+  replace: |
+    	if true {
+
+- id: SM13
+  control: "A proof of work counts only on a challenge this gateway signed for the address."
+  row: G60
+  asvs: V6.3.1
+  file: internal/server/pow.go
+  package: ./internal/server
+  tests:
+    - TestPoWRefusesBadProofs
+  find: |
+    	if !hmac.Equal(raw[powHeadLen:], s.powMAC(head, emailAddr)) {
+  replace: |
+    	if false {
+
+- id: SM14
+  control: "A proof of work is spent when used, so it cannot be replayed."
+  row: G60
+  asvs: V6.3.1
+  file: internal/server/pow.go
+  package: ./internal/server
+  tests:
+    - TestPoWRefusesBadProofs
+  find: |
+    	return s.powUsed.use(salt, exp, now)
+  replace: |
+    	return true
+
+- id: SM15
+  control: "A proof of work counts only when its counter meets the difficulty."
+  row: G60
+  asvs: V6.3.1
+  file: internal/server/pow.go
+  package: ./internal/server
+  tests:
+    - TestPoWRefusesBadProofs
+  find: |
+    	if powZeroBits(salt, n) < need {
+  replace: |
+    	if powZeroBits(salt, n) < 0 {
+
+# Passkeys (internal/passkey, internal/server/passkeys.go)
+
+- id: SM16
+  control: "A passkey ceremony counts only from the sign-in host's exact origin."
+  row: G17
+  asvs: V6.7.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestSignInRefusals
+    - TestRegistrationRefusals
+  find: |
+    	if cd.Type != typ || cd.Origin != rp.Origin || cd.CrossOrigin || cd.TopOrigin != nil {
+  replace: |
+    	if cd.Type != typ || cd.CrossOrigin || cd.TopOrigin != nil {
+
+- id: SM17
+  control: "A passkey ceremony counts only for this relying party's ID hash."
+  row: G17
+  asvs: V6.7.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestSignInRefusals
+    - TestRegistrationRefusals
+  find: |
+    	if subtle.ConstantTimeCompare(b[:32], want[:]) != 1 {
+  replace: |
+    	if subtle.ConstantTimeCompare(b[:32], want[:]) != 1 && false {
+
+- id: SM18
+  control: "A passkey counts only when the authenticator verified the person."
+  row: G17
+  asvs: V6.5.7
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestSignInRefusals
+    - TestRegistrationRefusals
+  find: |
+    	if flags&flagUP == 0 || (flags&flagUV == 0 && !rp.uvNotRequired) {
+  replace: |
+    	if flags&flagUP == 0 {
+
+- id: SM19
+  control: "A passkey ceremony answers the challenge this server issued."
+  row: G17
+  asvs: V6.7.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestSignInRefusals
+    - TestRegistrationRefusals
+  find: |
+    	if len(challenge) == 0 || subtle.ConstantTimeCompare([]byte(cd.Challenge), []byte(want)) != 1 {
+  replace: |
+    	if len(challenge) == 0 || want == "" {
+
+- id: SM20
+  control: "A passkey challenge is used once, even across a restart."
+  row: G17
+  asvs: V6.7.2
+  file: internal/server/passkeys.go
+  package: ./internal/server
+  tests:
+    - TestChallengeGuardExpiryRestartAndCap
+    - TestPasskeySignInRefusals
+  find: |
+    	if fresh {
+    		g.count++
+    	}
+    	return fresh
+  replace: |
+    	if fresh || true {
+    		g.count++
+    	}
+    	return true
+
+- id: SM21
+  control: "A passkey signs in only with a signature by the stored key."
+  row: G17
+  asvs: V6.7.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestSignInRefusals
+  find: |
+    	if !ecdsa.VerifyASN1(pub, digest[:], a.Signature) {
+  replace: |
+    	if !ecdsa.VerifyASN1(pub, digest[:], a.Signature) && false {
+
+# Cross-site requests (G3, G4)
+
+- id: SM22
+  control: "Every admin change needs a valid form token."
+  row: G4
+  asvs: V3.5.1
+  file: internal/server/admin.go
+  package: ./internal/server
+  tests:
+    - TestEveryAdminPostRequiresCSRF
+  find: |
+    	if !sameOrigin || !s.sessions.VerifyCSRF(r, r.PostFormValue("csrf"), s.now()) {
+  replace: |
+    	if !sameOrigin {
+
+- id: SM23
+  control: "A form token must match the signed form-token cookie."
+  row: G4
+  asvs: V3.5.1
+  file: internal/session/csrf.go
+  package: ./internal/session
+  tests:
+    - TestCSRFBindingAndExpiry
+    - TestCSRFPostedTokenMustMatchTheCookie
+  find: |
+    	if subtle.ConstantTimeCompare([]byte(c.Value), []byte(submitted)) != 1 {
+  replace: |
+    	if subtle.ConstantTimeCompare([]byte(c.Value), []byte(submitted)) != 1 && false {
+
+- id: SM24
+  control: "A form token is bound to the session row that asked for it."
+  row: G4
+  asvs: V3.5.1
+  file: internal/session/csrf.go
+  package: ./internal/session
+  tests:
+    - TestCSRFBindingAndExpiry
+  find: |
+    	return p.Sub == m.csrfSub(r, now)
+  replace: |
+    	return true
+
+- id: SM25
+  control: "A post whose Origin is another site's is refused."
+  row: G3
+  asvs: V3.5.1
+  file: internal/server/handlers.go
+  package: ./internal/server
+  tests:
+    - TestEveryPublicPostRefusesASiblingHost
+    - TestEveryAdminPostRequiresSameOrigin
+  find: |
+    	if origin := r.Header.Get("Origin"); origin != "" && origin != "null" && !strings.EqualFold(strings.TrimRight(origin, "/"), s.publicOrigin()) {
+  replace: |
+    	if origin := r.Header.Get("Origin"); false && origin != "" {
+
+- id: SM26
+  control: "A post that the browser marks same-site, from a sibling host, is refused."
+  row: G3
+  asvs: V3.5.1
+  file: internal/server/handlers.go
+  package: ./internal/server
+  tests:
+    - TestEveryPublicPostRefusesASiblingHost
+    - TestEveryAdminPostRequiresSameOrigin
+  find: |
+    	case "", "same-origin", "none":
+  replace: |
+    	case "", "same-origin", "none", "same-site":
+
+# Ending sessions (G23, G37, G72)
+
+- id: SM27
+  control: "A sign-in under way when every session of the address was ended starts no session."
+  row: G37
+  asvs: V7.4.1
+  file: internal/server/sessions.go
+  package: ./internal/server
+  tests:
+    - TestSignInEndedBySecondsCutoff
+    - TestCodeSignInRacingSignOutEverywhere
+    - TestCutoffTakenUnderTheLock
+  find: |
+    	for _, key := range []string{id.Email, everyoneKey} {
+  replace: |
+    	for _, key := range []string{} {
+
+- id: SM28
+  control: "Signing out on every device ends every session of the address."
+  row: G37
+  asvs: V7.4.1
+  file: internal/server/sessions_end.go
+  package: ./internal/server
+  tests:
+    - TestSignOutEverywhere
+    - TestAdminSignsAPersonOutEverywhere
+  find: |
+    	return func(x *store.Session) bool { return x.Kind != session.KindBreakGlass && x.Email == key }
+  replace: |
+    	return func(x *store.Session) bool { return x.Kind != session.KindBreakGlass && x.Email == key && false }
+
+- id: SM29
+  control: "An ended session is dropped from memory, so a copy of its cookie admits nothing."
+  row: G37
+  asvs: V7.4.1
+  file: internal/server/sessions_end.go
+  package: ./internal/server
+  tests:
+    - TestSignOutEndsTheSessionNotOnlyTheCookie
+    - TestSignOutEverywhere
+  find: |
+    	l.drop(ids)
+    	return len(ids), nil
+  replace: |
+    	return len(ids), nil
+
+- id: SM30
+  control: "Ending sessions needs a sign-in within the last 15 minutes."
+  row: G72
+  asvs: V7.5.2
+  file: internal/server/fresh_auth.go
+  package: ./internal/server
+  tests:
+    - TestRecentSignInWindow
+    - TestEndingASessionNeedsARecentSignIn
+  find: |
+    	return at > 1 && at <= now && now-at <= int64(passkeyFreshness.Seconds())
+  replace: |
+    	return at > 1 && at <= now
+
+- id: SM31
+  control: "Only staff count a recent admin step as a recent sign-in."
+  row: G72
+  asvs: V7.5.2
+  file: internal/server/fresh_auth.go
+  package: ./internal/server
+  tests:
+    - TestRecentSignInWindow
+  find: |
+    	return within(id.Auth) || (id.Kind == "" && id.TOTP && within(id.Step))
+  replace: |
+    	return within(id.Auth) || (id.TOTP && within(id.Step))
+
+# The admin second step (G5, G6, G44, G46)
+
+- id: SM32
+  control: "The gateway refuses to start with administrators and TOTP off."
+  row: G6
+  asvs: V7.5.3
+  file: internal/config/validate.go
+  package: ./internal/config
+  tests:
+    - TestAdminsWithoutTOTPAreRefused
+  find: |
+    	if len(c.AdminEmails) > 0 && !c.TOTPEnabled {
+  replace: |
+    	if false {
+
+- id: SM33
+  control: "The admin tier lapses 12 hours after the second step."
+  row: G5
+  asvs: V7.5.3
+  file: internal/server/admin_step.go
+  package: ./internal/server
+  tests:
+    - TestAdminTierLapsesAfterTwelveHours
+  find: |
+    	return at > 1 && s.now().Unix()-at <= int64(adminStepMaxAge.Seconds())
+  replace: |
+    	return at > 1
+
+- id: SM34
+  control: "An administrator without the second step holds only the user tier."
+  row: G5
+  asvs: V7.5.3
+  file: internal/server/verify.go
+  package: ./internal/server
+  tests:
+    - TestAdminTierLapsesAfterTwelveHours
+    - TestEnablingTOTPReChallengesExistingAdminSession
+  find: |
+    	if role == authz.RoleAdmin && !s.adminStepFresh(id) {
+  replace: |
+    	if false {
+
+- id: SM35
+  control: "An administrator whose session never passed the step is asked for it."
+  row: G5
+  asvs: V7.5.3
+  file: internal/server/admin_step.go
+  package: ./internal/server
+  tests:
+    - TestEnablingTOTPReChallengesExistingAdminSession
+  find: |
+    	if id == nil || id.Kind != "" || !id.TOTP {
+  replace: |
+    	if id == nil || id.Kind != "" {
+
+- id: SM36
+  control: "An authenticator code is refused a second time."
+  row: G6
+  asvs: V6.5.1
+  file: internal/server/totp_replay.go
+  package: ./internal/server
+  tests:
+    - TestTOTPReplayGuard
+    - TestTOTPCodeCannotBeReplayed
+  find: |
+    	if t, ok := g.seen[key]; ok && now.Sub(t) <= totpReplayWindow {
+  replace: |
+    	if t, ok := g.seen[key]; ok && now.Sub(t) < 0 {
+
+- id: SM37
+  control: "An authenticator code is accepted only one step either side of now."
+  row: G6
+  asvs: V6.5.5
+  file: internal/totp/totp.go
+  package: ./internal/totp
+  tests:
+    - TestValidateSkew
+  find: |
+    	for d := int64(-skew); d <= skew; d++ {
+  replace: |
+    	for d := int64(-skew - 1); d <= skew+1; d++ {
+
+- id: SM38
+  control: "TOTP_SETUP_CODE is refused when it is shorter than its minimum."
+  row: G46
+  asvs: V11.5.1
+  file: internal/config/validate.go
+  package: ./internal/config
+  tests:
+    - TestLoadChecksTheFirstAdministratorCode
+  find: |
+    	if n, least := len(c.TOTPSetupCode), setupCodeLength(c.TOTPSetupCode); n < least {
+  replace: |
+    	if n, least := len(c.TOTPSetupCode), setupCodeLength(c.TOTPSetupCode); n < least && false {
+
+# Roles and guards (C10, G43)
+
+- id: SM39
+  control: "A guard asking for a role the manifest does not declare is refused."
+  row: C10
+  asvs: V8.2.1
+  file: internal/server/app_roles.go
+  package: ./internal/server
+  tests:
+    - TestRoleGuardRefusesMisconfiguredGuards
+    - TestUndeclaredRoleGuardIsRefusedAsAGuard
+  find: |
+    	case !s.appRoles.Has(app, role):
+  replace: |
+    	case false:
+
+- id: SM40
+  control: "A guard admits only on one of its app's hosts in the manifest."
+  row: C10
+  asvs: V8.4.1
+  file: internal/roles/manifest.go
+  package: ./internal/server
+  tests:
+    - TestRoleGuardBoundToTheAppsHosts
+  find: |
+    		if h == host {
+  replace: |
+    		if h != "" {
+
+- id: SM41
+  control: "An assignment for a role the manifest no longer declares neither admits nor is sent."
+  row: G43
+  asvs: V8.2.1
+  file: internal/server/app_roles.go
+  package: ./internal/server
+  tests:
+    - TestUndeclaredRoleNeitherAdmitsNorIsSent
+  find: |
+    		if s.appRoles.Has(app, r) {
+    			out = append(out, r)
+  replace: |
+    		if true {
+    			out = append(out, r)
+
+# The signed assertion (C16)
+
+- id: SM42
+  control: "The assertion names the guard's app as its audience."
+  row: C16
+  asvs: V9.2.4
+  file: internal/assertion/assertion.go
+  package: ./internal/assertion
+  tests:
+    - TestMint
+  find: |
+    		Iss: s.iss, Aud: aud, Sub: sub, Roles: roles, Reader: reader,
+  replace: |
+    		Iss: s.iss, Aud: "", Sub: sub, Roles: roles, Reader: reader,
+
+- id: SM43
+  control: "The assertion expires 60 seconds after it is minted."
+  row: C16
+  asvs: V9.2.1
+  file: internal/assertion/assertion.go
+  package: ./internal/assertion
+  tests:
+    - TestMint
+  find: |
+    		Iat: iat, Exp: iat + int64(Lifetime/time.Second), Jti: b64.EncodeToString(jti[:]),
+  replace: |
+    		Iat: iat, Exp: iat + 3600, Jti: b64.EncodeToString(jti[:]),
+
+- id: SM44
+  control: "The assertion's header names EdDSA, the only algorithm a verifier should accept."
+  row: C16
+  asvs: V9.1.2
+  file: internal/assertion/assertion.go
+  package: ./internal/assertion
+  tests:
+    - TestMint
+  find: |
+    	h, err := json.Marshal(header{Alg: Alg, Typ: "JWT", Kid: kid})
+  replace: |
+    	h, err := json.Marshal(header{Alg: "none", Typ: "JWT", Kid: kid})
+
+- id: SM45
+  control: "A published key set refuses a weak Ed25519 key."
+  row: C16
+  asvs: V9.1.3
+  file: internal/assertion/assertion.go
+  package: ./internal/assertion
+  tests:
+    - TestParseKeySetRefusesWeakKeys
+  find: |
+    		if weakKey(pub) {
+  replace: |
+    		if false {
+
+- id: SM46
+  control: "A small-order Ed25519 point is a weak key."
+  row: C16
+  asvs: V9.1.3
+  file: internal/assertion/assertion.go
+  package: ./internal/assertion
+  tests:
+    - TestParseKeySetRefusesWeakKeys
+  find: |
+    		if y == b {
+  replace: |
+    		if y == b && false {
+
+# Failing closed (G61, G77)
+
+- id: SM47
+  control: "The gateway stops deciding from memory once the role data has not been read for 15 minutes."
+  row: G61
+  asvs: V16.5.2
+  file: internal/server/app_roles.go
+  package: ./internal/server
+  tests:
+    - TestOutageCeiling
+  find: |
+    	if now.Sub(s.roleCache.at) < outageCeiling {
+  replace: |
+    	if now.Sub(s.roleCache.at) < outageCeiling || true {
+
+- id: SM48
+  control: "The gateway refuses to start when the key check does not open with the data key."
+  row: G77
+  asvs: V11.2.2
+  file: internal/server/key_rotation.go
+  package: ./internal/server
+  tests:
+    - TestKeyCheckRefusesWrongKeys
+  find: |
+    		if !ok {
+    			return keyCheckRefusal(keys.Rotating())
+  replace: |
+    		if !ok && false {
+    			return keyCheckRefusal(keys.Rotating())
+
+- id: SM49
+  control: "Without a key check, the gateway refuses to start when no stored secret opens with the key."
+  row: G77
+  asvs: V11.2.2
+  file: internal/server/key_rotation.go
+  package: ./internal/server
+  tests:
+    - TestKeyCheckBootstrap
+  find: |
+    		if !state.bootstrapAllowed() {
+  replace: |
+    		if false {
+
+# Uploads and drawing (G62, G64)
+
+- id: SM50
+  control: "An uploaded SVG holds only the elements a logo needs."
+  row: G64
+  asvs: V1.3.4
+  file: internal/breakglass/image.go
+  package: ./internal/breakglass
+  tests:
+    - TestCheckSVGRefusesActiveContent
+  find: |
+    			case svg && !svgElements[t.Name.Local]:
+  replace: |
+    			case false:
+
+- id: SM51
+  control: "An uploaded SVG's attributes hold no script and no outside reference."
+  row: G64
+  asvs: V1.3.4
+  file: internal/breakglass/image.go
+  package: ./internal/breakglass
+  tests:
+    - TestCheckSVGRefusesActiveContent
+  find: |
+    			if activeAttrs(t.Attr) {
+  replace: |
+    			if false {
+
+- id: SM52
+  control: "An SVG element carries only the attributes the allowlist names."
+  row: G64
+  asvs: V1.3.4
+  file: internal/breakglass/image.go
+  package: ./internal/breakglass
+  tests:
+    - TestCheckSVGRefusesActiveContent
+  find: |
+    					if !svgAttr(a.Name) {
+  replace: |
+    					if !svgAttr(a.Name) && false {
+
+- id: SM53
+  control: "A drawing slot is released when the drawing ends, so drawings cannot exhaust the slots."
+  row: G62
+  asvs: V15.2.2
+  file: internal/server/render_slots.go
+  package: ./internal/server
+  tests:
+    - TestRenderSlotReleasedOnError
+    - TestPanickingDrawReturnsItsSlot
+  find: |
+    	return func() { once.Do(func() { <-l.slots }) }
+  replace: |
+    	return func() { once.Do(func() {}) }
+
+# Accounts and notices (G63, G70)
+
+- id: SM54
+  control: "Only an address that is only a guest's may delete its account."
+  row: G63
+  asvs: V8.2.1
+  file: internal/server/account_delete.go
+  package: ./internal/server
+  tests:
+    - TestAccountDeleteIsForGuestsOnly
+    - TestAccountDeleteChecksEachRefuseAlone
+  find: |
+    	if role, ok := s.knownRoleChecked(ctx, email); !ok || role != authz.RoleDeny {
+  replace: |
+    	if _, ok := s.knownRoleChecked(ctx, email); !ok {
+
+- id: SM55
+  control: "A person is emailed when a browser new to their address signs in."
+  row: G70
+  asvs: V6.3.5
+  file: internal/server/signin_code.go
+  package: ./internal/server
+  tests:
+    - TestNewBrowserNoticeAfterACode
+  find: |
+    		if !s.seenBrowser(r, emailAddr) {
+  replace: |
+    		if false {
+
+- id: SM56
+  control: "Only this address's own seen-browser entry makes a browser known to it."
+  row: G70
+  asvs: V6.3.5
+  file: internal/server/seen_browser.go
+  package: ./internal/server
+  tests:
+    - TestNewBrowserNoticeIgnoresForgedCookies
+  find: |
+    	return ok == 1
+  replace: |
+    	return ok >= 0 && len(mine) > 0
+
+# The log (G13, G68)
+
+- id: SM57
+  control: "Control characters, newlines among them, are cleaned from logged values."
+  row: G68
+  asvs: V16.4.1
+  file: internal/logsafe/logsafe.go
+  package: ./internal/logsafe
+  tests:
+    - TestValueAndErr
+    - TestUnsafeCoversInvisibleCharacters
+  find: |
+    	case r < ' ', r >= 0x7f && r <= 0x9f, r == 0x2028, r == 0x2029:
+  replace: |
+    	case r < '\n', r >= 0x7f && r <= 0x9f, r == 0x2028, r == 0x2029:
+
+- id: SM58
+  control: "Direction marks and overrides are cleaned from logged values."
+  row: G68
+  asvs: V16.4.1
+  file: internal/logsafe/logsafe.go
+  package: ./internal/logsafe
+  tests:
+    - TestUnsafeCoversInvisibleCharacters
+  find: |
+    	case r == 0x061c, r == 0x200e, r == 0x200f, r >= 0x202a && r <= 0x202e, r >= 0x2066 && r <= 0x2069:
+  replace: |
+    	case false:
+
+- id: SM59
+  control: "A logged value is cut to its maximum length."
+  row: G68
+  asvs: V16.4.1
+  file: internal/logsafe/logsafe.go
+  package: ./internal/logsafe
+  tests:
+    - TestValueAndErr
+    - TestCutKeepsWholeCharacters
+  find: |
+    	if len(v) > limit {
+  replace: |
+    	if false {

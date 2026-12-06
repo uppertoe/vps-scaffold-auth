@@ -127,6 +127,34 @@ func TestSendsPerIPCap(t *testing.T) {
 	}
 }
 
+// Code requests are limited per client address before anything is looked up
+// or sent (RATELIMIT_PER_IP), and the limit of one address does not touch
+// another's. Found by the mutation catalogue (SM10): nothing tested it.
+func TestCodeRequestsLimitedPerAddress(t *testing.T) {
+	srv, sender := testServerWith(t, func(c *config.Config) {
+		c.RateLimitPerIP = config.RateLimit{Count: 2, Window: time.Hour}
+		c.OTPResendCooldown = 0
+	})
+	c := newClient(t, srv.Handler())
+	post := func(ip, email string) int {
+		return c.postWith("/request", url.Values{"email": {email}}, map[string]string{"X-Forwarded-For": ip}).Code
+	}
+	for i, who := range []string{"a@example.com", "b@example.com"} {
+		if got := post("198.51.100.7", who); got != http.StatusOK {
+			t.Fatalf("request %d: status %d, want 200", i+1, got)
+		}
+	}
+	if got := post("198.51.100.7", "c@example.com"); got != http.StatusTooManyRequests {
+		t.Errorf("third request from one address: status %d, want 429", got)
+	}
+	if n := sentCount(sender); n != 2 {
+		t.Errorf("one address caused %d emails, want 2", n)
+	}
+	if got := post("203.0.113.9", "c@example.com"); got != http.StatusOK {
+		t.Errorf("a request from another address: status %d, want 200", got)
+	}
+}
+
 // An over-limit decoy does not start the resend cooldown, so an attacker who
 // burns the owner's code and re-requests cannot make the owner's own request
 // from their usual IP a no-op.

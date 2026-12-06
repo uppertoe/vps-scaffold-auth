@@ -1374,6 +1374,15 @@ Medium alert not triaged in `security/zap/rules.tsv`. The reports are written
 to `zap-report/`. The plan, and the destructive endpoints it leaves out, are
 in `security/zap/af-plan.yaml`.
 
+`scripts/security-mutate.sh` runs the security mutation catalogue
+(`security/mutations/catalogue.yaml`). Each entry breaks one security control
+in a temporary copy of the module, and the run fails unless the tests the entry
+names then fail. CI runs it on pull requests that change `internal/` or
+`security/`, and on release tags. `go run ./cmd/seccomplexity` rewrites
+`security/complexity.md`, which records the size of the security-critical code,
+the dependencies, the endpoints, the ways in and the settings; CI fails when
+the file is stale, so any growth shows in the pull request's diff.
+
 ## Layout
 
 ```

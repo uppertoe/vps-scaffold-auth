@@ -352,6 +352,21 @@ func TestAccountDeleteChecksEachRefuseAlone(t *testing.T) {
 			t.Error("a session ended")
 		}
 	})
+	// An address added to ADMIN_EMAILS while it holds a guest session holds
+	// no app role, so only the administrator test refuses it. The mutation
+	// catalogue (SM54) found that no case reached that test.
+	t.Run("address now an administrator", func(t *testing.T) {
+		const addr = "boss@elsewhere.org"
+		srv, _ := guestServerWith(t, func(c *config.Config) { c.AdminEmails = append(c.AdminEmails, addr) })
+		c := mintSession(t, srv, session.Identity{Email: addr, Groups: "guest", Kind: session.KindGuest}, time.Hour)
+		id := readSession(t, srv, c)
+		if _, _, err := srv.deleteGuestAccount(ctx, id, srv.now()); !errors.Is(err, errNotAGuest) {
+			t.Errorf("err = %v, want errNotAGuest", err)
+		}
+		if liveCount(srv, addr) != 1 {
+			t.Error("the session ended")
+		}
+	})
 	t.Run("address now a member", func(t *testing.T) {
 		srv, _, tab, _ := guestAccount(t)
 		id := readSession(t, srv, tab)

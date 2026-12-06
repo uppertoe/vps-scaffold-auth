@@ -44,8 +44,11 @@ requirement outside the target is listed as `not-applicable` with the note
 | `unverified` | The evidence is outside this repository, or nobody has checked it yet. |
 
 Each piece of evidence is one of `test NAME`, `code PATH [FUNCTION]`,
-`row ID` (a row of [docs/security-assumptions.md](../../docs/security-assumptions.md))
-or `doc PATH`. Where a row of the assumptions register is the evidence, its
+`row ID` (a row of [docs/security-assumptions.md](../../docs/security-assumptions.md)),
+`mutation ID` (an entry of the security mutation catalogue,
+[security/mutations/catalogue.yaml](../mutations/catalogue.yaml)) or `doc PATH`.
+A mutation is cited only on an `automated` entry: it shows that the entry's
+tests fail when the control is broken, which CI checks with `cmd/secmutate`. Where a row of the assumptions register is the evidence, its
 own tests are the proof, and the entry names the ones that matter.
 
 When the evidence is thin, the entry is `unverified` rather than a stretched
@@ -68,6 +71,8 @@ it is never relabelled `excepted` unless the owner documents the deviation.
 - a requirement outside the target is anything but "Outside target level.", or
   one inside it uses that note;
 - a cited row or document does not exist;
+- a cited mutation is not in the catalogue, or the catalogue lists it under
+  another requirement;
 - `report.md` differs from what the register gives.
 
 `assurance_docs_test.go` holds the [assurance case](../assurance-case.md),

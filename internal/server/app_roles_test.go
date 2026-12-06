@@ -11,6 +11,7 @@ import (
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
+	"github.com/uppertoe/vps-scaffold-auth/internal/proclog/proclogtest"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
@@ -120,6 +121,30 @@ func TestRoleGuardRefusesMisconfiguredGuards(t *testing.T) {
 	// A guard that names no app, as the older guards did, is refused.
 	wantDenied(t, "no app", c.get("/verify", map[string]string{"X-Auth-Policy": "any", "X-Forwarded-Host": "caffeine.example.com"}))
 	wantDenied(t, "no headers", c.get("/verify", nil))
+}
+
+// A guard asking for a role the manifest does not declare is refused as a
+// misconfigured guard, before any role is looked at, even for a person who
+// holds a left-over assignment of that name. The later role check would
+// refuse it too, so only the log line tells the two apart; the mutation
+// catalogue (SM39) found that nothing held the earlier refusal.
+func TestUndeclaredRoleGuardIsRefusedAsAGuard(t *testing.T) {
+	srv, sender := rolesServer(t, "")
+	mustDomainGroup(t, srv, "staff", "example.com")
+	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
+	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "editor", Kind: store.AssignPerson, Ref: "user@example.com", How: store.AssignedByAdmin})
+	c := newClient(t, srv.Handler())
+	loginAs(t, c, sender, "user@example.com", nil)
+	logs := proclogtest.Capture(t)
+
+	wantDenied(t, "undeclared role", c.get("/verify", roleGuard("caffeine", "editor")))
+	lines := refusalLines(t, logs, refusedGuard)
+	if len(lines) != 1 || !strings.Contains(lines[0], "problem=not in the app roles manifest") || !strings.Contains(lines[0], "role=editor") {
+		t.Errorf("guard refusals = %q, want one for the undeclared role", lines)
+	}
+	if got := refusalLines(t, logs, refusedRole); len(got) != 0 {
+		t.Errorf("role refusals = %q, want none: the guard is refused before any role is looked at", got)
+	}
 }
 
 func TestRoleGuardRefusedWhenModelOff(t *testing.T) {
