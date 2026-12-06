@@ -15,9 +15,9 @@ memory limit. Each PDF allocates about 5 MiB and each QR PNG about 2 MiB, and
 Four concurrent renderings peaked at about 70 MiB.
 
 Only an administrator can render a card, and an administrator rarely renders
-more than one or two at once. A limit on concurrent renderings in the
-gateway, or a `GOMEMLIMIT` below the container's limit, would remove the risk;
-neither is set today.
+more than one or two at once. These measurements were taken before the
+gateway limited renderings: it now draws at most two at once (G62), and the
+image sets `GOMEMLIMIT=100MiB`, below the container's 128 MiB limit.
 
 `/verify` stays well within the limit: 200 concurrent requests for 30 seconds
 peaked at 58 to 64 MiB.

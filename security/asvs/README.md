@@ -70,6 +70,13 @@ it is never relabelled `excepted` unless the owner documents the deviation.
 - a cited row or document does not exist;
 - `report.md` differs from what the register gives.
 
+`assurance_docs_test.go` holds the [assurance case](../assurance-case.md),
+the [app identity contract](../app-identity-contract.md) and the
+[defaults](../defaults.md) to the same sources. It fails if one of them cites
+a row, a requirement, a test or a file that does not exist, or quotes a
+requirement's status, as in "V6.3.3 (excepted)", that differs from the
+register.
+
 After changing the register, regenerate the summary with
 `go test ./security/asvs -run TestReportIsCurrent -update`.
 

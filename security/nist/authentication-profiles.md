@@ -38,10 +38,10 @@ email address and sending a recovery code, do not cover routine sign-in.
 
 The code's other properties match what Section 3.1.3 asks of an out-of-band
 secret: it is six random digits from a cryptographic generator, it lasts 10
-minutes by default, and it is accepted once. Two differences remain. `OTP_TTL`
-may be set above 10 minutes, and a new code resets the per-code attempt
-counts, although the daily cap per address (G10) is not reset; Section 3.1.3
-says that a new secret SHALL NOT reset the failed-attempt count.
+minutes at most (the gateway refuses a longer `OTP_TTL`), and it is accepted
+once. One difference remains. A new code resets the per-code attempt counts,
+although the daily cap per address (G10) is not reset; Section 3.1.3 says
+that a new secret SHALL NOT reset the failed-attempt count.
 
 Nothing short of another authenticator lifts this method to an AAL.
 
