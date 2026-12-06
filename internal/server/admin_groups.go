@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"sort"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
@@ -319,8 +320,13 @@ func (s *Server) handleAdminAddMember(w http.ResponseWriter, r *http.Request) {
 }
 
 // validCardLabel reports whether a break-glass card label may become part of
-// a session's principal: no "@", no comma and no control character.
+// a session's principal: valid UTF-8, with no "@", no comma and no control
+// character. Invalid UTF-8 would reach apps raw in Remote-User but as U+FFFD
+// in the signed assertion, so the two would never match.
 func validCardLabel(label string) bool {
+	if !utf8.ValidString(label) {
+		return false
+	}
 	for _, r := range label {
 		if r == '@' || r == ',' || unicode.IsControl(r) {
 			return false

@@ -154,8 +154,10 @@ func TestAssertionForAPersonAndANetwork(t *testing.T) {
 	noAssertion(t, "a guard on another app's host", p.get("/verify", map[string]string{"X-Auth-App": "caffeine", "X-Forwarded-Host": "nd.example.com"}))
 }
 
-// A break-glass card is a card in its own app, and a network reader with no
-// subject in another app inside its network; a person guard refuses it.
+// A break-glass card is a card in its own app; a person guard refuses it.
+// (In another app inside its network it is admitted as a network reader,
+// through verifyByNetwork and admit, which TestAssertionForAPersonAndANetwork
+// covers.)
 func TestAssertionForACard(t *testing.T) {
 	srv, _, admin := cardRolesAdmin(t, "RDH=10.0.0.0/8")
 	withSigner(t, srv)

@@ -266,7 +266,7 @@ func TestCardLabelRefusesAtCommaAndLineBreak(t *testing.T) {
 		return url.Values{"csrf": {csrfOf(t, c, "/admin/break/new")}, "label": {label}, "app": {"notebook"},
 			"page.notebook": {"/search"}, "design": {strconv.FormatInt(firstDesign(t, srv).ID, 10)}}
 	}
-	for _, label := range []string{"ops@example.com", "Ops, Desk", "Warehouse\nB"} {
+	for _, label := range []string{"ops@example.com", "Ops, Desk", "Warehouse\nB", "Desk\xff40"} {
 		rec := c.postForm("/admin/break", form(label))
 		if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), html.EscapeString(msgCardBadLocation)) {
 			t.Errorf("label %q: %d, want 400 with the location message", label, rec.Code)
