@@ -750,10 +750,11 @@ func TestChain(t *testing.T) {
 			}
 		}
 		// On a public app and a public path, every copy of the session
-		// cookie is removed, wherever it sits among the app's own cookies.
+		// cookie is removed, under either of its names (__Secure- under
+		// TLS), wherever it sits among the app's own cookies.
 		for _, target := range []string{"https://public." + domain + "/", "https://mixed." + domain + "/webhooks/x"} {
 			h := appSees(t, odd.get(target, map[string]string{
-				"Cookie": "app_a=1; " + cookieKey + "=" + token + "; app_b=2; " + cookieKey + "=second",
+				"Cookie": "__Secure-" + cookieKey + "=" + token + "; app_a=1; " + cookieKey + "=" + token + "; app_b=2; " + cookieKey + "=second; __Secure-" + cookieKey + "=third",
 			}))
 			sent := strings.Join(h["Cookie"], "; ")
 			if strings.Contains(sent, cookieKey+"=") {
@@ -762,6 +763,12 @@ func TestChain(t *testing.T) {
 			if !strings.Contains(sent, "app_a=1") || !strings.Contains(sent, "app_b=2") {
 				t.Errorf("%s lost the app's own cookies: %s", target, sent)
 			}
+		}
+		// A guard strips the __Secure- name too, beside the session it
+		// admits.
+		h := appSees(t, alice.get("https://app."+domain+"/", map[string]string{"Cookie": "app_a=1; __Secure-" + cookieKey + "=" + token}))
+		if sent := strings.Join(h["Cookie"], "; "); strings.Contains(sent, cookieKey+"=") || !strings.Contains(sent, "app_a=1") {
+			t.Errorf("the guarded app received %q, want its own cookie and no session cookie", sent)
 		}
 	})
 

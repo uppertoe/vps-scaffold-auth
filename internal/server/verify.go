@@ -192,10 +192,11 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 	// in" (one app sends such visitors from / to a gated page) keeps
 	// bouncing a returning visitor to login instead of showing them the
 	// landing page. The clearing Set-Cookie rides on this 302, which the Caddy
-	// gate copies to the browser unchanged. Two cookies by this name (one
+	// gate copies to the browser unchanged. Two cookies by the name read (one
 	// planted by a sibling host) are left alone: the clear carries the shared
 	// Domain, so it would delete the visitor's real cookie and leave the
 	// planted one, turning a one-app nuisance into a sign-out everywhere.
+	// While the old name is read, the clear expires both names.
 	// A guard that names an app may admit a request with no session from a
 	// network its role is given to.
 	// A guard that asks for a person is never answered by a network. While
@@ -211,13 +212,7 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	n := 0
-	for _, ck := range r.Cookies() {
-		if ck.Name == session.SessionCookie {
-			n++
-		}
-	}
-	if n == 1 {
+	if s.sessions.HasOneSessionCookie(r) {
 		s.sessions.ClearSession(w)
 	}
 	// A session that was ended rather than left to expire asks the sites to

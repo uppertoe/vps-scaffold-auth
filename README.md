@@ -204,8 +204,9 @@ does its own per-feature authorization from them.
 > the browser sends it to every app subdomain, and the gate would otherwise
 > pass it through to the backend. Since the cookie is an estate-wide bearer
 > credential (ended only by signing out on every device), an app that received it
-> could replay it against every other app. Each guard therefore strips
-> `vps_auth_session` from the upstream request automatically (via the
+> could replay it against every other app. Each guard therefore strips the
+> session cookie from the upstream request automatically, under its name under
+> TLS, `__Secure-vps_auth_session`, and its plain name `vps_auth_session` (via the
 > `strip_auth_cookie` snippet folded into it), leaving the app's own cookies
 > intact. Apps take identity from the `Remote-*` headers, never the cookie. If you
 > hand-roll a guarded `reverse_proxy`, `import strip_auth_cookie` inside it; for a
@@ -264,8 +265,8 @@ answers `Remote-Reader: person`, so in front of an older gateway it stays
 shut. **Release order:** ship the gateway before any server's `auth.caddy`
 uses `role_gate_person`.
 
-When a person signs out, the gateway also sets `vps_signed_out`, a cookie on
-the shared cookie domain that holds only the time of the sign-out (Unix
+When a person signs out, the gateway also sets `__Secure-vps_signed_out`
+(`vps_signed_out` without TLS), a cookie on the shared cookie domain that holds only the time of the sign-out (Unix
 seconds) and lasts 30 days. Unlike the gateway's other cookies it is not
 HttpOnly, because a static site's own script reads it to delete the staff
 pages it saved for offline use and its list of pages recently viewed. A
@@ -276,7 +277,9 @@ the next time that browser is sent to sign in, as does a session the gateway
 ends because the person no longer holds a role. A session that simply expires
 never sets it, so the saved pages stay readable offline. Any host or script on
 the cookie domain can set or overwrite it, so a site takes the latest of every
-value it sees.
+value it sees. Until 5 April 2027 the gateway also sets the mark under its old
+name, `vps_signed_out`, for the sites that read only that name; a site should
+read both names and take the latest.
 
 An app may also keep a role for break-glass cards, so that a card can open a
 few emergency pages without the rest of the app (see
@@ -327,7 +330,17 @@ cannot do: when `/verify` renews the session it answers 2xx with a `Set-Cookie`,
 and `forward_auth`'s `copy_headers` only copies into the upstream request, so
 the renewed cookie would never reach the browser and every session would run
 out at its original expiry. The gate adds the gateway's own cookie (matched by
-name) to the response the browser receives, alongside any cookie the app sets.
+name, under either name) to the response the browser receives, alongside any
+cookie the app sets.
+
+**Release order for the `__Secure-` session cookie.** Under TLS the session
+cookie is `__Secure-vps_auth_session`. Each server's copy of `auth.caddy`
+must match and strip that name, as `deploy/auth.caddy` does, before the
+server takes a gateway release that sets it: otherwise the guards drop every
+renewal, so sessions end at their first expiry, and pass the cookie to the
+apps. The new lines also work with an older gateway, so ship them first. A
+server's CI that runs `scripts/e2e.sh` against its copy fails until it has
+them.
 
 **Early hint and decline.** When a role is held only by domain groups, the
 login page shows their domains ("This page is for `example.org` email
@@ -729,6 +742,16 @@ the upgrade, since no old cookie can outlive it; a later release removes it.
 Rolling back to an earlier release signs out everyone whose cookie has been
 converted.
 
+**Moving the session cookie to `__Secure-vps_auth_session` signs nobody
+out.** Until 5 April 2027 a browser that holds no cookie under the new name
+is read by the old name, `vps_auth_session`, and is moved to the new name at
+its next renewal; answers from the sign-in host also expire the old name, and
+signing out clears both. Update each server's `auth.caddy` first (see the
+release order above). Rolling back to an earlier release signs out everyone
+who signed in after the upgrade, and everyone whose old cookie the sign-in
+host has since expired; a browser moved only at a guard keeps its old cookie
+until that cookie's own expiry, and stays signed in.
+
 ### Staying signed in
 
 The login page has a **"Keep me signed in"** checkbox. Unchecked, a session
@@ -1037,9 +1060,11 @@ session lifetimes. None of these is a certification.
 - **Every app on the cookie domain is trusted equally.** The session cookie is
   scoped to `.<domain>` so one login serves every app, which also means any
   host on that domain can set, overwrite or shadow a cookie of the same name in
-  a visitor's browser. The gateway refuses a request that carries more than one
-  session cookie rather than honouring whichever came first, but a sibling that
-  overwrites the shared cookie outright looks like a fresh login. Do not put an
+  a visitor's browser. The `__Secure-` prefix stops a page served without TLS
+  from doing so, but not a sibling app served over TLS. The gateway refuses a
+  request that carries more than one session cookie rather than honouring
+  whichever came first, but a sibling that overwrites the shared cookie
+  outright looks like a fresh login. Do not put an
   app you would not trust with your users' sessions on the same domain; give it
   its own domain and its own gateway.
 - One-time codes are single-use, short-lived, attempt-capped, and stored only
@@ -1130,7 +1155,9 @@ session lifetimes. None of these is a certification.
   Admin state-changing actions require a signed CSRF token bound to the
   session that asked for it, so a token dies with its session, and a post from
   the gateway's own origin. Under TLS the sign-in state, the break-glass offer
-  and the form token are `__Host-` cookies, which a sibling app cannot shadow.
+  and the form token are `__Host-` cookies, which a sibling app cannot shadow,
+  and the session cookie and sign-out mark, which the apps' hosts share, are
+  `__Secure-` cookies, which a page served without TLS cannot set.
 - Reversible secrets (break-glass tokens, admin TOTP seeds) are encrypted at
   rest with AES-256-GCM; a stolen `auth.db` is inert without the key.
 - The gateway keeps each session, and the cookie carries only a random token
