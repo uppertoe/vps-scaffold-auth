@@ -4,6 +4,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"flag"
+	"go/parser"
+	"go/token"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -142,6 +144,54 @@ func TestParseRegisterRefusesOtherShapes(t *testing.T) {
 	} {
 		if _, err := ParseRegister(strings.NewReader(src)); err == nil {
 			t.Errorf("%s was parsed", name)
+		}
+	}
+}
+
+// TestCryptoInventoryNamesEveryPackage is the discovery mechanism for
+// ASVS V11.1.3: it finds every cryptographic package the gateway's Go code
+// imports and fails unless security/policies/crypto-inventory.md names it.
+func TestCryptoInventoryNamesEveryPackage(t *testing.T) {
+	inv, err := os.ReadFile(filepath.Join(root, "security", "policies", "crypto-inventory.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := map[string]string{}
+	fset := token.NewFileSet()
+	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if path != root && (strings.HasPrefix(d.Name(), ".") || d.Name() == "testdata") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		f, err := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
+		if err != nil {
+			return err
+		}
+		for _, imp := range f.Imports {
+			p := strings.Trim(imp.Path.Value, `"`)
+			if strings.HasPrefix(p, "crypto/") || strings.HasPrefix(p, "golang.org/x/crypto") || strings.HasPrefix(p, "github.com/fxamacker/cbor") {
+				found[p] = path
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(found) == 0 {
+		t.Fatal("found no cryptographic imports, so the walk is broken")
+	}
+	for p, file := range found {
+		if !strings.Contains(string(inv), "`"+p+"`") {
+			t.Errorf("%s imports %s, which crypto-inventory.md does not name", file, p)
 		}
 	}
 }

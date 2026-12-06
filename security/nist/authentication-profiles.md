@@ -92,6 +92,8 @@ hardware keys.
   two hours of inactivity (`SESSION_TTL`), 24 hours when kept signed in, and an
   overall ceiling (`SESSION_MAX_AGE`) of seven days. A passkey sign-in on a
   person's own phone is kept as if "Keep me signed in" were ticked (G26b).
+  The owner's reasons and the offsetting controls are in
+  [session-lifetimes.md](../policies/session-lifetimes.md).
 - *Throttling.* Section 3.2.2 requires an authenticator to be disabled after at
   most 100 consecutive failed attempts. A failed passkey assertion is limited
   per network but never disables the passkey. Since a passkey cannot be

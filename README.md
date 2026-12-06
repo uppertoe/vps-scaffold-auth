@@ -1027,8 +1027,10 @@ names what each part of the chain relies on and the test that proves it. The
 evidence for every ASVS requirement, and its [summary](security/asvs/report.md)
 lists each requirement the gateway does not yet meet. The
 [NIST SP 800-63B-4 mapping](security/nist/authentication-profiles.md) sets
-each way of signing in against the authenticator assurance levels. Neither is
-a certification.
+each way of signing in against the authenticator assurance levels. The
+[security policies](security/policies/) cover key management, the
+cryptographic inventory, vulnerability remediation, the log inventory and
+session lifetimes. None of these is a certification.
 
 - **Every app on the cookie domain is trusted equally.** The session cookie is
   scoped to `.<domain>` so one login serves every app, which also means any

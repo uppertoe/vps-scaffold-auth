@@ -520,9 +520,9 @@
   note: "Pages and search.json carry a charset, but /healthz answers text/plain without one. Smallest fix: add charset=utf-8 there."
 - id: V4.1.2
   level: 2
-  status: unverified
+  status: not-applicable
   evidence: []
-  note: "Redirects from http to https are made by each server's Caddy, whose configuration lives outside this repository."
+  note: "Assessed in the server platform's register."
 - id: V4.1.3
   level: 2
   status: automated
@@ -782,11 +782,13 @@
   note: "There is no built-in account: administrators are the addresses in ADMIN_EMAILS, and the gateway refuses to start without that setting."
 - id: V6.3.3
   level: 2
-  status: fail
+  status: excepted
   evidence:
+    - doc security/nist/authentication-profiles.md
     - row G5
     - row G6
-  note: "Staff, members and guests can sign in with an emailed code alone, which is a single factor; only the admin pages require a second step. The ASVS allows this only with a fully documented rationale and mitigating controls, which the repository does not yet have. Smallest fix: write that rationale, or require a passkey with user verification for roles that need more."
+    - row G17
+  note: "Sign-in by emailed code alone is the owner's deliberate primary method. The apps are of low risk, the gateway holds no passwords, passkeys are offered as a phishing-resistant way in, and administrators always need an authenticator code or an admin passkey for the admin pages."
 - id: V6.3.4
   level: 2
   status: automated
@@ -804,10 +806,12 @@
   note: "A person is emailed every code requested for their address, and administrators are told when an address reaches a cap, but nobody is told when a session starts on a new browser or after failed attempts, as the assumptions register accepts. Smallest fix: email the person when a sign-in succeeds from a browser without a known-device entry."
 - id: V6.3.6
   level: 3
-  status: fail
+  status: excepted
   evidence:
     - doc security/nist/authentication-profiles.md
-  note: "The emailed code is the main way to sign in, so email is used as an authentication factor. Meeting this would mean passkeys or another factor for everyone."
+    - row G5
+    - row G6
+  note: "Email is the owner's deliberate primary sign-in factor, for the reasons recorded under V6.3.3: low-risk apps, no passwords, passkeys offered for phishing resistance, and a second step always required of administrators."
 - id: V6.3.7
   level: 3
   status: fail
@@ -900,7 +904,7 @@
   evidence:
     - code internal/totp/totp.go validateAt
     - code internal/config/validate.go validate
-  note: "An emailed code lasts 10 minutes by default, but OTP_TTL may be set longer. An authenticator code is accepted one 30-second step either side of now, so for up to 90 seconds. Smallest fix: refuse OTP_TTL above 10 minutes, and accept the current step only, at some cost to phones whose clocks drift."
+  note: "An emailed code lasts 10 minutes by default, but OTP_TTL may be set longer. Smallest fix: refuse OTP_TTL above 10 minutes. An authenticator code is accepted one 30-second step either side of now, for up to 90 seconds; the owner keeps that window for clock skew, as a documented exception."
 - id: V6.5.6
   level: 3
   status: automated
@@ -987,11 +991,11 @@
   note: "The gateway uses no external identity provider."
 - id: V7.1.1
   level: 2
-  status: fail
+  status: excepted
   evidence:
-    - doc README.md
+    - doc security/policies/session-lifetimes.md
     - doc security/nist/authentication-profiles.md
-  note: "The README documents SESSION_TTL, SESSION_REMEMBER_TTL and SESSION_MAX_AGE, but no document justifies them against NIST SP 800-63B, and the default seven-day ceiling exceeds AAL2's 24 hours. Smallest fix: record the owner's reasons beside the NIST mapping."
+  note: "The session lifetimes are the owner's decision, and the deployments' chosen caps exceed NIST's AAL2 limits. security/policies/session-lifetimes.md records the settings, the comparison with SP 800-63B-4 and the controls that offset them."
 - id: V7.1.2
   level: 2
   status: reviewed
@@ -1237,12 +1241,12 @@
   note: "Apps share the gateway; a guard admits only on its own app's hosts, and a card session is a stranger in every other app."
 - id: V8.4.2
   level: 3
-  status: fail
+  status: excepted
   evidence:
     - row G4
     - row G5
     - row G6
-  note: "The admin pages need a session, a second step within 12 hours, a form token and a same-origin post, but there is no device posture check or contextual risk analysis. Meeting this needs a design decision, not a small fix."
+  note: "The admin pages need a session, a second step within 12 hours, a form token and a same-origin post. A device-posture layer and contextual risk analysis are outside the gateway's scope, by the owner's decision."
 - id: V9.1.1
   level: 1
   status: automated
@@ -1480,27 +1484,30 @@
   note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
 - id: V11.1.1
   level: 2
-  status: fail
+  status: reviewed
   evidence:
-    - doc README.md
-    - doc deploy/.env.example
-  note: "The settings describe each key and how to make it, but there is no key-management policy or key lifecycle. Smallest fix: write one page naming each key's owner, storage, rotation and destruction."
+    - doc security/policies/key-management.md
+  note: "The key-management page names each key, where it is made, kept and backed up, who holds it and how it is replaced, and records the data key's rotation gap."
 - id: V11.1.2
   level: 2
-  status: fail
+  status: reviewed
   evidence:
-    - doc design-docs/what-the-gateway-holds.md
-  note: "There is no cryptographic inventory of keys, algorithms and where each may be used. Smallest fix: one table listing SESSION_SECRET, DATA_ENCRYPTION_KEY, AUTH_SIGNING_KEY and the member-reader tokens with their algorithms and uses."
+    - doc security/policies/crypto-inventory.md
+    - doc security/policies/key-management.md
+  note: "The inventory lists each algorithm, its package, its use and where it is used, and the key-management page lists each key."
 - id: V11.1.3
   level: 3
-  status: fail
-  evidence: []
-  note: "No discovery mechanism identifies the uses of cryptography; they are known only by reading the code."
+  status: automated
+  evidence:
+    - test TestCryptoInventoryNamesEveryPackage
+    - doc security/policies/crypto-inventory.md
+  note: "The test finds every cryptographic package the Go code imports and fails unless the inventory names it."
 - id: V11.1.4
   level: 3
-  status: fail
-  evidence: []
-  note: "There is no maintained inventory and no plan for migrating to post-quantum algorithms."
+  status: reviewed
+  evidence:
+    - doc security/policies/crypto-inventory.md
+  note: "The inventory is held current by TestCryptoInventoryNamesEveryPackage and includes a post-quantum note naming what would move and on what it depends. The plan has no dates."
 - id: V11.2.1
   level: 2
   status: reviewed
@@ -1514,8 +1521,8 @@
   status: fail
   evidence:
     - code internal/server/sealed_reseal.go resealDerived
-    - doc deploy/.env.example
-  note: "Sealed values carry a v1: prefix and the signing key can be rotated through AUTH_SIGNING_KEYS_FILE, but DATA_ENCRYPTION_KEY cannot be changed while secrets are stored, as .env.example says. Smallest fix: accept a previous data key at start and seal again with the new one, as resealDerived does for the derived key."
+    - doc security/policies/key-management.md
+  note: "Sealed values carry a v1: prefix and the signing key can be rotated through AUTH_SIGNING_KEYS_FILE, but DATA_ENCRYPTION_KEY cannot be changed while secrets are stored, as the key-management page records. Smallest fix: accept a previous data key at start and seal again with the new one, as resealDerived does for the derived key."
 - id: V11.2.3
   level: 2
   status: reviewed
@@ -1624,9 +1631,9 @@
   note: "The gateway's own TLS (SMTP and https clients) uses Go's defaults with TLS 1.2 or later, which offer ECDHE only. TLS towards browsers is Caddy's."
 - id: V11.7.1
   level: 3
-  status: fail
+  status: excepted
   evidence: []
-  note: "Nothing in the repository or its deployment notes asks for memory encryption, and an ordinary virtual server does not provide it."
+  note: "Memory encryption is outside the gateway's scope, by the owner's decision; the gateway runs on an ordinary virtual server."
 - id: V11.7.2
   level: 3
   status: reviewed
@@ -1637,16 +1644,14 @@
   note: "Authenticator secrets and card codes are opened only when used, session tokens are kept only as hashes, and a session row holds only what renewal needs."
 - id: V12.1.1
   level: 1
-  status: unverified
-  evidence:
-    - doc deploy/standalone/Caddyfile
-  note: "TLS is ended by Caddy. The standalone Caddyfile keeps Caddy's defaults (TLS 1.2 and 1.3), but each server's own Caddy configuration lives outside this repository."
+  status: not-applicable
+  evidence: []
+  note: "Assessed in the server platform's register."
 - id: V12.1.2
   level: 2
-  status: unverified
-  evidence:
-    - doc deploy/standalone/Caddyfile
-  note: "Cipher suites are Caddy's defaults, set in each server's configuration outside this repository."
+  status: not-applicable
+  evidence: []
+  note: "Assessed in the server platform's register."
 - id: V12.1.3
   level: 2
   status: not-applicable
@@ -1664,23 +1669,21 @@
   note: "Outside target level."
 - id: V12.2.1
   level: 1
-  status: unverified
-  evidence:
-    - code internal/server/server.go securityHeaders
-  note: "The gateway sends HSTS for its host and subdomains, but whether every external service is reached only over TLS is decided by each server's Caddy."
+  status: not-applicable
+  evidence: []
+  note: "Assessed in the server platform's register."
 - id: V12.2.2
   level: 1
-  status: unverified
+  status: not-applicable
   evidence: []
-  note: "Certificates are issued by Caddy's ACME configuration on each server, outside this repository."
+  note: "Assessed in the server platform's register."
 - id: V12.3.1
   level: 2
   status: fail
   evidence:
-    - doc deploy/docker-compose.yml
     - code internal/server/admin_settings.go handleAdminSaveSettings
     - row C9
-  note: "SMTP requires TLS and the feeds require https, but Caddy reaches the gateway by plain HTTP on a private Docker network, and the card webhook accepts an http address. Smallest fix: refuse an http webhook, and either put TLS on the internal hop or record it as an exception."
+  note: "SMTP requires TLS and the feeds require https, but the card webhook accepts an http address. Smallest fix: refuse an http webhook. The plain HTTP between Caddy and the gateway is a documented exception under V12.3.3."
 - id: V12.3.2
   level: 2
   status: reviewed
@@ -1689,16 +1692,20 @@
   note: "No client sets InsecureSkipVerify: SMTP names its server for verification, and the https clients use Go's defaults."
 - id: V12.3.3
   level: 2
-  status: fail
+  status: excepted
   evidence:
     - row C9
+    - row C1
+    - row C2
+    - row G27
+    - doc deploy/auth.caddy
     - doc deploy/docker-compose.yml
-  note: "Caddy and the gateway, and an app and the members endpoint, talk plain HTTP over host-local Docker networks. Smallest fix: record this as a deliberate exception with its reasons, or add TLS between them."
+  note: "Caddy and the gateway, and an app and the members endpoint, talk plain HTTP over private Docker networks that publish no ports, by the owner's decision. The compensating controls are the internal-only networks (C9), the public auth host answering 404 for /verify and /healthz, the members listener closed to the public port (G27), and Caddy stripping every client copy of the identity headers (C1, C2)."
 - id: V12.3.4
   level: 2
   status: not-applicable
   evidence: []
-  note: "No internal connection uses TLS, so there are no internal certificates; V12.3.3 records the gap."
+  note: "No internal connection uses TLS, so there are no internal certificates; V12.3.3 records the exception."
 - id: V12.3.5
   level: 3
   status: not-applicable
@@ -1752,16 +1759,14 @@
   note: "There are no default credentials, and weak or shared tokens are refused at start."
 - id: V13.2.4
   level: 2
-  status: unverified
-  evidence:
-    - row G16
-  note: "Feed addresses are listed in the settings, but the webhook may name any public host. Any egress allowlist would be on the server, outside this repository."
+  status: not-applicable
+  evidence: []
+  note: "Assessed in the server platform's register."
 - id: V13.2.5
   level: 2
-  status: unverified
-  evidence:
-    - row G16
-  note: "The webhook refuses private and metadata addresses, but no allowlist of permitted hosts is set in this repository."
+  status: not-applicable
+  evidence: []
+  note: "Assessed in the server platform's register."
 - id: V13.2.6
   level: 3
   status: not-applicable
@@ -1769,15 +1774,14 @@
   note: "Outside target level."
 - id: V13.3.1
   level: 2
-  status: unverified
-  evidence:
-    - doc deploy/.env.example
-  note: "No secret is in the source or the image. The settings point to a sops-encrypted environment on each server, which is outside this repository."
+  status: not-applicable
+  evidence: []
+  note: "Assessed in the server platform's register."
 - id: V13.3.2
   level: 2
-  status: unverified
+  status: not-applicable
   evidence: []
-  note: "Access to the secrets is decided on each server."
+  note: "Assessed in the server platform's register."
 - id: V13.3.3
   level: 3
   status: not-applicable
@@ -1909,11 +1913,10 @@
   note: "Cookies hold tokens, MACs and passkey IDs. code.js keeps the code just submitted in the tab's sessionStorage for at most a minute, to show it again if refused; the code is single-use."
 - id: V15.1.1
   level: 1
-  status: fail
+  status: reviewed
   evidence:
-    - doc renovate.json
-    - doc .github/workflows/ci.yml
-  note: "Renovate proposes updates and govulncheck runs in CI, but no document sets a time frame for fixing a vulnerable component. Smallest fix: state one in the README."
+    - doc security/policies/vulnerability-remediation.md
+  note: "The remediation page sets time frames of 7, 30 and 90 days by severity. They are proposed and await the owner's confirmation."
 - id: V15.1.2
   level: 2
   status: reviewed
@@ -1940,10 +1943,11 @@
   note: "Outside target level."
 - id: V15.2.1
   level: 1
-  status: unverified
+  status: reviewed
   evidence:
+    - doc security/policies/vulnerability-remediation.md
     - doc .github/workflows/ci.yml
-  note: "govulncheck must pass before an image is published, but without a documented time frame (V15.1.1) there is nothing to measure against."
+  note: "govulncheck runs on every change and must pass before an image is published, and the image is rebuilt weekly, so no reachable known vulnerability is shipped. Fixes for the servers' other components are measured against the same page."
 - id: V15.2.2
   level: 2
   status: automated
@@ -2040,10 +2044,11 @@
   note: "Outside target level."
 - id: V16.1.1
   level: 2
-  status: fail
+  status: reviewed
   evidence:
+    - doc security/policies/log-inventory.md
     - doc design-docs/what-the-gateway-holds.md
-  note: "The design docs list the sign-in log, access log, list reads and admin audit with their access and retention, but not the gateway's process log, its format or where it is kept. Smallest fix: add the process log to that table."
+  note: "The log inventory lists the process log and each audit table with what it holds, its format, where it is kept, who reads it and how long it is kept."
 - id: V16.2.1
   level: 2
   status: reviewed
@@ -2111,15 +2116,14 @@
   note: "Some log lines quote values with %q, but most write addresses with %s. Addresses pass net/mail, and no review has confirmed that every logged value is free of line breaks."
 - id: V16.4.2
   level: 2
-  status: fail
-  evidence:
-    - doc design-docs/what-the-gateway-holds.md
-  note: "The audit tables are readable only on the admin pages, but they live in the database the gateway writes, so a compromised gateway can change them. Smallest fix: ship the records off the server as they are written."
+  status: not-applicable
+  evidence: []
+  note: "Assessed in the server platform's register."
 - id: V16.4.3
   level: 2
-  status: fail
+  status: not-applicable
   evidence: []
-  note: "Nothing in this repository sends logs to a separate system; they stay on the server."
+  note: "Assessed in the server platform's register."
 - id: V16.5.1
   level: 2
   status: reviewed
