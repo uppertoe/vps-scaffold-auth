@@ -48,29 +48,26 @@ func (s *Server) reauthURL(path string) string {
 	return s.loginURL(s.cfg.PublicURL + path)
 }
 
-// guestSigningInAgain reports whether a sign-in of email towards one of the
-// gateway's own pages, or towards none, comes from a browser that holds a live
-// guest session of that address, while some app still gives guests a role.
+// openForSignIn reports whether a sign-in towards rd may make a guest. A
+// destination on an app's host is open where that app gives guests a role
+// (isOpenHost). A destination on the gateway's own host (Your sessions, the
+// sign-out page, Your passkeys, a link in an email), or none, is open while
+// any app gives guests a role (guestsAnywhere), whatever DEFAULT_REDIRECT
+// is. A guest sent to sign in again, including one already signed out by a
+// stale Sign out on every device, therefore always gets a code.
 //
-// Such a sign-in is otherwise decided as one to DEFAULT_REDIRECT
-// (isOpenHost), and where that host is closed to guests the guest would be
-// sent no code and could not sign in again to end a session or add a
-// passkey. Answering it as open gives nothing new: the browser already
-// holds that guest's session, and the sign-in makes the same guest session
-// again. A browser without one is decided exactly as before.
-func (s *Server) guestSigningInAgain(r *http.Request, rd, email string) bool {
-	if host := s.destinationHost(rd); host != "" && host != s.authHost() {
-		return false
+// This grants nothing new: while guestsAnywhere holds, some host is open to
+// guests (openToGuests reads the same guestsHold), so any address could
+// already sign in as a guest there, and a guest session's kind and reach do
+// not depend on the host that made it. The decision depends only on the
+// configuration and the destination, never on the address, so it tells
+// nobody whether an address may sign in. Staff and members are decided by
+// loginRole before this is read.
+func (s *Server) openForSignIn(r *http.Request, rd string) bool {
+	if host := s.destinationHost(rd); host == "" || host == s.authHost() {
+		return s.guestsAnywhere(r.Context())
 	}
-	id, ok := s.readSession(r, s.now())
-	return ok && id.Kind == session.KindGuest && email != "" && id.Email == email && s.guestsAnywhere(r.Context())
-}
-
-// openForSignIn is whether a sign-in of email towards rd may make a guest:
-// rd is on a host open to guests, or the browser's own guest is signing in
-// again (guestSigningInAgain).
-func (s *Server) openForSignIn(r *http.Request, rd, email string) bool {
-	return s.isOpenHost(r.Context(), rd) || s.guestSigningInAgain(r, rd, email)
+	return s.isOpenHost(r.Context(), rd)
 }
 
 // fillSignInAgain fills the sign-in page of a person sent to sign in again on
