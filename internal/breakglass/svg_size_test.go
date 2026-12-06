@@ -4,10 +4,13 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/color"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/srwiley/oksvg"
+	"github.com/srwiley/rasterx"
 	"golang.org/x/image/math/fixed"
 )
 
@@ -224,4 +227,92 @@ func TestBudgetScannerBounds(t *testing.T) {
 	if stops(fills(maxSVGCoverage, fixed.R(-1e4, -1e4, 1e4, 1e4))) {
 		t.Error("an extent beyond the image counted in full")
 	}
+}
+
+// gradientRects is n rectangles each covering the image with a repeating
+// gradient, which costs far more to fill than one colour.
+func gradientRects(n int) string {
+	var b strings.Builder
+	b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600"><defs><radialGradient id="r" cx="0.5" cy="0.5" r="0.01" spreadMethod="repeat"><stop offset="0" stop-color="red"/><stop offset="1" stop-color="blue"/></radialGradient></defs>`)
+	for range n {
+		b.WriteString(`<rect width="600" height="600" fill="url(#r)"/>`)
+	}
+	b.WriteString(`</svg>`)
+	return b.String()
+}
+
+// A gradient's coverage counts gradientWeight times over: 63 full images of
+// gradient, which took 5 to 7 seconds, are stopped; a few draw.
+func TestGradientCoverageIsWeighted(t *testing.T) {
+	within(t, 10*time.Second, "63 gradients", func() {
+		if _, err := rasterizeSVG([]byte(gradientRects(63)), logoSide); !errors.Is(err, ErrSVGTooCostly) {
+			t.Errorf("63 gradients: %v, want ErrSVGTooCostly", err)
+		}
+	})
+	if _, err := rasterizeSVG([]byte(gradientRects(maxSVGCoverage/gradientWeight-1)), logoSide); err != nil {
+		t.Errorf("%d gradients: %v", maxSVGCoverage/gradientWeight-1, err)
+	}
+	gradient := rasterx.ColorFunc(func(int, int) color.Color { return color.Black })
+	fills := func(n int, c interface{}) bool {
+		return stops(func() {
+			b := &budgetScanner{Scanner: stubScanner{extent: fixed.R(0, 0, 100, 100)}, bounds: image.Rect(0, 0, 100, 100)}
+			b.SetColor(c)
+			for range n {
+				b.Draw()
+			}
+		})
+	}
+	g := maxSVGCoverage / gradientWeight
+	if fills(g, gradient) || !fills(g+1, gradient) {
+		t.Errorf("the gradient bound is not at %d images", g)
+	}
+	if fills(maxSVGCoverage, color.Black) {
+		t.Error("one colour counted as a gradient")
+	}
+}
+
+// The editor's readings decode each logo once while it is cached.
+func TestLogoReadingsAreCached(t *testing.T) {
+	decode := decodeLogo
+	t.Cleanup(func() { decodeLogo = decode })
+	n := 0
+	decodeLogo = func(data []byte, mime string) (image.Image, bool) {
+		n++
+		return decode(data, mime)
+	}
+	logo := []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect x="1" y="1" width="8" height="8" fill="#123456"/><!-- cached --></svg>`)
+	for range 3 {
+		if ink, ok := LogoInk(logo, "image/svg+xml"); !ok || ink == "" {
+			t.Fatalf("ink %q %v", ink, ok)
+		}
+		if _, ok := LogoSolid(logo, "image/svg+xml"); !ok {
+			t.Fatal("solid not read")
+		}
+	}
+	if n != 1 {
+		t.Errorf("the logo was decoded %d times, want 1", n)
+	}
+}
+
+// panicScanner panics with its own value on the first segment.
+type panicScanner struct{ stubScanner }
+
+type foreignPanic struct{}
+
+func (panicScanner) Line(fixed.Point26_6) { panic(foreignPanic{}) }
+
+// A panic that is not the budget's passes through drawWithin unchanged.
+func TestDrawWithinPassesForeignPanics(t *testing.T) {
+	icon, err := oksvg.ReadIconStream(strings.NewReader(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="5" height="5"/></svg>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	icon.SetTarget(0, 0, 10, 10)
+	defer func() {
+		if r := recover(); r != (foreignPanic{}) {
+			t.Errorf("recovered %v, want the foreign panic", r)
+		}
+	}()
+	err = drawWithin(icon, rasterx.NewDasher(10, 10, &budgetScanner{Scanner: panicScanner{}, bounds: image.Rect(0, 0, 10, 10)}))
+	t.Errorf("drawWithin returned %v instead of panicking", err)
 }

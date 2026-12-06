@@ -340,6 +340,11 @@ const (
 	maxSVGLines      = 500_000
 	maxSVGPathPixels = 20_000_000
 	maxSVGCoverage   = 64 // the image's area, this many times over
+	// A gradient is computed for every pixel it covers: a full image of
+	// gradient took about 50 ms to fill at logoSide, against about 1.5 ms
+	// for one colour. Its coverage counts this many times over, so a
+	// drawing of gradients costs no more than the worst plain one.
+	gradientWeight = 8
 )
 
 // ErrSVGTooCostly reports an SVG whose drawing passed one of the bounds
@@ -355,6 +360,15 @@ type budgetScanner struct {
 	lines    int
 	pixels   float64
 	coverage int
+	gradient bool // the current colour is a gradient (SetColor)
+}
+
+// SetColor notes whether the paths that follow are filled with a gradient,
+// whose coverage costs more (gradientWeight).
+func (b *budgetScanner) SetColor(c interface{}) {
+	_, plain := c.(color.Color)
+	b.gradient = !plain
+	b.Scanner.SetColor(c)
 }
 
 // overBudget is the panic that stops a drawing; drawWithin recovers it.
@@ -380,7 +394,11 @@ func (b *budgetScanner) Line(p fixed.Point26_6) {
 func (b *budgetScanner) Draw() {
 	e := b.Scanner.GetPathExtent()
 	r := image.Rect(e.Min.X.Floor(), e.Min.Y.Floor(), e.Max.X.Ceil(), e.Max.Y.Ceil()).Intersect(b.bounds)
-	b.coverage += r.Dx() * r.Dy()
+	area := r.Dx() * r.Dy()
+	if b.gradient {
+		area *= gradientWeight
+	}
+	b.coverage += area
 	if b.coverage > maxSVGCoverage*b.bounds.Dx()*b.bounds.Dy() {
 		panic(overBudget{})
 	}
