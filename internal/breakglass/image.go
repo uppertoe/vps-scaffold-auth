@@ -174,8 +174,8 @@ var ErrSVGActive = errors.New("breakglass: svg holds content a logo does not nee
 // draw (checkSVGSizes). It accepts only what a logo needs, so that nothing
 // can run or fetch when the file is opened as a document (ASVS V1.3.4 and
 // V5.4.3): the elements in svgElements, in the SVG namespace or in none;
-// elements in another namespace (an editor's or the metadata's), which a
-// browser gives no behaviour; on an SVG element, only the attributes svgAttr
+// elements in the namespaces of inertSpaces (an editor's or the
+// metadata's), which a browser gives no behaviour; on an SVG element, only the attributes svgAttr
 // allows; no processing instruction but the XML declaration; and, in every
 // attribute and style sheet, nothing activeAttrs or cssLocal refuses. It is
 // applied at upload and again before rasterising (pdfImage) and before the
@@ -282,23 +282,34 @@ const (
 // runs nothing, and the same names are allowed in it.
 func svgSpace(space string) bool { return space == "" || space == nsSVG }
 
-// browserSpaces are the namespaces whose elements a browser gives
-// behaviour to: XHTML (script, img, iframe, form, meta), MathML, and XUL.
-var browserSpaces = map[string]bool{
-	"http://www.w3.org/1999/xhtml":                                  true,
-	"http://www.w3.org/1998/Math/MathML":                            true,
-	"http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul": true,
+// inertSpaces are the namespaces, besides SVG's, whose elements and
+// attributes an SVG may hold, each exactly as the tool writes it. A browser
+// gives none of them any behaviour. Every other namespace is refused,
+// XHTML's, MathML's, XSLT's and XInclude's among them, and so is an unbound
+// prefix, which the decoder gives as the bare prefix.
+var inertSpaces = map[string]bool{
+	// Inkscape's editor state (inkscape:label, sodipodi:namedview).
+	"http://www.inkscape.org/namespaces/inkscape":        true,
+	"http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd": true,
+	// The licence metadata Inkscape writes in <metadata>, and the older
+	// Creative Commons namespace that Inkscape before 0.47 wrote.
+	"http://www.w3.org/1999/02/22-rdf-syntax-ns#": true,
+	"http://purl.org/dc/elements/1.1/":            true,
+	"http://creativecommons.org/ns#":              true,
+	"http://web.resource.org/cc/":                 true,
+	// Illustrator's attributes and metadata (i:extraneous, sfw,
+	// variableSets, graph data) in an SVG saved with its options.
+	"http://ns.adobe.com/AdobeIllustrator/10.0/": true,
+	"http://ns.adobe.com/SaveForWeb/1.0/":        true,
+	"http://ns.adobe.com/Variables/1.0/":         true,
+	"http://ns.adobe.com/Graphs/1.0/":            true,
+	// Sketch's layer types (sketch:type).
+	"http://www.bohemiancoding.com/sketch/ns": true,
 }
 
-// foreignSpace reports whether an element in namespace space is inert: a
-// namespace a browser gives no behaviour, such as Inkscape's, Sodipodi's,
-// Illustrator's or the metadata's (RDF, Dublin Core, Creative Commons).
-// The decoder gives a bound prefix as its namespace's URI, and an unbound
-// one as the bare prefix, which a browser refuses to parse; that is
-// refused here too.
-func foreignSpace(space string) bool {
-	return strings.Contains(space, ":") && space != nsSVG && !browserSpaces[space]
-}
+// foreignSpace reports whether an element or attribute in namespace space
+// is inert (inertSpaces).
+func foreignSpace(space string) bool { return inertSpaces[space] }
 
 // svgElements are the SVG elements a logo uses, as Illustrator, Inkscape
 // and Figma export a plain SVG of shapes. <use> is refused separately

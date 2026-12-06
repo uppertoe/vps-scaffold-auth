@@ -28,7 +28,7 @@ func TestCheckSVGRefusesActiveContent(t *testing.T) {
 		// Event attributes.
 		"onload":              `<rect width="1" height="1" onload="alert(1)"/>`,
 		"onclick upper case":  `<rect width="1" height="1" ONCLICK="alert(1)"/>`,
-		"onbegin, namespaced": `<rect width="1" height="1" x:onbegin="alert(1)" xmlns:x="urn:x"/>`,
+		"onbegin, namespaced": `<rect width="1" height="1" i:onbegin="alert(1)" xmlns:i="http://www.inkscape.org/namespaces/inkscape"/>`,
 		// Script and data URLs, however they are spelt.
 		"javascript href":           `<a href="javascript:alert(1)"><rect width="1" height="1"/></a>`,
 		"javascript xlink:href":     `<a xlink:href="javascript:alert(1)"><rect width="1" height="1"/></a>`,
@@ -91,7 +91,15 @@ func TestCheckSVGRefusesActiveContent(t *testing.T) {
 		"svg-namespace prefix":     `<s:script xmlns:s="http://www.w3.org/2000/svg">alert(1)</s:script>`,
 		"unbound prefix element":   `<x:rect width="1" height="1"/>`,
 		"svg-namespaced attribute": `<rect xmlns:s="http://www.w3.org/2000/svg" width="1" height="1" s:fill="red"/>`,
-		"ONBEGIN, namespaced":      `<rect width="1" height="1" x:ONBEGIN="alert(1)" xmlns:x="urn:x"/>`,
+		"urn namespace element":    `<x:thing xmlns:x="urn:x"/>`,
+		"urn namespace attribute":  `<rect width="1" height="1" x:a="1" xmlns:x="urn:x"/>`,
+		"xhtml near-miss https":    `<h:img xmlns:h="https://www.w3.org/1999/xhtml" src="https://example.com/a.png"/>`,
+		"xhtml near-miss slash":    `<h:img xmlns:h="http://www.w3.org/1999/xhtml/" src="https://example.com/a.png"/>`,
+		"xhtml near-miss case":     `<h:img xmlns:h="http://www.w3.org/1999/XHTML" src="https://example.com/a.png"/>`,
+		"xslt":                     `<xsl:stylesheet xmlns:xsl="http://www.w3.org/1999/XSL/Transform" version="1.0"/>`,
+		"xinclude":                 `<xi:include xmlns:xi="http://www.w3.org/2001/XInclude" href="#x"/>`,
+		"inkscape near-miss":       `<i:grid xmlns:i="http://www.inkscape.org/namespaces/inkscape/"/>`,
+		"ONBEGIN, namespaced":      `<rect width="1" height="1" i:ONBEGIN="alert(1)" xmlns:i="http://www.inkscape.org/namespaces/inkscape"/>`,
 	} {
 		data := []byte(svgOpen + body + `</svg>`)
 		if err := CheckSVG(data); !errors.Is(err, ErrSVGActive) {
@@ -122,8 +130,11 @@ func TestCheckSVGKeepsLocalReferences(t *testing.T) {
 		"Inkscape export": `<sodipodi:namedview xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" pagecolor="#ffffff" inkscape:zoom="1"><inkscape:grid type="xygrid"/></sodipodi:namedview>` +
 			`<metadata><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:cc="http://creativecommons.org/ns#" xmlns:dc="http://purl.org/dc/elements/1.1/"><cc:Work rdf:about=""><dc:format>image/svg+xml</dc:format><dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/></cc:Work></rdf:RDF></metadata>` +
 			`<g xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" inkscape:groupmode="layer" inkscape:label="Layer 1"><path d="M0 0h10v10z" xml:space="preserve"/></g>`,
-		"Illustrator export": `<style type="text/css">.st0{fill:#1D1D1B;}</style><g id="Layer_1" data-name="Layer 1"><polygon class="st0" points="0,0 10,0 5,10"/></g>`,
-		"Figma export":       `<g clip-path="url(#clip0)"><path fill-rule="evenodd" clip-rule="evenodd" d="M0 0h10v10H0z" fill="#000"/></g><defs><clipPath id="clip0"><rect width="10" height="10" fill="white"/></clipPath></defs>`,
+		"Illustrator metadata":   `<metadata><sfw xmlns="http://ns.adobe.com/SaveForWeb/1.0/"><slices/></sfw><v:variableSets xmlns:v="http://ns.adobe.com/Variables/1.0/"/><x:graph xmlns:x="http://ns.adobe.com/Graphs/1.0/"/></metadata><g xmlns:i="http://ns.adobe.com/AdobeIllustrator/10.0/" i:extraneous="self"><rect width="10" height="10"/></g>`,
+		"Sketch export":          `<g xmlns:sketch="http://www.bohemiancoding.com/sketch/ns" sketch:type="MSArtboardGroup"><rect width="10" height="10"/></g>`,
+		"older Creative Commons": `<metadata><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:cc="http://web.resource.org/cc/"><cc:Work rdf:about=""/></rdf:RDF></metadata>`,
+		"Illustrator export":     `<style type="text/css">.st0{fill:#1D1D1B;}</style><g id="Layer_1" data-name="Layer 1"><polygon class="st0" points="0,0 10,0 5,10"/></g>`,
+		"Figma export":           `<g clip-path="url(#clip0)"><path fill-rule="evenodd" clip-rule="evenodd" d="M0 0h10v10H0z" fill="#000"/></g><defs><clipPath id="clip0"><rect width="10" height="10" fill="white"/></clipPath></defs>`,
 	} {
 		data := []byte(`<?xml version="1.0" encoding="UTF-8" standalone="no"?>` + "\n" + svgOpen + body + `</svg>`)
 		if err := CheckSVGDraws(data); err != nil {

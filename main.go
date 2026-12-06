@@ -171,6 +171,7 @@ func run() error {
 
 	select {
 	case err := <-errCh:
+		srv.FlushRefusals()
 		return err
 	case <-ctx.Done():
 		log.Print("shutting down")
