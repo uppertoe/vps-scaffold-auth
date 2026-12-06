@@ -222,3 +222,28 @@ func TestSmallOrderKeyAcceptsAForgery(t *testing.T) {
 		t.Skip("this Go's ed25519.Verify refuses small-order keys; the refusal is still kept")
 	}
 }
+
+// A canonical y that is not on the curve is refused too, as the apps' kit
+// refuses it: y = 2, 7, 8, 11, 12, 13 and 17 are such values, under either
+// sign. Real keys, and the points the blocklist does not hold, still pass.
+func TestParseKeySetRefusesPointsOffTheCurve(t *testing.T) {
+	for _, y := range []byte{2, 7, 8, 11, 12, 13, 17} {
+		for _, sign := range []byte{0, 0x80} {
+			var k [32]byte
+			k[0] = y
+			k[31] = sign
+			if !weakKey(ed25519.PublicKey(k[:])) {
+				t.Errorf("y = %d sign %#x is off the curve but was accepted", y, sign)
+			}
+		}
+	}
+	for i := 0; i < 200; i++ {
+		pub, _, err := ed25519.GenerateKey(nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if weakKey(pub) {
+			t.Fatalf("generated key %x was refused", []byte(pub))
+		}
+	}
+}

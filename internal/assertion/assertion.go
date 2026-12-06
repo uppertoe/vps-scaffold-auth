@@ -23,6 +23,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/big"
 	"os"
 	"strings"
 	"time"
@@ -206,8 +207,12 @@ var smallOrder = [][32]byte{
 }
 
 // weakKey reports whether pub is a point of small order, under either sign,
-// or a non-canonical encoding (y >= p), none of which a real key can be.
+// a non-canonical encoding (y >= p), or not a point on the curve at all,
+// none of which a real key can be.
 func weakKey(pub ed25519.PublicKey) bool {
+	if !onCurve(pub) {
+		return true
+	}
 	var y [32]byte
 	copy(y[:], pub)
 	y[31] &= 0x7f
@@ -227,4 +232,50 @@ func weakKey(pub ed25519.PublicKey) bool {
 		}
 	}
 	return true
+}
+
+// curveP and curveD are Ed25519's field prime, 2^255 - 19, and its curve
+// constant d = -121665/121666 mod p.
+var (
+	curveP = new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 255), big.NewInt(19))
+	curveD = func() *big.Int {
+		inv := new(big.Int).ModInverse(big.NewInt(121666), curveP)
+		d := new(big.Int).Mul(big.NewInt(-121665), inv)
+		return d.Mod(d, curveP)
+	}()
+)
+
+// onCurve reports whether pub decodes to a point on Ed25519 (RFC 8032
+// section 5.1.3): x^2 = (y^2 - 1) / (d y^2 + 1) must have a square root,
+// and x = 0 must not carry the sign bit. A canonical y is checked separately
+// (weakKey).
+func onCurve(pub ed25519.PublicKey) bool {
+	if len(pub) != ed25519.PublicKeySize {
+		return false
+	}
+	b := make([]byte, 32)
+	for i := range b {
+		b[i] = pub[31-i]
+	}
+	sign := b[0]>>7 == 1
+	b[0] &= 0x7f
+	y := new(big.Int).SetBytes(b)
+	if y.Cmp(curveP) >= 0 {
+		return true // left to the canonical check, which refuses it
+	}
+	y2 := new(big.Int).Mul(y, y)
+	u := new(big.Int).Sub(y2, big.NewInt(1))
+	u.Mod(u, curveP)
+	v := new(big.Int).Mul(curveD, y2)
+	v.Add(v, big.NewInt(1)).Mod(v, curveP)
+	vinv := new(big.Int).ModInverse(v, curveP)
+	if vinv == nil {
+		return false
+	}
+	x2 := u.Mul(u, vinv)
+	x2.Mod(x2, curveP)
+	if x2.Sign() == 0 {
+		return !sign
+	}
+	return new(big.Int).ModSqrt(x2, curveP) != nil
 }
