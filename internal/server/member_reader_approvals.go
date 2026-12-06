@@ -16,8 +16,7 @@ import (
 // administrator approves each (app, group) pair on the App feeds page
 // (admin_app_feeds.go) before the gateway serves it. The file can narrow access on its own (a removed row is
 // not served, whatever its approval, and its approval is cleared at the next
-// start), but never widen it. An app in MEMBER_READERS is operator-reviewed
-// configuration and needs no approval.
+// start), but never widen it.
 
 // The strings an approval shows and sends. Change them only with the owner's
 // agreement.
@@ -32,7 +31,6 @@ const (
 	msgReaderNoGroup      = "This group does not exist yet."
 	msgReaderClearSubject = "Approvals to read group members have been cleared."
 	msgReaderClearLine    = "Cleared the approval for %s to read the members of %s, which the readers file no longer lists"
-	msgReaderClearEnvLine = "Cleared the approval for %s to read the members of %s, because MEMBER_READERS now decides its groups"
 	noticeReaderApproved  = "reader-approved"
 	noticeReaderWithdrawn = "reader-withdrawn"
 	noticeReaderCookieSep = ":"
@@ -50,14 +48,12 @@ type readerApprovalView struct {
 	Status string
 }
 
-// filePairs returns the (app, group) pairs the readers file lists, app ->
-// groups.
+// filePairs returns the (app, group) pairs the readers file lists for the
+// apps with a usable token, app -> groups.
 func (s *Server) filePairs() map[string][]string {
 	out := map[string][]string{}
 	for _, r := range s.members.readers {
-		if r.fromFile {
-			out[r.app] = append(out[r.app], r.groups...)
-		}
+		out[r.app] = append(out[r.app], r.groups...)
 	}
 	return out
 }
@@ -76,8 +72,7 @@ const (
 
 // clearStaleReaderApprovals deletes, at start-up, every approval whose pair a
 // readers file that was read whole no longer lists, so a line that is removed
-// and added again needs approval again. An app in MEMBER_READERS loses all
-// its approvals, since MEMBER_READERS decides its groups. Nothing is cleared
+// and added again needs approval again. Nothing is cleared
 // when the file could not be read, or for a pair the file still lists whose
 // app's token is unusable for now: those approvals stay and are simply not
 // served. Each clearing is recorded in the admin log, and the
@@ -93,15 +88,10 @@ func (s *Server) clearStaleReaderApprovals(ctx context.Context) {
 	}
 	var lines []string
 	for _, a := range approvals {
-		// An app in MEMBER_READERS loses its file approvals, so that a pair
-		// approved long ago is never served again without a fresh approval
-		// if the app moves back to the file.
-		line := msgReaderClearLine
-		if slices.Contains(s.cfg.MemberReadersEnvApps, a.App) {
-			line = msgReaderClearEnvLine
-		} else if slices.Contains(s.cfg.MemberReadersFilePairs[a.App], a.Group) {
+		if slices.Contains(s.cfg.MemberReadersFilePairs[a.App], a.Group) {
 			continue
 		}
+		line := msgReaderClearLine
 		removed, err := s.store.WithdrawMemberReader(ctx, a.App, a.Group)
 		if err != nil {
 			log.Printf("ERROR member readers: clearing the approval for %q to read %q: %v", a.App, a.Group, err)
@@ -136,9 +126,6 @@ func (s *Server) readerApprovalViews(ctx context.Context) ([]readerApprovalView,
 	}
 	var out []readerApprovalView
 	for _, r := range s.members.readers {
-		if !r.fromFile {
-			continue
-		}
 		for _, g := range r.groups {
 			v := readerApprovalView{App: r.app, Group: g}
 			if a, ok := byPair[r.app+"\x00"+g]; ok {

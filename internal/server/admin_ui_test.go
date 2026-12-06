@@ -2,7 +2,6 @@ package server
 
 import (
 	"context"
-	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -11,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
@@ -219,7 +220,7 @@ func TestPlainAddress(t *testing.T) {
 			t.Errorf("refused %q", ok)
 		}
 	}
-	for _, bad := range []string{"a‮@x.org", "a@x.org​", "а@rdh.org.example", "a@ｘ.org", "a@[127.0.0.1]", "a@localhost"} {
+	for _, bad := range []string{"a\u202e@x.org", "a@x.org\u200b", "а@rdh.org.example", "a@ｘ.org", "a@[127.0.0.1]", "a@localhost"} {
 		if plainAddress(bad) {
 			t.Errorf("accepted %q", bad)
 		}

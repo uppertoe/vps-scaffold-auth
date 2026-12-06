@@ -21,22 +21,21 @@ import (
 // outside a request (a weekly digest to the coordinators, say), so that group
 // membership is kept in the gateway and nowhere else.
 //
-// It is served on its own listener (MEMBERS_LISTEN_ADDR), which Caddy never
+// It is served on its own listener (config.DefaultMembersListenAddr), which Caddy never
 // proxies, so only containers on the server's Docker network can reach it.
 // Each app has its own bearer token and may read only the groups listed for
-// it in MEMBER_READERS_FILE or MEMBER_READERS. The answer is the members the gateway applies now,
+// it in MEMBER_READERS_FILE, each once an administrator has approved it. The answer is the members the gateway applies now,
 // through includes, less any address that is not staff: a guest
 // member is told about the group when signed in, but is never reported here
 // (the owner's choice, 2026-11-03).
 
 // memberReader is a configured app, with its token hashed for comparison.
 type memberReader struct {
-	app    string
-	hash   [32]byte
-	groups []string
-	// fromFile: each group needs an administrator's approval (see
+	app  string
+	hash [32]byte
+	// groups each need an administrator's approval (see
 	// member_reader_approvals.go).
-	fromFile bool
+	groups []string
 }
 
 type membersAPI struct {
@@ -52,7 +51,7 @@ func newMembersAPI(readers []config.MemberReader) *membersAPI {
 		perIP:  ratelimit.New(30, time.Minute),
 	}
 	for _, r := range readers {
-		api.readers = append(api.readers, memberReader{app: r.App, hash: sha256.Sum256([]byte(r.Token)), groups: r.Groups, fromFile: r.FromFile})
+		api.readers = append(api.readers, memberReader{app: r.App, hash: sha256.Sum256([]byte(r.Token)), groups: r.Groups})
 	}
 	return api
 }
@@ -141,22 +140,20 @@ func (s *Server) handleGroupMembers(w http.ResponseWriter, r *http.Request) {
 		membersError(w, http.StatusForbidden, notPermitted)
 		return
 	}
-	// A pair from the readers file is served only once an administrator has
-	// approved it, checked at every read so that an approval or withdrawal
-	// takes effect at once. An unapproved read gets the same answer as a
-	// group the app may not read, and is not recorded.
-	if reader.fromFile {
-		ok, err := s.store.MemberReaderApproved(r.Context(), reader.app, group)
-		if err != nil {
-			log.Printf("members: %s reading %q: %v", reader.app, group, err)
-			membersError(w, http.StatusInternalServerError, "the members could not be read")
-			return
-		}
-		if !ok {
-			log.Printf("members: %s asked for %q, which an administrator has not approved", reader.app, group)
-			membersError(w, http.StatusForbidden, notPermitted)
-			return
-		}
+	// A pair is served only once an administrator has approved it, checked
+	// at every read so that an approval or withdrawal takes effect at once.
+	// An unapproved read gets the same answer as a group the app may not
+	// read, and is not recorded.
+	approved, err := s.store.MemberReaderApproved(r.Context(), reader.app, group)
+	if err != nil {
+		log.Printf("members: %s reading %q: %v", reader.app, group, err)
+		membersError(w, http.StatusInternalServerError, "the members could not be read")
+		return
+	}
+	if !approved {
+		log.Printf("members: %s asked for %q, which an administrator has not approved", reader.app, group)
+		membersError(w, http.StatusForbidden, notPermitted)
+		return
 	}
 	// A domain group admits everyone at its domains and keeps no member
 	// list, so an empty answer would be wrong. The kind is checked at every
@@ -231,7 +228,7 @@ func privateSource(remote string) bool {
 // listed for that are domain groups, which it cannot read. A group that
 // cannot be looked up is left out. Group kinds live in the store, not the
 // settings, so this is checked here rather than when the settings are read,
-// for MEMBER_READERS_FILE and MEMBER_READERS alike.
+// for every app in MEMBER_READERS_FILE.
 func (s *Server) domainGroupReads(ctx context.Context) map[string][]string {
 	out := map[string][]string{}
 	for _, r := range s.members.readers {

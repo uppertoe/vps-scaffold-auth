@@ -3,7 +3,6 @@ package server
 import (
 	"context"
 	"log"
-	"sort"
 	"strings"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
@@ -29,10 +28,8 @@ import (
 // manifest no longer declares still makes its list staff only, so the rule
 // fails closed.
 //
-// BREAKGLASS_REFUSED_GROUPS is deprecated and read for one release: the
-// lists it names are staff only as well. A list filled from a feed is refused
-// for a hand-added outsider for the same reason: a stranger would sit
-// alongside the people the feed vouches for.
+// A list filled from a feed is refused for a hand-added outsider for the same
+// reason: a stranger would sit alongside the people the feed vouches for.
 //
 // Reserved roles (admin, user, guest) are refused before any of this, with
 // their own message.
@@ -100,20 +97,15 @@ func (s *Server) refusedTargets(ctx context.Context) targetRefusals {
 	return out
 }
 
-// staffOnlyLists returns the staff-only lists: those holding an app
-// role other than User, and those BREAKGLASS_REFUSED_GROUPS names. loaded is
-// false while the role data has never been read, when the gateway cannot
-// tell which lists are staff only; callers then treat every list as staff only.
+// staffOnlyLists returns the staff-only lists: those holding an app role
+// other than User. loaded is false while the role data has never been read,
+// when the gateway cannot tell which lists are staff only; callers then treat
+// every list as staff only. The map is the caller's own copy.
 func (s *Server) staffOnlyLists(ctx context.Context) (staffOnly map[string]bool, loaded bool) {
 	st, loaded := s.roleDataLoaded(ctx)
-	staffOnly = make(map[string]bool, len(st.staffOnly)+len(s.cfg.BreakGlassRefusedGroups))
+	staffOnly = make(map[string]bool, len(st.staffOnly))
 	for g := range st.staffOnly {
 		staffOnly[g] = true
-	}
-	for _, g := range s.cfg.BreakGlassRefusedGroups {
-		if g = normalizeGroupName(g); g != "" && !authz.IsReservedGroup(g) {
-			staffOnly[g] = true
-		}
 	}
 	return staffOnly, loaded
 }
@@ -128,30 +120,6 @@ func staffOnlyByRoles(as []store.RoleAssignment) map[string]bool {
 		}
 	}
 	return out
-}
-
-// logRefusedGroupsDeprecated says at start that BREAKGLASS_REFUSED_GROUPS is
-// deprecated, and names each list that only the setting makes staff only, so
-// an operator can see which lists would take any address once it is removed.
-func (s *Server) logRefusedGroupsDeprecated(ctx context.Context) {
-	if len(s.cfg.BreakGlassRefusedGroups) == 0 {
-		return
-	}
-	log.Printf("config: BREAKGLASS_REFUSED_GROUPS is deprecated and will be removed in the next release. A list that holds any app role other than User is staff only without it; the lists it names are staff only as well until then.")
-	st, loaded := s.roleDataLoaded(ctx)
-	if !loaded {
-		return
-	}
-	var only []string
-	for _, g := range s.cfg.BreakGlassRefusedGroups {
-		if g = normalizeGroupName(g); g != "" && !authz.IsReservedGroup(g) && !st.staffOnly[g] {
-			only = append(only, g)
-		}
-	}
-	if len(only) > 0 {
-		sort.Strings(only)
-		log.Printf("config: BREAKGLASS_REFUSED_GROUPS alone makes %s staff only, since they hold no app role other than User; once the setting is removed, they will take any address.", strings.Join(only, ", "))
-	}
 }
 
 // guestGroupsNow returns a guest or member session's groups without any

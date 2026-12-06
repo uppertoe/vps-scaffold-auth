@@ -429,8 +429,7 @@ func FuzzMatchFirstLast(f *testing.F) {
 		if !matchFirstLast(local) {
 			return
 		}
-		r := []rune(local)
-		r = []rune(strings.TrimRight(local, "0123456789"))
+		r := []rune(strings.TrimRight(local, "0123456789"))
 		if !strings.Contains(local, ".") || len(r) == 0 || !unicode.IsLetter(r[0]) || !unicode.IsLetter(r[len(r)-1]) {
 			t.Fatalf("%q matched", local)
 		}

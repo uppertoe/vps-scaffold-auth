@@ -114,18 +114,6 @@ func getrate(key string, def RateLimit) (RateLimit, error) {
 	return RateLimit{Count: count, Window: win}, nil
 }
 
-// splitLowerList splits on spaces or commas, trims and lowercases, and drops
-// empties; for lists of group names.
-func splitLowerList(s string) []string {
-	var out []string
-	for _, p := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' || r == '\n' }) {
-		if p = strings.ToLower(strings.TrimSpace(p)); p != "" {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
 func splitLowerCSV(s string) []string {
 	var out []string
 	for _, p := range strings.Split(s, ",") {

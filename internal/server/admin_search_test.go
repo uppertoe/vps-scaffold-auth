@@ -417,8 +417,8 @@ func TestSearchCSPOrigin(t *testing.T) {
 		"https:///admin":                 "",
 		"ftp://auth.example.com":         "",
 	} {
-		if got := publicOrigin(in); got != want {
-			t.Errorf("publicOrigin(%q) = %q, want %q", in, got, want)
+		if got := originOf(in); got != want {
+			t.Errorf("originOf(%q) = %q, want %q", in, got, want)
 		}
 		if err := config.ValidPublicURL(in); (err == nil) != (want != "") {
 			t.Errorf("ValidPublicURL(%q) = %v, want ok %v", in, err, want != "")
@@ -427,6 +427,18 @@ func TestSearchCSPOrigin(t *testing.T) {
 	srv, _ := testServer(t)
 	if csp := srv.adminCSP(""); !strings.HasSuffix(csp, "; script-src https://auth.example.com/admin/search.js; connect-src https://auth.example.com/admin/search.json") || strings.Contains(csp, "script-src 'self'") {
 		t.Errorf("admin CSP = %q", csp)
+	}
+	// An explicit default port gives the policy the same origin as the
+	// origin check and the passkey check, which a browser treats as the
+	// same source.
+	cfg := *srv.cfg
+	cfg.PublicURL = "https://Auth.example.com:443"
+	withPort, err := New(&cfg, srv.store, &captureSender{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if csp := withPort.adminCSP(""); !strings.HasSuffix(csp, "; script-src https://auth.example.com/admin/search.js; connect-src https://auth.example.com/admin/search.json") || withPort.publicOrigin() != "https://auth.example.com" {
+		t.Errorf("with :443, admin CSP = %q and origin %q", csp, withPort.publicOrigin())
 	}
 	for _, bad := range []string{"", "https://*", "https://*.example.com", "auth.example.com"} {
 		cfg := *srv.cfg

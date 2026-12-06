@@ -65,6 +65,5 @@ func parseGroupFeeds(raw string, allowHTTP bool) ([]GroupFeed, error) {
 	return out, nil
 }
 
-// DefaultFeedInterval is how often feeds are fetched unless
-// GROUP_FEED_INTERVAL says otherwise.
+// DefaultFeedInterval is how often feeds are fetched.
 const DefaultFeedInterval = time.Hour

@@ -3,7 +3,6 @@ package server
 import (
 	"bytes"
 	"context"
-	"github.com/uppertoe/vps-scaffold-auth/internal/breakglass"
 	"image"
 	"image/png"
 	"io"
@@ -13,6 +12,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/uppertoe/vps-scaffold-auth/internal/breakglass"
 )
 
 // testPNG encodes a real PNG of w by h pixels. With noise it barely

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
+	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/otp"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
@@ -206,16 +207,14 @@ func powAuto(r *http.Request, held bool) bool {
 	return held && r.PostFormValue("pow") == ""
 }
 
-// defaultMaxDailyWrong is OTP_MAX_DAILY_WRONG's default, used as well for a
-// config built without it, so that the cap is never off by omission.
-const defaultMaxDailyWrong = 20
-
-// maxDailyWrong is the daily cap on wrong codes for one address.
+// maxDailyWrong is the daily cap on wrong codes for one address. A config
+// built without it gets config.OTPMaxDailyWrong, so the cap is never off by
+// omission.
 func (s *Server) maxDailyWrong() int {
 	if s.cfg.OTPMaxDailyWrong > 0 {
 		return s.cfg.OTPMaxDailyWrong
 	}
-	return defaultMaxDailyWrong
+	return config.OTPMaxDailyWrong
 }
 
 // codeDay names the day a wrong code is counted against: the calendar date
@@ -238,16 +237,13 @@ func (s *Server) dailyWrongReached(ctx context.Context, emailAddr string, now ti
 	return n >= s.maxDailyWrong()
 }
 
-// defaultMaxSiteDailyWrong is OTP_MAX_DAILY_WRONG_SITE's default, used as well
-// for a config built without it.
-const defaultMaxSiteDailyWrong = 200
-
-// maxSiteDailyWrong is the day's budget of wrong codes for all addresses.
+// maxSiteDailyWrong is the day's budget of wrong codes for all addresses
+// (config.OTPMaxDailyWrongSite for a config built without it).
 func (s *Server) maxSiteDailyWrong() int {
 	if s.cfg.OTPMaxDailyWrongSite > 0 {
 		return s.cfg.OTPMaxDailyWrongSite
 	}
-	return defaultMaxSiteDailyWrong
+	return config.OTPMaxDailyWrongSite
 }
 
 // exemptFromSitePause reports whether a request has its code checked, and is
