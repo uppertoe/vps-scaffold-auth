@@ -59,6 +59,13 @@ func New(key []byte) (*Box, error) {
 
 // DeriveKey derives a 32-byte key from a high-entropy secret via HMAC-SHA256:
 // the at-rest key of a gateway that ran without DATA_ENCRYPTION_KEY.
+//
+// Transitional, to be removed after 30 June 2027: only the start-up re-seal
+// (internal/server/sealed_reseal.go) uses it, for a database last run by a
+// release before DATA_ENCRYPTION_KEY was required. Remove it with
+// resealDerived and store.ResealSecrets once every gateway has started on a
+// release that re-seals; keep the secret_reseals table, which an older
+// release ignores.
 func DeriveKey(secret []byte) []byte {
 	mac := hmac.New(sha256.New, secret)
 	mac.Write([]byte(kdfInfo))
