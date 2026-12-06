@@ -1,0 +1,11 @@
+# Overrides for the ZAP scan of the e2e stack (scripts/zap.sh), merged over
+# e2e/compose.yml. The e2e test renews sessions every few seconds so that it
+# can watch a renewal; the scan holds one session for its whole run instead,
+# so nothing expires or is replaced while ZAP is still sending the cookie it
+# was given at the start.
+services:
+  auth:
+    environment:
+      - SESSION_TTL=2h
+      - SESSION_RENEW_AFTER=1h
+      - SESSION_REMEMBER_TTL=2h

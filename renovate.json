@@ -1,5 +1,16 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
-  "labels": ["dependencies"]
+  "labels": ["dependencies"],
+  "customManagers": [
+    {
+      "description": "The ZAP image scripts/zap.sh pins by digest",
+      "customType": "regex",
+      "managerFilePatterns": ["/^scripts/zap\\.sh$/"],
+      "matchStrings": [
+        "ZAP_IMAGE=\"(?<depName>ghcr\\.io/zaproxy/zaproxy):(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[a-f0-9]+)\""
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ]
 }

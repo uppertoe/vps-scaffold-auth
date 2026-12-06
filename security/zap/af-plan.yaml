@@ -1,0 +1,137 @@
+# ZAP automation-framework plan for the authenticated scan of the e2e stack.
+# scripts/zap.sh runs a copy of it in which the two placeholders below are
+# replaced by the Cookie headers of the sessions TestZAPSessions made. ZAP
+# does not expand environment variables in replacer rules, so the script
+# writes the copy to a temporary directory it deletes afterwards:
+#
+#   ${ZAP_ADMIN_COOKIE}  an administrator, with the admin step taken, on
+#                        auth.e2e.test (the gateway's own pages)
+#   ${ZAP_STAFF_COOKIE}  a member of staff on app.e2e.test (a guarded app)
+#
+# The replacer sets the Cookie header on every request ZAP sends to each
+# host, so the spider and the active scan act as that person throughout. A
+# consequence is that ZAP's cookie-tampering checks see the session ZAP was
+# given rather than their own payloads; the unit tests and the e2e chain
+# cover forged and stale cookies.
+#
+# Bounded in time: about four minutes of crawling and at most fifteen of
+# active scanning, so the whole scan takes about twenty-five minutes.
+
+env:
+  contexts:
+    - name: staff
+      urls:
+        - https://app.e2e.test/
+      includePaths:
+        - "https://app\\.e2e\\.test/.*"
+    - name: admin
+      urls:
+        - https://auth.e2e.test/admin/
+        - https://auth.e2e.test/sessions
+        - https://auth.e2e.test/passkeys
+      includePaths:
+        - "https://auth\\.e2e\\.test/.*"
+      # Destructive endpoints, kept out of the crawl and the active scan.
+      # The spider submits forms, so without these it would sign the
+      # administrator out or delete what it had just found. Each is a POST
+      # that cannot be undone from the scan, or one that ends the session
+      # the scan depends on.
+      excludePaths:
+        # Sign-out: GET shows the confirmation, POST ends the session.
+        - "https://auth\\.e2e\\.test/logout.*"
+        # Ending one of one's own sessions, and signing out everywhere else.
+        - "https://auth\\.e2e\\.test/sessions/end-.*"
+        # Deleting one's own account (GET is the confirmation page).
+        - "https://auth\\.e2e\\.test/account/delete.*"
+        # Removing one of one's own passkeys.
+        - "https://auth\\.e2e\\.test/passkeys/[^/]+/remove.*"
+        # An administrator ending a person's sessions, one session, or
+        # everyone's sessions (which would include the scan's own).
+        - "https://auth\\.e2e\\.test/admin/sessions/end.*"
+        # Withdrawing a break-glass card, and reissuing one, which makes the
+        # printed card stop working.
+        - "https://auth\\.e2e\\.test/admin/break/[^/]+/(revoke|remint).*"
+        # Deleting a card design.
+        - "https://auth\\.e2e\\.test/admin/break/designs/[^/]+/delete.*"
+        # Deleting a group, and removing a domain, an included group or a
+        # member from one.
+        - "https://auth\\.e2e\\.test/admin/groups/[^/]+/delete.*"
+        - "https://auth\\.e2e\\.test/admin/groups/[^/]+/(domains|includes|members)/delete.*"
+        # Withdrawing an invitation.
+        - "https://auth\\.e2e\\.test/admin/invitations/[^/]+/withdraw.*"
+        # Withdrawing an app's approval to read group members.
+        - "https://auth\\.e2e\\.test/admin/member-readers/withdraw.*"
+        # Removing an administrator's authenticator or passkeys.
+        - "https://auth\\.e2e\\.test/admin/totp/remove.*"
+        - "https://auth\\.e2e\\.test/admin/passkeys/remove.*"
+        # Replacing the scanning administrator's own authenticator.
+        - "https://auth\\.e2e\\.test/admin/totp/own.*"
+  parameters:
+    failOnError: true
+    failOnWarning: false
+    progressToStdout: true
+
+jobs:
+  - type: replacer
+    parameters:
+      deleteAllRules: true
+    rules:
+      - description: The administrator's session on the gateway's pages
+        url: "https://auth\\.e2e\\.test/.*"
+        matchType: req_header
+        matchString: Cookie
+        matchRegex: false
+        replacementString: '${ZAP_ADMIN_COOKIE}'
+      - description: The member of staff's session on the guarded app
+        url: "https://app\\.e2e\\.test/.*"
+        matchType: req_header
+        matchString: Cookie
+        matchRegex: false
+        replacementString: '${ZAP_STAFF_COOKIE}'
+
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+      scanOnlyInScope: true
+
+  - type: spider
+    parameters:
+      context: staff
+      maxDuration: 1
+      maxDepth: 5
+  - type: spider
+    parameters:
+      context: admin
+      maxDuration: 3
+      maxDepth: 6
+      maxChildren: 20
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+
+  - type: activeScan
+    parameters:
+      context: staff
+      maxRuleDurationInMins: 1
+      maxScanDurationInMins: 3
+  - type: activeScan
+    parameters:
+      context: admin
+      maxRuleDurationInMins: 2
+      maxScanDurationInMins: 12
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /zap/wrk
+      reportFile: authenticated.json
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: /zap/wrk
+      reportFile: authenticated.html

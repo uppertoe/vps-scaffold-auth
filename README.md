@@ -1,5 +1,7 @@
 # vps-scaffold-auth
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/uppertoe/vps-scaffold-auth/badge)](https://scorecard.dev/viewer/?uri=github.com/uppertoe/vps-scaffold-auth)
+
 vps-scaffold-auth is a sign-in gateway for web apps behind Caddy, built for
 the [vps-scaffold](https://github.com/uppertoe/vps-base-template) family.
 For each request to an app, Caddy first asks the gateway whether the person
@@ -1172,6 +1174,15 @@ COOKIE_INSECURE=true TOTP_ENABLED=true TOTP_SETUP_CODE=$(openssl rand -hex 16) S
 
 For an end-to-end test through Caddy with self-signed certs and a dummy
 protected app, see the auth doc in the scaffold (`docs/07-auth.md`).
+
+`scripts/e2e.sh` runs the end-to-end security chain: the production Caddy
+with `deploy/auth.caddy`, the image built from this repository, and an app
+that echoes what it receives. `scripts/zap.sh` brings up the same stack and
+scans it with OWASP ZAP, unauthenticated and then signed in as an
+administrator and as a member of staff, and fails on any High alert or on a
+Medium alert not triaged in `security/zap/rules.tsv`. The reports are written
+to `zap-report/`. The plan, and the destructive endpoints it leaves out, are
+in `security/zap/af-plan.yaml`.
 
 ## Layout
 

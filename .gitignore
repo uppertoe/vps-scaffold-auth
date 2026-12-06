@@ -16,3 +16,6 @@
 e2e/.root.crt
 e2e/.auth-under-test.caddy
 e2e/.signing-keys.pub
+
+# Reports written by scripts/zap.sh
+/zap-report/
