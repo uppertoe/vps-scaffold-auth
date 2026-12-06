@@ -87,7 +87,10 @@ func (s *Server) handleAdminSaveBranding(w http.ResponseWriter, r *http.Request)
 	if !s.checkCSRF(w, r) {
 		return
 	}
-	if err := s.applyImageField(r, store.BrandingLogo, "logo"); err != nil {
+	if err := s.applyImageField(r, store.BrandingLogo, "logo"); errors.Is(err, errRenderBusy) {
+		s.renderBusy(w, r)
+		return
+	} else if err != nil {
 		s.brandingUploadError(w, r)
 		return
 	}
@@ -115,7 +118,7 @@ func (s *Server) applyImageField(r *http.Request, which store.BrandingImage, fie
 	if r.PostFormValue("remove_"+field) != "" {
 		return s.store.ClearBrandingImage(r.Context(), which)
 	}
-	data, mime, present, err := readUploadedImage(r, field)
+	data, mime, present, err := s.readUploadedImage(r, field)
 	if err != nil || !present {
 		return err
 	}
@@ -124,7 +127,7 @@ func (s *Server) applyImageField(r *http.Request, which store.BrandingImage, fie
 
 // readUploadedImage reads and validates an uploaded image from a multipart
 // field. present is false (with nil error) when no file was supplied.
-func readUploadedImage(r *http.Request, field string) (data []byte, mime string, present bool, err error) {
+func (s *Server) readUploadedImage(r *http.Request, field string) (data []byte, mime string, present bool, err error) {
 	file, hdr, err := r.FormFile(field)
 	if err != nil {
 		return nil, "", false, nil // no file uploaded
@@ -150,6 +153,13 @@ func readUploadedImage(r *http.Request, field string) (data []byte, mime string,
 	// The stored type follows what the bytes are, not what the browser said,
 	// so /logo.img always serves the right Content-Type.
 	mime = map[string]string{"png": "image/png", "jpeg": "image/jpeg", "svg": "image/svg+xml"}[kind]
+	// Checking and re-encoding decode the image, so they wait for a drawing
+	// slot (render_slots.go).
+	release, ok := s.renderSlot(r.Context())
+	if !ok {
+		return nil, "", false, errRenderBusy
+	}
+	defer release()
 	// Raster images are checked for dimensions and bit depth before they are
 	// stored (see breakglass.CheckRaster).
 	if kind == "svg" {
@@ -180,6 +190,7 @@ var (
 	errUploadTooLarge   = &uploadErr{"too large"}
 	errUnsupportedImage = &uploadErr{"unsupported type"}
 	errImageTooLarge    = &uploadErr{"dimensions too large"}
+	errRenderBusy       = &uploadErr{"no drawing slot came free"}
 )
 
 type uploadErr struct{ msg string }

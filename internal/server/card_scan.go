@@ -129,7 +129,14 @@ func (s *Server) loadCardLogo(ctx context.Context, id int64) (cardLogoEntry, err
 		return cardLogoEntry{}, err
 	}
 	dd := s.drawDesign(ctx, d)
-	png, ok := breakglass.LogoPNG(dd.Logo, dd.LogoType, d.LogoMode)
+	// A scan is a sign-in, which never waits for a drawing slot: with none
+	// free, the previous copy is kept and the band shows the title meanwhile.
+	release, free := s.renders.tryAcquire()
+	if !free {
+		return cardLogoEntry{}, errRenderBusy
+	}
+	png, ok := drawLogoPNG(dd.Logo, dd.LogoType, d.LogoMode)
+	release()
 	if !ok {
 		return cardLogoEntry{}, nil
 	}

@@ -337,7 +337,7 @@ func (s *Server) handleAdminBreakSVG(w http.ResponseWriter, r *http.Request) {
 		s.adminError(w, r)
 		return
 	}
-	writeSVG(w, card.SVG())
+	s.drawSVG(w, r, card)
 }
 
 func (s *Server) handleAdminBreakPDF(w http.ResponseWriter, r *http.Request) {
@@ -355,7 +355,13 @@ func (s *Server) handleAdminBreakPDF(w http.ResponseWriter, r *http.Request) {
 		s.adminError(w, r)
 		return
 	}
-	pdf, err := card.PDF()
+	release, ok := s.renderSlot(r.Context())
+	if !ok {
+		renderBusyText(w)
+		return
+	}
+	pdf, err := drawCardPDF(card)
+	release()
 	if err != nil {
 		s.adminError(w, r)
 		return

@@ -152,7 +152,7 @@ func (s *Server) handleAdminDesignSVG(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	label, app := s.sampleFor(r.Context(), d)
-	writeSVG(w, breakglass.Card{Design: s.drawDesign(r.Context(), d), Location: label, App: app}.SVG())
+	s.drawSVG(w, r, breakglass.Card{Design: s.drawDesign(r.Context(), d), Location: label, App: app})
 }
 
 // --- The editor ---
@@ -206,7 +206,14 @@ func (s *Server) handleAdminDesignNew(w http.ResponseWriter, r *http.Request) {
 	d.ID, d.Name = 0, ""
 	// A site logo on a solid tile starts on a white panel.
 	if logo, mime, _, err := s.siteLogo(r.Context()); err == nil && len(logo) > 0 {
-		if solid, _ := breakglass.LogoSolid(logo, mime); solid {
+		release, ok := s.renderSlot(r.Context())
+		if !ok {
+			s.renderBusy(w, r)
+			return
+		}
+		solid, _ := logoSolid(logo, mime)
+		release()
+		if solid {
 			d.LogoMode = store.DesignLogoPanel
 		}
 	}
@@ -339,7 +346,7 @@ func (s *Server) handleAdminDesignPreview(w http.ResponseWriter, r *http.Request
 	if label == "" {
 		label = sampleLocation
 	}
-	writeSVG(w, breakglass.Card{Design: s.drawDesign(r.Context(), d), Location: label, App: clampLabel(trimField(q.Get("app")))}.SVG())
+	s.drawSVG(w, r, breakglass.Card{Design: s.drawDesign(r.Context(), d), Location: label, App: clampLabel(trimField(q.Get("app")))})
 }
 
 // renderDesign draws the editor for d (unsaved when d.ID is 0).
@@ -383,14 +390,27 @@ func (s *Server) renderDesign(w http.ResponseWriter, r *http.Request, status int
 		}
 	}
 	// The logo's own colour, for the readability check of each source.
-	if logo, mime, _, err := s.siteLogo(ctx); err == nil && len(logo) > 0 {
-		v.InkSite, _ = breakglass.LogoInk(logo, mime)
-		v.SolidSite, _ = breakglass.LogoSolid(logo, mime)
-	}
-	if stored, found, _ := s.store.GetCardDesign(ctx, d.ID); found && len(stored.Logo) > 0 {
-		v.HasOwnLogo = true
-		v.InkOwn, _ = breakglass.LogoInk(stored.Logo, stored.LogoType)
-		v.SolidOwn, _ = breakglass.LogoSolid(stored.Logo, stored.LogoType)
+	// Reading it decodes the logo, so it waits for a drawing slot.
+	siteLogo, siteMime, _, err := s.siteLogo(ctx)
+	hasSite := err == nil && len(siteLogo) > 0
+	stored, found, _ := s.store.GetCardDesign(ctx, d.ID)
+	hasOwn := found && len(stored.Logo) > 0
+	if hasSite || hasOwn {
+		release, ok := s.renderSlot(ctx)
+		if !ok {
+			s.renderBusy(w, r)
+			return
+		}
+		if hasSite {
+			v.InkSite, _ = logoInk(siteLogo, siteMime)
+			v.SolidSite, _ = logoSolid(siteLogo, siteMime)
+		}
+		if hasOwn {
+			v.HasOwnLogo = true
+			v.InkOwn, _ = logoInk(stored.Logo, stored.LogoType)
+			v.SolidOwn, _ = logoSolid(stored.Logo, stored.LogoType)
+		}
+		release()
 	}
 	ink, hasLogo, solid := v.InkSite, v.InkSite != "", v.SolidSite
 	if d.LogoSource == store.DesignLogoOwn {
@@ -454,12 +474,16 @@ func (s *Server) readDesignForm(w http.ResponseWriter, r *http.Request) bool {
 
 // applyDesignForm reads the form over base, takes an uploaded logo, and
 // returns the design, whether the logo is to be replaced, and a warning that
-// stops the save.
-func (s *Server) applyDesignForm(r *http.Request, base store.CardDesign) (store.CardDesign, bool, string) {
+// stops the save. err is errRenderBusy when no drawing slot came free to
+// read the upload; the caller answers with renderBusy.
+func (s *Server) applyDesignForm(r *http.Request, base store.CardDesign) (store.CardDesign, bool, string, error) {
 	d, problems := designFromForm(r.PostFormValue, base)
-	data, mime, present, err := readUploadedImage(r, "logo")
+	data, mime, present, err := s.readUploadedImage(r, "logo")
+	if errors.Is(err, errRenderBusy) {
+		return d, false, "", err
+	}
 	if err != nil {
-		return d, false, msgDesignBadLogo
+		return d, false, msgDesignBadLogo, nil
 	}
 	replace := false
 	if present {
@@ -470,9 +494,9 @@ func (s *Server) applyDesignForm(r *http.Request, base store.CardDesign) (store.
 		problems = append(problems, msgDesignNoLogo)
 	}
 	if len(problems) > 0 {
-		return d, false, problems[0]
+		return d, false, problems[0], nil
 	}
-	return d, replace, ""
+	return d, replace, "", nil
 }
 
 func (s *Server) handleAdminDesignCreate(w http.ResponseWriter, r *http.Request) {
@@ -481,7 +505,11 @@ func (s *Server) handleAdminDesignCreate(w http.ResponseWriter, r *http.Request)
 	}
 	base := defaultDesign()
 	base.Name = ""
-	d, _, warning := s.applyDesignForm(r, base)
+	d, _, warning, err := s.applyDesignForm(r, base)
+	if err != nil {
+		s.renderBusy(w, r)
+		return
+	}
 	if previewOnly(r) {
 		d.Logo, d.LogoType = nil, ""
 		s.renderDesign(w, r, http.StatusOK, d, "")
@@ -523,7 +551,11 @@ func (s *Server) handleAdminDesignSave(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/admin/break/designs", http.StatusSeeOther)
 		return
 	}
-	d, replace, warning := s.applyDesignForm(r, base)
+	d, replace, warning, err := s.applyDesignForm(r, base)
+	if err != nil {
+		s.renderBusy(w, r)
+		return
+	}
 	if previewOnly(r) {
 		d.Logo, d.LogoType = base.Logo, base.LogoType
 		s.renderDesign(w, r, http.StatusOK, d, "")
