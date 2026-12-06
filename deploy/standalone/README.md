@@ -32,7 +32,7 @@ docker compose up -d
 writes the `.env` with mode 0600, and uses neither the network nor the
 database. It never prints a secret: it prints the path it has written and the
 settings left empty, which are the domain, the administrator's address and the
-mail settings, and the organisation's name in `organisation`.
+mail settings, and in `organisation` the organisation's name and the time zone.
 
 To pass the secrets straight to another tool, such as an encrypted secrets
 file, give `-` as the path. The gateway then writes the `.env` to standard

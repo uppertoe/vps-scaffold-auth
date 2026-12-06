@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/assertion"
+	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 )
 
 // runInitTest runs -init and returns its exit code, stdout and stderr.
@@ -43,6 +44,30 @@ func parseEnv(t *testing.T, text string) (map[string]string, []string) {
 	return vals, order
 }
 
+// Every setting in an example is one the configuration reads, and none is
+// retired.
+func TestInitExamplesUseLiveSettings(t *testing.T) {
+	retired := map[string]bool{}
+	for _, r := range config.RetiredSettings {
+		retired[r.Name] = true
+	}
+	src, err := os.ReadFile(filepath.Join("internal", "config", "config.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, profile := range initProfiles {
+		_, order := parseEnv(t, mustExample(t, profile))
+		for _, k := range order {
+			if retired[k] {
+				t.Errorf("%s: %s is retired", profile, k)
+			}
+			if !strings.Contains(string(src), `("`+k+`"`) {
+				t.Errorf("%s: config.go does not read %s", profile, k)
+			}
+		}
+	}
+}
+
 // placeholders are values for every setting an example leaves empty.
 var placeholders = map[string]string{
 	"DOMAIN":           "example.org",
@@ -55,6 +80,7 @@ var placeholders = map[string]string{
 	"SMTP_USERNAME":    "auth",
 	"SMTP_PASSWORD":    "a mail password",
 	"BRAND_NAME":       "Example",
+	"DISPLAY_TIMEZONE": "Europe/London",
 }
 
 var (
@@ -133,6 +159,10 @@ func TestInitPassesCheckConfig(t *testing.T) {
 			code, cout, cerr := runCheck(t)
 			if code != 0 {
 				t.Fatalf("-check-config: code %d, stdout %q, stderr %q", code, cout, cerr)
+			}
+			// No warning, a retired setting's included.
+			if cerr != "" {
+				t.Errorf("-check-config warned: %q", cerr)
 			}
 			if strings.Contains(cout, "AUTH_SIGNING_KEY is not set") {
 				t.Errorf("the check found no signing key: %q", cout)
