@@ -13,7 +13,10 @@ import (
 // recent sign-in: within passkeyFreshness, the window adding a passkey uses.
 // A session whose sign-in is older is sent to sign in again, with an emailed
 // code or a passkey, and the sign-in returns it to the page it came from to
-// finish. Ordinary sign-out, of this browser only, needs nothing more.
+// finish. Signing out on every device without one still signs out this
+// browser, as ordinary sign-out does, before the sign-in page, so a shared
+// computer is never left signed in behind it. Ordinary sign-out, of this
+// browser only, needs nothing more.
 //
 // The sign-in time is the session row's (store.Session.SignedIn), which only
 // a sign-in sets: renewal, the admin step and the new token that signing out
@@ -28,13 +31,15 @@ import (
 // to nor acted on for a card (handleLogout).
 
 // recentSignIn reports whether the session signed in, or passed the admin
-// second step, within passkeyFreshness.
+// second step, within passkeyFreshness. A time later than now is left over
+// from a clock that ran ahead and has since been stepped back, as for the
+// cutoffs (loadSessions), and is not recent.
 func (s *Server) recentSignIn(id *session.Identity) bool {
-	now, window := s.now().Unix(), int64(passkeyFreshness.Seconds())
-	if id.Auth > 1 && now-id.Auth <= window {
-		return true
+	now := s.now().Unix()
+	within := func(at int64) bool {
+		return at > 1 && at <= now && now-at <= int64(passkeyFreshness.Seconds())
 	}
-	return id.Kind == "" && id.TOTP && id.Step > 1 && now-id.Step <= window
+	return within(id.Auth) || (id.Kind == "" && id.TOTP && within(id.Step))
 }
 
 // reauthURL is the sign-in page, returning to path on the gateway once the

@@ -739,9 +739,10 @@ ends too. Each is confirmed on the page, recorded in the sign-in audit and
 emailed to the person. Ending a session there, signing out on every device and
 a guest deleting their account each need a sign-in, by emailed code or
 passkey, within the last 15 minutes; otherwise the person is sent to sign in
-again and comes back to the confirmation. Signing out this browser alone needs
-nothing more. A break-glass card's session and a guest's have no such
-page. A session also ends at once when:
+again and comes back to the confirmation. Signing out on every device without
+such a sign-in signs out this browser first. Signing out this browser alone
+needs nothing more. A guest has the page too; a break-glass card's session has
+none. A session also ends at once when:
 
 - the person's administrator authenticator is replaced or removed;
 - the passkey it was started with is removed;
