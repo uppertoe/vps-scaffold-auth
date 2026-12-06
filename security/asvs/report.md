@@ -64,7 +64,7 @@ Each of these is a deliberate, documented deviation.
 
 | Requirement | Level | Reason |
 |---|---:|---|
-| V6.3.3 | 2 | Sign-in by emailed code alone is the owner's deliberate primary method. The apps are of low risk, the gateway holds no passwords, passkeys are offered as a phishing-resistant way in, and administrators always need an authenticator code or an admin passkey for the admin pages. |
+| V6.3.3 | 2 | Sign-in by emailed code alone is the owner's deliberate primary method. The apps are of low risk, the gateway holds no passwords, passkeys are offered as a phishing-resistant way in, and administrators always need an authenticator code or an admin passkey for the admin pages. A passkey does not meet the Level 3 clause on a hardware-based factor: the gateway requests attestation "none" and ignores any attestation statement it receives, so it cannot show that a key is held in hardware, and registration is only as strong as the signed-in session that asks for it (G18). |
 | V6.3.6 | 3 | Email is the owner's deliberate primary sign-in factor, for the reasons recorded under V6.3.3: low-risk apps, no passwords, passkeys offered for phishing resistance, and a second step always required of administrators. |
 | V6.5.5 | 2 | The gateway refuses OTP_TTL above 10 minutes, so an emailed code lives at most 10 minutes. An authenticator code is accepted one 30-second step either side of now, for up to 90 seconds; the owner keeps that window for clock skew, as a documented exception. |
 | V7.1.1 | 2 | The session lifetimes are the owner's decision, and the deployments' chosen caps exceed NIST's AAL2 limits. security/policies/session-lifetimes.md records the settings, the comparison with SP 800-63B-4 and the controls that offset them. |

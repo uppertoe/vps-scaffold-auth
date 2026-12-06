@@ -796,7 +796,8 @@
     - row G5
     - row G6
     - row G17
-  note: "Sign-in by emailed code alone is the owner's deliberate primary method. The apps are of low risk, the gateway holds no passwords, passkeys are offered as a phishing-resistant way in, and administrators always need an authenticator code or an admin passkey for the admin pages."
+    - row G18
+  note: "Sign-in by emailed code alone is the owner's deliberate primary method. The apps are of low risk, the gateway holds no passwords, passkeys are offered as a phishing-resistant way in, and administrators always need an authenticator code or an admin passkey for the admin pages. A passkey does not meet the Level 3 clause on a hardware-based factor: the gateway requests attestation \"none\" and ignores any attestation statement it receives, so it cannot show that a key is held in hardware, and registration is only as strong as the signed-in session that asks for it (G18)."
 - id: V6.3.4
   level: 2
   status: automated

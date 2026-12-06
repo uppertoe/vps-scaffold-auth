@@ -30,7 +30,9 @@
 // passkey stored in the gateway's format as fixed bytes, and a differential
 // test and fuzz targets that run go-webauthn beside the verifier and allow
 // only the disagreements listed there, each with its reason. go-webauthn is
-// imported by those tests alone.
+// imported by those tests alone. The WebAuthn Level 3 test vectors
+// (testdata/w3c-vectors.json), the one set of ceremonies this repository did
+// not make, each give a listed verdict.
 //
 // Registration carries no attestation, so nothing at registration is signed:
 // the flags (user verified, backed up), the provider ID and the key are what
@@ -94,6 +96,11 @@ var (
 type RelyingParty struct {
 	ID     string
 	Origin string
+
+	// uvNotRequired lifts the user-verified check. Only a test can set it
+	// (export_test.go), to run the specification's test vectors, whose
+	// flags are random, through the rest of the verifier.
+	uvNotRequired bool
 }
 
 // Registration is what the browser returns from navigator.credentials.create,
@@ -297,7 +304,7 @@ func (rp RelyingParty) parseAuthData(b []byte) (authData, error) {
 		return authData{}, ErrAuthData
 	}
 	flags := b[32]
-	if flags&flagUP == 0 || flags&flagUV == 0 {
+	if flags&flagUP == 0 || (flags&flagUV == 0 && !rp.uvNotRequired) {
 		return authData{}, ErrNotVerified
 	}
 	return authData{flags: flags, signCount: binary.BigEndian.Uint32(b[33:37]), rest: b[37:]}, nil
