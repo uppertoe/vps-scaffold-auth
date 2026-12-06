@@ -78,11 +78,10 @@ func (c *Config) validate() error {
 	}
 	// Without TOTP the admin door asks for nothing more than the emailed
 	// code, so anyone who can read an administrator's inbox holds the admin
-	// pages. That is refused unless the operator says, by name, that it is
-	// what they want.
-	if len(c.AdminEmails) > 0 && !c.TOTPEnabled && !c.AllowAdminWithoutTOTP {
+	// pages. That is always refused.
+	if len(c.AdminEmails) > 0 && !c.TOTPEnabled {
 		return fmt.Errorf("TOTP_ENABLED is off, so an emailed code alone would open the admin pages for every address in ADMIN_EMAILS; " +
-			"set TOTP_ENABLED=true (and TOTP_SETUP_CODE for the first administrator), or set ALLOW_ADMIN_WITHOUT_TOTP=true to accept the emailed code as the only factor")
+			"set TOTP_ENABLED=true, and TOTP_SETUP_CODE for the first administrator (openssl rand -hex 16)")
 	}
 	if c.AppRolesFile == "" {
 		return fmt.Errorf("APP_ROLES_FILE must be set: staff, members and guests are decided by the app roles")
@@ -141,6 +140,13 @@ func (c *Config) validate() error {
 	}
 	if c.TOTPEnabled && c.TOTPIssuer == "" {
 		c.TOTPIssuer = c.Domain
+	}
+	// The issuer is written into the otpauth:// URL's label and query as it
+	// is, and the escaping there leaves & and = alone, so one of these
+	// characters could add a parameter (a second secret, say) or split the
+	// label. DOMAIN, the default, never holds one.
+	if strings.ContainsAny(c.TOTPIssuer, "&=?#:%") {
+		return fmt.Errorf("TOTP_ISSUER must not contain any of & = ? # : %%, which would change the authenticator app's link (got %q)", c.TOTPIssuer)
 	}
 	if c.SessionRememberTTL < c.SessionTTL {
 		return fmt.Errorf("SESSION_REMEMBER_TTL (%s) must be >= SESSION_TTL (%s)", c.SessionRememberTTL, c.SessionTTL)

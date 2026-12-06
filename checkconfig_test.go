@@ -72,8 +72,12 @@ func TestCheckConfigBad(t *testing.T) {
 			[]string{"problem: config: SESSION_TTL"}},
 		{"bad network range", func(t *testing.T, _ string) { t.Setenv("NETWORK_RANGES", "rch=10.0.0.0/33") },
 			[]string{"problem: config: NETWORK_RANGES", `"10.0.0.0/33"`}},
+		{"no at-rest key", func(t *testing.T, _ string) { t.Setenv("DATA_ENCRYPTION_KEY", "") },
+			[]string{"problem: config: DATA_ENCRYPTION_KEY is required", "openssl rand -hex 32"}},
 		{"admins without TOTP", func(t *testing.T, _ string) { t.Setenv("TOTP_ENABLED", "false") },
 			[]string{"problem: config: TOTP_ENABLED is off"}},
+		{"an issuer that would change the authenticator link", func(t *testing.T, _ string) { t.Setenv("TOTP_ISSUER", "a&secret=EVIL") },
+			[]string{"problem: config: TOTP_ISSUER must not contain"}},
 		{"manifest line skipped", func(t *testing.T, dir string) {
 			writeManifest(t, dir, goodManifest+"demo\tadmin\tAdministrator\n")
 		}, []string{"problem: APP_ROLES_FILE: the gateway would skip this: app roles: line 2: want 4 tab-separated fields, got 3"}},

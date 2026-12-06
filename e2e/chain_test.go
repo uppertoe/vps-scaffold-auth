@@ -311,7 +311,7 @@ func cardTokens(t *testing.T, labels ...string) map[string]string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	box, err := secretbox.NewFromConfig(nil, key)
+	box, err := secretbox.New(key)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -41,7 +41,7 @@ func prepare(cfg *config.Config, skipped func(string, ...any)) (*prepared, error
 	if p.emailTmpl, err = loadEmailTemplate(); err != nil {
 		return nil, err
 	}
-	if p.secrets, err = secretbox.NewFromConfig(cfg.SessionSecret, cfg.DataEncryptionKey); err != nil {
+	if p.secrets, err = secretbox.New(cfg.DataEncryptionKey); err != nil {
 		return nil, err
 	}
 	// The gateway's origin, worked out once; config.Validate refuses a URL
