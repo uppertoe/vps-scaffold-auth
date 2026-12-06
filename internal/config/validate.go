@@ -6,11 +6,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"math"
 	"net"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // secrets lists every secret the gateway holds other than the member
@@ -51,6 +53,30 @@ func (c *Config) membersListen(logf func(string, ...any)) {
 // minTOTPSetupCode is the shortest TOTP_SETUP_CODE accepted.
 const minTOTPSetupCode = 32
 
+// minTOTPSetupBits is the least a TOTP_SETUP_CODE may carry (ASVS V11.5.1):
+// 32 hex characters, as -init and openssl rand -hex 16 make.
+const minTOTPSetupBits = 128
+
+// MaxOTPTTL is the longest an emailed code may live (ASVS V6.5.5).
+const MaxOTPTTL = 10 * time.Minute
+
+// setupCodeLength is the shortest a setup code written in code's alphabet
+// may be and still carry minTOTPSetupBits, and never under
+// minTOTPSetupCode. The code is compared as it is written (its hash), so
+// each character carries at most what its alphabet allows: decimal digits
+// carry log2(10) bits each, hex digits 4, and anything else at least as
+// much as hex. The alphabet is the smallest of these that holds every
+// character, so 32 decimal digits (106 bits) are refused while 32 hex
+// characters, or 32 of a wider alphabet, pass.
+func setupCodeLength(code string) int {
+	for _, r := range code {
+		if r < '0' || r > '9' {
+			return max(minTOTPSetupCode, minTOTPSetupBits/4)
+		}
+	}
+	return max(minTOTPSetupCode, int(math.Ceil(minTOTPSetupBits/math.Log2(10))))
+}
+
 func (c *Config) validate() error {
 	if len(c.SessionSecret) < 32 {
 		return fmt.Errorf("SESSION_SECRET must be at least 32 bytes (got %d); generate one with: openssl rand -hex 32", len(c.SessionSecret))
@@ -68,8 +94,8 @@ func (c *Config) validate() error {
 	// is typed once at the admin door, so 32 characters, of a spread no typed
 	// phrase or repeated run reaches.
 	if c.TOTPSetupCode != "" {
-		if n := len(c.TOTPSetupCode); n < minTOTPSetupCode {
-			return fmt.Errorf("TOTP_SETUP_CODE must be at least %d characters (got %d); generate one with: openssl rand -hex 16", minTOTPSetupCode, n)
+		if n, least := len(c.TOTPSetupCode), setupCodeLength(c.TOTPSetupCode); n < least {
+			return fmt.Errorf("TOTP_SETUP_CODE must be at least %d characters (got %d); generate one with: openssl rand -hex 16", least, n)
 		}
 		if n := distinctBytes([]byte(c.TOTPSetupCode)); n < 10 {
 			return fmt.Errorf("TOTP_SETUP_CODE looks low-entropy (%d distinct characters); generate one with: openssl rand -hex 16", n)
@@ -139,6 +165,10 @@ func (c *Config) validate() error {
 	// A code that expires before its resend unlocks could never be resent.
 	if c.OTPResendCooldown >= c.OTPTTL {
 		return fmt.Errorf("OTP_TTL must be longer than %s, the time before a new code may replace a live one (got %s)", c.OTPResendCooldown, c.OTPTTL)
+	}
+	// An emailed code lives at most ten minutes (ASVS V6.5.5).
+	if c.OTPTTL > MaxOTPTTL {
+		return fmt.Errorf("OTP_TTL must be at most %s (got %s)", MaxOTPTTL, c.OTPTTL)
 	}
 	if c.TOTPEnabled && c.TOTPIssuer == "" {
 		c.TOTPIssuer = c.Domain

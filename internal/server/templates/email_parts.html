@@ -1,6 +1,7 @@
-{{/* The layout the code email and the personal notices share: the head with
-     its dark-mode stylesheet, the card's opening (brand strip and brand row)
-     and its closing (footer). Rendered with text/template: every string the
+{{/* The layout every email shares (the code email and every notice, see
+     email_notice.html): the head with its dark-mode stylesheet, the hidden
+     preheader, the card's opening (brand strip and brand row) and its
+     closing. There is no footer. Rendered with text/template: every string the
      data carries is HTML-escaped by the caller (see emailLookAt). Colours are
      inline for clients that drop <style>; the classes let the dark-mode block
      override them where the client honours prefers-color-scheme. */}}
@@ -21,6 +22,7 @@ a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important
 .es{color:#a3aab2!important;}
 .er{border-color:#2b3037!important;}
 .en{background:#22262c!important;border-left-color:{{.DarkAccent}}!important;}
+.ef{background:#22262c!important;}
 .et{background:{{.DarkTint}}!important;}
 .eti{color:{{.DarkTintInk}}!important;}
 .ea{background:{{.DarkAccent}}!important;}
@@ -30,6 +32,8 @@ a[x-apple-data-detectors]{color:inherit!important;text-decoration:none!important
 <!--[if mso]>
 <style>table,td,div,p,span,h1,a,b{font-family:Arial,Helvetica,sans-serif !important;}</style>
 <![endif]-->{{end}}
+
+{{define "email_preheader"}}<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;opacity:0;">{{.}}&#8203;&#8203;&#8203;&#8203;&#8203;&#8203;&#8203;&#8203;</div>{{end}}
 
 {{define "email_open"}}<table class="eb" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f2f4f6" style="background:#f2f4f6;">
   <tr>

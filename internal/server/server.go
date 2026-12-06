@@ -43,6 +43,7 @@ type Server struct {
 	breakLimiter  *ratelimit.Limiter // per-IP limiter for break-glass grants
 	viewLimiter   *ratelimit.Limiter // per-IP limiter for the scan's page, so one use spends one grant token
 	logoLimiter   *ratelimit.Limiter // per-IP limiter for a card design's logo (card_scan.go)
+	refusals      *refusalLog        // bounds the refused requests logged (refusal_log.go)
 	cardLogos     cardLogoCache
 	inviteLimiter *ratelimit.Limiter // per-IP limiter for an invitation's page (invite_public.go)
 	totpReplay    *totpReplay
@@ -112,6 +113,7 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 		breakLimiter:  limiter(cfg.RateLimitBreakGlassPerIP),
 		viewLimiter:   limiter(cfg.RateLimitBreakGlassPerIP),
 		logoLimiter:   limiter(cfg.RateLimitBreakGlassPerIP),
+		refusals:      newRefusalLog(),
 		inviteLimiter: limiter(cfg.RateLimitPerIP),
 		access:        newAccessAudit(st, cfg.AuditRetention),
 		members:       newMembersAPI(cfg.MemberReaders),
@@ -323,8 +325,13 @@ func cspPolicy(domain string, allowApex bool) string {
 		}
 		formAction += " https://*." + d
 	}
-	return "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action " + formAction + "; base-uri 'none'; frame-ancestors 'none'"
+	return "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action " + formAction + "; base-uri 'none'; " + noFraming
 }
+
+// noFraming is the directive that keeps every response out of another
+// page's frame (ASVS V3.4.6). Each response that replaces the site-wide
+// policy (setImageHeaders, writeSVG, handlePowWorker) carries it too.
+const noFraming = "frame-ancestors 'none'"
 
 // securityHeaders applies conservative defaults to every response. The pages
 // use only inline styles and no scripts, so the CSP can be very tight.

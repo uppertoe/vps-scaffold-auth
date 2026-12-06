@@ -1,11 +1,9 @@
 package server
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
-	"html/template"
 	"log"
 	"net/http"
 	"strconv"
@@ -35,6 +33,7 @@ const (
 	msgInviteBody       = "%s has invited you %s."
 	msgInviteLasts      = "Your access lasts until %s."
 	msgInviteHow        = "To accept, open the link below. We will then send a code to this address to confirm it."
+	msgInviteHowButton  = "To accept, use the button below. We will then send a code to this address to confirm it."
 	msgInviteButton     = "Accept the invitation"
 	msgInviteFooter     = "The link works only for %s and expires on %s."
 	msgInviteOpenTitle  = "Accept your invitation"
@@ -129,17 +128,6 @@ func appURL(a *roles.App) string {
 	return "https://" + a.Hosts[0] + "/"
 }
 
-// inviteMailTmpl is the invitation email's HTML. html/template escapes every
-// value, the inviter's message included.
-var inviteMailTmpl = template.Must(template.New("invite").Parse(`<!DOCTYPE html><html><body style="margin:0;padding:24px;background:#f4f5f7;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1b1f24">
-<div style="max-width:480px;margin:0 auto;background:#fff;border:1px solid #e2e5e9;border-radius:12px;padding:24px">
-<p style="margin:0 0 14px;font-size:15px;line-height:1.5">{{.Body}}</p>
-{{if .Message}}<p style="margin:0 0 14px;padding:10px 12px;border-left:3px solid {{.Accent}};background:#f9fafb;font-size:15px;line-height:1.5;white-space:pre-wrap">{{.Message}}</p>{{end}}
-<p style="margin:0 0 18px;font-size:15px;line-height:1.5">{{.How}}</p>
-<p style="margin:0 0 18px"><a href="{{.Link}}" style="display:inline-block;background:{{.Accent}};color:#fff;text-decoration:none;font-weight:600;padding:12px 18px;border-radius:10px">{{.Button}}</a></p>
-<p style="margin:0;font-size:13px;line-height:1.5;color:#5f6670">{{.Footer}}</p>
-</div></body></html>`))
-
 // invitationEmail builds one invitation's email. The link carries the token,
 // which is never stored or logged.
 func (s *Server) invitationEmail(v store.Invitation, token string) email.Message {
@@ -153,24 +141,21 @@ func (s *Server) invitationEmail(v store.Invitation, token string) email.Message
 	}
 	link := s.cfg.PublicURL + "/invite/" + token
 	footer := fmt.Sprintf(msgInviteFooter, v.Email, s.longDate(v.ExpiresAt))
-	accent := "#2563eb"
-	if b, err := s.publicBranding(context.Background()); err == nil {
-		accent = hexOrDefault(b.accentColor, accent)
+	subject := fmt.Sprintf(msgInviteSubject, a.Label)
+	// The inviter's message is quoted as they wrote it, its line breaks
+	// kept; renderNoticeHTML escapes it with everything else.
+	blocks := []emailBlock{para(body)}
+	if v.Message != "" {
+		blocks = append(blocks, emailBlock{Kind: blockNote, Text: v.Message})
 	}
-	var buf bytes.Buffer
-	if err := inviteMailTmpl.Execute(&buf, map[string]string{
-		"Body": body, "Message": v.Message, "How": msgInviteHow, "Link": link,
-		"Button": msgInviteButton, "Footer": footer, "Accent": accent,
-	}); err != nil {
-		log.Printf("render invitation email: %v", err)
-	}
+	blocks = append(blocks, para(msgInviteHowButton), button("", msgInviteButton, link), muted(footer))
 	var text strings.Builder
 	text.WriteString(body + "\n\n")
 	if v.Message != "" {
 		text.WriteString(v.Message + "\n\n")
 	}
 	text.WriteString(msgInviteHow + "\n\n" + link + "\n\n" + footer + "\n")
-	return email.Message{To: v.Email, Subject: fmt.Sprintf(msgInviteSubject, a.Label), Text: text.String(), HTML: buf.String()}
+	return email.Message{To: v.Email, Subject: subject, Text: text.String(), HTML: s.renderNoticeHTML(subject, body, blocks, s.now())}
 }
 
 // inviteByToken finds the invitation a link names.

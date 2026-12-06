@@ -1,0 +1,2250 @@
+# OWASP ASVS 5.0.0 evidence register for the gateway.
+#
+# One entry per requirement in requirements-5.0.0.json, in its order. The
+# target is Level 2 in every chapter and Level 3 in V6, V7, V8, V9, V11 and
+# V16. A requirement outside the target is not-applicable with the note
+# "Outside target level.". Statuses, evidence kinds and the checks that
+# hold this file to the source are described in README.md, and
+# register_test.go enforces them.
+#
+# Evidence kinds:
+#   test NAME        a Go test or fuzz function that must exist in the repository
+#   code PATH [FUNC] a file that must exist, and a function it must declare
+#   row ID           a row of docs/security-assumptions.md
+#   doc PATH         a document that must exist
+
+- id: V1.1.1
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/handlers.go normalizeEmail
+    - code internal/server/dot_segments.go hasDotSegment
+    - row G56
+  note: "Form values and queries are decoded once by net/http before any check reads them. hasDotSegment decodes a path twice only to refuse dot segments, and the decoded value is never used further."
+- id: V1.1.2
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/templates.go render
+    - code internal/server/email_message.go buildCodeEmailAt
+  note: "Pages are written through html/template, which escapes at output. The emails are written through text/template, so their values are escaped beforehand (emailLook) or come from a fixed vocabulary (deviceSummary)."
+- id: V1.2.1
+  level: 1
+  status: reviewed
+  evidence:
+    - code internal/server/templates.go render
+    - code internal/server/admin_groups_roles.go clampOrg
+    - test TestClampOrgDropsFormatCharacters
+  note: "html/template escapes by context for every page. The four template.HTML conversions in internal/server hold generated markup or values escaped with template.HTMLEscapeString. Response headers that carry input are built with url.QueryEscape."
+- id: V1.2.2
+  level: 1
+  status: automated
+  evidence:
+    - test FuzzValidateRedirect
+    - test TestSearchSafeHrefInNode
+    - row C7
+    - row G54
+  note: "Destinations must be https on the cookie domain (ValidateRedirect), query values are built with url.QueryEscape, and the admin search sets an address only through safeHref."
+- id: V1.2.3
+  level: 1
+  status: reviewed
+  evidence:
+    - code internal/server/admin_search.go handleAdminSearchJSON
+    - test TestSearchJSONShapeAndHeaders
+  note: "JSON is written with encoding/json, and the page scripts are static files or inline scripts fixed at build time and allowed by hash."
+- id: V1.2.4
+  level: 1
+  status: reviewed
+  evidence:
+    - code internal/store/sqlite_signin.go ConsumeCode
+    - code internal/store/sealed.go
+  note: "Every query passes values as parameters. The only SQL built with fmt.Sprintf names tables and columns from constants in sealed.go and schema.go, never from input."
+- id: V1.2.5
+  level: 1
+  status: reviewed
+  evidence:
+    - code main.go main
+  note: "No production package imports os/exec or calls the operating system with input; os/exec appears only in tests."
+- id: V1.2.6
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway uses no LDAP."
+- id: V1.2.7
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway uses no XPath."
+- id: V1.2.8
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway uses no LaTeX processor."
+- id: V1.2.9
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/handlers.go
+  note: "No regular expression is built from input: every regexp.Compile and MustCompile outside tests takes a constant."
+- id: V1.2.10
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V1.3.1
+  level: 1
+  status: not-applicable
+  evidence: []
+  note: "The gateway accepts no rich text or HTML input."
+- id: V1.3.2
+  level: 1
+  status: reviewed
+  evidence:
+    - code internal/server/server.go cspPolicy
+  note: "The static scripts use no eval, new Function or innerHTML, and the Content-Security-Policy allows no unsafe-eval."
+- id: V1.3.3
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/admin_groups_roles.go clampOrg
+    - code internal/server/handlers.go clampUserAgent
+    - test TestGiveRefusesOverLongInput
+    - row G55
+  note: "Input that reaches a page, an email or a log is clamped in length and stripped of control and format characters where the context needs it."
+- id: V1.3.4
+  level: 2
+  status: automated
+  evidence:
+    - test TestCheckSVGRefusesActiveContent
+    - test TestCheckSVGKeepsLocalReferences
+    - test TestScriptedSVGRefusedAtUpload
+    - test TestScriptedStoredSVGIsNeitherServedNorDrawn
+    - code internal/breakglass/image.go CheckSVG
+    - row G64
+  note: "CheckSVG is now an allowlist of drawing elements, attributes, inert namespaces and same-document references, applied at upload, before every drawing and before the site logo is served. A stored logo that fails it is treated as no logo."
+- id: V1.3.5
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway accepts no Markdown, style sheets, XSL or template content from users; branding colours are parsed as colours."
+- id: V1.3.6
+  level: 2
+  status: automated
+  evidence:
+    - test TestWebhookRefusesNameResolvingToBlockedAddress
+    - test TestWebhookDoesNotFollowRedirects
+    - code internal/config/group_feeds.go parseGroupFeeds
+    - row G16
+  note: "The card webhook, which an administrator sets, refuses private, loopback and metadata addresses at dial time and follows no redirect. Group feed addresses come from the operator's settings and must be https."
+- id: V1.3.7
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/templates.go render
+  note: "Every template is embedded at build time; input is only ever data passed to a template, never template text."
+- id: V1.3.8
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway uses no JNDI."
+- id: V1.3.9
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway uses no memcache."
+- id: V1.3.10
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/signin_code.go recordAuth
+  note: "Go format strings in the code are constants with input passed as arguments, which go vet's printf check enforces in CI."
+- id: V1.3.11
+  level: 2
+  status: automated
+  evidence:
+    - test TestBuildMIMEStripsHeaderInjection
+    - test TestOTPTokenHeader
+  note: "Mail headers are stripped of line breaks, and the OTP-Token header is sent only when its values are safe inside quoted strings."
+- id: V1.3.12
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V1.4.1
+  level: 2
+  status: reviewed
+  evidence:
+    - code Dockerfile
+  note: "The gateway is Go built with CGO_ENABLED=0 and imports no unsafe package, so strings and slices are bounds-checked."
+- id: V1.4.2
+  level: 2
+  status: unverified
+  evidence: []
+  note: "Go integers wrap silently. Ranges are checked for settings, SVG sizes and form lengths, but no review has covered every arithmetic use of input."
+- id: V1.4.3
+  level: 2
+  status: reviewed
+  evidence:
+    - code Dockerfile
+  note: "Go is garbage-collected and the build links no C code, so there are no dangling pointers to manage."
+- id: V1.5.1
+  level: 1
+  status: automated
+  evidence:
+    - test TestCheckSVG
+    - code internal/breakglass/image.go CheckSVG
+  note: "encoding/xml resolves no external entities, and CheckSVG refuses any DOCTYPE directive."
+- id: V1.5.2
+  level: 2
+  status: automated
+  evidence:
+    - test TestCOSEDecoderOptions
+    - test FuzzRegistrationCOSEKey
+    - row G17
+  note: "JSON is decoded into fixed structs, and passkey CBOR is decoded with strict options and must re-encode to the same bytes."
+- id: V1.5.3
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V2.1.1
+  level: 1
+  status: reviewed
+  evidence:
+    - row G14
+    - row G53
+    - row G55
+    - row G56
+    - row G57
+    - doc docs/security-assumptions.md
+  note: "The validation rules for settings, the public origin, role assignments, guard paths and sign-in hints are written in the assumptions register. No single table lists every input field."
+- id: V2.1.2
+  level: 2
+  status: reviewed
+  evidence:
+    - row G51
+    - row G49
+    - row G55
+    - doc docs/security-assumptions.md
+  note: "The rules for combined items, such as a card's role with its landing page and a list's role with its members, are written in the assumptions register."
+- id: V2.1.3
+  level: 2
+  status: reviewed
+  evidence:
+    - doc README.md
+    - row G10
+    - row G59
+  note: "The README's security notes and rows G10 and G59 state each per-address, per-network and site-wide limit."
+- id: V2.2.1
+  level: 1
+  status: automated
+  evidence:
+    - test FuzzValidateRedirect
+    - test TestGiveRefusesOverLongInput
+    - test TestGroupNameWithSeparatorRejected
+    - test TestLoginHintShowsOnlyOrganisationDomains
+    - test TestHasDotSegment
+  note: "Destinations, role assignments, group names, sign-in hints and guard paths are checked against allowlists or fixed structures."
+- id: V2.2.2
+  level: 1
+  status: reviewed
+  evidence:
+    - code internal/server/verify.go handleVerify
+    - code internal/server/admin.go requireAdmin
+  note: "Every decision is made in the gateway; the page scripts only shape input for display."
+- id: V2.2.3
+  level: 2
+  status: automated
+  evidence:
+    - test TestNewCardRoleChoiceAndRefusals
+    - test TestCardRoleCannotBeGiven
+    - test TestAppPageRefusesStaffOnlyRoleForListWithOutsiders
+  note: "A card's role and page, a card role's holders and a list's role against its members are each checked together."
+- id: V2.3.1
+  level: 1
+  status: automated
+  evidence:
+    - test TestStateCookieCannotBecomeSession
+    - test TestTOTPNoSelfEnrolment
+    - test TestBreakGlassScanAsksBeforeGranting
+    - test TestEveryTokenIsReadOnlyForItsOwnPurpose
+  note: "Each step's token is typed for that step, so a code cannot be checked without the sign-in state, the admin step cannot be skipped, and a card's grant needs its page's button."
+- id: V2.3.2
+  level: 2
+  status: automated
+  evidence:
+    - test TestDailyWrongCodeCapAcrossCodesNetworksAndRestarts
+    - test TestSiteWrongCodeBudget
+    - test TestMailSendsAreBounded
+    - row G10
+    - row G59
+  note: "The documented limits are enforced and tested at their values."
+- id: V2.3.3
+  level: 2
+  status: automated
+  evidence:
+    - test TestDeleteGuestAccountIsAllOrNothing
+    - test TestFailedRotationChangesNothing
+    - test TestConfirmTOTPPending
+    - row G45
+    - row G63
+  note: "Multi-row changes run in one store transaction, and a failure leaves the earlier state."
+- id: V2.3.4
+  level: 2
+  status: automated
+  evidence:
+    - test TestConcurrentConfirmsOfOneCodeSaveOne
+    - test TestTOTPAttemptCapHoldsUnderConcurrency
+    - test TestAccountDeleteTwoTabsAtOnce
+  note: "Single-use codes and attempt counts hold under concurrent requests."
+- id: V2.3.5
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V2.4.1
+  level: 2
+  status: automated
+  evidence:
+    - test TestMailSendsAreBounded
+    - test TestPublicFormsCapBodies
+    - test TestRenderSlotsBoundConcurrentDrawings
+    - test TestPoWNewDeviceSignsInWhilePaused
+    - row G15
+    - row G24
+    - row G60
+    - row G62
+  note: "Code requests, mail sends, guesses, uploads and drawings are limited per address, per network and in total."
+- id: V2.4.2
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V3.1.1
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V3.2.1
+  level: 1
+  status: reviewed
+  evidence:
+    - code internal/server/handlers.go setImageHeaders
+    - code internal/server/admin_cards.go writeSVG
+    - code internal/server/admin_search.go handleAdminSearchJSON
+  note: "Stored images and card drawings are served with nosniff and a sandboxing Content-Security-Policy, and search.json carries Cross-Origin-Resource-Policy same-origin."
+- id: V3.2.2
+  level: 1
+  status: automated
+  evidence:
+    - test TestSearchScriptLint
+    - row G54
+  note: "The search results are built with textContent and createElement. The other scripts insert no HTML."
+- id: V3.2.3
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V3.3.1
+  level: 1
+  status: fail
+  evidence:
+    - test TestEveryCookieKeepsItsNameAndAttributes
+    - code internal/session/session.go writeSessionCookie
+  note: "Every cookie is Secure under TLS, but the shared session cookie vps_auth_session and the sign-out mark vps_signed_out carry neither the __Host- nor the __Secure- prefix. Smallest fix: rename both with __Secure-, reading the old names for one release so that nobody is signed out."
+- id: V3.3.2
+  level: 2
+  status: automated
+  evidence:
+    - test TestEveryCookieKeepsItsNameAndAttributes
+    - test TestEveryServerCookieKeepsItsNameAndAttributes
+  note: "Every cookie is SameSite=Lax, which the sign-in redirects across subdomains need, except the admin notice, which is Strict."
+- id: V3.3.3
+  level: 2
+  status: automated
+  evidence:
+    - test TestEveryCookieKeepsItsNameAndAttributes
+    - test TestEveryServerCookieKeepsItsNameAndAttributes
+    - row G58
+  note: "Every host-only cookie uses __Host- under TLS. The session cookie and the sign-out mark are shared with the apps' hosts by design."
+- id: V3.3.4
+  level: 2
+  status: automated
+  evidence:
+    - test TestEveryCookieKeepsItsNameAndAttributes
+    - row C15
+  note: "Every cookie is HttpOnly except vps_signed_out, which page scripts must read and which carries no secret. The session token is sent only in Set-Cookie."
+- id: V3.3.5
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V3.4.1
+  level: 1
+  status: reviewed
+  evidence:
+    - code internal/server/server.go securityHeaders
+    - test TestHSTSHeaderOnlyUnderTLS
+  note: "securityHeaders sets max-age=31536000 with includeSubDomains on every response under TLS. The test checks only that the header is present, so the value rests on the code review."
+- id: V3.4.2
+  level: 1
+  status: reviewed
+  evidence:
+    - code internal/server/server.go routes
+  note: "The gateway sets no Access-Control-Allow-Origin header on any response."
+- id: V3.4.3
+  level: 2
+  status: automated
+  evidence:
+    - test TestSearchCSP
+    - test TestLoginCSPAllowsAppSubdomainRedirects
+    - code internal/server/server.go cspPolicy
+    - row G53
+  note: "Every page has default-src 'none', base-uri 'none' and scripts limited by hash or exact address. default-src 'none' covers object-src."
+- id: V3.4.4
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/server.go securityHeaders
+  note: "securityHeaders sets nosniff on every response, and the handlers that replace headers set it again."
+- id: V3.4.5
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/server.go securityHeaders
+  note: "Every response carries Referrer-Policy: no-referrer."
+- id: V3.4.6
+  level: 2
+  status: automated
+  evidence:
+    - test TestEveryPolicyForbidsFraming
+    - test TestPowWorkerHasItsOwnPolicy
+    - code internal/server/server.go cspPolicy
+    - row G66
+  note: "Every response, the images, drawings and proof-of-work worker included, carries one Content-Security-Policy with frame-ancestors 'none'."
+- id: V3.4.7
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V3.4.8
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V3.5.1
+  level: 1
+  status: automated
+  evidence:
+    - test TestEveryAdminPostRequiresCSRF
+    - test TestEveryAdminPostRequiresSameOrigin
+    - test TestEveryPublicPostRefusesASiblingHost
+    - row G3
+    - row G4
+  note: "Every admin post needs a session-bound form token and a same-origin post, and every public post refuses a sibling or foreign origin."
+- id: V3.5.2
+  level: 1
+  status: not-applicable
+  evidence: []
+  note: "The gateway does not rely on CORS preflight; V3.5.1 covers its forms."
+- id: V3.5.3
+  level: 1
+  status: automated
+  evidence:
+    - test TestBreakGlassScanAsksBeforeGranting
+    - test TestEveryAdminPostRequiresCSRF
+    - row G25
+  note: "Every change is a POST. Opening a card's address or the sign-out page changes nothing until its button is posted."
+- id: V3.5.4
+  level: 2
+  status: automated
+  evidence:
+    - test TestManifestNamingTheAuthHostIsRefused
+    - row G14
+  note: "The gateway has its own host, and it refuses to start with a manifest that gives an app that host."
+- id: V3.5.5
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/static/code.js
+  note: "The only message handler listens to the proof-of-work worker that the same page started; no window message is accepted."
+- id: V3.5.6
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V3.5.7
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V3.5.8
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V3.6.1
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V3.7.1
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/templates.go render
+  note: "The pages use only HTML, CSS and plain JavaScript."
+- id: V3.7.2
+  level: 2
+  status: automated
+  evidence:
+    - test FuzzValidateRedirect
+    - row C7
+  note: "The gateway redirects only to https addresses on its own cookie domain."
+- id: V3.7.3
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V3.7.4
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V3.7.5
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V4.1.1
+  level: 1
+  status: fail
+  evidence:
+    - code internal/server/handlers.go handleHealthz
+    - code internal/server/members_api.go handleGroupMembers
+  note: "Pages and search.json carry a charset, but /healthz answers text/plain without one. Smallest fix: add charset=utf-8 there."
+- id: V4.1.2
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "Assessed in the server platform's register."
+- id: V4.1.3
+  level: 2
+  status: automated
+  evidence:
+    - test TestClientIP_TrustsRightmostXFF
+    - test TestChain
+    - row C1
+    - row C8
+    - row C14
+  note: "Caddy deletes client copies of the identity and rule headers and overwrites X-Forwarded-For; TestChain runs in CI's e2e job."
+- id: V4.1.4
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V4.1.5
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V4.2.1
+  level: 2
+  status: reviewed
+  evidence:
+    - code main.go main
+  note: "Messages are framed by Caddy and Go's net/http, both of which refuse a request with conflicting Transfer-Encoding and Content-Length. No proxy in this repository parses framing itself."
+- id: V4.2.2
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V4.2.3
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V4.2.4
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V4.2.5
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V4.3.1
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no GraphQL."
+- id: V4.3.2
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no GraphQL."
+- id: V4.4.1
+  level: 1
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no WebSockets."
+- id: V4.4.2
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no WebSockets."
+- id: V4.4.3
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no WebSockets."
+- id: V4.4.4
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no WebSockets."
+- id: V5.1.1
+  level: 2
+  status: reviewed
+  evidence:
+    - doc design-docs/security-hardening.md
+    - doc README.md
+  note: "The hardening page states the image types, the 2 MB upload limit, the 1,000-pixel side limit, the re-encoding of PNGs and the refusal of SVGs that expand. It does not say that an SVG is served as uploaded (V1.3.4)."
+- id: V5.2.1
+  level: 1
+  status: automated
+  evidence:
+    - test TestDeclaredOversizeIsRefused
+    - test TestPublicFormsCapBodies
+    - test TestCheckRasterRefusesCraftedPNGs
+    - code internal/server/server.go limitBodies
+  note: "Request bodies are capped, and images are refused above their pixel limits."
+- id: V5.2.2
+  level: 1
+  status: automated
+  evidence:
+    - test TestDetectImageSniffsFirst
+    - test TestPDFImageReencodesPNG
+    - test TestCheckSVG
+    - code internal/server/admin_settings.go readUploadedImage
+  note: "The bytes decide the kind, never a file name; PNGs are decoded and re-encoded, and SVGs are parsed before storing."
+- id: V5.2.3
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway accepts no archives."
+- id: V5.2.4
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V5.2.5
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V5.2.6
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V5.3.1
+  level: 1
+  status: reviewed
+  evidence:
+    - code internal/server/handlers.go setImageHeaders
+  note: "Uploads are stored in the database and served as images under a sandboxing policy; nothing is written to a served folder."
+- id: V5.3.2
+  level: 1
+  status: reviewed
+  evidence:
+    - code internal/server/admin_settings.go readUploadedImage
+  note: "No file path is built from input: uploads go to the database, and the only files read are named in the operator's settings."
+- id: V5.3.3
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V5.4.1
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/admin_templates.go pdfFilename
+    - code internal/server/admin_cards.go handleAdminBreakPDF
+  note: "The card PDF's Content-Disposition names a file built from the card's label, and no request names a file."
+- id: V5.4.2
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/admin_templates.go pdfFilename
+  note: "pdfFilename keeps only a to z, 0 to 9 and hyphens."
+- id: V5.4.3
+  level: 2
+  status: fail
+  evidence:
+    - test TestScriptedStoredSVGIsNeitherServedNorDrawn
+    - code internal/breakglass/image.go CheckSVG
+    - row G64
+  note: "No antivirus scanner checks uploads. Raster logos are re-encoded and SVG logos must pass the allowlist in G64, so nothing active is stored or served, but that is validation rather than scanning. The owner may record it as an exception on that basis."
+- id: V6.1.1
+  level: 1
+  status: reviewed
+  evidence:
+    - doc README.md
+    - row G10
+    - row G59
+    - row G60
+  note: "The README's security notes and rows G10, G59 and G60 state each limit, its value, and how the design keeps a stranger from locking a person out of passkeys, authenticator codes and cards."
+- id: V6.1.2
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no passwords: people sign in with an emailed code, a passkey or a break-glass card, and administrators add an authenticator code."
+- id: V6.1.3
+  level: 2
+  status: reviewed
+  evidence:
+    - doc security/nist/authentication-profiles.md
+    - doc design-docs/signing-in.md
+    - doc README.md
+  note: "Each way of signing in is documented with its controls in the README, the design docs and security/nist/authentication-profiles.md."
+- id: V6.2.1
+  level: 1
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no passwords: people sign in with an emailed code, a passkey or a break-glass card, and administrators add an authenticator code."
+- id: V6.2.2
+  level: 1
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no passwords: people sign in with an emailed code, a passkey or a break-glass card, and administrators add an authenticator code."
+- id: V6.2.3
+  level: 1
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no passwords: people sign in with an emailed code, a passkey or a break-glass card, and administrators add an authenticator code."
+- id: V6.2.4
+  level: 1
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no passwords: people sign in with an emailed code, a passkey or a break-glass card, and administrators add an authenticator code."
+- id: V6.2.5
+  level: 1
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no passwords: people sign in with an emailed code, a passkey or a break-glass card, and administrators add an authenticator code."
+- id: V6.2.6
+  level: 1
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no passwords: people sign in with an emailed code, a passkey or a break-glass card, and administrators add an authenticator code."
+- id: V6.2.7
+  level: 1
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no passwords: people sign in with an emailed code, a passkey or a break-glass card, and administrators add an authenticator code."
+- id: V6.2.8
+  level: 1
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no passwords: people sign in with an emailed code, a passkey or a break-glass card, and administrators add an authenticator code."
+- id: V6.2.9
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no passwords: people sign in with an emailed code, a passkey or a break-glass card, and administrators add an authenticator code."
+- id: V6.2.10
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no passwords: people sign in with an emailed code, a passkey or a break-glass card, and administrators add an authenticator code."
+- id: V6.2.11
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no passwords: people sign in with an emailed code, a passkey or a break-glass card, and administrators add an authenticator code."
+- id: V6.2.12
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no passwords: people sign in with an emailed code, a passkey or a break-glass card, and administrators add an authenticator code."
+- id: V6.3.1
+  level: 1
+  status: automated
+  evidence:
+    - test TestConsumeCodeAggregateCapAcrossIPs
+    - test TestDailyWrongCodeCapAcrossCodesNetworksAndRestarts
+    - test TestSiteWrongCodeBudget
+    - test TestTOTPAttemptCapHoldsUnderConcurrency
+    - row G10
+    - row G59
+  note: "Guessing at an emailed code or an authenticator code is limited per code, per network, per address and per day, and across the site."
+- id: V6.3.2
+  level: 1
+  status: reviewed
+  evidence:
+    - code internal/config/validate.go validate
+    - row G14
+  note: "There is no built-in account: administrators are the addresses in ADMIN_EMAILS, and the gateway refuses to start without that setting."
+- id: V6.3.3
+  level: 2
+  status: excepted
+  evidence:
+    - doc security/nist/authentication-profiles.md
+    - row G5
+    - row G6
+    - row G17
+  note: "Sign-in by emailed code alone is the owner's deliberate primary method. The apps are of low risk, the gateway holds no passwords, passkeys are offered as a phishing-resistant way in, and administrators always need an authenticator code or an admin passkey for the admin pages."
+- id: V6.3.4
+  level: 2
+  status: automated
+  evidence:
+    - test TestEveryPublicPostRefusesASiblingHost
+    - test TestEveryAdminPostRequiresCSRF
+    - doc security/nist/authentication-profiles.md
+  note: "The census tests read every route from the source, so a new sign-in route is checked without anyone listing it. The six ways in are documented in the NIST mapping."
+- id: V6.3.5
+  level: 3
+  status: automated
+  evidence:
+    - test TestNewBrowserNoticeAfterACode
+    - test TestNewBrowserNoticeAfterAPasskey
+    - test TestNewBrowserNoticeOncePerDayAcrossARestart
+    - test TestNewBrowserNoticeIgnoresForgedCookies
+    - test TestDailyCeilingAlertsAdministratorsOnce
+    - row G28
+    - row G70
+  note: "A person is emailed when a browser new to their address signs in, and every code requested for their address; administrators are told when an address reaches a cap. G70's limits: at most one notice a day, so a second new browser that day is not reported; a browser whose cookies were cleared, a private window, or one shared by more than 20 addresses reads as new; a copied entry suppresses the notice for its address until the session secret is rotated; a guest's or card's sign-in sends none."
+- id: V6.3.6
+  level: 3
+  status: excepted
+  evidence:
+    - doc security/nist/authentication-profiles.md
+    - row G5
+    - row G6
+  note: "Email is the owner's deliberate primary sign-in factor, for the reasons recorded under V6.3.3: low-risk apps, no passwords, passkeys offered for phishing resistance, and a second step always required of administrators."
+- id: V6.3.7
+  level: 3
+  status: automated
+  evidence:
+    - test TestAddingAPasskeySendsANotice
+    - test TestRemovingAPasskeySendsANotice
+    - test TestAdminRemovingPasskeysNotifies
+    - test TestReplaceOwnAuthenticator
+    - row G26
+    - row G47
+    - row G69
+  note: "The holder is emailed when a passkey is added, when they remove one, when an administrator removes their passkeys and when their authenticator is set up or replaced. A person's address cannot be changed."
+- id: V6.3.8
+  level: 3
+  status: automated
+  evidence:
+    - test TestVerifyCodeDoesNotEnumerate
+    - test TestDisallowedEmailNoCodeButSameResponse
+    - test TestDailyWrongCodeCapMatchesForDecoy
+    - test TestPoWMatchesForDecoy
+    - row G11
+  note: "An address that may not sign in gets the same pages, statuses and cookies through the same code path, and the email is sent after the response."
+- id: V6.4.1
+  level: 1
+  status: automated
+  evidence:
+    - test TestSetupCodeExpires
+    - test TestSetupCodeSingleUse
+    - test TestExpiredInvitation
+    - test TestInvitationAcceptedByLinkAndCode
+    - row G30
+    - row G44
+  note: "Invitation tokens and authenticator setup codes come from crypto/rand, expire after 14 days and 24 hours, are spent on use, and never become a lasting credential."
+- id: V6.4.2
+  level: 1
+  status: reviewed
+  evidence:
+    - code internal/server/server.go routes
+  note: "There are no password hints or secret questions anywhere in the routes."
+- id: V6.4.3
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no passwords to reset. A person who loses a passkey signs in by email, and an administrator still needs the second step (G5)."
+- id: V6.4.4
+  level: 2
+  status: automated
+  evidence:
+    - test TestSetupCodeEnrolment
+    - test TestSetupCodeOnlyForItsAddress
+    - row G44
+  note: "An administrator who loses an authenticator needs a setup code from another administrator, which is how the first was enrolled."
+- id: V6.4.5
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "No authenticator the gateway binds expires."
+- id: V6.4.6
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no passwords: people sign in with an emailed code, a passkey or a break-glass card, and administrators add an authenticator code."
+- id: V6.5.1
+  level: 2
+  status: automated
+  evidence:
+    - test TestConsumeCodeHappyPath
+    - test TestTOTPCodeCannotBeReplayed
+    - row G6
+  note: "An emailed code is deleted when used, and an authenticator code is refused a second time."
+- id: V6.5.2
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no lookup secrets. Emailed codes are stored as a keyed HMAC-SHA256."
+- id: V6.5.3
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/otp/otp.go Generate
+    - code internal/totp/totp.go Enroll
+  note: "Emailed codes and authenticator secrets both come from crypto/rand."
+- id: V6.5.4
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/config/validate.go validate
+    - code internal/otp/otp.go Generate
+  note: "Codes are at least six random digits; the configuration refuses fewer."
+- id: V6.5.5
+  level: 2
+  status: excepted
+  evidence:
+    - test TestOTPTTLIsAtMostTenMinutes
+    - test TestCheckConfigBad
+    - code internal/totp/totp.go validateAt
+    - row G14
+  note: "The gateway refuses OTP_TTL above 10 minutes, so an emailed code lives at most 10 minutes. An authenticator code is accepted one 30-second step either side of now, for up to 90 seconds; the owner keeps that window for clock skew, as a documented exception."
+- id: V6.5.6
+  level: 3
+  status: automated
+  evidence:
+    - test TestRemovingAPasskeyEndsItsSessions
+    - test TestRemovingAnAuthenticatorIsAnnounced
+    - test TestRevokingACardEndsItsSessions
+    - row G20
+    - row G23
+  note: "A passkey, an authenticator and a card can each be removed or withdrawn, and their sessions end."
+- id: V6.5.7
+  level: 3
+  status: reviewed
+  evidence:
+    - code internal/passkey/passkey.go VerifyAssertion
+  note: "The gateway never compares a biometric. A fingerprint or face only unlocks a passkey on the person's device, where it is the second factor beside the device itself."
+- id: V6.5.8
+  level: 3
+  status: reviewed
+  evidence:
+    - code internal/totp/totp.go validateAt
+  note: "Authenticator codes are checked against the server's clock; the client sends no time."
+- id: V6.6.1
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway sends no codes by SMS or telephone."
+- id: V6.6.2
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/store/sqlite_signin.go ConsumeCode
+    - test TestStateCookieCannotBecomeSession
+  note: "A code is checked only for the address in the browser's signed sign-in state, a new code replaces the last, and a used code is deleted."
+- id: V6.6.3
+  level: 2
+  status: automated
+  evidence:
+    - test TestConsumeCodeAttemptCapPerIP
+    - test TestConsumeCodeAggregateCapAcrossIPs
+    - test TestDailyWrongCodeCapAcrossCodesNetworksAndRestarts
+    - test TestSiteWrongCodeBudget
+    - row G10
+    - row G59
+  note: "Guessing is capped per code, per network, per address per day and across the site. The code is six digits, not 64 bits; the caps are the bound."
+- id: V6.6.4
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "The gateway sends no push notifications."
+- id: V6.7.1
+  level: 3
+  status: reviewed
+  evidence:
+    - code internal/passkey/passkey.go VerifyAssertion
+    - doc design-docs/what-the-gateway-holds.md
+  note: "Passkey public keys are stored in the database without a MAC. The assumptions register's attacker may read a copy of the database but not write to it, and the container mounts the database volume for the gateway alone."
+- id: V6.7.2
+  level: 3
+  status: automated
+  evidence:
+    - test TestChallengeGuardExpiryRestartAndCap
+    - code internal/server/passkeys.go newChallenge
+  note: "Each passkey challenge is 32 random bytes, used once even across a restart."
+- id: V6.8.1
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway uses no external identity provider."
+- id: V6.8.2
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway consumes no assertions from an identity provider."
+- id: V6.8.3
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway uses no SAML."
+- id: V6.8.4
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway uses no external identity provider."
+- id: V7.1.1
+  level: 2
+  status: excepted
+  evidence:
+    - doc security/policies/session-lifetimes.md
+    - doc security/nist/authentication-profiles.md
+  note: "The session lifetimes are the owner's decision, and the deployments' chosen caps exceed NIST's AAL2 limits. security/policies/session-lifetimes.md records the settings, the comparison with SP 800-63B-4 and the controls that offset them."
+- id: V7.1.2
+  level: 2
+  status: reviewed
+  evidence:
+    - doc docs/security-assumptions.md
+  note: "The assumptions register says there is no cap on sessions per person, and why."
+- id: V7.1.3
+  level: 2
+  status: reviewed
+  evidence:
+    - row C15
+    - row C16
+    - doc design-docs/how-it-works.md
+  note: "The gateway is the only session store; every app request is checked by /verify, and C15 describes how sites learn of a sign-out."
+- id: V7.2.1
+  level: 1
+  status: automated
+  evidence:
+    - test TestSessionLifecycle
+    - test TestSignOutEndsTheSessionNotOnlyTheCookie
+    - row G36
+  note: "The gateway looks every token up in its own session rows; nothing in the cookie is trusted."
+- id: V7.2.2
+  level: 1
+  status: automated
+  evidence:
+    - test TestTokens
+    - row G36
+  note: "Each session has its own random token, made at sign-in."
+- id: V7.2.3
+  level: 1
+  status: automated
+  evidence:
+    - test TestTokens
+    - test TestSessionLifecycle
+    - code internal/session/session.go NewToken
+  note: "Tokens are 32 bytes from crypto/rand, and the database holds only their SHA-256 hash."
+- id: V7.2.4
+  level: 1
+  status: automated
+  evidence:
+    - test TestAdminStepStartsANewSession
+    - test TestSessionLifecycle
+    - row G36
+  note: "Signing in and passing the admin step start a new row under a new token and delete the old one."
+- id: V7.3.1
+  level: 2
+  status: automated
+  evidence:
+    - test TestSessionLifecycle
+    - test TestDefaultSessionShortCookie
+  note: "A session expires SESSION_TTL (two hours by default) after its last renewal, or SESSION_REMEMBER_TTL when kept signed in. The values are configured, and V7.1.1 records that their justification is missing."
+- id: V7.3.2
+  level: 2
+  status: automated
+  evidence:
+    - test TestSessionMaxAge
+    - test TestOldCookieGainsNoTime
+  note: "No session outlives SESSION_MAX_AGE from sign-in, however often it renews."
+- id: V7.4.1
+  level: 1
+  status: automated
+  evidence:
+    - test TestSignOutEndsTheSessionNotOnlyTheCookie
+    - test TestSignOutFailureKeepsThePersonSignedIn
+    - row G37
+  note: "Signing out deletes the row, and a copy of the cookie admits nothing."
+- id: V7.4.2
+  level: 1
+  status: automated
+  evidence:
+    - test TestPolicyRemovalTakesEffectAtNextRequest
+    - test TestGroupRemovalTakesEffectAtOnce
+    - test TestGuestDeletesTheirAccount
+    - row G23
+  note: "A person whose access is taken away is refused at their next request, and a deleted guest's sessions end at once."
+- id: V7.4.3
+  level: 2
+  status: automated
+  evidence:
+    - test TestOwnSignOutEveryOtherDevice
+    - test TestReplacingAnAuthenticatorEndsSessions
+    - row G39
+  note: "Your sessions always offers Sign out on every other device, and replacing an authenticator ends the other stepped-up sessions itself."
+- id: V7.4.4
+  level: 2
+  status: unverified
+  evidence:
+    - code internal/server/handlers.go handleLogout
+  note: "The gateway's pages link to sign-out, but the apps' pages are outside this repository."
+- id: V7.4.5
+  level: 2
+  status: automated
+  evidence:
+    - test TestAdminSessionsPage
+    - test TestAdminSignsAPersonOutEverywhere
+    - test TestSignOutEveryoneRotatesTheAdministratorsToken
+  note: "Administrators can end one session, a person's sessions or everyone's."
+- id: V7.5.1
+  level: 2
+  status: automated
+  evidence:
+    - test TestStolenTierCannotReplaceTheAuthenticator
+    - test TestAddingAPasskeyNeedsARecentSignIn
+    - test TestAPasskeySessionCannotAddAnotherPasskey
+    - row G18
+    - row G47
+  note: "Adding a passkey needs an emailed-code sign-in within 15 minutes, and changing an authenticator needs a code from the old one or a fresh sign-in. A person's address cannot be changed."
+- id: V7.5.2
+  level: 2
+  status: fail
+  evidence:
+    - test TestOwnSessionsPage
+    - code internal/server/own_sessions.go handleOwnSessions
+  note: "People can view and end their sessions on Your sessions, but ending them needs no fresh authentication. Smallest fix: require a sign-in within 15 minutes, as adding a passkey does."
+- id: V7.5.3
+  level: 3
+  status: automated
+  evidence:
+    - test TestAdminTierLapsesAfterTwelveHours
+    - test TestAdminDoorGivesAdminTier
+    - row G5
+    - row G6
+  note: "Every admin action needs the second step at the admin door, which lasts 12 hours rather than being asked again for each action."
+- id: V7.6.1
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/verify.go handleVerify
+    - row C15
+  note: "Apps hold no session of the gateway's: each request is decided by /verify, so the gateway's lifetime and endings apply at once."
+- id: V7.6.2
+  level: 2
+  status: automated
+  evidence:
+    - test TestBreakGlassScanAsksBeforeGranting
+    - test TestBreakGlassActivateNeedsANormalSessionEvenWithAValidToken
+    - row G25
+  note: "A session starts only after the person enters a code, uses a passkey or presses a card's button."
+- id: V8.1.1
+  level: 1
+  status: reviewed
+  evidence:
+    - doc design-docs/who-can-reach-what.md
+    - row G48
+  note: "Who reaches each app and path, by role, is documented for administrators and in the admission ladder."
+- id: V8.1.2
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no field-level access: an administrator sees every field the admin pages list, and a person sees only their own sessions and passkeys."
+- id: V8.1.3
+  level: 3
+  status: reviewed
+  evidence:
+    - row C11
+    - row G26a
+    - row G26b
+    - row G59
+    - doc docs/security-assumptions.md
+  note: "The register documents the client address (network admission and limits), the user agent (phone or computer) and the known-device cookie."
+- id: V8.1.4
+  level: 3
+  status: reviewed
+  evidence:
+    - row C11
+    - row G26a
+    - row G59
+    - row G60
+    - doc docs/security-assumptions.md
+  note: "The rows state what each contextual signal does: admit, refuse, ask for a proof of work, or offer no passkey."
+- id: V8.2.1
+  level: 1
+  status: automated
+  evidence:
+    - test TestNonAdminSeesNoAccessOnAdminPages
+    - test TestGuardWithNoAppFailsClosed
+    - test TestAdmitsLadder
+    - row G5
+    - row G48
+  note: "Admin pages need the admin tier, and each app path admits only its declared role."
+- id: V8.2.2
+  level: 1
+  status: automated
+  evidence:
+    - test TestOwnSessionsAreOnlyThePersons
+    - test TestMembersEndpointAnswersOnlyTheAppsOwnGroups
+    - test TestCardRoleCardReachesOnlyItsRole
+    - row G39
+    - row G22
+  note: "A person ends only their own sessions, an app reads only its approved groups, and a card reaches only its role."
+- id: V8.2.3
+  level: 2
+  status: automated
+  evidence:
+    - test TestRoleGuardDomainGroup
+    - test TestAssertionForAPersonAndANetwork
+    - row C12
+  note: "An app receives only the address and its own roles, never the person's groups."
+- id: V8.2.4
+  level: 3
+  status: automated
+  evidence:
+    - test TestRoleGuardNetworkWithoutSession
+    - test TestSiteBudgetPausesNewDevicesOnly
+    - test TestComputerOnTheNetworkIsNotOfferedAPasskey
+  note: "The client address and the browser are read at sign-in and at every request, as the rows cited under V8.1.3 document."
+- id: V8.3.1
+  level: 1
+  status: automated
+  evidence:
+    - test TestGuardWithNoAppFailsClosed
+    - test TestRoleGuardRefusesMisconfiguredGuards
+    - row C1
+    - row C4
+  note: "Every decision is made by the gateway; the client's headers are deleted before the request reaches it."
+- id: V8.3.2
+  level: 3
+  status: automated
+  evidence:
+    - test TestPolicyRemovalTakesEffectAtNextRequest
+    - test TestDomainGroupChangesApplyAtOnce
+    - test TestRemovedPasskeyLosesAdminPagesAtOnce
+    - test TestOutageCeiling
+    - row G23
+    - row G61
+  note: "A change applies at the next request. While the database cannot be read, the last copy is used for at most 15 minutes, after which everyone is refused."
+- id: V8.3.3
+  level: 3
+  status: reviewed
+  evidence:
+    - code internal/server/members_api.go handleGroupMembers
+    - row C16
+  note: "Each app request is decided for the person who made it. The members endpoint acts for an app with its own token, not for a user, and relays no user's request."
+- id: V8.4.1
+  level: 2
+  status: automated
+  evidence:
+    - test TestRoleGuardBoundToTheAppsHosts
+    - test TestCardInAnotherAppIsAnAnonymousVisitor
+    - row C10
+    - row G7
+  note: "Apps share the gateway; a guard admits only on its own app's hosts, and a card session is a stranger in every other app."
+- id: V8.4.2
+  level: 3
+  status: excepted
+  evidence:
+    - row G4
+    - row G5
+    - row G6
+  note: "The admin pages need a session, a second step within 12 hours, a form token and a same-origin post. A device-posture layer and contextual risk analysis are outside the gateway's scope, by the owner's decision."
+- id: V9.1.1
+  level: 1
+  status: automated
+  evidence:
+    - test TestEveryTokenIsReadOnlyForItsOwnPurpose
+    - test TestPoWRefusesBadProofs
+    - test TestSiteBudgetKnownDeviceIsTheBrowserNotTheIP
+    - code internal/session/session.go decode
+  note: "The gateway's signed cookies, proof-of-work tokens and known-device entries are each checked by HMAC-SHA256 before their content is read."
+- id: V9.1.2
+  level: 1
+  status: reviewed
+  evidence:
+    - code internal/session/session.go decode
+    - code internal/server/signed_identity.go admit
+  note: "Each token has one fixed algorithm and no algorithm header is read: HMAC-SHA256 for the gateway's own tokens, and Ed25519 for the assertion it issues."
+- id: V9.1.3
+  level: 1
+  status: reviewed
+  evidence:
+    - code internal/session/session.go NewManager
+    - code internal/server/signed_identity.go loadSigner
+  note: "Keys come only from the server's settings; no token names its own key source."
+- id: V9.2.1
+  level: 1
+  status: automated
+  evidence:
+    - test TestCSRFBindingAndExpiry
+    - test TestPoWRefusesBadProofs
+    - test TestOldCookieGainsNoTime
+  note: "Every token's expiry is checked before it is used."
+- id: V9.2.2
+  level: 2
+  status: automated
+  evidence:
+    - test TestEveryTokenIsReadOnlyForItsOwnPurpose
+    - test TestLegacyUntypedTokenRejected
+    - row G1
+  note: "Each token is typed for one purpose and refused for any other."
+- id: V9.2.3
+  level: 2
+  status: reviewed
+  evidence:
+    - row G1
+    - row C16
+    - code internal/session/session.go decode
+  note: "The gateway accepts only its own tokens, each bound to its purpose. The apps' check of the assertion's aud belongs to the apps' kit, which C16 records as not yet verifying."
+- id: V9.2.4
+  level: 2
+  status: automated
+  evidence:
+    - test TestAssertionForAPersonAndANetwork
+    - test TestAssertionForACard
+    - row C16
+  note: "Every assertion carries aud, the guard's app."
+- id: V10.1.1
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.1.2
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.2.1
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.2.2
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.2.3
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V10.3.1
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.3.2
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.3.3
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.3.4
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.3.5
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V10.4.1
+  level: 1
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.4.2
+  level: 1
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.4.3
+  level: 1
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.4.4
+  level: 1
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.4.5
+  level: 1
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.4.6
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.4.7
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.4.8
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.4.9
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.4.10
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.4.11
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.4.12
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V10.4.13
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V10.4.14
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V10.4.15
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V10.4.16
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V10.5.1
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.5.2
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.5.3
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.5.4
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.5.5
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.6.1
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.6.2
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.7.1
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.7.2
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V10.7.3
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway is not an OAuth client, authorisation server, resource server or OpenID provider; it answers a reverse proxy's forward-auth requests."
+- id: V11.1.1
+  level: 2
+  status: reviewed
+  evidence:
+    - doc security/policies/key-management.md
+  note: "The key-management page names each key, where it is made, kept and backed up, who holds it and how it is replaced, and records the data key's rotation gap."
+- id: V11.1.2
+  level: 2
+  status: reviewed
+  evidence:
+    - doc security/policies/crypto-inventory.md
+    - doc security/policies/key-management.md
+  note: "The inventory lists each algorithm, its package, its use and where it is used, and the key-management page lists each key."
+- id: V11.1.3
+  level: 3
+  status: automated
+  evidence:
+    - test TestCryptoInventoryNamesEveryPackage
+    - doc security/policies/crypto-inventory.md
+  note: "The test finds every cryptographic package the Go code imports and fails unless the inventory names it."
+- id: V11.1.4
+  level: 3
+  status: reviewed
+  evidence:
+    - doc security/policies/crypto-inventory.md
+  note: "The inventory is held current by TestCryptoInventoryNamesEveryPackage and includes a post-quantum note naming what would move and on what it depends. The plan has no dates."
+- id: V11.2.1
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/secretbox/secretbox.go Seal
+    - code internal/otp/otp.go HashKeyed
+    - code internal/server/signed_identity.go loadSigner
+  note: "Every primitive comes from Go's standard crypto packages. Only the WebAuthn parsing is the gateway's own, and its signature checks use crypto/ecdsa."
+- id: V11.2.2
+  level: 2
+  status: fail
+  evidence:
+    - code internal/server/sealed_reseal.go resealDerived
+    - doc security/policies/key-management.md
+  note: "Sealed values carry a v1: prefix and the signing key can be rotated through AUTH_SIGNING_KEYS_FILE, but DATA_ENCRYPTION_KEY cannot be changed while secrets are stored, as the key-management page records. Smallest fix: accept a previous data key at start and seal again with the new one, as resealDerived does for the derived key."
+- id: V11.2.3
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/secretbox/secretbox.go Seal
+    - code internal/passkey/passkey.go VerifyAssertion
+    - code internal/totp/totp.go Enroll
+  note: "AES-256-GCM, HMAC-SHA256 with 32-byte keys, Ed25519, ES256 on P-256 and SHA-256 give 128 bits or more. The TOTP key is 160 bits under HMAC-SHA1."
+- id: V11.2.4
+  level: 3
+  status: reviewed
+  evidence:
+    - code internal/otp/otp.go Equal
+    - code internal/session/session.go Verify
+    - code internal/totp/totp.go validateAt
+    - code internal/server/members_api.go reader
+  note: "Every comparison of a secret, MAC, hash or code uses subtle.ConstantTimeCompare or hmac.Equal, and the TOTP check compares every step in the window without stopping."
+- id: V11.2.5
+  level: 3
+  status: automated
+  evidence:
+    - test TestOpenTampered
+    - test TestWrongKeyFails
+    - test TestOpenRefusesUnsealedValue
+    - row G42
+  note: "AES-GCM fails as one error with no padding, and a value that does not open is refused, never used."
+- id: V11.3.1
+  level: 1
+  status: reviewed
+  evidence:
+    - code internal/secretbox/secretbox.go Seal
+  note: "The only encryption is AES-GCM; there is no ECB mode, no RSA and no PKCS#1 padding."
+- id: V11.3.2
+  level: 1
+  status: reviewed
+  evidence:
+    - code internal/secretbox/secretbox.go Seal
+  note: "Secrets are sealed with AES-256-GCM."
+- id: V11.3.3
+  level: 2
+  status: automated
+  evidence:
+    - test TestOpenTampered
+  note: "AES-GCM authenticates every sealed value, and a changed one is refused."
+- id: V11.3.4
+  level: 3
+  status: reviewed
+  evidence:
+    - code internal/secretbox/secretbox.go Seal
+  note: "Each seal takes a fresh 96-bit nonce from crypto/rand, which is sound for the few thousand values one key seals."
+- id: V11.3.5
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "The gateway combines no separate cipher and MAC; it uses AES-GCM only."
+- id: V11.4.1
+  level: 1
+  status: reviewed
+  evidence:
+    - code internal/totp/totp.go keyURL
+    - code internal/otp/otp.go HashKeyed
+  note: "SHA-256 is used everywhere except TOTP, which uses HMAC-SHA1 because authenticator apps expect RFC 6238's default. NIST SP 800-131A still allows HMAC-SHA1. MD5 is not used."
+- id: V11.4.2
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no passwords: people sign in with an emailed code, a passkey or a break-glass card, and administrators add an authenticator code."
+- id: V11.4.3
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/session/session.go TokenHash
+    - code internal/server/signed_identity.go admit
+  note: "Signatures and integrity checks use SHA-256 or Ed25519. Shorter digests, such as the logo's version tag, are not security checks."
+- id: V11.4.4
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "No key is derived from a password; every key is random and set in the server's settings."
+- id: V11.5.1
+  level: 2
+  status: fail
+  evidence:
+    - code internal/totp/setup.go NewSetupCode
+    - test TestLoadChecksTheFirstAdministratorCode
+    - row G44
+    - row G46
+  note: "Session, card and invitation tokens are 256 or 128 bits from crypto/rand, and TOTP_SETUP_CODE must now carry 128 bits (G46). The setup code one administrator creates for another on Admin 2FA is still 16 Crockford characters, 80 bits (G44). Smallest fix: lengthen it to 26 characters (130 bits). Emailed codes are governed by V6.5.4."
+- id: V11.5.2
+  level: 3
+  status: reviewed
+  evidence:
+    - code internal/session/session.go NewToken
+  note: "crypto/rand reads the kernel's generator, which does not block or weaken under load."
+- id: V11.6.1
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/signed_identity.go loadSigner
+    - code internal/passkey/passkey.go matchCOSEKey
+  note: "The gateway signs with Ed25519 and verifies passkeys with ES256 on P-256 only."
+- id: V11.6.2
+  level: 3
+  status: reviewed
+  evidence:
+    - code internal/email/smtp.go Send
+  note: "The gateway's own TLS (SMTP and https clients) uses Go's defaults with TLS 1.2 or later, which offer ECDHE only. TLS towards browsers is Caddy's."
+- id: V11.7.1
+  level: 3
+  status: excepted
+  evidence: []
+  note: "Memory encryption is outside the gateway's scope, by the owner's decision; the gateway runs on an ordinary virtual server."
+- id: V11.7.2
+  level: 3
+  status: reviewed
+  evidence:
+    - code internal/server/admin_step.go getTOTPSecret
+    - row G36
+    - row G42
+  note: "Authenticator secrets and card codes are opened only when used, session tokens are kept only as hashes, and a session row holds only what renewal needs."
+- id: V12.1.1
+  level: 1
+  status: not-applicable
+  evidence: []
+  note: "Assessed in the server platform's register."
+- id: V12.1.2
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "Assessed in the server platform's register."
+- id: V12.1.3
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway uses no client certificates."
+- id: V12.1.4
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V12.1.5
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V12.2.1
+  level: 1
+  status: not-applicable
+  evidence: []
+  note: "Assessed in the server platform's register."
+- id: V12.2.2
+  level: 1
+  status: not-applicable
+  evidence: []
+  note: "Assessed in the server platform's register."
+- id: V12.3.1
+  level: 2
+  status: fail
+  evidence:
+    - code internal/server/admin_settings.go handleAdminSaveSettings
+    - row C9
+  note: "SMTP requires TLS and the feeds require https, but the card webhook accepts an http address. Smallest fix: refuse an http webhook. The plain HTTP between Caddy and the gateway is a documented exception under V12.3.3."
+- id: V12.3.2
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/email/smtp.go Send
+  note: "No client sets InsecureSkipVerify: SMTP names its server for verification, and the https clients use Go's defaults."
+- id: V12.3.3
+  level: 2
+  status: excepted
+  evidence:
+    - row C9
+    - row C1
+    - row C2
+    - row G27
+    - doc deploy/auth.caddy
+    - doc deploy/docker-compose.yml
+  note: "Caddy and the gateway, and an app and the members endpoint, talk plain HTTP over private Docker networks that publish no ports, by the owner's decision. The compensating controls are the internal-only networks (C9), the public auth host answering 404 for /verify and /healthz, the members listener closed to the public port (G27), and Caddy stripping every client copy of the identity headers (C1, C2)."
+- id: V12.3.4
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "No internal connection uses TLS, so there are no internal certificates; V12.3.3 records the exception."
+- id: V12.3.5
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V13.1.1
+  level: 2
+  status: reviewed
+  evidence:
+    - doc README.md
+    - doc deploy/.env.example
+    - doc design-docs/what-the-gateway-holds.md
+  note: "The settings document every outbound service: SMTP or Resend, the group feeds, the feed alert and the card webhook, which an administrator sets."
+- id: V13.1.2
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V13.1.3
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V13.1.4
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V13.2.1
+  level: 2
+  status: fail
+  evidence:
+    - row C9
+    - row G32
+  note: "Caddy's calls to /verify carry no credential and rely on the private network, and apps read members with long-lived static tokens. Meeting this needs short-lived or certificate-based credentials."
+- id: V13.2.2
+  level: 2
+  status: reviewed
+  evidence:
+    - doc deploy/docker-compose.yml
+    - code Dockerfile
+  note: "The gateway runs as a non-root user with every capability dropped, a read-only root file system and its own networks."
+- id: V13.2.3
+  level: 2
+  status: automated
+  evidence:
+    - test TestMemberReadersWeakTokens
+    - test TestLoadChecksTheFirstAdministratorCode
+    - row G32
+    - row G46
+  note: "There are no default credentials, and weak or shared tokens are refused at start."
+- id: V13.2.4
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "Assessed in the server platform's register."
+- id: V13.2.5
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "Assessed in the server platform's register."
+- id: V13.2.6
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V13.3.1
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "Assessed in the server platform's register."
+- id: V13.3.2
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "Assessed in the server platform's register."
+- id: V13.3.3
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V13.3.4
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V13.4.1
+  level: 1
+  status: reviewed
+  evidence:
+    - code Dockerfile
+    - doc .dockerignore
+  note: "The runtime image holds only the binary and an empty data folder."
+- id: V13.4.2
+  level: 2
+  status: automated
+  evidence:
+    - test TestLoadLogBackendRequiresInsecure
+  note: "No pprof or debug handler is linked, and the log mail backend is refused outside development."
+- id: V13.4.3
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/server.go routes
+  note: "No route serves a directory; static files are embedded and served by exact name."
+- id: V13.4.4
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/server.go routes
+  note: "Routes are registered with their methods, and no handler echoes a request back, so TRACE discloses nothing."
+- id: V13.4.5
+  level: 2
+  status: reviewed
+  evidence:
+    - doc deploy/auth.caddy
+  note: "The public auth host answers 404 for /verify and /healthz, and the members endpoint has its own listener that Caddy never proxies (G27)."
+- id: V13.4.6
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V13.4.7
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V14.1.1
+  level: 2
+  status: reviewed
+  evidence:
+    - doc design-docs/what-the-gateway-holds.md
+  note: "The design docs list every record the gateway holds, what protects it and how long it is kept."
+- id: V14.1.2
+  level: 2
+  status: reviewed
+  evidence:
+    - doc design-docs/what-the-gateway-holds.md
+  note: "Each record has its protection, retention and logging stated. No privacy regulation is mapped."
+- id: V14.2.1
+  level: 1
+  status: excepted
+  evidence:
+    - doc deploy/auth.caddy
+    - row G13
+  note: "A break-glass card's token and an invitation's token are carried in the URL path, because a printed QR code and an emailed link must hold them. The auth host keeps those paths out of Caddy's access log, and the gateway never logs them."
+- id: V14.2.2
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/server.go securityHeaders
+  note: "Every response defaults to Cache-Control: no-store; only static assets and the public logo are cacheable."
+- id: V14.2.3
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/server.go cspPolicy
+  note: "No page loads a third-party resource; the policy allows the gateway's own origin only."
+- id: V14.2.4
+  level: 2
+  status: reviewed
+  evidence:
+    - doc design-docs/what-the-gateway-holds.md
+    - test TestSecretsNeverReachTheLog
+    - test TestUnsealedTOTPSecretFailsClosed
+  note: "The protections and retention in the design docs are what the code does: hashes, sealing, the one-year log retention and no secrets in the log."
+- id: V14.2.5
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V14.2.6
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V14.2.7
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V14.2.8
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V14.3.1
+  level: 1
+  status: automated
+  evidence:
+    - test TestSignOutMarksTheMomentForTheSites
+    - row C15
+  note: "Signing out sets vps_signed_out, which tells the sites to delete what they kept. The gateway sends no Clear-Site-Data."
+- id: V14.3.2
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/server.go securityHeaders
+  note: "Pages and data carry Cache-Control: no-store."
+- id: V14.3.3
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/static/code.js
+  note: "Cookies hold tokens, MACs and passkey IDs. code.js keeps the code just submitted in the tab's sessionStorage for at most a minute, to show it again if refused; the code is single-use."
+- id: V15.1.1
+  level: 1
+  status: reviewed
+  evidence:
+    - doc security/policies/vulnerability-remediation.md
+  note: "The remediation page sets time frames of 7, 30 and 90 days by severity. The owner decided them on 6 December 2026."
+- id: V15.1.2
+  level: 2
+  status: reviewed
+  evidence:
+    - doc go.mod
+    - doc go.sum
+  note: "go.mod lists every module and go.sum pins its hash, checked against Go's checksum database. No separate SBOM is published."
+- id: V15.1.3
+  level: 2
+  status: reviewed
+  evidence:
+    - row G62
+    - doc docs/benchmarks.md
+  note: "Card drawing, uploads and the proof of work are named as costly, with their limits."
+- id: V15.1.4
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V15.1.5
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V15.2.1
+  level: 1
+  status: reviewed
+  evidence:
+    - doc security/policies/vulnerability-remediation.md
+    - doc .github/workflows/ci.yml
+  note: "govulncheck runs on every change and must pass before an image is published, and the image is rebuilt weekly, so no reachable known vulnerability is shipped. Fixes for the servers' other components are measured against the same page."
+- id: V15.2.2
+  level: 2
+  status: automated
+  evidence:
+    - test TestRenderSlotsBoundConcurrentDrawings
+    - test TestSignInNeverWaitsForARenderSlot
+    - test TestMailSendsAreBounded
+    - row G62
+  note: "Drawings share two slots, sign-in never waits for them, and mail sends are bounded."
+- id: V15.2.3
+  level: 2
+  status: reviewed
+  evidence:
+    - code Dockerfile
+  note: "The image holds only the gateway binary; cmd/benchload and the tests are not built into it."
+- id: V15.2.4
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V15.2.5
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V15.3.1
+  level: 1
+  status: automated
+  evidence:
+    - test TestMembersEndpointReturnsStaff
+    - test TestRoleGuardDomainGroup
+    - row C12
+    - row G22
+  note: "Apps receive only an address and their own roles, and the members endpoint returns only staff addresses."
+- id: V15.3.2
+  level: 2
+  status: automated
+  evidence:
+    - test TestWebhookDoesNotFollowRedirects
+    - code internal/server/group_feeds.go newFeedSyncer
+  note: "The webhook and feed clients follow no redirect."
+- id: V15.3.3
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/admin_give.go readGiveInput
+    - code internal/server/signin_code.go handleRequest
+  note: "Handlers read each posted field by name with PostFormValue; no request is decoded wholesale into a record."
+- id: V15.3.4
+  level: 2
+  status: automated
+  evidence:
+    - test TestClientIP_TrustsRightmostXFF
+    - row C8
+    - row C11
+  note: "The auth host overwrites X-Forwarded-For, and the gateway reads only the right-most entry."
+- id: V15.3.5
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/handlers.go validEmail
+  note: "Go is statically typed, and form values are parsed into typed values before use."
+- id: V15.3.6
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/static/search.js
+  note: "The scripts build no object from keys in input, so there is nothing to pollute."
+- id: V15.3.7
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/signin_code.go handleRequest
+  note: "Handlers read posted fields with PostFormValue, which ignores the query string; query values are read separately, by name."
+- id: V15.4.1
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V15.4.2
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V15.4.3
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V15.4.4
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V16.1.1
+  level: 2
+  status: reviewed
+  evidence:
+    - doc security/policies/log-inventory.md
+    - doc design-docs/what-the-gateway-holds.md
+  note: "The log inventory lists the process log and each audit table with what it holds, its format, where it is kept, who reads it and how long it is kept."
+- id: V16.2.1
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/signin_code.go recordAuth
+    - code internal/server/access_audit.go record
+  note: "Audit rows record the time, address, network address, browser, event and outcome. Process log lines are free text with a time and the subject where there is one."
+- id: V16.2.2
+  level: 2
+  status: automated
+  evidence:
+    - test TestLogTimesAreUTC
+    - test TestMainLogsInUTC
+    - code logtime.go utcLog
+    - row G67
+  note: "Every process log line starts with its time in UTC as RFC 3339, and audit rows are stored as instants. Synchronising the host's clock belongs to the server platform."
+- id: V16.2.3
+  level: 2
+  status: reviewed
+  evidence:
+    - doc design-docs/what-the-gateway-holds.md
+  note: "The gateway writes only to its database tables and to standard output."
+- id: V16.2.4
+  level: 2
+  status: fail
+  evidence:
+    - code main.go main
+  note: "Process log lines are free text from log.Printf, not a common format. Smallest fix: switch to slog's JSON handler."
+- id: V16.2.5
+  level: 2
+  status: automated
+  evidence:
+    - test TestSecretsNeverReachTheLog
+    - row G13
+  note: "No code, cookie, card token or invitation token reaches the log. Addresses do, by design."
+- id: V16.3.1
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/signin_code.go recordAuth
+    - code internal/server/card_scan.go handleBreakGlassScan
+  note: "Every code check, passkey sign-in, authenticator check and setup, session start and card scan is recorded with its outcome and method."
+- id: V16.3.2
+  level: 2
+  status: fail
+  evidence:
+    - test TestRefusalsAreLogged
+    - test TestRefusalLogIsBounded
+    - code internal/server/access_audit.go record
+    - row G68
+  note: "A role guard's refusal of a signed-in reader is now logged, within a per-kind allowance, which meets the Level 2 text. The Level 3 clause, which the target includes for V16, asks for every authorisation decision: admissions are recorded once per person, app and hour, and refusals past the allowance are counted rather than written."
+- id: V16.3.3
+  level: 2
+  status: automated
+  evidence:
+    - test TestRefusalsAreLogged
+    - test TestRefusalLogIsBounded
+    - code internal/server/refusal_log.go logRefusal
+    - row G68
+  note: "Cross-origin posts, failed form tokens, dot-segment paths and misconfigured guards are each logged with the client address, within an allowance whose overflow is counted and reported."
+- id: V16.3.4
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/signin_code.go sendMail
+    - code internal/server/app_roles.go roleData
+  note: "Store errors, mail failures (including TLS) and role-data outages are logged."
+- id: V16.4.1
+  level: 2
+  status: unverified
+  evidence:
+    - test TestRefusalLogStripsLineBreaks
+    - code internal/server/refusal_log.go logValue
+    - row G68
+  note: "Refusal lines pass every request value through logValue, which turns control, line-separator and bidirectional characters into spaces. About 40 other log lines still write values with %s, mostly addresses that net/mail has validated, and no review has confirmed each of them."
+- id: V16.4.2
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "Assessed in the server platform's register."
+- id: V16.4.3
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "Assessed in the server platform's register."
+- id: V16.5.1
+  level: 2
+  status: reviewed
+  evidence:
+    - code internal/server/templates.go render
+  note: "Errors answer with a fixed page or internal error; no stack trace, query or secret is shown."
+- id: V16.5.2
+  level: 2
+  status: automated
+  evidence:
+    - test TestDatabaseUnavailable
+    - test TestOutageCeiling
+    - test TestRoleDataNeverLoaded
+    - row G61
+  note: "When the database or role data cannot be read, the gateway keeps existing sessions for a bounded time and then refuses."
+- id: V16.5.3
+  level: 2
+  status: automated
+  evidence:
+    - test TestReviewGuestFilterFailsClosedWhileRolesUnread
+    - test TestAccountDeleteFailsClosed
+    - test TestUnsealedTOTPSecretFailsClosed
+    - test TestNeverLoadedRefusesTargetsOutsidersAndIncludes
+  note: "Each failure tested here refuses rather than admits."
+- id: V16.5.4
+  level: 3
+  status: automated
+  evidence:
+    - test TestGoSurvivesAPanic
+    - test TestRunRecoversAndLogs
+    - test TestPanickingMailSenderReturnsItsSlot
+    - test TestPanickingFeedRoundRunsAgain
+    - test TestPanickingNoticesAreRecovered
+    - code internal/safego/safego.go Go
+    - row G65
+  note: "net/http recovers its handlers, and every background goroutine runs through safego, which recovers and logs a panic and releases what the work held. The listeners' Serve goroutines are left unwrapped on purpose, so that Docker restarts a gateway that no longer serves."
+- id: V17.1.1
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no WebRTC, TURN or media server."
+- id: V17.1.2
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V17.2.1
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no WebRTC, TURN or media server."
+- id: V17.2.2
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no WebRTC, TURN or media server."
+- id: V17.2.3
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no WebRTC, TURN or media server."
+- id: V17.2.4
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no WebRTC, TURN or media server."
+- id: V17.2.5
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V17.2.6
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V17.2.7
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V17.2.8
+  level: 3
+  status: not-applicable
+  evidence: []
+  note: "Outside target level."
+- id: V17.3.1
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no WebRTC, TURN or media server."
+- id: V17.3.2
+  level: 2
+  status: not-applicable
+  evidence: []
+  note: "The gateway has no WebRTC, TURN or media server."

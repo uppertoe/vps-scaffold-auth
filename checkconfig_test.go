@@ -38,7 +38,7 @@ func checkEnv(t *testing.T) string {
 	t.Setenv("TOTP_ENABLED", "true")
 	t.Setenv("SQLITE_PATH", filepath.Join(dir, "auth.db"))
 	for _, k := range []string{"ALLOW_ADMIN_WITHOUT_TOTP", "COOKIE_INSECURE", "NETWORK_RANGES", "SESSION_TTL",
-		"MEMBER_READERS_FILE", "GROUP_FEEDS", "TOTP_SETUP_CODE", "AUTH_SIGNING_KEY", "AUTH_SIGNING_KEYS_FILE"} {
+		"MEMBER_READERS_FILE", "GROUP_FEEDS", "TOTP_SETUP_CODE", "AUTH_SIGNING_KEY", "AUTH_SIGNING_KEYS_FILE", "OTP_TTL"} {
 		t.Setenv(k, "")
 	}
 	return dir
@@ -59,6 +59,11 @@ func TestCheckConfigGood(t *testing.T) {
 	}
 	if errOut != "" {
 		t.Errorf("a good configuration printed to stderr: %q", errOut)
+	}
+	// Ten minutes, what every live gateway sets, stays valid.
+	t.Setenv("OTP_TTL", "10m")
+	if code, out, errOut := runCheck(t); code != 0 {
+		t.Errorf("OTP_TTL=10m: code %d, stdout %q, stderr %q", code, out, errOut)
 	}
 }
 
@@ -161,6 +166,11 @@ func TestCheckConfigBad(t *testing.T) {
 			}
 			t.Setenv("AUTH_SIGNING_KEYS_FILE", pub)
 		}, []string{"problem: server: AUTH_SIGNING_KEYS_FILE is set but AUTH_SIGNING_KEY is empty", "remove AUTH_SIGNING_KEYS_FILE"}},
+		{"a code that lives longer than ten minutes", func(t *testing.T, _ string) { t.Setenv("OTP_TTL", "11m") },
+			[]string{"problem: config: OTP_TTL must be at most 10m0s (got 11m0s)"}},
+		{"a setup code of digits under 128 bits", func(t *testing.T, _ string) {
+			t.Setenv("TOTP_SETUP_CODE", "31415926535897932384626433832795")
+		}, []string{"problem: config: TOTP_SETUP_CODE must be at least 39 characters (got 32)"}},
 		{"signing key not hex", func(t *testing.T, _ string) { t.Setenv("AUTH_SIGNING_KEY", "not-a-key") },
 			[]string{"problem: config: AUTH_SIGNING_KEY must be written in hex", "-gen-signing-key"}},
 		{"database from a later release", func(t *testing.T, dir string) {

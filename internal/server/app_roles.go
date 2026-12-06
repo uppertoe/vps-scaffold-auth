@@ -366,7 +366,14 @@ func wantsRoles(r *http.Request) bool {
 func (s *Server) roleRequest(r *http.Request) (app, role string, ok bool) {
 	app, role, problem := s.roleRequestProblem(r)
 	if problem != "" {
-		log.Printf("warning: refusing a guard for app %q role %q on %q: %s", app, role, r.Header.Get("X-Forwarded-Host"), problem)
+		// Bounded, since every request through a guard can reach it: a
+		// flood of dot segments must not fill the disk. The path itself is
+		// never logged; it may carry an app's token.
+		kind := refusedGuard
+		if problem == problemDotSegment {
+			kind = refusedDots
+		}
+		s.logRefusal(kind, r, "a guard for app %q role %q on %q: %s", app, role, r.Header.Get("X-Forwarded-Host"), problem)
 		return "", "", false
 	}
 	return app, role, true
@@ -406,10 +413,14 @@ func (s *Server) roleRequestProblem(r *http.Request) (app, role, problem string)
 	case !s.appRoles.Apps[app].ServesHost(forwardedHost(r)):
 		return app, role, "the host is not one of the app's hosts in the app roles manifest"
 	case hasDotSegment(r.Header.Get("X-Forwarded-Uri")):
-		return app, role, "the path has a dot segment"
+		return app, role, problemDotSegment
 	}
 	return app, role, ""
 }
+
+// problemDotSegment is roleRequestProblem's refusal of a path with a dot
+// segment.
+const problemDotSegment = "the path has a dot segment"
 
 // forwardedHost is the host the guard runs on, as Caddy sets it, lower-case
 // and without a port.
@@ -503,18 +514,18 @@ func (s *Server) verifyByRole(w http.ResponseWriter, r *http.Request, id *sessio
 	held := s.heldRoles(r, id, app)
 	if !roles.Admits(s.appRoles.Apps[app], held, role) {
 		if renewed || (!personSession(id) && id.Kind != session.KindGuest) || s.groupRecheck.fresh(id.Email, id.Groups, now) {
-			s.redirectToDenied(w, r)
+			s.refuseRole(w, r, id, app, role)
 			return
 		}
 		gen := s.groupRecheck.generation()
 		current, ok := s.currentGroups(r, id)
 		if !ok {
-			s.redirectToDenied(w, r)
+			s.refuseRole(w, r, id, app, role)
 			return
 		}
 		if current == id.Groups {
 			s.groupRecheck.confirm(id.Email, id.Groups, now, gen)
-			s.redirectToDenied(w, r)
+			s.refuseRole(w, r, id, app, role)
 			return
 		}
 		var groups *string
@@ -525,7 +536,7 @@ func (s *Server) verifyByRole(w http.ResponseWriter, r *http.Request, id *sessio
 			return
 		}
 		if held = s.heldRoles(r, id, app); !roles.Admits(s.appRoles.Apps[app], held, role) {
-			s.redirectToDenied(w, r)
+			s.refuseRole(w, r, id, app, role)
 			return
 		}
 	}
@@ -535,6 +546,21 @@ func (s *Server) verifyByRole(w http.ResponseWriter, r *http.Request, id *sessio
 		reader = "card"
 	}
 	s.admit(w, app, id.Email, strings.Join(held, ","), reader, now)
+}
+
+// refuseRole sends a signed-in reader whose roles do not admit them to the
+// denial page, and logs the refusal (ASVS V16.3.2).
+func (s *Server) refuseRole(w http.ResponseWriter, r *http.Request, id *session.Identity, app, role string) {
+	s.logRefusal(refusedRole, r, "%s %q holds no role in %q that admits %q on %q", readerKind(id), id.Email, app, role, r.Header.Get("X-Forwarded-Host"))
+	s.redirectToDenied(w, r)
+}
+
+// readerKind names a session's kind for the log.
+func readerKind(id *session.Identity) string {
+	if id.Kind == "" {
+		return "person"
+	}
+	return id.Kind
 }
 
 // blankIdentity sends each named identity header with an empty value. A guard

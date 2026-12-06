@@ -183,6 +183,7 @@ func (s *Server) grantBreakGlass(w http.ResponseWriter, r *http.Request, code st
 	// Notify admins out of band so a slow mail server or webhook never delays
 	// the emergency grant.
 	breakglass.NewNotifier(s.sender, notifyEmails, webhookURL, s.cfg.BreakGlassWebhookTimeout).
+		WithEmail(s.breakGlassUseEmail(s.publicOrigin())).
 		Notify(breakglass.UseEvent{
 			Label: code.Label, Outcome: store.OutcomeGranted,
 			ClientIP: ip, UserAgent: ua, Time: now,

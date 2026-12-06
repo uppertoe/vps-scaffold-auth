@@ -353,7 +353,7 @@ func TestLogoCacheHeaders(t *testing.T) {
 	if got := rec.Header().Get("ETag"); got != `"`+v+`"` {
 		t.Errorf("ETag = %q", got)
 	}
-	if got := rec.Header().Get("Content-Security-Policy"); got != "default-src 'none'; sandbox" {
+	if got := rec.Header().Get("Content-Security-Policy"); got != "default-src 'none'; sandbox; frame-ancestors 'none'" {
 		t.Errorf("logo CSP = %q, want the sandboxed image policy", got)
 	}
 
@@ -367,7 +367,7 @@ func TestLogoCacheHeaders(t *testing.T) {
 	if rec.Code != http.StatusNotModified || rec.Body.Len() != 0 {
 		t.Errorf("If-None-Match: status=%d body=%d bytes, want 304 and no body", rec.Code, rec.Body.Len())
 	}
-	if got := rec.Header().Get("Content-Security-Policy"); got != "default-src 'none'; sandbox" {
+	if got := rec.Header().Get("Content-Security-Policy"); got != "default-src 'none'; sandbox; frame-ancestors 'none'" {
 		t.Errorf("304 CSP = %q, want the sandboxed image policy", got)
 	}
 

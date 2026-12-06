@@ -29,7 +29,7 @@ const (
 	// sign-in on the app's hosts (openToGuests). %s is the hosts.
 	msgGuestsSignIn  = "Once this is saved, anyone who confirms an email address at %s will be signed in as a guest."
 	msgSaveNote      = "Saving these changes emails the other administrators, and each change is recorded in the admin log."
-	msgChangeSubject = "Access to %s has changed."
+	msgChangeSubject = "Access to %s has changed"
 	msgChangeBody    = "%s made these changes on %s:\n\n%s\nEach change is recorded in the admin log.\n"
 	// msgAppsFindPerson links the Apps page to the People page. DRAFT
 	// awaiting the owner's approval.

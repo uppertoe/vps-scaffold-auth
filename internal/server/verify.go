@@ -162,7 +162,7 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 		// they are already signed in, and their cookie is left untouched, so
 		// access to the apps they are allowed on keeps working.
 		if !wantsRoles(r) {
-			log.Printf("warning: refusing a guard that names no app for %q", r.Header.Get("X-Forwarded-Host"))
+			s.logRefusal(refusedGuard, r, "a guard that names no app on %q", r.Header.Get("X-Forwarded-Host"))
 			s.redirectToDenied(w, r)
 			return
 		}
@@ -171,6 +171,7 @@ func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {
 		// names the page its card opens and offers sign-in, so the holder is
 		// told what to do rather than sent round to sign in again.
 		if requiresPerson(r) && id.Kind == session.KindBreakGlass {
+			s.logRefusal(refusedRole, r, "a card %q at a guard on %q that admits only a person", id.Email, r.Header.Get("X-Forwarded-Host"))
 			s.redirectToDeniedPerson(w, r)
 			return
 		}

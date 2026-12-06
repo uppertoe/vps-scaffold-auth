@@ -75,6 +75,32 @@ func TestBudgetsAreFixed(t *testing.T) {
 	}
 }
 
+// An emailed code lives at most ten minutes (ASVS V6.5.5). Ten minutes, the
+// default and what every live gateway sets, is accepted.
+func TestOTPTTLIsAtMostTenMinutes(t *testing.T) {
+	for _, tc := range []struct {
+		value string
+		ok    bool
+	}{
+		{"", true},
+		{"10m", true},
+		{"5m", true},
+		{"10m1s", false},
+		{"11m", false},
+		{"1h", false},
+	} {
+		setValid(t)
+		t.Setenv("OTP_TTL", tc.value)
+		_, err := Load()
+		if (err == nil) != tc.ok {
+			t.Errorf("OTP_TTL=%q: err=%v, want ok=%v", tc.value, err, tc.ok)
+		}
+		if err != nil && !strings.Contains(err.Error(), "OTP_TTL must be at most 10m0s") {
+			t.Errorf("OTP_TTL=%q: %v, want the refusal to name the bound", tc.value, err)
+		}
+	}
+}
+
 func TestLoadDisplayTimezone(t *testing.T) {
 	setValid(t)
 	t.Setenv("DISPLAY_TIMEZONE", "Australia/Melbourne")
@@ -364,6 +390,13 @@ func TestLoadChecksTheFirstAdministratorCode(t *testing.T) {
 		{"3f9a1c07be52d84e6a0b9c13f7e2d5a", false},  // 31 characters
 		{"abababababababababababababababab", false}, // 32, two distinct
 		{"  3f9a1c07be52d84e6a0b9c13f7e2d5a8  ", true},
+		// At least 128 bits (ASVS V11.5.1): 32 decimal digits carry 106, so
+		// a code of digits alone needs 39.
+		{"31415926535897932384626433832795", false},
+		{"31415926535897932384626433832795028841", false}, // 38 digits
+		{"314159265358979323846264338327950288419", true}, // 39 digits
+		{"3F9A1C07BE52D84E6A0B9C13F7E2D5A8", true},        // 32 hex, upper case
+		{"kQ7_x2Lp9ZrT4mWv8NbY3cHs6JdF1gAe", true},        // 32 of base64url
 	} {
 		setValid(t)
 		t.Setenv("TOTP_SETUP_CODE", tc.value)

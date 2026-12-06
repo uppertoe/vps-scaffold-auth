@@ -42,6 +42,7 @@ func main() {
 	initPath := flag.String("init", "", "write a new .env at `path` from an example, with new secrets, and the public signing key to signing-keys.pub beside it, and exit; - writes the .env to stdout, which must not be a terminal")
 	initProfile := flag.String("init-profile", "personal", "the example -init starts from: "+strings.Join(initProfiles, ", "))
 	flag.Parse()
+	utcLog(os.Stderr)
 
 	if *initPath != "" {
 		os.Exit(runInit(initOptions{path: *initPath, profile: *initProfile,
@@ -170,6 +171,7 @@ func run() error {
 
 	select {
 	case err := <-errCh:
+		srv.FlushRefusals()
 		return err
 	case <-ctx.Done():
 		log.Print("shutting down")
@@ -178,7 +180,11 @@ func run() error {
 		if membersServer != nil {
 			_ = membersServer.Shutdown(shutdownCtx)
 		}
-		return httpServer.Shutdown(shutdownCtx)
+		err := httpServer.Shutdown(shutdownCtx)
+		// Refusals left out of the log by its allowance are counted on the
+		// way out, once no request can add to them.
+		srv.FlushRefusals()
+		return err
 	}
 }
 

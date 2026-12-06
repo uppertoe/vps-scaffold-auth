@@ -87,7 +87,11 @@ their policy allows that script alone, by its hash. Forms may be sent only
 to the gateway itself and to hosts on the server's domain. The pages send no
 referrer and are never cached. Uploaded images are served with a policy that
 stops them from acting as a page, so a malicious image cannot run code even
-if a browser tries to open it.
+if a browser tries to open it. An SVG image is accepted only when it holds
+plain shapes, gradients, clipping and masks, with nothing that could run a
+script, show text or another document, or load anything from elsewhere. Any
+other SVG is refused when it is uploaded, and one stored before that check
+is neither shown nor printed.
 
 ## Keeping the gateway available
 

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
+	"github.com/uppertoe/vps-scaffold-auth/internal/safego"
 )
 
 // UseEvent describes a single break-glass use for notification purposes.
@@ -33,6 +34,25 @@ type Notifier struct {
 	httpClient     *http.Client
 	// blocked decides which resolved webhook addresses may not be dialled.
 	blocked func(net.IP) bool
+	// compose, when set, writes the email (WithEmail).
+	compose func(ev UseEvent) (subject, text, html string)
+}
+
+// WithEmail sets the function that writes the administrators' email about a
+// use: its subject, plain text and HTML, every value escaped in the HTML. It
+// runs on the email's own goroutine, after the scan has been answered, so it
+// must not read anything a request may change. Without one the email is
+// plainText alone. The webhook's JSON is not affected.
+func (n *Notifier) WithEmail(f func(ev UseEvent) (subject, text, html string)) *Notifier {
+	n.compose = f
+	return n
+}
+
+// plainText is the email about a use when no WithEmail is set.
+func plainText(ev UseEvent) (subject, text string) {
+	return fmt.Sprintf("Break-glass used: %s", ev.Label), fmt.Sprintf(
+		"A break-glass code was used.\n\nLocation: %s\nOutcome: %s\nClient IP: %s\nUser agent: %s\nTime: %s\n",
+		ev.Label, ev.Outcome, ev.ClientIP, ev.UserAgent, ev.Time.UTC().Format(time.RFC3339))
 }
 
 // NewNotifier builds a Notifier. sender and recipients may be empty (no email);
@@ -123,16 +143,16 @@ func (n *Notifier) Notify(ev UseEvent) {
 	// webhook is the channel that pages someone, and it must not wait behind
 	// email. Contexts are detached from the request, which has already been
 	// answered.
-	go func() {
+	safego.Go("break-glass notice email", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), emailTimeout)
 		defer cancel()
 		n.sendEmails(ctx, ev)
-	}()
-	go func() {
+	})
+	safego.Go("break-glass webhook", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), n.webhookTimeout+2*time.Second)
 		defer cancel()
 		n.sendWebhook(ctx, ev)
-	}()
+	})
 }
 
 // emailTimeout bounds the whole email fan-out for one event.
@@ -142,12 +162,13 @@ func (n *Notifier) sendEmails(ctx context.Context, ev UseEvent) {
 	if n.sender == nil || len(n.recipients) == 0 {
 		return
 	}
-	subject := fmt.Sprintf("Break-glass used: %s", ev.Label)
-	text := fmt.Sprintf(
-		"A break-glass code was used.\n\nLocation: %s\nOutcome: %s\nClient IP: %s\nUser agent: %s\nTime: %s\n",
-		ev.Label, ev.Outcome, ev.ClientIP, ev.UserAgent, ev.Time.UTC().Format(time.RFC3339))
+	subject, text := plainText(ev)
+	var htmlBody string
+	if n.compose != nil {
+		subject, text, htmlBody = n.compose(ev)
+	}
 	for _, to := range n.recipients {
-		msg := email.Message{To: to, Subject: subject, Text: text}
+		msg := email.Message{To: to, Subject: subject, Text: text, HTML: htmlBody}
 		if err := n.sender.Send(ctx, msg); err != nil {
 			log.Printf("breakglass notify: email to %s: %v", to, err)
 		}

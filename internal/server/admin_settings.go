@@ -312,7 +312,7 @@ func (s *Server) handleAdminBrandingImage(w http.ResponseWriter, r *http.Request
 		http.NotFound(w, r)
 		return
 	}
-	if !ok || len(data) == 0 {
+	if !ok || len(data) == 0 || !servableLogo(data, mime) {
 		http.NotFound(w, r)
 		return
 	}
