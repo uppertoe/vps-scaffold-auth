@@ -1,11 +1,14 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"html"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -90,6 +93,12 @@ func TestRecentSignInWindow(t *testing.T) {
 	} {
 		if got := srv.recentSignIn(&c.id); got != c.want {
 			t.Errorf("%s: recentSignIn = %v, want %v", c.name, got, c.want)
+		}
+	}
+	// A time later than now, left by a clock that ran ahead, is not recent.
+	for _, id := range []session.Identity{{Auth: n + 1}, {Auth: n + w}, {Auth: n - 3600, TOTP: true, Step: n + 1}} {
+		if srv.recentSignIn(&id) {
+			t.Errorf("%+v, in the future, counts as a recent sign-in", id)
 		}
 	}
 	// A sign-in time of 0 or 1 is a session from before sign-in times were
@@ -181,8 +190,10 @@ func TestEndingASessionNeedsARecentSignIn(t *testing.T) {
 	}
 }
 
-// Sign out on every device needs a recent sign-in; signing out this browser
-// needs nothing more.
+// Sign out on every device needs a recent sign-in. Without one, the press
+// signs out this browser alone, as "Sign out" does, and the sign-in page
+// returns to the sign-out page, where every device can be chosen once signed
+// in again. Signing out this browser alone needs nothing more.
 func TestSignOutEverywhereNeedsARecentSignIn(t *testing.T) {
 	srv, sender := testServer(t)
 	clock := testClock(srv)
@@ -191,43 +202,121 @@ func TestSignOutEverywhereNeedsARecentSignIn(t *testing.T) {
 	loginOnPhone(t, phone, sender, "amy@example.com")
 	loginAs(t, laptop, sender, "amy@example.com", nil)
 	loginAs(t, desk, sender, "amy@example.com", nil)
-	if strings.Contains(laptop.get("/logout", nil).Body.String(), "/login?rd=") {
-		t.Error("a recent sign-in's sign-out page sends every device through sign-in")
-	}
 	advance(clock, staleAfter)
 
 	back := "https://auth.example.com/logout?rd=" + url.QueryEscape(closedHostRD)
-	page := laptop.get("/logout?rd="+url.QueryEscape(closedHostRD), nil).Body.String()
-	if !strings.Contains(page, `href="`+html.EscapeString(reauthTo(back))+`"`) || strings.Contains(page, `name="everywhere"`) {
-		t.Error("a stale sign-out page does not send Sign out on every device through sign-in")
+	if !strings.Contains(laptop.get("/logout?rd="+url.QueryEscape(closedHostRD), nil).Body.String(), `name="everywhere"`) {
+		t.Error("a stale sign-out page has no Sign out on every device button")
 	}
 	rec := laptop.postForm("/logout", url.Values{"everywhere": {"1"}, "rd": {closedHostRD}})
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != reauthTo(back) {
-		t.Errorf("stale sign out on every device = %d to %q", rec.Code, rec.Header().Get("Location"))
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != reauthTo(back) {
+		t.Errorf("stale sign out on every device = %d to %q, want the sign-in page returning to %s", rec.Code, rec.Header().Get("Location"), back)
 	}
-	if liveCount(srv, "amy@example.com") != 3 || authEvents(t, srv, "amy@example.com")[store.AuthEventSessionsEnd] != 0 {
-		t.Fatal("a stale sign out on every device signed something out")
+	if verifyAny(t, srv, phone).Code != http.StatusOK || verifyAny(t, srv, desk).Code != http.StatusOK || liveCount(srv, "amy@example.com") != 2 {
+		t.Fatal("a stale sign out on every device did not end exactly this browser's session")
+	}
+	if authEvents(t, srv, "amy@example.com")[store.AuthEventSessionsEnd] != 0 {
+		t.Error("a stale sign out on every device was audited as one")
+	}
+	// The sign-in page does not show the signed-out person's address.
+	if strings.Contains(laptop.get("/login?rd="+url.QueryEscape(back), nil).Body.String(), `value="amy@example.com"`) {
+		t.Error("the sign-in page after a stale press shows the address")
 	}
 
 	// Signing out this browser alone needs no recent sign-in.
 	if rec := desk.postForm("/logout", url.Values{}); rec.Code != http.StatusFound || strings.Contains(rec.Header().Get("Location"), "rd=") {
 		t.Errorf("stale sign-out = %d to %q", rec.Code, rec.Header().Get("Location"))
 	}
-	if liveCount(srv, "amy@example.com") != 2 {
+	if liveCount(srv, "amy@example.com") != 1 {
 		t.Fatal("a stale sign-out of this browser did not end exactly its session")
 	}
 
-	// After signing in again, the sign-out page offers the form, which ends
-	// every session.
+	// After signing in again, the sign-out page's button ends every session.
 	if rec := signInTowards(t, laptop, sender, "amy@example.com", back); rec.Header().Get("Location") != back {
 		t.Fatalf("re-sign-in went to %q, want %q", rec.Header().Get("Location"), back)
-	}
-	if !strings.Contains(laptop.get("/logout?rd="+url.QueryEscape(closedHostRD), nil).Body.String(), `name="everywhere"`) {
-		t.Error("the sign-out page after signing in again has no Sign out on every device form")
 	}
 	laptop.postForm("/logout", url.Values{"everywhere": {"1"}, "rd": {closedHostRD}})
 	if n := liveCount(srv, "amy@example.com"); n != 0 {
 		t.Errorf("%d sessions left after signing out on every device", n)
+	}
+}
+
+// A stale press of Sign out on every device signs this browser out exactly
+// as "Sign out" does: the session is gone from memory and the database, the
+// cookie is cleared and the sign-out mark set. If the session cannot be
+// ended, the person is told so and keeps the cookie (G61), and is not sent
+// to the sign-in page.
+func TestStaleSignOutEverywhereSignsOutThisBrowser(t *testing.T) {
+	srv, sender := testServer(t)
+	clock := testClock(srv)
+	log.SetOutput(&bytes.Buffer{})
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	c, other := newClient(t, srv.Handler()), newClient(t, srv.Handler())
+	loginAs(t, c, sender, "amy@example.com", nil)
+	loginAs(t, other, sender, "amy@example.com", nil)
+	ck := c.cookies[session.SessionCookie]
+	advance(clock, staleAfter)
+	fs := &deleteFailStore{Store: srv.store}
+	srv.store = fs
+
+	fs.fail.Store(true)
+	rec := c.postForm("/logout", url.Values{"everywhere": {"1"}})
+	if rec.Code != http.StatusServiceUnavailable || rec.Header().Get("Location") != "" || len(rec.Header().Values("Set-Cookie")) != 0 {
+		t.Errorf("a failed stale press = %d to %q, cookies %q; want 503, the cookie kept", rec.Code, rec.Header().Get("Location"), rec.Header().Values("Set-Cookie"))
+	}
+	if liveCount(srv, "amy@example.com") != 2 {
+		t.Fatal("a failed stale press ended a session")
+	}
+
+	fs.fail.Store(false)
+	rec = c.postForm("/logout", url.Values{"everywhere": {"1"}})
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != reauthTo("https://auth.example.com/logout") {
+		t.Errorf("a stale press = %d to %q", rec.Code, rec.Header().Get("Location"))
+	}
+	var cleared, marked bool
+	for _, line := range rec.Header().Values("Set-Cookie") {
+		cleared = cleared || strings.HasPrefix(line, session.SessionCookie+"=;")
+		marked = marked || strings.HasPrefix(line, "vps_signed_out=")
+	}
+	if !cleared || !marked {
+		t.Errorf("a stale press: cookie cleared %v, sign-out mark %v", cleared, marked)
+	}
+	if _, ok := readWith(srv, ck); ok {
+		t.Error("this browser's session still reads after a stale press")
+	}
+	if n, m := liveCount(srv, "amy@example.com"), storedSessions(t, srv, "amy@example.com"); n != 1 || m != 1 {
+		t.Errorf("after a stale press: %d in memory, %d stored; want only the other browser's", n, m)
+	}
+}
+
+// A stale request ends nothing, and so emails nothing.
+func TestStaleRequestsSendNoEmail(t *testing.T) {
+	srv, sender := guestServer(t)
+	clock := testClock(srv)
+	anyGuard(t, srv)
+	phone, laptop := newClient(t, srv.Handler()), newClient(t, srv.Handler())
+	loginOnPhone(t, phone, sender, "amy@example.com")
+	loginAs(t, laptop, sender, "amy@example.com", nil)
+	csrf := adminCSRF(t, laptop, "/sessions?confirm=others")
+	g := newClient(t, srv.Handler())
+	loginGuest(t, g, sender, strangerAddr)
+	gcsrf := adminCSRF(t, g, accountDeletePath)
+	advance(clock, staleAfter)
+	sender.reset()
+	sender.mu.Lock()
+	sender.notices = nil
+	sender.mu.Unlock()
+
+	laptop.postForm("/sessions/end-one", url.Values{"csrf": {csrf}, "id": {strconv.FormatInt(sessionID(t, srv, phone), 10)}})
+	laptop.postForm("/sessions/end-others", url.Values{"csrf": {csrf}})
+	g.postForm(accountDeletePath, url.Values{"csrf": {gcsrf}})
+	laptop.postForm("/logout", url.Values{"everywhere": {"1"}})
+	time.Sleep(300 * time.Millisecond) // notices are sent off the request
+	sender.mu.Lock()
+	n := len(sender.notices)
+	sender.mu.Unlock()
+	if n != 0 || !noEmailSent(sender) {
+		t.Errorf("stale requests sent %d notices", n)
 	}
 }
 

@@ -88,10 +88,6 @@ type pageData struct {
 	// GuestAgain marks the sign-in page of a guest sent to sign in again
 	// (fresh_auth.go), which suggests no staff domain.
 	GuestAgain bool
-	// EverywhereReauth replaces the sign-out page's "Sign out on every
-	// device" form with a link through sign-in, for a session whose sign-in
-	// is not recent (fresh_auth.go).
-	EverywhereReauth string
 	// LinkText replaces the message page's "Back to sign in".
 	LinkText string
 	// LinkHref replaces that link's address, for a page served on an app's
