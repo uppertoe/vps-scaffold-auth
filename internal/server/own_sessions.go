@@ -21,8 +21,9 @@ import (
 // all of them but this browser's. "Sign out on every device" is the existing
 // one on the sign-out page.
 //
-// Only a person's own sign-in has the page (personSession): a break-glass
-// card's session and a guest's are sent to sign in. A session is named by its
+// Only a person's own sign-in has the page (ownSession), a guest's included
+// while guests hold a role: a break-glass card's session is sent to sign
+// in. A session is named by its
 // row ID, never its token, and a row is ended only if, under the lock every
 // revocation takes, it belongs to the person and the person's own session is
 // still live. Each action is confirmed in place (?confirm=one or others),

@@ -1,0 +1,4 @@
+# The published public keys of the gateway's signing key (AUTH_SIGNING_KEYS_FILE).
+# The standalone compose mounts this file read-only. -init adds the line of the
+# key it makes; -gen-signing-key prints one to add by hand. Each line is a kid,
+# a space and the public key in base64url. Lines starting with # are skipped.

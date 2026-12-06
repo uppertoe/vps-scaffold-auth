@@ -211,7 +211,8 @@ type Config struct {
 	SigningKey []byte
 	// SigningKeysFile is the published public-key set (AUTH_SIGNING_KEYS_FILE,
 	// signing-keys.pub in a server repo), one "kid x" line per key. Optional:
-	// when it is set, the gateway refuses to start unless its own key is in it.
+	// when it is set, the gateway refuses to start without SigningKey, or
+	// unless its own key is in it.
 	SigningKeysFile string
 
 	OTPTTL         time.Duration
