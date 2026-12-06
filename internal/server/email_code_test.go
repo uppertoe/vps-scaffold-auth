@@ -44,7 +44,6 @@ func TestCodeEmailSentences(t *testing.T) {
 		"Enter this code only at auth.example.com to finish signing in.",
 		"The code was requested from Firefox on Mac at 3:10 pm.",
 		"If you did not request it, you can ignore this email, because nobody can sign in without the code.",
-		"RCH Anaesthesia · auth.example.com",
 	}
 	if got := strings.Join(want, "\n\n") + "\n"; msg.Text != got {
 		t.Errorf("text =\n%s\nwant\n%s", msg.Text, got)
@@ -59,7 +58,6 @@ func TestCodeEmailSentences(t *testing.T) {
 		"Enter this code only at <b style=\"white-space:nowrap;\">auth.example.com</b> to finish signing in.",
 		"The code was requested from Firefox on Mac at 3:10 pm.",
 		"If you did not request it, you can ignore this email, because nobody can sign in without the code.",
-		"RCH Anaesthesia · auth.example.com</td>",
 		">Sign-in</td>",
 		"Your sign-in code is 482913. It expires at 3:20 pm.",
 	} {
@@ -182,41 +180,27 @@ func TestCodeEmailEscapesHostileValues(t *testing.T) {
 	}
 }
 
-// The mark is the uploaded logo when it is a PNG or JPEG, with the brand
-// name as its alt text, and otherwise the brand name's initials.
+// The mark is always the brand name's initials, even when a logo has been
+// uploaded: mail apps block remote images, and a remote image would report
+// each opening. The email has no footer and loads nothing from anywhere.
 func TestCodeEmailMark(t *testing.T) {
 	srv, _, now := codeEmailServer(t)
 	build := func() string {
 		srv.forgetBranding()
 		return srv.buildCodeEmailAt(context.Background(), "a@example.com", "482913", srv.publicOrigin(), "", now).HTML
 	}
-	h := build()
-	if strings.Contains(h, "<img") || !strings.Contains(h, ">RA</td>") {
+	if h := build(); strings.Contains(h, "<img") || !strings.Contains(h, ">RA</td>") {
 		t.Error("with no logo the mark should be the initials RA")
 	}
-
 	if err := srv.store.SetBrandingImage(context.Background(), store.BrandingLogo, testPNG(t, 64, 64, false, 1), "image/png"); err != nil {
 		t.Fatal(err)
 	}
-	h = build()
-	if !strings.Contains(h, `<img src="https://auth.example.com/logo.img?v=`) || !strings.Contains(h, `alt="RCH Anaesthesia"`) {
-		t.Error("with a logo the mark should be the logo at its public URL")
+	h := build()
+	if strings.Contains(h, "<img") || strings.Contains(h, "logo.img") || !strings.Contains(h, ">RA</td>") {
+		t.Error("with a logo uploaded, the mark should still be the initials, with no image")
 	}
-	if strings.Contains(h, ">RA</td>") {
-		t.Error("the initials are shown beside the logo")
-	}
-
-	if err := srv.store.SetBrandingImage(context.Background(), store.BrandingLogo, []byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`), "image/svg+xml"); err != nil {
-		t.Fatal(err)
-	}
-	if h = build(); strings.Contains(h, "<img") || !strings.Contains(h, ">RA</td>") {
-		t.Error("an SVG logo, which Gmail and Outlook do not show, should give way to the initials")
-	}
-
-	for name, want := range map[string]string{"RCH Anaesthesia": "RA", "mch": "M", "Royal Children's Hospital": "RC", "": "", "  ": ""} {
-		if got := brandInitials(name); got != want {
-			t.Errorf("brandInitials(%q) = %q, want %q", name, got, want)
-		}
+	if strings.Contains(h, "RCH Anaesthesia · ") {
+		t.Error("the email still has a footer")
 	}
 }
 

@@ -108,7 +108,7 @@ func TestPoWNewDeviceSignsInWhilePaused(t *testing.T) {
 	sender.reset()
 	tick(2 * time.Second)
 	rec := c.postWith("/request", url.Values{"email": {"new@example.com"}}, fromIP(ip))
-	if n := sentCount(sender); n != 0 {
+	if n := sentTo(sender, "new@example.com"); n != 0 {
 		t.Fatalf("/request without a proof sent %d codes while paused", n)
 	}
 	cs := challengesIn(rec.Body.String())
@@ -327,7 +327,7 @@ func TestPoWExemptRequestsSkipThePuzzle(t *testing.T) {
 	tick(2 * time.Second)
 	sender.reset()
 	rec = onNet.postWith("/request", url.Values{"email": {"new@example.com"}}, fromIP(orgNetIP))
-	if len(challengesIn(rec.Body.String())) != 0 || sentCount(sender) != 1 {
+	if len(challengesIn(rec.Body.String())) != 0 || sentTo(sender, "new@example.com") != 1 {
 		t.Error("the listed network was set a puzzle, or sent no code")
 	}
 	if rec := onNet.postWith("/verify-code", url.Values{"code": {"000000"}}, fromIP(orgNetIP)); !isCompared(rec) || len(challengesIn(rec.Body.String())) != 0 {
@@ -338,7 +338,7 @@ func TestPoWExemptRequestsSkipThePuzzle(t *testing.T) {
 	tick(2 * time.Second)
 	sender.reset()
 	rec = known.postWith("/request", url.Values{"email": {"known@example.com"}}, fromIP("198.51.100.20"))
-	if len(challengesIn(rec.Body.String())) != 0 || sentCount(sender) != 1 {
+	if len(challengesIn(rec.Body.String())) != 0 || sentTo(sender, "known@example.com") != 1 {
 		t.Error("a known browser was set a puzzle, or sent no code")
 	}
 	if rec := known.postWith("/verify-code", url.Values{"code": {"000000"}}, fromIP("198.51.100.20")); !isCompared(rec) {
@@ -424,7 +424,7 @@ func TestPoWOnAnInvitation(t *testing.T) {
 	p := newClient(t, srv.Handler())
 	sender.reset()
 	rec := p.postWith("/invite/send", url.Values{"token": {token}}, fromIP("198.51.100.70"))
-	if n := sentCount(sender); n != 0 {
+	if n := sentTo(sender, "k.lee@metro.example"); n != 0 {
 		t.Fatalf("the invitation's send without a proof sent %d codes", n)
 	}
 	cs := challengesIn(rec.Body.String())
@@ -453,5 +453,24 @@ func TestPowWorkerHasItsOwnPolicy(t *testing.T) {
 	rec := newClient(t, srv.Handler()).get("/pow-worker.js", nil)
 	if rec.Header().Get("Content-Security-Policy") != "default-src 'none'" || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
 		t.Errorf("worker headers: CSP %q, nosniff %q", rec.Header().Get("Content-Security-Policy"), rec.Header().Get("X-Content-Type-Options"))
+	}
+}
+
+// sentTo counts the emails sent to addr within a short wait. A test that has
+// just spent the site budget may still be sending other mail (codes to the
+// addresses it used, and the administrators' pause alert) in the background,
+// so it counts only the address under test.
+func sentTo(s *captureSender, addr string) int {
+	n := 0
+	deadline := time.After(300 * time.Millisecond)
+	for {
+		select {
+		case m := <-s.sent:
+			if m.To == addr {
+				n++
+			}
+		case <-deadline:
+			return n
+		}
 	}
 }
