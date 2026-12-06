@@ -4,6 +4,7 @@
 <h1>Settings</h1>
 <p class="sub">Changes on this page take effect as soon as you save them.</p>
 
+{{if .CardsUsed}}
 <form method="post" action="/admin/settings">
   <input type="hidden" name="csrf" value="{{$.CSRF}}">
 
@@ -27,12 +28,13 @@
 
   <button type="submit">Save settings</button>
 </form>
+{{end}}
 
 <form method="post" action="/admin/branding" enctype="multipart/form-data" id="logo">
   <input type="hidden" name="csrf" value="{{$.CSRF}}">
   <div class="panel" style="margin-top:24px">
     <h2>Site logo</h2>
-    <p class="muted">The site logo is shown on the sign-in pages and as the site's icon, and on every card whose design uses the site logo. PNG, JPEG or SVG, under 2 MB.</p>
+    {{if .CardsUsed}}<p class="muted">The site logo is shown on the sign-in pages and as the site's icon, and on every card whose design uses the site logo. PNG, JPEG or SVG, under 2 MB.</p>{{else}}<p class="muted">The site logo is shown on the sign-in pages and as the site's icon. The file must be a PNG, JPEG or SVG image under 2 MB.</p>{{end}}
     {{if .HasLogo}}
       <p><img src="/admin/branding/logo/img" alt="The current site logo" style="max-height:64px;max-width:100%;padding:8px;border:1px solid var(--border);border-radius:8px"></p>
       <label class="ck"><input type="checkbox" name="remove_logo" value="1"> Remove the site logo</label>

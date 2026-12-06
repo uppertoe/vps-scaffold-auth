@@ -204,9 +204,10 @@ func TestNoSigningKeyNoAssertion(t *testing.T) {
 	}
 }
 
-// The start-up checks: the key is optional; with AUTH_SIGNING_KEYS_FILE set,
-// the gateway refuses to start unless the file lists its own key, and the
-// refusal gives the line to publish; a malformed or missing file is refused.
+// The start-up checks: the key is optional while AUTH_SIGNING_KEYS_FILE is
+// unset; with the file set, the gateway refuses to start without a key or
+// unless the file lists its own key, and the refusal gives the line to
+// publish; a malformed or missing file is refused.
 func TestSigningKeyAtStartUp(t *testing.T) {
 	base, sender := testServer(t)
 	dir := t.TempDir()
@@ -234,12 +235,13 @@ func TestSigningKeyAtStartUp(t *testing.T) {
 		{"no key, no file", nil, "", nil},
 		{"a key, no file", testSeed(t), "", nil},
 		{"a key the file lists", testSeed(t), write("ours.pub", "# rotation: old then new\n"+otherLine+"\n"+ourLine+"\n"), nil},
-		{"no key, a file", nil, write("other.pub", otherLine+"\n"), nil},
+		{"no key, a file", nil, write("other.pub", otherLine+"\n"),
+			[]string{"AUTH_SIGNING_KEYS_FILE is set but AUTH_SIGNING_KEY is empty", filepath.Join(dir, "other.pub")}},
 		{"a key the file does not list", testSeed(t), write("other2.pub", otherLine+"\n"),
 			[]string{"does not list the public half of AUTH_SIGNING_KEY", ourLine}},
 		{"an empty file", testSeed(t), write("empty.pub", ""), []string{"does not list"}},
 		{"a malformed file", testSeed(t), write("bad.pub", testSigningKid+"\n"), []string{"AUTH_SIGNING_KEYS_FILE", "line 1"}},
-		{"a kid that is not its key's", nil, write("swapped.pub", strings.Fields(otherLine)[0]+" "+testSigningX+"\n"), []string{"not the thumbprint"}},
+		{"a kid that is not its key's", testSeed(t), write("swapped.pub", strings.Fields(otherLine)[0]+" "+testSigningX+"\n"), []string{"not the thumbprint"}},
 		{"a missing file", testSeed(t), filepath.Join(dir, "missing.pub"), []string{"AUTH_SIGNING_KEYS_FILE"}},
 	}
 	for _, tc := range cases {

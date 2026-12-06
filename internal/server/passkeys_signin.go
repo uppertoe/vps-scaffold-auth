@@ -171,11 +171,19 @@ func (s *Server) rememberPasskeyHere(w http.ResponseWriter, r *http.Request, cre
 
 // forgetPasskeyHere drops credID from passkeyHereCookie, if it is there.
 func (s *Server) forgetPasskeyHere(w http.ResponseWriter, r *http.Request, credID []byte) {
-	gone := b64(credID)
+	s.forgetPasskeysHere(w, r, [][]byte{credID})
+}
+
+// forgetPasskeysHere drops each of credIDs from passkeyHereCookie.
+func (s *Server) forgetPasskeysHere(w http.ResponseWriter, r *http.Request, credIDs [][]byte) {
+	gone := make(map[string]bool, len(credIDs))
+	for _, c := range credIDs {
+		gone[b64(c)] = true
+	}
 	have := s.passkeysHere(r)
 	ids := make([]string, 0, len(have))
 	for _, c := range have {
-		if c != gone {
+		if !gone[c] {
 			ids = append(ids, c)
 		}
 	}

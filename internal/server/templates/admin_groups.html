@@ -36,13 +36,13 @@
   </table>
   </div>
   {{else}}
-  <p class="muted" style="margin:0">No organisations yet.</p>
+  <p class="muted" style="margin:0">No organisation has been created yet.</p>
   {{end}}
 </div>
 
 <div class="panel">
   <h2>Lists</h2>
-  <p class="muted">A list is kept by hand, or filled from a feed such as the roster.</p>
+  <p class="muted">{{if .FeedsOn}}A list is kept by hand, or filled from a feed.{{else}}Each list is kept by hand.{{end}}</p>
   {{$lists := 0}}{{$feeds := 0}}{{range .Groups}}{{if ne .Kind "domain"}}{{$lists = 1}}{{if .Feed}}{{$feeds = 1}}{{end}}{{end}}{{end}}
   {{if $lists}}
   <div class="tablewrap">

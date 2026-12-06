@@ -20,10 +20,11 @@ import (
 const headerAssertion = "Remote-Assertion"
 
 // loadSigner makes the signer from AUTH_SIGNING_KEY, with the gateway's
-// origin as its issuer. It returns nil, and no error, when the key is not
-// set. When AUTH_SIGNING_KEYS_FILE is set, the file must read cleanly and,
-// when there is a key, must list it: a gateway signing with a key the apps
-// were not given would have every assertion refused once the apps enforce.
+// origin as its issuer. It returns nil, and no error, when neither the key
+// nor AUTH_SIGNING_KEYS_FILE is set. The keys file declares that the gateway
+// signs, so a keys file without a key is refused. The file must read cleanly
+// and must list the key: a gateway signing with a key the apps were not
+// given would have every assertion refused once the apps enforce.
 func loadSigner(cfg *config.Config, origin string) (*assertion.Signer, error) {
 	var signer *assertion.Signer
 	if len(cfg.SigningKey) > 0 {
@@ -35,16 +36,19 @@ func loadSigner(cfg *config.Config, origin string) (*assertion.Signer, error) {
 	if cfg.SigningKeysFile == "" {
 		return signer, nil
 	}
+	if signer == nil {
+		//lint:ignore ST1005 the owner's approved wording ends with a full stop
+		return nil, fmt.Errorf("AUTH_SIGNING_KEYS_FILE is set but AUTH_SIGNING_KEY is empty, so the gateway would sign nothing. "+
+			"Set AUTH_SIGNING_KEY to a key that %s lists, or remove AUTH_SIGNING_KEYS_FILE.", cfg.SigningKeysFile)
+	}
 	set, err := assertion.ReadKeySet(cfg.SigningKeysFile)
 	if err != nil {
 		return nil, fmt.Errorf("AUTH_SIGNING_KEYS_FILE %s: %v", cfg.SigningKeysFile, err)
 	}
-	if signer != nil {
-		if pub, ok := set[signer.KID()]; !ok || !pub.Equal(signer.PublicKey()) {
-			return nil, fmt.Errorf("AUTH_SIGNING_KEYS_FILE %s does not list the public half of AUTH_SIGNING_KEY, so the apps would refuse every assertion the gateway signs. "+
-				"Publish this line in the file and deploy it, or set AUTH_SIGNING_KEY back to a key the file lists: %s",
-				cfg.SigningKeysFile, assertion.KeyLine(signer.PublicKey()))
-		}
+	if pub, ok := set[signer.KID()]; !ok || !pub.Equal(signer.PublicKey()) {
+		return nil, fmt.Errorf("AUTH_SIGNING_KEYS_FILE %s does not list the public half of AUTH_SIGNING_KEY, so the apps would refuse every assertion the gateway signs. "+
+			"Publish this line in the file and deploy it, or set AUTH_SIGNING_KEY back to a key the file lists: %s",
+			cfg.SigningKeysFile, assertion.KeyLine(signer.PublicKey()))
 	}
 	return signer, nil
 }

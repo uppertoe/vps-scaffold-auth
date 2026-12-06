@@ -95,7 +95,16 @@ const (
 	// the person's own.
 	AuthEventSessionEnd        = "session_end"
 	AuthEventSessionsEndOthers = "sessions_end_others"
+	// A guest deleted their own account (account_delete.go).
+	AuthEventAccountDelete = "account_delete"
 )
+
+// GuestDeletion is what DeleteGuestAccount removed: the credential IDs of the
+// passkeys, and the groups the address was taken off, in name order.
+type GuestDeletion struct {
+	Passkeys [][]byte
+	Lists    []string
+}
 
 // Human-login audit event outcomes.
 const (

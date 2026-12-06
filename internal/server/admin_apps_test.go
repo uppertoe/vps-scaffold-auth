@@ -86,7 +86,6 @@ func TestAppsOverview(t *testing.T) {
 		"Each app's roles, and who holds them.",
 		"Nobody holds the User role in ", ">caffeine</a>, so nobody can reach it.",
 		"Nobody holds this role.", "Closed", "Everything else", "/admin/*", "One open to everyone",
-		"Amber tokens admit strangers, or people who have not signed in.",
 		"Reach, from the most people to the fewest", "Anyone on the RDH network",
 	} {
 		if !strings.Contains(body, want) {
@@ -318,7 +317,7 @@ func TestDomainGroupPages(t *testing.T) {
 	ctx := context.Background()
 	tok := csrfOf(t, c, "/admin/groups/new")
 	page := c.get("/admin/groups/new", nil).Body.String()
-	for _, want := range []string{"Choose the kind of group first. The kind cannot be changed later.", "Organisation", "By hand", "From a feed", "Create the group"} {
+	for _, want := range []string{"Choose the kind of group first. The kind cannot be changed later.", "Organisation", "Create the group"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("new group page lacks %q", want)
 		}

@@ -243,6 +243,9 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /sessions", s.handleOwnSessions)
 	mux.HandleFunc("POST /sessions/end-one", s.handleOwnEndSession)
 	mux.HandleFunc("POST /sessions/end-others", s.handleOwnEndOtherSessions)
+	// A guest deletes their own account (account_delete.go).
+	mux.HandleFunc("GET /account/delete", s.handleAccountDeletePage)
+	mux.HandleFunc("POST /account/delete", s.handleAccountDelete)
 
 	// Admin subtree: one gate wraps the whole /admin/ tree. The inner mux
 	// matches on the full path, so no prefix stripping is needed.

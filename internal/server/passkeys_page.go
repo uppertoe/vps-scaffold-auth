@@ -314,7 +314,21 @@ func (s *Server) renderPasskeyNoticeHTML(heading, first, ok, notYou, linkLabel, 
 		return buf.String()
 	}
 	log.Printf("render passkey notice: %v", err)
-	return `<p>` + esc(first) + `</p><p>` + esc(ok) + `</p><p>` + esc(notYou) + `</p><p><a href="` + esc(link) + `">` + esc(linkLabel) + `</a></p>`
+	return noticeFallbackHTML(first, ok, notYou, linkLabel, link)
+}
+
+// noticeFallbackHTML is a notice as plain paragraphs, leaving out an empty
+// notYou line and an empty link, as the template does.
+func noticeFallbackHTML(first, ok, notYou, linkLabel, link string) string {
+	esc := html.EscapeString
+	out := `<p>` + esc(first) + `</p><p>` + esc(ok) + `</p>`
+	if notYou != "" {
+		out += `<p>` + esc(notYou) + `</p>`
+	}
+	if link != "" {
+		out += `<p><a href="` + esc(link) + `">` + esc(linkLabel) + `</a></p>`
+	}
+	return out
 }
 
 // passkeyDevice names the kind of phone or computer for the notice, or "" if
@@ -355,8 +369,15 @@ func (s *Server) noticeStamp(now time.Time) string {
 // personalNotice is an email to the account holder about a change to their
 // account (a passkey added or removed, sessions signed out): a heading, three
 // sentences and a button to the page where they can check it.
+// A notice with no notYou line or no link leaves each out.
 func (s *Server) personalNotice(to, subject, first, ok, notYou, linkLabel, link string, now time.Time) email.Message {
-	text := first + "\n\n" + ok + "\n\n" + notYou + "\n\n" + linkLabel + ": " + link + "\n"
+	text := first + "\n\n" + ok + "\n"
+	if notYou != "" {
+		text += "\n" + notYou + "\n"
+	}
+	if link != "" {
+		text += "\n" + linkLabel + ": " + link + "\n"
+	}
 	htmlBody := s.renderPasskeyNoticeHTML(subject, first, ok, notYou, linkLabel, link, now)
 	return email.Message{To: to, Subject: subject, Text: text, HTML: htmlBody}
 }

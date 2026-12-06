@@ -17,6 +17,8 @@ import (
 // passed since the release that added the sessions table: no old cookie can
 // be honoured after that, since none outlives SESSION_MAX_AGE from its
 // sign-in.
+// signInEnded's check of the stored cutoffs, to the second, goes with them;
+// its check of cutoffAt, written in memory by every ending, stays.
 //
 // An old cookie is checked as it always was (signature, purpose, expiry,
 // SESSION_MAX_AGE, and the cutoffs: "sign out on every device", an

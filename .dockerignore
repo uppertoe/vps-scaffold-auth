@@ -6,6 +6,8 @@
 
 # Reference deploy wiring and this image's own build files.
 deploy
+# Except the starting configurations, which -init embeds.
+!deploy/standalone/examples/*.env
 Dockerfile
 .dockerignore
 
