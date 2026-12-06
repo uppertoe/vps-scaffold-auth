@@ -289,8 +289,12 @@ func (s *Server) handleAdminSaveSettings(w http.ResponseWriter, r *http.Request)
 	webhook := trimField(r.PostFormValue("webhook"))
 	if webhook != "" {
 		u, err := url.Parse(webhook)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			s.settingsError(w, r, "The webhook URL must be an absolute http(s) URL, or left blank.")
+		// Only https: the notification carries the card, place and client
+		// address, which must not cross the network unencrypted (ASVS V12.3.1).
+		// An http webhook saved before this check is still called, with a
+		// warning in the log once per start (warnPlainWebhook).
+		if err != nil || u.Scheme != "https" || u.Host == "" {
+			s.settingsError(w, r, msgWebhookNotHTTPS)
 			return
 		}
 		// Block the SSRF vector a compromised admin could point the notification
@@ -357,3 +361,7 @@ func webhookWait(d time.Duration) string {
 	}
 	return counted(int((d+time.Second/2)/time.Second), "1 second", "%d seconds")
 }
+
+// msgWebhookNotHTTPS is the owner's approved wording for a webhook address
+// that is not an absolute https URL.
+const msgWebhookNotHTTPS = "The webhook URL must be an absolute https URL, or left blank."
