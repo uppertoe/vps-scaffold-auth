@@ -683,7 +683,7 @@ func (s *Server) completeLogin(w http.ResponseWriter, r *http.Request, emailAddr
 		// this sign-in was under way. The code is spent, so the person
 		// starts again at the sign-in page, as the admin step does.
 		s.sessions.ClearState(w)
-		http.Redirect(w, r, s.loginURL(rd), http.StatusSeeOther)
+		s.render(w, http.StatusConflict, "message", pageData{Title: msgSignInCutOffTitle, Message: msgSignInCutOff, Redirect: rd})
 		return
 	} else if err != nil {
 		s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong", Redirect: rd})
@@ -719,3 +719,10 @@ func (s *Server) completeLogin(w http.ResponseWriter, r *http.Request, emailAddr
 	}
 	http.Redirect(w, r, s.loginRedirect(rd), http.StatusFound)
 }
+
+// The owner's approved wording for a sign-in that a sign out on every device
+// (or an account deletion) cut off while the code was being checked.
+const (
+	msgSignInCutOffTitle = "We have not signed you in"
+	msgSignInCutOff      = "We have not signed you in, because you were signed out on every device while your code was being checked. Please sign in again with a new code."
+)

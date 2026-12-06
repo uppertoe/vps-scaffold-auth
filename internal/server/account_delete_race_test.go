@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"errors"
+	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -208,8 +209,8 @@ func TestCodeSignInRacingDeletion(t *testing.T) {
 		t.Errorf("the sign-in under way started a session after the deletion: %d", rec.Code)
 	}
 	// The code is spent, so the person is sent to sign in again.
-	if loc := rec.Header().Get("Location"); rec.Code != http.StatusSeeOther || !strings.Contains(loc, "/login") {
-		t.Errorf("the refused sign-in = %d to %q, want 303 to the sign-in page", rec.Code, loc)
+	if body := html.UnescapeString(rec.Body.String()); rec.Code != http.StatusConflict || !strings.Contains(body, msgSignInCutOff) || !strings.Contains(body, msgSignInCutOffTitle) || !strings.Contains(body, "/login?rd=") {
+		t.Errorf("the refused sign-in = %d, want 409 with the approved wording and a link to sign in:\n%s", rec.Code, body)
 	}
 	// Nothing of the refused sign-in survives: its state cookie is cleared.
 	for name := range b.cookies {
