@@ -80,9 +80,9 @@ var guestGatewayPages = map[string]bool{
 // sent to sign in again, including one already signed out by a stale Sign
 // out on every device, always gets a code. Any other destination, a direct
 // visit with none and one SafeRedirect refuses included, is decided by
-// isOpenHost, which judges no destination by DEFAULT_REDIRECT: a stranger
-// cannot become a guest from the bare sign-in page where DEFAULT_REDIRECT is
-// closed to guests.
+// isOpenHost, which decides a sign-in that names no destination as one to
+// DEFAULT_REDIRECT: a stranger cannot become a guest from the bare sign-in
+// page where DEFAULT_REDIRECT is closed to guests.
 //
 // Opening those pages grants nothing new: while guestsAnywhere holds, some
 // host is open to guests (openToGuests reads the same guestsHold), so any
