@@ -28,6 +28,7 @@ const DefaultOTPPoWBits = 17
 // setting never stops the gateway starting. Each entry goes one release after
 // it was added, once no server sets the setting.
 var RetiredSettings = []struct{ Name, Warning string }{
+	{"ALLOW_ADMIN_WITHOUT_TOTP", "ALLOW_ADMIN_WITHOUT_TOTP is no longer read, so remove it from the environment. The gateway starts only with TOTP_ENABLED=true while ADMIN_EMAILS names an administrator."},
 	{"BREAKGLASS_REFUSED_GROUPS", "BREAKGLASS_REFUSED_GROUPS is no longer read, so remove it from the environment. A list is staff only when it holds an app role other than User."},
 	{"RATELIMIT_PER_EMAIL_DAILY", "RATELIMIT_PER_EMAIL_DAILY is no longer read, so remove it from the environment. One address is sent at most 20 codes a day."},
 	{"RATELIMIT_WRONG_CODES_PER_IP", "RATELIMIT_WRONG_CODES_PER_IP is no longer read, so remove it from the environment. One client address may enter 60 wrong codes in 15 minutes."},
@@ -241,11 +242,7 @@ type Config struct {
 	ResendAPIKey string
 
 	TOTPEnabled bool
-	// AllowAdminWithoutTOTP lets the gateway start with administrators and
-	// TOTP off (ALLOW_ADMIN_WITHOUT_TOTP), when an emailed code alone opens
-	// the admin pages. Without it, that configuration is refused.
-	AllowAdminWithoutTOTP bool
-	TOTPIssuer            string
+	TOTPIssuer  string
 	// TOTPSetupCode is the first-administrator setup code (TOTP_SETUP_CODE),
 	// set by the owner. The gateway accepts it at the admin door only while
 	// no administrator has an authenticator, and only once.
@@ -335,9 +332,6 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 		return nil, err
 	}
 	if c.TOTPEnabled, err = getbool("TOTP_ENABLED", false); err != nil {
-		return nil, err
-	}
-	if c.AllowAdminWithoutTOTP, err = getbool("ALLOW_ADMIN_WITHOUT_TOTP", false); err != nil {
 		return nil, err
 	}
 	if c.PasskeysEnabled, err = getbool("PASSKEYS_ENABLED", false); err != nil {
