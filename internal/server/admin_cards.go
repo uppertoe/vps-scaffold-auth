@@ -31,9 +31,9 @@ const (
 	msgCardNoApp       = "Choose the app the card opens."
 	msgCardNoPage      = "Choose one of the app's pages for the card to open."
 	msgCardNoDesign    = "Choose a design for the card."
-	msgCardCreatedSubj = "A break-glass card has been created for %s."
-	msgCardReplaceSubj = "The break-glass card for %s has been replaced."
-	msgCardWithdrawSub = "The break-glass card for %s has been withdrawn."
+	msgCardCreatedSubj = "A break-glass card has been created for %s"
+	msgCardReplaceSubj = "The break-glass card for %s has been replaced"
+	msgCardWithdrawSub = "The break-glass card for %s has been withdrawn"
 	msgCardNoPages     = msgCardNoPagesApproved
 	// Cards made for a group before app roles, which name no app. Drafted on
 	// 28 November 2026 for approval.

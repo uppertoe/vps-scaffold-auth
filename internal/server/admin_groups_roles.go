@@ -25,7 +25,7 @@ const (
 	msgGroupHolds    = "%s holds %s. Remove the group from those roles on each app's page, then delete it."
 	msgGroupExists   = "A group called %s already exists. Choose another name."
 	msgGroupNameNew  = "A group cannot be called \"new\", because the page for a new group has that address."
-	msgDomainSubject = "Access through %s has changed."
+	msgDomainSubject = "Access through %s has changed"
 	msgDomainAdded   = "Added the domain @%s"
 	msgDomainRemoved = "Removed the domain @%s"
 	// msgDomainGroupGone is the line emailed when a domain group is deleted;

@@ -362,7 +362,7 @@ func TestDomainGroupPages(t *testing.T) {
 		t.Errorf("cached domains = %v", st.domains)
 	}
 	mail := noticesAfter(sender, 1)
-	if len(mail) != 1 || mail[0].To != "boss@example.com" || mail[0].Subject != "Access through Metro staff has changed." || !strings.Contains(mail[0].Text, "Added the domain @metro.edu.example") {
+	if len(mail) != 1 || mail[0].To != "boss@example.com" || mail[0].Subject != "Access through Metro staff has changed" || !strings.Contains(mail[0].Text, "Added the domain @metro.edu.example") {
 		t.Errorf("emails = %+v", mail)
 	}
 	page = html.UnescapeString(c.get("/admin/groups/metro-staff", nil).Body.String())

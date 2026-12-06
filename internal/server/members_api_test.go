@@ -416,7 +416,7 @@ func TestMembersFileReadsNeedApproval(t *testing.T) {
 	if !seen[store.AdminActionMemberReaderApprove] || !seen[store.AdminActionMemberReaderWithdraw] {
 		t.Errorf("admin events = %+v", events)
 	}
-	mails := mailWithSubject(sender, "Access to the members of coordinators has changed.")
+	mails := mailWithSubject(sender, "Access to the members of coordinators has changed")
 	if len(mails) != 2 {
 		t.Fatalf("emails = %d", len(mails))
 	}
@@ -505,7 +505,7 @@ func TestStaleReaderApprovalsClearedAtStart(t *testing.T) {
 	if len(events) != 2 || !cleared["digest:coordinators"] || !cleared["moved:leads"] {
 		t.Errorf("admin events = %+v", events)
 	}
-	mails := mailWithSubject(sender, "Approvals to read group members have been cleared.")
+	mails := mailWithSubject(sender, "Approvals to read group members have been cleared")
 	if len(mails) != 2 { // one each to the two administrators
 		t.Fatalf("emails = %d", len(mails))
 	}
