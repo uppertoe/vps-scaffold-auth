@@ -280,6 +280,13 @@ func (s *Server) handleLogoutConfirm(w http.ResponseWriter, r *http.Request) {
 	s.render(w, http.StatusOK, "logout", data)
 }
 
+// The page shown when the gateway could not end the session being signed
+// out (owner's wording, 2026-12-06).
+const (
+	msgSignOutFailedTitle = "We have not signed you out"
+	msgSignOutFailed      = "We have not been able to sign you out. Please try again in a moment."
+)
+
 // handleLogout ends the session. POST-only (see handleLogoutConfirm) so a
 // cross-site GET cannot force a logout. The confirmation form re-carries rd,
 // so the login page it lands on knows where to return to.
@@ -303,9 +310,17 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 		s.recordAuth(r, id.Email, store.AuthEventSessionsEnd, store.AuthOutcomeOK)
 	}
 	// Signing out ends this session on the gateway, not only in this
-	// browser.
+	// browser. If the gateway cannot end it, the person is told so and keeps
+	// the cookie, with a button to try again, rather than be shown as signed
+	// out while the session goes on.
 	if ok {
-		s.endThisSession(w, r, id)
+		if err := s.endOwnSession(r, id); err != nil {
+			log.Printf("sign out for %s: %v", id.Email, err)
+			s.render(w, http.StatusServiceUnavailable, "message", pageData{
+				Title: msgSignOutFailedTitle, Message: msgSignOutFailed, Redirect: rd, SignOutAgain: true,
+			})
+			return
+		}
 	}
 	s.sessions.ClearSession(w)
 	// The sites on the cookie domain learn of the sign-out from this mark and

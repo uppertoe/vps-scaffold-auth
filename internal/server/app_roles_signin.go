@@ -168,12 +168,18 @@ func (s *Server) known(ctx context.Context, email string) bool {
 }
 
 // rolesUnavailable reports whether the gateway cannot tell who is staff just
-// now: the domain groups decide, and the role data has never been read.
-// Sign-in and session checks then answer with renderUnavailable and leave
-// every session as it is.
+// now: the domain groups decide, and the role data has never been read, or
+// was last read outageCeiling or more ago (copyUnreliable). /verify,
+// renewal, sign-in, the members endpoint and feed syncs then answer with
+// renderUnavailable, a 503 or a failed sync, and leave every session as it is.
+// It is the only check of the two conditions, so no caller can ask one
+// without the other.
+//
+// It reads the store when the copy is due (roleData) before judging the copy,
+// so a gateway whose only traffic is refused here still notices recovery.
 func (s *Server) rolesUnavailable(ctx context.Context) bool {
-	_, ok := s.roleDataLoaded(ctx)
-	return !ok
+	s.roleData(ctx)
+	return s.copyUnreliable()
 }
 
 // renderUnavailable answers a request the gateway cannot decide while

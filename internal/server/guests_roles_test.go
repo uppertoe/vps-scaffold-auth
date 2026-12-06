@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	pqtotp "github.com/pquerna/otp/totp"
+	"github.com/uppertoe/vps-scaffold-auth/internal/totp"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
@@ -677,7 +677,7 @@ func TestAdminGradePasskeyOfAFormerAdministratorGivesNoSecondStep(t *testing.T) 
 	c := newClient(t, srv.Handler())
 	phoneSignIn(t, c, sender, "admin@example.com")
 	door := c.get("/totp", phone).Body.String()
-	code, _ := pqtotp.GenerateCode(secret, start)
+	code, _ := totp.GenerateCode(secret, start)
 	offer := c.postWith("/totp", url.Values{"code": {code}, "csrf": {extractCSRF(t, door)}}, phone)
 	a := passkeytest.New()
 	if rec := register(t, c, a, offer.Body.String(), nil); rec.Code != http.StatusOK {

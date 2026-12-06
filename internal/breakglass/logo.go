@@ -85,7 +85,8 @@ func prepareLogo(data []byte, mime, mode string) (preparedLogo, bool) {
 }
 
 // decodeLogo reads a stored logo as an image. An SVG is rasterised first.
-func decodeLogo(data []byte, mime string) (image.Image, bool) {
+// It is a variable so tests can count the decodings.
+var decodeLogo = func(data []byte, mime string) (image.Image, bool) {
 	raw, _, err := pdfImage(data, mime, logoSide)
 	if err != nil {
 		return nil, false
@@ -154,11 +155,44 @@ func solidImage(img image.Image) bool {
 // a design is better showing it on a white panel. ok is false for a logo
 // that cannot be read.
 func LogoSolid(data []byte, mime string) (solid, ok bool) {
-	img, ok := decodeLogo(data, mime)
-	if !ok {
-		return false, false
+	r := readLogo(data, mime)
+	return r.solid, r.ok
+}
+
+// logoReading is what LogoInk and LogoSolid report about one logo.
+type logoReading struct {
+	ink       string
+	solid, ok bool
+}
+
+var readingCache = struct {
+	sync.Mutex
+	m map[[32]byte]logoReading
+}{m: map[[32]byte]logoReading{}}
+
+// readLogo decodes a logo once and reads both its colour and whether it
+// sits on a solid tile. Results are cached by the logo's bytes, as the
+// design editor reads the same logos on every page, so each logo is drawn
+// at most once while it is cached.
+func readLogo(data []byte, mime string) logoReading {
+	key := sha256.Sum256(append([]byte(mime+"\x00"), data...))
+	readingCache.Lock()
+	if r, ok := readingCache.m[key]; ok {
+		readingCache.Unlock()
+		return r
 	}
-	return solidImage(img), true
+	readingCache.Unlock()
+	var r logoReading
+	if img, ok := decodeLogo(data, mime); ok {
+		r = logoReading{ink: logoInk(img), solid: solidImage(img), ok: true}
+	}
+	readingCache.Lock()
+	if len(readingCache.m) >= 32 {
+		clear(readingCache.m)
+	}
+	readingCache.m[key] = r
+	readingCache.Unlock()
+	return r
 }
 
 // LogoInk is a logo's own colour as "#rrggbb": the average of its visible
@@ -166,10 +200,12 @@ func LogoSolid(data []byte, mime string) (solid, ok bool) {
 // transparency) by how dark they are. ok is false for a logo that cannot be
 // read.
 func LogoInk(data []byte, mime string) (string, bool) {
-	img, ok := decodeLogo(data, mime)
-	if !ok {
-		return "", false
-	}
+	r := readLogo(data, mime)
+	return r.ink, r.ok
+}
+
+// logoInk is LogoInk for a decoded logo.
+func logoInk(img image.Image) string {
 	b := img.Bounds()
 	transparent := false
 	for y := b.Min.Y; y < b.Max.Y && !transparent; y++ {
@@ -195,9 +231,9 @@ func LogoInk(data []byte, mime string) (string, bool) {
 		}
 	}
 	if sw == 0 {
-		return colWhite.hex(), true
+		return colWhite.hex()
 	}
-	return rgb{int(sr/sw + .5), int(sg/sw + .5), int(sb/sw + .5)}.hex(), true
+	return rgb{int(sr/sw + .5), int(sg/sw + .5), int(sb/sw + .5)}.hex()
 }
 
 // LogoPNG is a logo as cards draw it in a treatment: PNG bytes, white in the

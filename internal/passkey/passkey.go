@@ -26,8 +26,11 @@
 //
 // The tests hold the verifier to its recorded behaviour: a corpus of
 // real-shaped and mutated ceremonies with their verdicts
-// (testdata/corpus.json), fuzz targets for every field a browser posts, and
-// a passkey stored in the gateway's format as fixed bytes.
+// (testdata/corpus.json), fuzz targets for every field a browser posts, a
+// passkey stored in the gateway's format as fixed bytes, and a differential
+// test and fuzz targets that run go-webauthn beside the verifier and allow
+// only the disagreements listed there, each with its reason. go-webauthn is
+// imported by those tests alone.
 //
 // Registration carries no attestation, so nothing at registration is signed:
 // the flags (user verified, backed up), the provider ID and the key are what

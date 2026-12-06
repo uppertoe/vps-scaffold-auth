@@ -315,7 +315,11 @@ func (s *Server) codeImage(w http.ResponseWriter, r *http.Request) ([]byte, stor
 	}
 	// High resolution so the printed PDF (QR at ~76mm) stays crisp (~340 DPI);
 	// the on-screen preview just downscales it.
-	png, err := breakglass.QRPNG(s.breakURL(token), 1024)
+	var png []byte
+	if !s.renderDraw(r.Context(), func() { png, err = drawQRPNG(s.breakURL(token), 1024) }) {
+		renderBusyText(w)
+		return nil, store.BreakGlassCode{}, false
+	}
 	if err != nil {
 		s.adminError(w, r)
 		return nil, store.BreakGlassCode{}, false

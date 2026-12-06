@@ -41,6 +41,14 @@ const (
 // through the admin pages call forgetRoles, so they apply at once.
 const roleCacheTTL = 15 * time.Second
 
+// outageCeiling is how long the gateway goes on deciding from the copy of
+// the role data in memory once the database cannot be read. Past it, counted
+// from the last read that succeeded, every caller of rolesUnavailable answers
+// as it does before the first read, until a read succeeds again. A role,
+// domain, card's role or invitation withdrawn in the database can therefore
+// go unapplied for no longer than this. It is fixed, not a setting.
+const outageCeiling = 15 * time.Minute
+
 // roleState is the store's role data as /verify reads it.
 type roleState struct {
 	assignments []store.RoleAssignment
@@ -79,6 +87,9 @@ type roleCache struct {
 	// have reports that state is a good copy: the role data has been read
 	// at least once. Until then the gateway cannot tell who is staff.
 	have bool
+	// stale records that the copy has outlived outageCeiling, so the
+	// crossing and the recovery are each logged once.
+	stale bool
 }
 
 // loadAppRoles reads APP_ROLES_FILE once at start; the gateway never reads
@@ -227,7 +238,33 @@ func (s *Server) roleData(ctx context.Context) roleState {
 	s.roleCache.at = now
 	s.roleCache.ok = true
 	s.roleCache.have = true
+	if s.roleCache.stale {
+		s.roleCache.stale = false
+		log.Printf("app roles: the database can be read again; the gateway decides from it as before")
+	}
 	return s.roleCache.state
+}
+
+// copyUnreliable reports whether the copy of the role data in memory cannot
+// be decided from: it has never been read, or it was last read outageCeiling
+// or more ago. It does not read the store; rolesUnavailable reads first. The
+// first time a copy is found past the ceiling it is logged, and a successful
+// read (roleData) logs the recovery.
+func (s *Server) copyUnreliable() bool {
+	now := s.now()
+	s.roleCache.mu.Lock()
+	defer s.roleCache.mu.Unlock()
+	if !s.roleCache.have {
+		return true
+	}
+	if now.Sub(s.roleCache.at) < outageCeiling {
+		return false
+	}
+	if !s.roleCache.stale {
+		s.roleCache.stale = true
+		log.Printf("WARNING: app roles: the database has not been read since %s: /verify, renewal, sign-in, the members endpoint and feed syncs are refused until it can be read", s.roleCache.at.UTC().Format(time.RFC3339))
+	}
+	return true
 }
 
 // roleDataLoaded is roleData, with ok false while the role data has never

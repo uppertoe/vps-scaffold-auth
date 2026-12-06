@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	pqtotp "github.com/pquerna/otp/totp"
+	"github.com/uppertoe/vps-scaffold-auth/internal/totp"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/passkey/passkeytest"
@@ -262,7 +262,7 @@ func TestComputerPasskeyRulesHold(t *testing.T) {
 			t.Fatal("an administrator without the second step was offered a ceremony on a computer")
 		}
 		confirm := c.get("/passkeys/confirm", computer).Body.String()
-		code, _ := pqtotp.GenerateCode(secret, time.Now())
+		code, _ := totp.GenerateCode(secret, time.Now())
 		ready := c.postWith("/passkeys/confirm", url.Values{"csrf": {extractCSRF(t, confirm)}, "code": {code}}, computer)
 		if ready.Code != http.StatusOK || !strings.Contains(ready.Body.String(), `data-device="computer"`) || !strings.Contains(ready.Body.String(), msgPkComputerWarning) {
 			t.Fatalf("the code did not lead to the computer's ceremony: %d", ready.Code)

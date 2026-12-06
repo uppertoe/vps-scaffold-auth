@@ -19,7 +19,7 @@ import (
 
 // mintSession starts a session as the gateway would at sign-in, and returns
 // a client holding its cookie.
-func mintSession(t *testing.T, srv *Server, id session.Identity, ttl time.Duration) *client {
+func mintSession(t testing.TB, srv *Server, id session.Identity, ttl time.Duration) *client {
 	t.Helper()
 	rec := httptest.NewRecorder()
 	if err := srv.startSession(rec, httptest.NewRequest("GET", "/", nil), id, ttl, srv.now()); err != nil {
