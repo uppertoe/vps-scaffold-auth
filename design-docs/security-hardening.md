@@ -19,7 +19,7 @@ other defence on this page follows from that rule.
 | The manifest of app roles cannot be read | Refuses every guard that names an app |
 | The role assignments cannot be read | Keeps the last copy it read for up to 15 minutes, or, with none, admits nobody through a role |
 | A session is of a kind this version does not know | Ends it and asks the person to sign in |
-| The database cannot be reached | Keeps existing sessions working from memory for up to 15 minutes after its last successful read, then answers every check and sign-in with "unavailable" until it can read the database again; a sign-in fails and says so, and so does an administrator's ending of sessions or a sign-out everywhere; an ordinary sign-out clears the browser's cookie, but the session itself can outlive it until it expires |
+| The database cannot be reached | Keeps existing sessions working from memory for up to 15 minutes after its last successful read, then answers every check and sign-in with "unavailable" until it can read the database again; a sign-in fails and says so, and so does a sign-out, which leaves the person signed in with a button to try again, a sign-out everywhere or an administrator's ending of sessions |
 | A second-factor attempt cannot be recorded | Does not check the code |
 | The check for a recent code fails | Treats the address as having one, so that a fresh code cannot reset the guess count |
 | A card's scan cannot be recorded | Grants no access |
