@@ -108,7 +108,7 @@ func (s *Server) handleAccountDeletePage(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if !s.recentSignIn(id) {
-		http.Redirect(w, r, s.reauthURL(accountDeletePath), http.StatusFound)
+		http.Redirect(w, r, s.reauthURL(accountDeletePath, whyDelete), http.StatusFound)
 		return
 	}
 	csrf, err := s.sessions.EnsureCSRF(w, r, csrfTTL, s.now())
@@ -138,7 +138,7 @@ func (s *Server) handleAccountDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.recentSignIn(id) {
-		http.Redirect(w, r, s.reauthURL(accountDeletePath), http.StatusSeeOther)
+		http.Redirect(w, r, s.reauthURL(accountDeletePath, whyDelete), http.StatusSeeOther)
 		return
 	}
 	gone, mineLive, err := s.deleteGuestAccount(r.Context(), id, now)

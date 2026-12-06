@@ -4,6 +4,9 @@ package server
 
 import (
 	"net/http"
+	"net/url"
+
+	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 )
@@ -42,32 +45,68 @@ func (s *Server) recentSignIn(id *session.Identity) bool {
 	return within(id.Auth) || (id.Kind == "" && id.TOTP && within(id.Step))
 }
 
+// The reasons a person is sent to sign in again, carried in the sign-in
+// page's "why" as a fixed code, and the line the page shows for each
+// (approved by the owner, 7 December 2026). Any other value shows nothing:
+// the page never shows text from the URL.
+const (
+	whySessions   = "sessions"
+	whyEverywhere = "everywhere"
+	whyDelete     = "delete"
+)
+
+var reauthNotices = map[string]string{
+	whySessions:   "Because you signed in more than 15 minutes ago, please sign in again before you sign out your other sessions.",
+	whyEverywhere: "Because you signed in more than 15 minutes ago, please sign in again before you sign out on every device.",
+	whyDelete:     "Because you signed in more than 15 minutes ago, please sign in again before you delete your account.",
+}
+
 // reauthURL is the sign-in page, returning to path on the gateway once the
-// person has signed in again.
-func (s *Server) reauthURL(path string) string {
-	return s.loginURL(s.cfg.PublicURL + path)
+// person has signed in again, and saying why (one of the why codes).
+func (s *Server) reauthURL(path, why string) string {
+	return s.loginURL(s.cfg.PublicURL+path) + "&why=" + why
+}
+
+// guestGatewayPages are the gateway's own pages a guest may be sent to sign
+// in towards: Your sessions, Your passkeys (both linked from its emails), the
+// sign-out page and the deletion of a guest's account.
+var guestGatewayPages = map[string]bool{
+	ownSessionsPath: true, "/passkeys": true, "/logout": true, accountDeletePath: true,
 }
 
 // openForSignIn reports whether a sign-in towards rd may make a guest. A
-// destination on an app's host is open where that app gives guests a role
-// (isOpenHost). A destination on the gateway's own host (Your sessions, the
-// sign-out page, Your passkeys, a link in an email), or none, is open while
-// any app gives guests a role (guestsAnywhere), whatever DEFAULT_REDIRECT
-// is. A guest sent to sign in again, including one already signed out by a
-// stale Sign out on every device, therefore always gets a code.
+// sign-in towards one of guestGatewayPages is open while any app gives
+// guests a role (guestsAnywhere), whatever DEFAULT_REDIRECT is, so a guest
+// sent to sign in again, including one already signed out by a stale Sign
+// out on every device, always gets a code. Any other destination, a direct
+// visit with none and one SafeRedirect refuses included, is decided by
+// isOpenHost, which judges no destination by DEFAULT_REDIRECT: a stranger
+// cannot become a guest from the bare sign-in page where DEFAULT_REDIRECT is
+// closed to guests.
 //
-// This grants nothing new: while guestsAnywhere holds, some host is open to
-// guests (openToGuests reads the same guestsHold), so any address could
-// already sign in as a guest there, and a guest session's kind and reach do
-// not depend on the host that made it. The decision depends only on the
-// configuration and the destination, never on the address, so it tells
-// nobody whether an address may sign in. Staff and members are decided by
-// loginRole before this is read.
+// Opening those pages grants nothing new: while guestsAnywhere holds, some
+// host is open to guests (openToGuests reads the same guestsHold), so any
+// address could already sign in as a guest there, and a guest session's kind
+// and reach do not depend on the host that made it. The decision depends
+// only on the configuration and the destination, never on the address, so it
+// tells nobody whether an address may sign in. Staff and members are decided
+// by loginRole before this is read.
 func (s *Server) openForSignIn(r *http.Request, rd string) bool {
-	if host := s.destinationHost(rd); host == "" || host == s.authHost() {
+	if s.guestGatewayPage(rd) {
 		return s.guestsAnywhere(r.Context())
 	}
 	return s.isOpenHost(r.Context(), rd)
+}
+
+// guestGatewayPage reports whether rd is one of guestGatewayPages on the
+// gateway's own host.
+func (s *Server) guestGatewayPage(rd string) bool {
+	target, ok := authz.ValidateRedirect(rd, s.cfg.Domain)
+	if !ok {
+		return false
+	}
+	u, err := url.Parse(target)
+	return err == nil && hostOf(target) == s.authHost() && guestGatewayPages[u.Path]
 }
 
 // fillSignInAgain fills the sign-in page of a person sent to sign in again on

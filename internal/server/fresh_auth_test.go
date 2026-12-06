@@ -1,14 +1,11 @@
 package server
 
 import (
-	"bytes"
 	"context"
 	"html"
-	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -47,7 +44,11 @@ func confirmOneURL(id int64) string {
 	return "https://auth.example.com/sessions?confirm=one&id=" + strconv.FormatInt(id, 10)
 }
 
-func reauthTo(dest string) string {
+func reauthTo(dest, why string) string {
+	return signInTo(dest) + "&why=" + why
+}
+
+func signInTo(dest string) string {
 	return "https://auth.example.com/login?rd=" + url.QueryEscape(dest)
 }
 
@@ -139,7 +140,7 @@ func TestEndingASessionNeedsARecentSignIn(t *testing.T) {
 
 	advance(clock, 2*time.Minute)
 	page := laptop.get("/sessions", nil).Body.String()
-	for _, want := range []string{reauthTo(confirmOneURL(phoneID)), reauthTo(confirmOthersURL)} {
+	for _, want := range []string{reauthTo(confirmOneURL(phoneID), whySessions), reauthTo(confirmOthersURL, whySessions)} {
 		if !strings.Contains(page, `href="`+html.EscapeString(want)+`"`) {
 			t.Errorf("a stale Your sessions does not link through sign-in to %s", want)
 		}
@@ -148,20 +149,20 @@ func TestEndingASessionNeedsARecentSignIn(t *testing.T) {
 		t.Error("a stale Your sessions has lost its sign-out link")
 	}
 	for q, want := range map[string]string{
-		"/sessions?confirm=one&id=" + strconv.FormatInt(phoneID, 10):  reauthTo(confirmOneURL(phoneID)),
-		"/sessions?confirm=one&id=x" + strconv.FormatInt(phoneID, 10): reauthTo(confirmOneURL(0)),
-		"/sessions?confirm=others":                                    reauthTo(confirmOthersURL),
+		"/sessions?confirm=one&id=" + strconv.FormatInt(phoneID, 10):  reauthTo(confirmOneURL(phoneID), whySessions),
+		"/sessions?confirm=one&id=x" + strconv.FormatInt(phoneID, 10): reauthTo(confirmOneURL(0), whySessions),
+		"/sessions?confirm=others":                                    reauthTo(confirmOthersURL, whySessions),
 	} {
 		if rec := laptop.get(q, nil); rec.Code != http.StatusFound || rec.Header().Get("Location") != want {
 			t.Errorf("stale %s = %d to %q, want %q", q, rec.Code, rec.Header().Get("Location"), want)
 		}
 	}
 	rec := laptop.postForm("/sessions/end-one", url.Values{"csrf": {csrf}, "id": {strconv.FormatInt(phoneID, 10)}})
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != reauthTo(confirmOneURL(phoneID)) {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != reauthTo(confirmOneURL(phoneID), whySessions) {
 		t.Errorf("stale sign out one = %d to %q", rec.Code, rec.Header().Get("Location"))
 	}
 	rec = laptop.postForm("/sessions/end-others", url.Values{"csrf": {csrf}})
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != reauthTo(confirmOthersURL) {
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != reauthTo(confirmOthersURL, whySessions) {
 		t.Errorf("stale sign out every other device = %d to %q", rec.Code, rec.Header().Get("Location"))
 	}
 	if verifyAny(t, srv, phone).Code != http.StatusOK || readSession(t, srv, laptop).SID != before.SID {
@@ -173,9 +174,12 @@ func TestEndingASessionNeedsARecentSignIn(t *testing.T) {
 
 	// The sign-in page has the address filled in, and returns to the
 	// confirmation.
-	login := laptop.get("/login?rd="+url.QueryEscape(confirmOneURL(phoneID)), nil).Body.String()
+	login := laptop.get(strings.TrimPrefix(reauthTo(confirmOneURL(phoneID), whySessions), "https://auth.example.com"), nil).Body.String()
 	if !strings.Contains(login, `value="amy@example.com"`) {
 		t.Error("the sign-in page does not fill in the address of the session it renews")
+	}
+	if !strings.Contains(login, reauthNotices[whySessions]) {
+		t.Error("the sign-in page does not say why the person was sent there")
 	}
 	back := signInTowards(t, laptop, sender, "amy@example.com", confirmOneURL(phoneID))
 	if back.Code != http.StatusFound || back.Header().Get("Location") != confirmOneURL(phoneID) {
@@ -209,7 +213,7 @@ func TestSignOutEverywhereNeedsARecentSignIn(t *testing.T) {
 		t.Error("a stale sign-out page has no Sign out on every device button")
 	}
 	rec := laptop.postForm("/logout", url.Values{"everywhere": {"1"}, "rd": {closedHostRD}})
-	if rec.Code != http.StatusFound || rec.Header().Get("Location") != reauthTo(back) {
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != reauthTo(back, whyEverywhere) {
 		t.Errorf("stale sign out on every device = %d to %q, want the sign-in page returning to %s", rec.Code, rec.Header().Get("Location"), back)
 	}
 	if verifyAny(t, srv, phone).Code != http.StatusOK || verifyAny(t, srv, desk).Code != http.StatusOK || liveCount(srv, "amy@example.com") != 2 {
@@ -249,8 +253,6 @@ func TestSignOutEverywhereNeedsARecentSignIn(t *testing.T) {
 func TestStaleSignOutEverywhereSignsOutThisBrowser(t *testing.T) {
 	srv, sender := testServer(t)
 	clock := testClock(srv)
-	log.SetOutput(&bytes.Buffer{})
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
 	c, other := newClient(t, srv.Handler()), newClient(t, srv.Handler())
 	loginAs(t, c, sender, "amy@example.com", nil)
 	loginAs(t, other, sender, "amy@example.com", nil)
@@ -270,7 +272,7 @@ func TestStaleSignOutEverywhereSignsOutThisBrowser(t *testing.T) {
 
 	fs.fail.Store(false)
 	rec = c.postForm("/logout", url.Values{"everywhere": {"1"}})
-	if rec.Code != http.StatusFound || rec.Header().Get("Location") != reauthTo("https://auth.example.com/logout") {
+	if rec.Code != http.StatusFound || rec.Header().Get("Location") != reauthTo("https://auth.example.com/logout", whyEverywhere) {
 		t.Errorf("a stale press = %d to %q", rec.Code, rec.Header().Get("Location"))
 	}
 	var cleared, marked bool
@@ -331,17 +333,20 @@ func TestDeletingAGuestAccountNeedsARecentSignIn(t *testing.T) {
 	csrf := adminCSRF(t, g, accountDeletePath)
 	advance(clock, staleAfter)
 
-	if !strings.Contains(g.get("/sessions", nil).Body.String(), `href="`+html.EscapeString(reauthTo(deleteURL))+`"`) {
+	if !strings.Contains(g.get("/sessions", nil).Body.String(), `href="`+html.EscapeString(reauthTo(deleteURL, whyDelete))+`"`) {
 		t.Error("a stale guest's Your sessions does not send Delete your account through sign-in")
 	}
-	if rec := g.get(accountDeletePath, nil); rec.Code != http.StatusFound || rec.Header().Get("Location") != reauthTo(deleteURL) {
+	if rec := g.get(accountDeletePath, nil); rec.Code != http.StatusFound || rec.Header().Get("Location") != reauthTo(deleteURL, whyDelete) {
 		t.Errorf("stale deletion page = %d to %q", rec.Code, rec.Header().Get("Location"))
 	}
-	if rec := g.postForm(accountDeletePath, url.Values{"csrf": {csrf}}); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != reauthTo(deleteURL) {
+	if rec := g.postForm(accountDeletePath, url.Values{"csrf": {csrf}}); rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != reauthTo(deleteURL, whyDelete) {
 		t.Errorf("stale deletion = %d to %q", rec.Code, rec.Header().Get("Location"))
 	}
 	if liveCount(srv, strangerAddr) != 1 || authEvents(t, srv, strangerAddr)[store.AuthEventAccountDelete] != 0 {
 		t.Fatal("a stale guest deleted their account")
+	}
+	if !strings.Contains(g.get(strings.TrimPrefix(reauthTo(deleteURL, whyDelete), "https://auth.example.com"), nil).Body.String(), reauthNotices[whyDelete]) {
+		t.Error("the sign-in page does not say why the guest was sent there")
 	}
 	if rec := signInTowards(t, g, sender, strangerAddr, deleteURL); rec.Header().Get("Location") != deleteURL {
 		t.Fatalf("the guest's re-sign-in went to %q", rec.Header().Get("Location"))
@@ -416,7 +421,7 @@ func TestSignInAgainReturnsEachKindOfPerson(t *testing.T) {
 				}
 				advance(clock, staleAfter)
 				rec := c.get("/sessions?confirm=others", nil)
-				if rec.Header().Get("Location") != reauthTo(confirmOthersURL) {
+				if rec.Header().Get("Location") != reauthTo(confirmOthersURL, whySessions) {
 					t.Fatalf("%s: stale confirmation = %d to %q", p.addr, rec.Code, rec.Header().Get("Location"))
 				}
 				back := signInTowards(t, c, sender, p.addr, confirmOthersURL)
@@ -436,10 +441,10 @@ func TestSignInAgainReturnsEachKindOfPerson(t *testing.T) {
 	}
 }
 
-// A sign-in towards the gateway's own pages, or towards none, is open to
+// A sign-in towards one of the gateway's pages a guest is sent to is open to
 // guests while any app gives guests a role, whatever DEFAULT_REDIRECT is and
-// whether or not the browser holds a session; towards another app's host it
-// is decided by that host. Staff and members keep their kind. Once no app
+// whether or not the browser holds a session; a bare visit and any other
+// destination are decided as before. Staff and members keep their kind. Once no app
 // gives guests a role, a stranger is sent a decoy, and its answer is the
 // same as a real code's.
 func TestGatewayPagesAreOpenWhileGuestsHoldARole(t *testing.T) {
@@ -447,13 +452,17 @@ func TestGatewayPagesAreOpenWhileGuestsHoldARole(t *testing.T) {
 	testGuardApp(t, srv, "closed")
 	mustAssign(t, srv, store.RoleAssignment{App: "closed", Role: "user", Kind: store.AssignPerson, Ref: "p@elsewhere.org", How: store.AssignedByAdmin})
 	logoutURL := "https://auth.example.com/logout?rd=" + url.QueryEscape(closedHostRD)
-	for _, rd := range []string{confirmOthersURL, logoutURL, deleteURL, ""} {
+	for _, rd := range []string{confirmOthersURL, logoutURL, deleteURL, "https://auth.example.com/passkeys"} {
 		if !requestCodeAt(t, srv, sender, newClient(t, srv.Handler()), strangerAddr, rd) {
 			t.Errorf("a signed-out stranger was sent no code towards %q", rd)
 		}
 	}
-	if requestCodeAt(t, srv, sender, newClient(t, srv.Handler()), strangerAddr, closedHostRD) {
-		t.Error("a stranger was sent a code towards an app closed to guests")
+	// A bare visit, another page on the auth host and an app closed to
+	// guests are decided by DEFAULT_REDIRECT or the app's host, as before.
+	for _, rd := range []string{"", "https://auth.example.com/welcome", closedHostRD} {
+		if requestCodeAt(t, srv, sender, newClient(t, srv.Handler()), strangerAddr, rd) {
+			t.Errorf("a stranger was sent a code towards %q", rd)
+		}
 	}
 	// Send a new code decides alike.
 	c := newClient(t, srv.Handler())
@@ -521,11 +530,14 @@ func TestStaleGuestSignsOutEverywhere(t *testing.T) {
 	loginGuest(t, g2, sender, strangerAddr)
 	advance(clock, staleAfter)
 	back := "https://auth.example.com/logout"
-	if rec := g.postForm("/logout", url.Values{"everywhere": {"1"}}); rec.Header().Get("Location") != reauthTo(back) {
+	if rec := g.postForm("/logout", url.Values{"everywhere": {"1"}}); rec.Header().Get("Location") != reauthTo(back, whyEverywhere) {
 		t.Fatalf("a stale guest's press went to %q", rec.Header().Get("Location"))
 	}
 	if g.cookies[session.SessionCookie] != nil || liveCount(srv, strangerAddr) != 1 {
 		t.Fatal("a stale guest's press did not sign out exactly this browser")
+	}
+	if !strings.Contains(g.get(strings.TrimPrefix(reauthTo(back, whyEverywhere), "https://auth.example.com"), nil).Body.String(), reauthNotices[whyEverywhere]) {
+		t.Error("the sign-in page does not say why the guest was sent there")
 	}
 	if !requestCodeAt(t, srv, sender, g, strangerAddr, back) {
 		t.Fatal("the signed-out guest was sent no code towards the sign-out page")
@@ -590,7 +602,7 @@ func TestCardSessionSignsOutAsBefore(t *testing.T) {
 	card.scan(token)
 	card2.scan(token)
 	advance(clock, staleAfter)
-	if rec := card.get("/sessions?confirm=others", nil); rec.Header().Get("Location") != reauthTo("https://auth.example.com/sessions") {
+	if rec := card.get("/sessions?confirm=others", nil); rec.Header().Get("Location") != signInTo("https://auth.example.com/sessions") {
 		t.Errorf("a card's Your sessions = %d to %q", rec.Code, rec.Header().Get("Location"))
 	}
 	if strings.Contains(card.get("/login?rd="+url.QueryEscape(confirmOthersURL), nil).Body.String(), `value="breakglass:`) {
@@ -642,7 +654,7 @@ func TestFreshnessCannotBeClaimed(t *testing.T) {
 	// Renewal keeps the sign-in time.
 	advance(clock, srv.cfg.SessionRenew)
 	verifyAny(t, srv, laptop)
-	if rec := laptop.get("/sessions?confirm=others", nil); rec.Header().Get("Location") != reauthTo(confirmOthersURL) {
+	if rec := laptop.get("/sessions?confirm=others", nil); rec.Header().Get("Location") != reauthTo(confirmOthersURL, whySessions) {
 		t.Errorf("a renewed session = %d to %q", rec.Code, rec.Header().Get("Location"))
 	}
 
@@ -651,14 +663,14 @@ func TestFreshnessCannotBeClaimed(t *testing.T) {
 	now := srv.now()
 	old := session.Identity{Email: "amy@example.com", Groups: "user", Iat: now.Add(-time.Minute).Unix(), Auth: now.Add(-time.Hour).Unix(), TTL: 3600}
 	c := clientWith(t, srv, legacyCookie(t, srv, old, now.Add(time.Hour)))
-	if rec := c.get("/sessions?confirm=others", nil); rec.Header().Get("Location") != reauthTo(confirmOthersURL) {
+	if rec := c.get("/sessions?confirm=others", nil); rec.Header().Get("Location") != reauthTo(confirmOthersURL, whySessions) {
 		t.Errorf("an old cookie an hour from its sign-in = %d to %q", rec.Code, rec.Header().Get("Location"))
 	}
 	recent := old
 	recent.Auth = now.Unix()
 	ck := legacyCookie(t, srv, recent, now.Add(time.Hour))
 	ck.Value = ck.Value[:len(ck.Value)-2] + flip(ck.Value[len(ck.Value)-2:])
-	if rec := clientWith(t, srv, ck).get("/sessions?confirm=others", nil); rec.Header().Get("Location") != reauthTo("https://auth.example.com/sessions") {
+	if rec := clientWith(t, srv, ck).get("/sessions?confirm=others", nil); rec.Header().Get("Location") != signInTo("https://auth.example.com/sessions") {
 		t.Errorf("an altered old cookie = %d to %q", rec.Code, rec.Header().Get("Location"))
 	}
 }
@@ -687,6 +699,36 @@ func TestSignInAgainKeepsTheRememberedLifetime(t *testing.T) {
 	for c, want := range map[*client]bool{kept: true, short: false} {
 		if got := ticked.MatchString(c.get("/login?rd="+url.QueryEscape(confirmOthersURL), nil).Body.String()); got != want {
 			t.Errorf("Keep me signed in ticked = %v, want %v", got, want)
+		}
+	}
+}
+
+// The sign-in page says why the person was sent there, by a fixed code: one
+// of the owner's three lines, or nothing for any other code.
+func TestSignInPageSaysWhy(t *testing.T) {
+	srv, _ := testServer(t)
+	c := newClient(t, srv.Handler())
+	rd := "&rd=" + url.QueryEscape(confirmOthersURL)
+	lines := map[string]string{
+		"sessions":   "Because you signed in more than 15 minutes ago, please sign in again before you sign out your other sessions.",
+		"everywhere": "Because you signed in more than 15 minutes ago, please sign in again before you sign out on every device.",
+		"delete":     "Because you signed in more than 15 minutes ago, please sign in again before you delete your account.",
+	}
+	for why, want := range lines {
+		body := c.get("/login?why="+why+rd, nil).Body.String()
+		if !strings.Contains(body, `<p class="sub notice" role="status">`+want+`</p>`) {
+			t.Errorf("why=%s does not show %q", why, want)
+		}
+		for other, line := range lines {
+			if other != why && strings.Contains(body, line) {
+				t.Errorf("why=%s also shows the line for %s", why, other)
+			}
+		}
+	}
+	for _, why := range []string{"", "Sessions", "other", "%3Cb%3Ehello%3C%2Fb%3E", "sessions%20"} {
+		body := c.get("/login?why="+why+rd, nil).Body.String()
+		if strings.Contains(body, "Because you signed in") || strings.Contains(body, `role="status">`) || strings.Contains(body, "hello") {
+			t.Errorf("why=%q shows a line", why)
 		}
 	}
 }

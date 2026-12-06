@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"os"
@@ -40,32 +41,31 @@ func requestCodeAt(t *testing.T, srv *Server, sender *captureSender, c *client, 
 }
 
 // Item 1. A stranger who confirms an address on the host of an app whose
-// User role is held by guests signs in as a guest; on another app's host,
-// one whose app gives guests nothing, the stranger is sent a decoy and no
-// session. A destination on the auth host, a direct visit and a destination
-// the gateway refuses are open while any app gives guests a role
-// (openForSignIn), whatever DEFAULT_REDIRECT is.
+// User role is held by guests signs in as a guest; on any other host,
+// including the auth host and a host whose app gives guests nothing, the
+// stranger is sent a decoy and no session. A direct visit is decided by
+// DEFAULT_REDIRECT.
 func TestGuestsOpenSignInOnTheirAppsHosts(t *testing.T) {
 	srv, sender := guestServer(t)
 	testGuardApp(t, srv, "closed")
 	mustAssign(t, srv, store.RoleAssignment{App: "closed", Role: "user", Kind: store.AssignPerson, Ref: "p@elsewhere.org", How: store.AssignedByAdmin})
 	ctx := context.Background()
-	for rd, want := range map[string]struct{ open, code bool }{
-		openHostRD:                         {true, true},
-		"https://apply.example.com/x?y=1":  {true, true},
-		"https://closed.example.com/":      {false, false},
-		closedHostRD:                       {false, false}, // DEFAULT_REDIRECT, no app gives guests a role there
-		"https://auth.example.com/":        {false, true},
-		"https://auth.example.com/welcome": {false, true},
-		"https://apply.example.com.evil/":  {false, true}, // refused, so a direct visit
-		"http://apply.example.com/":        {false, true},
-		"":                                 {false, true}, // DEFAULT_REDIRECT is closed, but guests hold a role
+	for rd, open := range map[string]bool{
+		openHostRD:                         true,
+		"https://apply.example.com/x?y=1":  true,
+		"https://closed.example.com/":      false,
+		closedHostRD:                       false, // DEFAULT_REDIRECT, no app gives guests a role there
+		"https://auth.example.com/":        false,
+		"https://auth.example.com/welcome": false,
+		"https://apply.example.com.evil/":  false,
+		"http://apply.example.com/":        false,
+		"":                                 false, // DEFAULT_REDIRECT is closed
 	} {
-		if got := srv.isOpenHost(ctx, rd); got != want.open {
-			t.Errorf("isOpenHost(%q) = %v, want %v", rd, got, want.open)
+		if got := srv.isOpenHost(ctx, rd); got != open {
+			t.Errorf("isOpenHost(%q) = %v, want %v", rd, got, open)
 		}
-		if got := requestCodeAt(t, srv, sender, newClient(t, srv.Handler()), strangerAddr, rd); got != want.code {
-			t.Errorf("a code was sent to a stranger at %q: %v, want %v", rd, got, want.code)
+		if got := requestCodeAt(t, srv, sender, newClient(t, srv.Handler()), strangerAddr, rd); got != open {
+			t.Errorf("a code was sent to a stranger at %q: %v, want %v", rd, got, open)
 		}
 	}
 	// The guest session is a guest's, holds only the guests' role, and
@@ -541,16 +541,25 @@ func TestGuestSignsInTowardsTheGatewaysOwnPages(t *testing.T) {
 		t.Error("a guest reached the admin pages")
 	}
 
-	// Where DEFAULT_REDIRECT is closed to guests, a sign-in towards the auth
-	// host is still open while any app gives guests a role, and closed once
-	// none does.
+	// Where DEFAULT_REDIRECT is closed to guests (the apex), a sign-in towards
+	// one of the gateway's pages a guest is sent to is open while any app
+	// gives guests a role (openForSignIn), and closed once none does; a bare
+	// visit to the sign-in page, and any other page on the auth host, is
+	// still decided by DEFAULT_REDIRECT.
 	rdh, rsender := domainGroupServer(t, time.Now().Add(-time.Hour))
-	if !requestCodeAt(t, rdh, rsender, newClient(t, rdh.Handler()), "reader@gmail.com", "https://auth.example.com/sessions") {
-		t.Error("a stranger was sent no code towards the auth host while an app gives guests a role")
+	for i, rd := range []string{"https://auth.example.com/sessions", "https://auth.example.com/passkeys", "https://auth.example.com/logout?rd=" + url.QueryEscape("https://enquiries.example.com/"), "https://auth.example.com/account/delete"} {
+		if !requestCodeAt(t, rdh, rsender, newClient(t, rdh.Handler()), fmt.Sprintf("reader%d@gmail.com", i), rd) {
+			t.Errorf("a stranger was sent no code towards %s while an app gives guests a role", rd)
+		}
+	}
+	for i, rd := range []string{"", "https://auth.example.com/", "https://auth.example.com/welcome", "https://auth.example.com/sessionsx", "https://evil.org/sessions", "https://home.example.com/sessions", "https://example.com/logout"} {
+		if requestCodeAt(t, rdh, rsender, newClient(t, rdh.Handler()), fmt.Sprintf("bare%d@gmail.com", i), rd) {
+			t.Errorf("a stranger was sent a code towards %q where DEFAULT_REDIRECT is closed to guests", rd)
+		}
 	}
 	noGuestsAnywhere(t, rdh)
-	if requestCodeAt(t, rdh, rsender, newClient(t, rdh.Handler()), "reader2@gmail.com", "https://auth.example.com/sessions") {
-		t.Error("a stranger was sent a code towards the auth host with no app giving guests a role")
+	if requestCodeAt(t, rdh, rsender, newClient(t, rdh.Handler()), "reader9@gmail.com", "https://auth.example.com/sessions") {
+		t.Error("a stranger was sent a code towards Your sessions with no app giving guests a role")
 	}
 }
 
@@ -616,11 +625,10 @@ func TestDomainGroupServerUpgradeChangesNothing(t *testing.T) {
 
 // Only the open app's own hosts are open: not a subdomain of one, not a
 // look-alike, not another scheme, and not a host whose app gives guests
-// nothing. Case and a port do not matter, as a browser reads them. A
-// destination the gateway refuses is a direct visit, and openForSignIn
-// decides it with the gateway's own pages.
+// nothing. Case and a port do not matter, as a browser reads them.
 func TestOpenHostVariants(t *testing.T) {
-	srv, _ := domainGroupServer(t, time.Now().Add(-time.Hour))
+	srv, sender := domainGroupServer(t, time.Now().Add(-time.Hour))
+	i := 0
 	for rd, want := range map[string]bool{
 		"https://enquiries.example.com/x":           true,
 		"https://ENQUIRIES.example.com/":            true,
@@ -636,8 +644,9 @@ func TestOpenHostVariants(t *testing.T) {
 		"//enquiries.example.com/":                  false,
 		"https://home.example.com/":                 false,
 	} {
-		if got := srv.isOpenHost(context.Background(), rd); got != want {
-			t.Errorf("isOpenHost(%q) = %v, want %v", rd, got, want)
+		i++
+		if got := requestCodeAt(t, srv, sender, newClient(t, srv.Handler()), fmt.Sprintf("nobody%d@gmail.com", i), rd); got != want {
+			t.Errorf("rd %q: code sent %v, want %v", rd, got, want)
 		}
 	}
 }

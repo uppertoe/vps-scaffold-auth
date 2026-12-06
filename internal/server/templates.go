@@ -88,6 +88,9 @@ type pageData struct {
 	// GuestAgain marks the sign-in page of a guest sent to sign in again
 	// (fresh_auth.go), which suggests no staff domain.
 	GuestAgain bool
+	// ReauthNotice says why a person was sent to sign in again
+	// (reauthNotices), chosen by a fixed code, never text from the URL.
+	ReauthNotice string
 	// LinkText replaces the message page's "Back to sign in".
 	LinkText string
 	// LinkHref replaces that link's address, for a page served on an app's

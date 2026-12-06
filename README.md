@@ -370,13 +370,16 @@ A role held by guests opens guest sign-in on that app's hosts. When someone
 signs in on the way to one of them and their address is not staff and holds no
 app role, the gateway sends them a code as usual and, once they enter it, signs
 them in as a **guest**. A sign-in that names no destination (a direct visit to
-the sign-in page), or names one of the gateway's own pages such as Your
-sessions or the sign-out page, is open to guests while any app gives guests a
-role, wherever `DEFAULT_REDIRECT` points. This gives nothing a guest could not
-get by signing in on that app's host, and lets a guest who is asked to sign in
-again (to end a session, sign out on every device, delete their account or add
-a passkey) come straight back. Once no app gives guests a role, such a sign-in
-sends a stranger no code. A member of staff,
+the sign-in page), or names any other page on the auth host, is decided as one
+to `DEFAULT_REDIRECT`, so where that is not on a host open to guests (the apex,
+say) a stranger cannot sign up from the bare sign-in page. A sign-in towards
+Your sessions, Your passkeys, the sign-out page or the page that deletes a
+guest's account is open to guests while any app gives guests a role, wherever
+`DEFAULT_REDIRECT` points, so a guest who is asked to sign in again (to end a
+session, sign out on every device, delete their account or add a passkey)
+comes straight back. This gives nothing a guest could not get by signing in on
+that app's host. Once no app gives guests a role, such a sign-in sends a
+stranger no code. A member of staff,
 an administrator or a member signs in with their usual role on such a host as
 anywhere else. The review step on the app's page says that saving opens
 sign-in on the app's hosts, and saving emails the other administrators.

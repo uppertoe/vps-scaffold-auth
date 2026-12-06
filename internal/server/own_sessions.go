@@ -159,7 +159,7 @@ func (s *Server) handleOwnSessions(w http.ResponseWriter, r *http.Request) {
 	confirmID, _ := strconv.ParseInt(q.Get("id"), 10, 64)
 	fresh := s.recentSignIn(id)
 	if c := q.Get("confirm"); !fresh && (c == "one" || c == "others") {
-		http.Redirect(w, r, s.reauthURL(ownConfirmHref(c, strconv.FormatInt(confirmID, 10))), http.StatusFound)
+		http.Redirect(w, r, s.reauthURL(ownConfirmHref(c, strconv.FormatInt(confirmID, 10)), whySessions), http.StatusFound)
 		return
 	}
 	v := &ownSessionsView{
@@ -178,9 +178,9 @@ func (s *Server) handleOwnSessions(w http.ResponseWriter, r *http.Request) {
 		v.DeleteHref = accountDeletePath
 	}
 	if !fresh {
-		v.OthersHref = s.reauthURL(v.OthersHref)
+		v.OthersHref = s.reauthURL(v.OthersHref, whySessions)
 		if v.DeleteHref != "" {
-			v.DeleteHref = s.reauthURL(v.DeleteHref)
+			v.DeleteHref = s.reauthURL(v.DeleteHref, whyDelete)
 		}
 	}
 	others := 0
@@ -195,7 +195,7 @@ func (s *Server) handleOwnSessions(w http.ResponseWriter, r *http.Request) {
 			AskHref:  ownConfirmHref("one", strconv.FormatInt(x.ID, 10)),
 		}
 		if !fresh {
-			row.AskHref = s.reauthURL(row.AskHref)
+			row.AskHref = s.reauthURL(row.AskHref, whySessions)
 		}
 		if row.Device == "" {
 			row.Device, row.DeviceMissing = msgOwnDeviceUnknown, true
@@ -299,7 +299,7 @@ func (s *Server) handleOwnEndSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.recentSignIn(id) {
-		http.Redirect(w, r, s.reauthURL(ownConfirmHref("one", strconv.FormatInt(target, 10))), http.StatusSeeOther)
+		http.Redirect(w, r, s.reauthURL(ownConfirmHref("one", strconv.FormatInt(target, 10)), whySessions), http.StatusSeeOther)
 		return
 	}
 	ended, mineLive, err := s.endOwnSessions(r.Context(), id, func(x *store.Session) bool { return target != 0 && x.ID == target })
@@ -335,7 +335,7 @@ func (s *Server) handleOwnEndOtherSessions(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if !s.recentSignIn(id) {
-		http.Redirect(w, r, s.reauthURL(ownConfirmHref("others", "")), http.StatusSeeOther)
+		http.Redirect(w, r, s.reauthURL(ownConfirmHref("others", ""), whySessions), http.StatusSeeOther)
 		return
 	}
 	ended, mineLive, err := s.endOthersAndRotate(w, r, id, s.now(), func(x *store.Session) bool { return ownMatch(id.Email, x) })

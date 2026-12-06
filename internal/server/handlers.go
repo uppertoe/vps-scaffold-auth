@@ -350,7 +350,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	// browser the next admin must not see it.
 	s.clearNotice(w)
 	if stale {
-		http.Redirect(w, r, s.loginURL(s.logoutURL(rd)), http.StatusFound)
+		http.Redirect(w, r, s.loginURL(s.logoutURL(rd))+"&why="+whyEverywhere, http.StatusFound)
 		return
 	}
 	http.Redirect(w, r, s.loginURL(rd), http.StatusFound)
