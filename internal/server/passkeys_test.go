@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	pqtotp "github.com/pquerna/otp/totp"
+	"github.com/uppertoe/vps-scaffold-auth/internal/totp"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
@@ -320,7 +320,7 @@ func TestAdminPasskeys(t *testing.T) {
 	if strings.Contains(door, "Use your passkey") {
 		t.Fatal("the door offered a passkey to an administrator who has none")
 	}
-	code, _ := pqtotp.GenerateCode(secret, start)
+	code, _ := totp.GenerateCode(secret, start)
 	offer := c.postWith("/totp", url.Values{"code": {code}, "csrf": {extractCSRF(t, door)}}, phone)
 	if !strings.Contains(offer.Body.String(), "Sign in faster on this phone") ||
 		!strings.Contains(offer.Body.String(), "Your code has been accepted, and the admin pages are open.") {
@@ -375,9 +375,9 @@ func TestAdminPasskeys(t *testing.T) {
 	}
 	// totp.Validate reads the real clock, and the first code (at start) was
 	// used by the sign-in, so wait for the next step if they would collide.
-	code, _ = pqtotp.GenerateCode(secret, time.Now())
-	if first, _ := pqtotp.GenerateCode(secret, start); first == code {
-		code, _ = pqtotp.GenerateCode(secret, time.Now().Add(30*time.Second))
+	code, _ = totp.GenerateCode(secret, time.Now())
+	if first, _ := totp.GenerateCode(secret, start); first == code {
+		code, _ = totp.GenerateCode(secret, time.Now().Add(30*time.Second))
 	}
 	ready := c2.postWith("/passkeys/confirm", url.Values{"csrf": {csrf}, "code": {code}}, phone)
 	if ready.Code != http.StatusOK || !strings.Contains(ready.Body.String(), "data-challenge") {
@@ -425,7 +425,7 @@ func TestPasskeyFromBeforePromotionIsReplacedAtTheDoor(t *testing.T) {
 	if strings.Contains(door, "Use your passkey") {
 		t.Fatal("the door offered a passkey that cannot open the admin pages")
 	}
-	code, _ := pqtotp.GenerateCode(secret, time.Now())
+	code, _ := totp.GenerateCode(secret, time.Now())
 	offer := p.postWith("/totp", url.Values{"code": {code}, "csrf": {extractCSRF(t, door)}}, phone)
 	if !strings.Contains(offer.Body.String(), "Your code has been accepted, and the admin pages are open.") {
 		t.Fatalf("no admin passkey offer after the code: %d", offer.Code)
