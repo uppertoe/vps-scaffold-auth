@@ -18,7 +18,7 @@ type prepared struct {
 	pages      pages
 	adminPages pages
 	emailTmpl  *texttemplate.Template
-	secrets    *secretbox.Box
+	secrets    *secretbox.Keyring
 	origin     string
 	appRoles   roles.Manifest
 	signer     *assertion.Signer // nil without AUTH_SIGNING_KEY
@@ -44,7 +44,7 @@ func prepare(cfg *config.Config, skipped func(string, ...any)) (*prepared, error
 	if p.emailTmpl, err = loadEmailTemplate(); err != nil {
 		return nil, err
 	}
-	if p.secrets, err = secretbox.New(cfg.DataEncryptionKey); err != nil {
+	if p.secrets, err = secretbox.NewKeyring(cfg.DataEncryptionKey, cfg.DataEncryptionKeyPrevious); err != nil {
 		return nil, err
 	}
 	// The gateway's origin, worked out once; config.Validate refuses a URL

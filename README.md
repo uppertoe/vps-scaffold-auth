@@ -463,6 +463,7 @@ for the annotated list. Key ones:
 | `APP_ROLES_FILE` | The scaffold-rendered app-roles manifest. Required; see [Who is staff](#who-is-staff) |
 | `SESSION_SECRET` | 32+ random bytes (`openssl rand -hex 32`) |
 | `DATA_ENCRYPTION_KEY` | Required. The key that seals the secrets kept at rest, 32 bytes in hex (`openssl rand -hex 32`). A gateway that ran without it seals its stored secrets again with it at the first start that has it |
+| `DATA_ENCRYPTION_KEY_PREVIOUS` | Set only while `DATA_ENCRYPTION_KEY` is being replaced: the key being replaced. See [Rotating the data key](#rotating-the-data-key) |
 | `COOKIE_DOMAIN` | Leading-dot domain for the shared session cookie |
 | `EMAIL_BACKEND` | `smtp` \| `resend` \| `log` (`log` is dev-only; refused unless `COOKIE_INSECURE=true`) |
 | `TOTP_ENABLED` | Admin TOTP at the admin door; required, because `ADMIN_EMAILS` always names an administrator |
@@ -471,6 +472,7 @@ for the annotated list. Key ones:
 | `DISPLAY_TIMEZONE` | IANA name for admin-UI timestamps (e.g. `Australia/Melbourne`); empty = UTC |
 | `MEMBER_READERS_FILE` | The scaffold-rendered list of the groups each app may read (`.generated/caddy/member-readers.tsv`, mounted read-only at `/etc/vps-auth/member-readers.tsv`); see [Group members for apps](#group-members-for-apps) |
 | `MEMBER_READER_TOKEN_<APP>` | Each reading app's own bearer token, from `openssl rand -hex 32` |
+| `MEMBER_READER_TOKEN_<APP>_NEXT` | Set only while an app's token is being replaced: the token the app moves to. See [Rotating a reader's token](#rotating-a-readers-token) |
 | `AUTH_SIGNING_KEY` | Optional. The Ed25519 seed, 32 bytes in hex, that signs `Remote-Assertion`; make one with `-gen-signing-key`. See [Signed identity for apps](#signed-identity-for-apps) |
 | `AUTH_SIGNING_KEYS_FILE` | Optional. The published public-key set (`signing-keys.pub`). When it is set, the gateway refuses to start unless `AUTH_SIGNING_KEY` is set and the file lists its key |
 | `LOG_DECISIONS` | Optional. `all` writes one line to the process log for every `/verify` decision; unset, the log records refusals within an allowance and the access log records admissions by the hour. See [The process log](#the-process-log) |
@@ -524,7 +526,9 @@ docker run --rm --env-file apps/auth/.env -e DOMAIN=example.org \
 The check makes every refusal a start makes before it serves: every setting
 `config.Load` reads, including `NETWORK_RANGES`, the member readers and the
 refusal of `ADMIN_EMAILS` without `TOTP_ENABLED`; the at-rest key; the
-app-roles manifest; and the database's schema version. A manifest line that a
+app-roles manifest; the database's schema version; and whether every stored
+secret opens with the at-rest keys. The check also prints one line on how
+many stored secrets open with each key. A manifest line that a
 start would skip is a problem here, although a start only logs it. The check
 reads the database read-only, and only when the file exists. It never
 listens, never takes the database lock, never writes the database and never
@@ -535,6 +539,43 @@ the gateway's own members networks, and a start that cannot resolve it logs
 the problem and carries on.
 `config.Load` stops at its first problem, so a second bad setting is reported
 once the first is fixed; the manifest is still checked alongside it.
+
+#### Rotating the data key
+
+`DATA_ENCRYPTION_KEY` seals the administrators' authenticator secrets and the
+cards' codes. To replace it, take these steps in order:
+
+1. Set `DATA_ENCRYPTION_KEY_PREVIOUS` to the current key, and set
+   `DATA_ENCRYPTION_KEY` to a new key from `openssl rand -hex 32`.
+2. Run `-check-config`. It should report the number of stored secrets that open
+   only with `DATA_ENCRYPTION_KEY_PREVIOUS`.
+3. Recreate the gateway. Before it serves, the gateway seals those secrets
+   again with the new key, all in one transaction, and logs
+   `secrets: N stored secrets (…) were sealed with DATA_ENCRYPTION_KEY_PREVIOUS
+   and have been sealed again with DATA_ENCRYPTION_KEY`, with counts by table
+   and never a value.
+4. Remove `DATA_ENCRYPTION_KEY_PREVIOUS` at the next deploy. Until then, each
+   start logs that it is not needed.
+
+Nobody is signed out, and every authenticator and card keeps working. If the
+start stops part-way, nothing has been written, and the next start does the
+whole re-seal again. Once the re-seal has finished, the gateway no longer
+opens anything with the previous key.
+
+The gateway refuses to start, and `-check-config` fails, when a stored secret
+opens with neither key. The message names each table and column with a count,
+and never a key or a value. This means a wrong key is never accepted quietly:
+restore the key the secrets were sealed with. The gateway also refuses a
+`DATA_ENCRYPTION_KEY_PREVIOUS` equal to `DATA_ENCRYPTION_KEY`. If the old key
+has been lost, the secrets it sealed cannot be recovered. In that case, delete
+the named rows from the database while the gateway is stopped, and set up
+those authenticators and cards again.
+
+A release from before key rotation ignores `DATA_ENCRYPTION_KEY_PREVIOUS`, so
+the first start with the new key must be on a release that has it. Once the
+re-seal has finished, an earlier release opens every stored secret with the
+new key, so a rollback by pin keeps working as long as the settings keep the
+new key.
 
 #### Who is staff
 
@@ -969,6 +1010,29 @@ it as follows:
 - If an app in the file is listed for a domain group,
   the gateway logs an error at start-up, refuses each read of that group with
   a 409, and lists the app and group on the App feeds page.
+
+#### Rotating a reader's token
+
+An app may have a second token in `MEMBER_READER_TOKEN_<APP>_NEXT`, and the
+gateway accepts either token from that app. The second token passes the same
+checks as the first. If it fails one, or is the same as the current token, the
+gateway logs an error naming the setting, ignores the second token, and keeps
+accepting the current one. To replace a token, take these steps in order:
+
+1. Set `MEMBER_READER_TOKEN_<APP>_NEXT` to a new token from
+   `openssl rand -hex 32`, and recreate the gateway.
+2. Give the app the new token, and redeploy the app.
+3. Check the gateway's log. At an app's first read after a start, and whenever
+   the app changes token, the gateway logs
+   `members: <app> now reads with its next token, MEMBER_READER_TOKEN_<APP>_NEXT`,
+   or the same line for its current token. If the last line for the app names
+   the next token, the old token is no longer in use.
+4. Move the new token into `MEMBER_READER_TOKEN_<APP>`, remove
+   `MEMBER_READER_TOKEN_<APP>_NEXT`, and recreate the gateway. The old token is
+   refused from then on.
+
+The gateway sets no expiry on a token. Each server schedules its own
+rotations.
 
 The endpoint is served on its own port, `auth-members:8081`, which Caddy never
 proxies. An app reaches it at

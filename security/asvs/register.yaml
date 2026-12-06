@@ -1511,7 +1511,7 @@
   status: reviewed
   evidence:
     - doc security/policies/key-management.md
-  note: "The key-management page names each key, where it is made, kept and backed up, who holds it and how it is replaced, and records the data key's rotation gap."
+  note: "The key-management page names each key, where it is made, kept and backed up, who holds it and how it is replaced, including the overlapping rotations of the data key and the member-reader tokens."
 - id: V11.1.2
   level: 2
   status: reviewed
@@ -1542,11 +1542,16 @@
   note: "Every primitive comes from Go's standard crypto packages. Only the WebAuthn parsing is the gateway's own, and its signature checks use crypto/ecdsa."
 - id: V11.2.2
   level: 2
-  status: fail
+  status: automated
   evidence:
-    - code internal/server/sealed_reseal.go resealDerived
+    - test TestKeyRotationFullCycle
+    - test TestKeyRotationResumesAfterAnInterruptedReseal
+    - test TestKeyRotationRefusesAWrongKey
+    - test TestKeyringFallsBackUntilRetired
+    - test TestCheckConfigReportsTheKeyRotation
+    - row G72
     - doc security/policies/key-management.md
-  note: "Sealed values carry a v1: prefix and the signing key can be rotated through AUTH_SIGNING_KEYS_FILE, but DATA_ENCRYPTION_KEY cannot be changed while secrets are stored, as the key-management page records. Smallest fix: accept a previous data key at start and seal again with the new one, as resealDerived does for the derived key."
+  note: "Sealed values carry a v1: prefix, the signing key is rotated through AUTH_SIGNING_KEYS_FILE, and DATA_ENCRYPTION_KEY is rotated through DATA_ENCRYPTION_KEY_PREVIOUS: each start seals again with the new key, in one transaction, every stored secret that opens only with the old one, then stops opening with the old key, and refuses to start if any stored secret opens with neither. Member-reader tokens are rotated with an overlapping next token (G73)."
 - id: V11.2.3
   level: 2
   status: reviewed
@@ -1767,11 +1772,17 @@
   note: "Outside target level."
 - id: V13.2.1
   level: 2
-  status: fail
+  status: excepted
   evidence:
-    - row C9
+    - test TestMemberReaderNextTokens
+    - test TestMembersEndpointAcceptsTheNextToken
+    - row G73
     - row G32
-  note: "Caddy's calls to /verify carry no credential and rely on the private network, and apps read members with long-lived static tokens. Meeting this needs short-lived or certificate-based credentials."
+    - row C2
+    - row C9
+    - row C16
+    - doc deploy/auth.caddy
+  note: "Apps read members with their own token, and each token can be replaced without a gap: the gateway accepts a next token beside the current one, under the same checks, and logs which one each app reads with, so the old token is removed once it is no longer used (G73). Caddy's calls to /verify carry no credential by design, which is the owner's documented exception: only Caddy can reach the gateway, over a network no app or published port shares (C9); the public auth host answers 404 for /verify (deploy/auth.caddy, tested end to end); Caddy strips every client copy of the identity headers before the gateway's answer is copied to the app (C2); and, with AUTH_SIGNING_KEY set, each admission carries a signed assertion bound to its app (C16), so a credential between Caddy and the gateway would add little."
 - id: V13.2.2
   level: 2
   status: reviewed

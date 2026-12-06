@@ -106,6 +106,12 @@ type Store interface {
 	// when reseal or a write fails, none is. Once the record exists it does
 	// nothing and reports ran false.
 	ResealSecrets(ctx context.Context, now time.Time, reseal func(column, value string) (string, bool, error)) (ran bool, err error)
+	// SealedValues returns every non-empty sealed value (SealedColumns).
+	SealedValues(ctx context.Context) ([]SealedValue, error)
+	// RotateSealed passes every sealed value to reseal and writes back each
+	// value reseal changes, in one transaction: every change is saved, or,
+	// when reseal or a write fails, none is. It records nothing.
+	RotateSealed(ctx context.Context, reseal func(column, value string) (string, bool, error)) error
 
 	// --- Authenticator setup (totp_setup.go) ---
 

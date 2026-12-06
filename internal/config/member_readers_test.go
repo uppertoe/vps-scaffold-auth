@@ -300,3 +300,76 @@ func TestMemberReadersFileAppWithoutToken(t *testing.T) {
 		t.Fatalf("readers = %+v, unusable %+v on %q, %v", c.MemberReaders, c.UnusableMemberReaders, c.MembersListenAddr, err)
 	}
 }
+
+// During a rotation an app may have a next token beside its current one.
+// A next token passes the same checks as a current one: one that is too
+// short or simple, equal to another of the gateway's secrets, equal to the
+// app's current token, or shared with another app is logged, without the
+// token, and ignored, and the app keeps its current token. A current token
+// that another app has as its next token is shared, and refused as such.
+func TestMemberReaderNextTokens(t *testing.T) {
+	setValid(t)
+	logs := captureLogs(t)
+	const (
+		good    = "0123456789abcdef0123456789abcdef-good"
+		goodNxt = "0123456789abcdef0123456789abcdef-good-next"
+	)
+	t.Setenv("MEMBER_READER_TOKEN_GOOD", good)
+	t.Setenv("MEMBER_READER_TOKEN_GOOD_NEXT", goodNxt)
+	t.Setenv("MEMBER_READER_TOKEN_SHORT", readerToken+"-short")
+	t.Setenv("MEMBER_READER_TOKEN_SHORT_NEXT", "abcdefghij")
+	t.Setenv("MEMBER_READER_TOKEN_SIMPLE", readerToken+"-simple")
+	t.Setenv("MEMBER_READER_TOKEN_SIMPLE_NEXT", strings.Repeat("ab", 20))
+	t.Setenv("MEMBER_READER_TOKEN_SECRET", readerToken+"-secret")
+	t.Setenv("MEMBER_READER_TOKEN_SECRET_NEXT", "0123456789abcdef0123456789abcdef") // SESSION_SECRET
+	t.Setenv("MEMBER_READER_TOKEN_SAME", readerToken+"-same")
+	t.Setenv("MEMBER_READER_TOKEN_SAME_NEXT", readerToken+"-same")
+	t.Setenv("MEMBER_READER_TOKEN_TWIN_A", readerToken+"-twin-a")
+	t.Setenv("MEMBER_READER_TOKEN_TWIN_A_NEXT", readerToken+"-twins-next")
+	t.Setenv("MEMBER_READER_TOKEN_TWIN_B", readerToken+"-twin-b")
+	t.Setenv("MEMBER_READER_TOKEN_TWIN_B_NEXT", readerToken+"-twins-next")
+	t.Setenv("MEMBER_READER_TOKEN_TAKER", readerToken+"-taker")
+	t.Setenv("MEMBER_READER_TOKEN_TAKER_NEXT", readerToken+"-victim")
+	t.Setenv("MEMBER_READER_TOKEN_VICTIM", readerToken+"-victim")
+	writeReadersFile(t, "good\tstaff\nshort\tstaff\nsimple\tstaff\nsecret\tstaff\nsame\tstaff\ntwin-a\tstaff\ntwin-b\tstaff\ntaker\tstaff\nvictim\tstaff\n")
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := map[string]string{}
+	for _, r := range c.MemberReaders {
+		next[r.App] = r.NextToken
+	}
+	want := map[string]string{"good": goodNxt, "short": "", "simple": "", "secret": "", "same": "", "twin-a": "", "twin-b": "", "taker": ""}
+	if len(next) != len(want) {
+		t.Errorf("readers = %v", next)
+	}
+	for app, w := range want {
+		if got, ok := next[app]; !ok || got != w {
+			t.Errorf("%s: next token %q (present %v), want %q", app, got, ok, w)
+		}
+	}
+	if len(c.UnusableMemberReaders) != 1 || c.UnusableMemberReaders[0].App != "victim" || c.UnusableMemberReaders[0].Problem != "The token is the same as the token for taker; each app needs its own." {
+		t.Errorf("unusable = %+v", c.UnusableMemberReaders)
+	}
+	text := strings.Join(*logs, "\n")
+	for _, w := range []string{
+		`the gateway ignores MEMBER_READER_TOKEN_SHORT_NEXT and accepts only MEMBER_READER_TOKEN_SHORT from "short". The token is shorter than 32 characters.`,
+		`the gateway ignores MEMBER_READER_TOKEN_SIMPLE_NEXT and accepts only MEMBER_READER_TOKEN_SIMPLE from "simple". The token is too simple`,
+		`the gateway ignores MEMBER_READER_TOKEN_SECRET_NEXT and accepts only MEMBER_READER_TOKEN_SECRET from "secret". The token is the same as another of the gateway's secrets`,
+		"MEMBER_READER_TOKEN_SAME_NEXT is the same as MEMBER_READER_TOKEN_SAME, so the gateway ignores it",
+		"MEMBER_READER_TOKEN_TWIN_A_NEXT is the same as a token for twin-b, so the gateway ignores it",
+		"MEMBER_READER_TOKEN_TWIN_B_NEXT is the same as a token for twin-a, so the gateway ignores it",
+		"MEMBER_READER_TOKEN_TAKER_NEXT is the same as a token for victim, so the gateway ignores it",
+		`the gateway refuses reads from "victim"`,
+	} {
+		if !strings.Contains(text, w) {
+			t.Errorf("the log lacks %q:\n%s", w, text)
+		}
+	}
+	for _, secret := range []string{readerToken, "abcdefghij", "abababab", "0123456789abcdef"} {
+		if strings.Contains(text, secret) {
+			t.Errorf("a token reached the log: %q", text)
+		}
+	}
+}

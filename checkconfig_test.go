@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,10 +13,95 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/secretbox"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
 const goodManifest = "demo\tuser\tUser\tapp.{$DOMAIN}\n"
+
+// checkDataKey is checkEnv's DATA_ENCRYPTION_KEY; checkOldKey is a key it
+// replaced.
+const (
+	checkDataKey = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+	checkOldKey  = "ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100"
+)
+
+// sealedWith seals plain with a key written in hex.
+func sealedWith(t *testing.T, keyHex, plain string) string {
+	t.Helper()
+	key, _ := hex.DecodeString(keyHex)
+	b, err := secretbox.New(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := b.Seal(plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+// -check-config opens the stored secrets with the at-rest keys, read-only,
+// and reports the state of a rotation of DATA_ENCRYPTION_KEY: secrets that
+// open only with DATA_ENCRYPTION_KEY_PREVIOUS, a previous key no longer
+// needed, and, as a problem, a secret that opens with neither key or a
+// previous key equal to the current one. Nothing reported carries a key or
+// a value.
+func TestCheckConfigReportsTheKeyRotation(t *testing.T) {
+	dir := checkEnv(t)
+	st, err := store.OpenSQLite(filepath.Join(dir, "auth.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := st.SetTOTPSecret(ctx, "admin@example.com", sealedWith(t, checkOldKey, "JBSWY3DPEHPK3PXP")); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetTOTPSecret(ctx, "second@example.com", sealedWith(t, checkDataKey, "JBSWY3DPEHPK3PXP")); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	before := dirState(t, dir)
+
+	t.Setenv("DATA_ENCRYPTION_KEY_PREVIOUS", checkOldKey)
+	code, out, errOut := runCheck(t)
+	if code != 0 || !strings.Contains(out, "1 stored secrets open with DATA_ENCRYPTION_KEY. 1 (1 in totp_secrets.secret) open only with DATA_ENCRYPTION_KEY_PREVIOUS, and the next start seals them again with DATA_ENCRYPTION_KEY.") {
+		t.Errorf("mid-rotation: code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+
+	t.Setenv("DATA_ENCRYPTION_KEY_PREVIOUS", "")
+	code, out, errOut = runCheck(t)
+	if code != 1 || !strings.Contains(errOut, "problem: stored secrets: values (1 in totp_secrets.secret) do not open with DATA_ENCRYPTION_KEY") {
+		t.Errorf("without the previous key: code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+	for _, s := range []string{checkOldKey, checkDataKey, "JBSWY3DP", "v1:"} {
+		if strings.Contains(out+errOut, s) {
+			t.Errorf("the check printed key material or a secret: %q %q", out, errOut)
+		}
+	}
+
+	t.Setenv("DATA_ENCRYPTION_KEY_PREVIOUS", checkDataKey)
+	if code, _, errOut := runCheck(t); code != 1 || !strings.Contains(errOut, "DATA_ENCRYPTION_KEY_PREVIOUS is the same as DATA_ENCRYPTION_KEY") {
+		t.Errorf("the same key twice: code %d, stderr %q", code, errOut)
+	}
+	if after := dirState(t, dir); after != before {
+		t.Fatalf("the check changed the directory:\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+
+	// Once the database holds only the current key's values.
+	st, err = store.OpenSQLite(filepath.Join(dir, "auth.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetTOTPSecret(ctx, "admin@example.com", sealedWith(t, checkDataKey, "JBSWY3DPEHPK3PXP")); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	t.Setenv("DATA_ENCRYPTION_KEY_PREVIOUS", checkOldKey)
+	if code, out, errOut := runCheck(t); code != 0 || !strings.Contains(out, "2 stored secrets open with DATA_ENCRYPTION_KEY. No stored secret needs DATA_ENCRYPTION_KEY_PREVIOUS, so it can be removed.") {
+		t.Errorf("after the rotation: code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+}
 
 // checkEnv sets a configuration that starts, with its manifest and database
 // path in a fresh directory, and returns that directory.
@@ -31,14 +117,14 @@ func checkEnv(t *testing.T) string {
 	t.Setenv("ADMIN_EMAILS", "admin@example.com")
 	t.Setenv("APP_ROLES_FILE", manifest)
 	t.Setenv("SESSION_SECRET", "0123456789abcdef0123456789abcdef")
-	t.Setenv("DATA_ENCRYPTION_KEY", "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff")
+	t.Setenv("DATA_ENCRYPTION_KEY", checkDataKey)
 	t.Setenv("EMAIL_BACKEND", "smtp")
 	t.Setenv("SMTP_HOST", "smtp.invalid")
 	t.Setenv("EMAIL_FROM", "auth@example.com")
 	t.Setenv("TOTP_ENABLED", "true")
 	t.Setenv("SQLITE_PATH", filepath.Join(dir, "auth.db"))
 	for _, k := range []string{"ALLOW_ADMIN_WITHOUT_TOTP", "COOKIE_INSECURE", "NETWORK_RANGES", "SESSION_TTL",
-		"MEMBER_READERS_FILE", "GROUP_FEEDS", "TOTP_SETUP_CODE", "AUTH_SIGNING_KEY", "AUTH_SIGNING_KEYS_FILE", "OTP_TTL"} {
+		"MEMBER_READERS_FILE", "GROUP_FEEDS", "DATA_ENCRYPTION_KEY_PREVIOUS", "TOTP_SETUP_CODE", "AUTH_SIGNING_KEY", "AUTH_SIGNING_KEYS_FILE", "OTP_TTL"} {
 		t.Setenv(k, "")
 	}
 	return dir
@@ -279,7 +365,7 @@ func TestCheckConfigLeavesDatabaseAlone(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := st.SetTOTPSecret(context.Background(), "admin@example.com", "sealed"); err != nil {
+		if err := st.SetTOTPSecret(context.Background(), "admin@example.com", sealedWith(t, checkDataKey, "JBSWY3DPEHPK3PXP")); err != nil {
 			t.Fatal(err)
 		}
 		st.Close()

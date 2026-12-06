@@ -20,15 +20,10 @@ import (
 // secret. It logs counts only, never a value or a key.
 //
 // A value that opens with neither key is left as it is and counted in an
-// error line: it stays unreadable, and is refused where it is used (an
-// administrator's step, a card's sheet), as before. Refusing to start over
-// it would also shut out every break-glass card.
-
-func resealDerived(ctx context.Context, st store.Store, sessionSecret, key []byte, logf func(string, ...any)) error {
-	configured, err := secretbox.New(key)
-	if err != nil {
-		return err
-	}
+// error line, and rotateSealed, which runs next, stops the start over it.
+// During a rotation of DATA_ENCRYPTION_KEY, configured also opens with the
+// previous key, so a value sealed with that is left for rotateSealed too.
+func resealDerived(ctx context.Context, st store.Store, sessionSecret []byte, configured *secretbox.Keyring, logf func(string, ...any)) error {
 	derived, err := secretbox.New(secretbox.DeriveKey(sessionSecret))
 	if err != nil {
 		return err
@@ -62,7 +57,7 @@ func resealDerived(ctx context.Context, st store.Store, sessionSecret, key []byt
 	}
 	for _, col := range store.SealedColumns {
 		if n := unreadable[col]; n > 0 {
-			logf("ERROR secrets: %d values in %s open with neither DATA_ENCRYPTION_KEY nor the key derived from SESSION_SECRET; they were left as they are, and each is refused where it is used", n, col)
+			logf("ERROR secrets: %d values in %s open with neither DATA_ENCRYPTION_KEY nor the key derived from SESSION_SECRET; they were left as they are", n, col)
 		}
 	}
 	return nil

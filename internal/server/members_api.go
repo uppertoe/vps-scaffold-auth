@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
@@ -29,10 +30,13 @@ import (
 // member is told about the group when signed in, but is never reported here
 // (the owner's choice, 2026-11-03).
 
-// memberReader is a configured app, with its token hashed for comparison.
+// memberReader is a configured app, with its tokens hashed for comparison:
+// its current token and, during a rotation, its next token.
 type memberReader struct {
-	app  string
-	hash [32]byte
+	app      string
+	hash     [32]byte
+	nextHash [32]byte
+	hasNext  bool
 	// groups each need an administrator's approval (see
 	// member_reader_approvals.go).
 	groups []string
@@ -43,31 +47,66 @@ type membersAPI struct {
 	// perApp bounds how often one app may read; perIP bounds requests that
 	// arrive without a valid token.
 	perApp, perIP *ratelimit.Limiter
+	// lastToken is, for each app with a next token, which of its tokens it
+	// read with last (noteToken).
+	lastMu    sync.Mutex
+	lastToken map[string]bool // app: true for the next token
 }
 
 func newMembersAPI(readers []config.MemberReader) *membersAPI {
 	api := &membersAPI{
-		perApp: ratelimit.New(120, time.Minute),
-		perIP:  ratelimit.New(30, time.Minute),
+		perApp:    ratelimit.New(120, time.Minute),
+		perIP:     ratelimit.New(30, time.Minute),
+		lastToken: map[string]bool{},
 	}
 	for _, r := range readers {
-		api.readers = append(api.readers, memberReader{app: r.App, hash: sha256.Sum256([]byte(r.Token)), groups: r.Groups})
+		mr := memberReader{app: r.App, hash: sha256.Sum256([]byte(r.Token)), groups: r.Groups}
+		if r.NextToken != "" {
+			mr.nextHash, mr.hasNext = sha256.Sum256([]byte(r.NextToken)), true
+		}
+		api.readers = append(api.readers, mr)
 	}
 	return api
 }
 
-// reader returns the app a bearer token belongs to. Every configured token is
-// compared, in constant time, whatever matches first.
-func (a *membersAPI) reader(token string) (memberReader, bool) {
+// reader returns the app a bearer token belongs to, and whether it is the
+// app's next token. Every configured token, current and next, is compared,
+// in constant time, whatever matches first.
+func (a *membersAPI) reader(token string) (found memberReader, next, ok bool) {
 	h := sha256.Sum256([]byte(token))
-	var found memberReader
-	ok := false
 	for _, r := range a.readers {
 		if subtle.ConstantTimeCompare(h[:], r.hash[:]) == 1 {
-			found, ok = r, true
+			found, next, ok = r, false, true
+		}
+		// An app without a next token has a zero nextHash, which no
+		// token's SHA-256 is.
+		if subtle.ConstantTimeCompare(h[:], r.nextHash[:]) == 1 {
+			found, next, ok = r, true, true
 		}
 	}
-	return found, ok
+	return found, next, ok
+}
+
+// noteToken logs, for an app that has a next token, which of its tokens it
+// read with: at its first read after start and whenever it changes, so an
+// operator can tell from the log when the current token has stopped being
+// used. It names the setting, never the token.
+func (a *membersAPI) noteToken(r memberReader, next bool) {
+	if !r.hasNext {
+		return
+	}
+	a.lastMu.Lock()
+	last, seen := a.lastToken[r.app]
+	a.lastToken[r.app] = next
+	a.lastMu.Unlock()
+	if seen && last == next {
+		return
+	}
+	env, which := config.MemberReaderTokenEnv(r.app), "current"
+	if next {
+		env, which = config.MemberReaderNextTokenEnv(r.app), "next"
+	}
+	log.Printf("members: %s now reads with its %s token, %s", r.app, which, env)
 }
 
 // MembersHandler serves the members endpoint. It is mounted on its own
@@ -116,7 +155,7 @@ func (s *Server) handleGroupMembers(w http.ResponseWriter, r *http.Request) {
 		ip = r.RemoteAddr
 	}
 	token, hasBearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	reader, ok := api.reader(strings.TrimSpace(token))
+	reader, next, ok := api.reader(strings.TrimSpace(token))
 	if !hasBearer || !ok {
 		if !api.perIP.Allow(ip) {
 			membersError(w, http.StatusTooManyRequests, "too many requests")
@@ -127,6 +166,7 @@ func (s *Server) handleGroupMembers(w http.ResponseWriter, r *http.Request) {
 		membersError(w, http.StatusUnauthorized, "a valid bearer token is required")
 		return
 	}
+	api.noteToken(reader, next)
 	if !api.perApp.Allow(reader.app) {
 		membersError(w, http.StatusTooManyRequests, "too many requests")
 		return
