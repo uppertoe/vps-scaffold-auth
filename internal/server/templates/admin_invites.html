@@ -11,7 +11,7 @@
 </div>
 {{end}}
 <div class="rlist tbl invl">
-  <div class="rrow colhead"><div>Address</div><div>Role</div><div>Access</div><div>Sent</div><div>State</div><div></div></div>
+  {{if .Rows}}<div class="rrow colhead"><div>Address</div><div>Role</div><div>Access</div><div>Sent</div><div>State</div><div></div></div>{{end}}
   {{range .Rows}}
   <div class="rrow" id="inv-{{.ID}}">
     <div title="{{.Email}}">{{template "who" .Email}}</div>

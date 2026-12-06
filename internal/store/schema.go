@@ -39,7 +39,7 @@ const baselineSchema = coreSchema + cardDesignSchema + invitationSchema + sessio
 //   - any other version, which a later release wrote: the database is
 //     refused.
 //
-// Each accepted database is given Department standard if it has no card
+// Each accepted database is given the Standard design if it has no card
 // design.
 func (s *SQLite) openSchema() error {
 	v, err := s.checkVersion()

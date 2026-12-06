@@ -88,6 +88,10 @@ type keyView struct {
 	Amber, Grey []tokenView
 	Card        tokenView
 	Steps       []keyStep
+	// ShowAmber and ShowCard hide the key's amber and red rows until the
+	// feature they explain is in use: guests or a network holding a role,
+	// and a card made or a card role declared.
+	ShowAmber, ShowCard bool
 }
 
 type keyStep struct {
@@ -274,11 +278,28 @@ func (s *Server) key(w *rolesWorld) keyView {
 		k.Grey = append(k.Grey, tokenView{Icon: iconPerson, Label: "One person"})
 	}
 	k.Card = tokenView{Icon: iconCard, Tone: "card", Label: "One card"}
+	for _, a := range w.as {
+		if a.Kind == store.AssignGuests || a.Kind == store.AssignNetwork {
+			k.ShowAmber = true
+		}
+	}
+	k.ShowCard = w.anyCard || cardsDeclared(w.m)
 	for _, st := range s.accessSteps() {
 		r := s.reach(st.Level)
 		k.Steps = append(k.Steps, keyStep{Step: st, Bars: r.Bars})
 	}
 	return k
+}
+
+// cardsDeclared reports whether any app in the manifest names a card role or
+// a page a card opens.
+func cardsDeclared(m roles.Manifest) bool {
+	for _, a := range m.Sorted() {
+		if len(a.CardRoles) > 0 || len(a.CardPages) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 // --- One app ---

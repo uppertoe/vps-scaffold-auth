@@ -205,8 +205,20 @@ func (s *Server) handleAdminSettings(w http.ResponseWriter, r *http.Request) {
 			WebhookURL:      webhook,
 			WebhookTimeout:  webhookWait(s.cfg.BreakGlassWebhookTimeout),
 			HasLogo:         s.hasSiteLogo(r.Context()),
+			CardsUsed:       s.cardsUsed(r.Context()),
 		},
 	})
+}
+
+// cardsUsed reports whether any card has been made, whatever its state, or
+// the manifest declares a card role or a page a card opens. A failed read
+// counts as used, so the settings are never hidden by an error.
+func (s *Server) cardsUsed(ctx context.Context) bool {
+	if cardsDeclared(s.appRoles) {
+		return true
+	}
+	codes, err := s.store.ListBreakGlassCodes(ctx)
+	return err != nil || len(codes) > 0
 }
 
 func (s *Server) hasSiteLogo(ctx context.Context) bool {
