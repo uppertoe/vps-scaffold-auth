@@ -59,7 +59,7 @@ func (s *Server) notifyNewBrowser(addr, device string, passkey bool, now time.Ti
 		}
 		if err := sender.Send(ctx, s.newBrowserEmail(addr, device, passkey, now)); err != nil {
 			if uerr := st.UnmarkNewBrowserNotice(context.Background(), addr, day); uerr != nil {
-				log.Printf("forget the new browser notice to %s: %v", addr, uerr)
+				log.Printf("forget the new browser notice to %s: %v", logValue(addr), logErr(uerr))
 			}
 			return err
 		}

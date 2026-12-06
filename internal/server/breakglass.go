@@ -63,7 +63,7 @@ func (s *Server) handleBreakGlass(w http.ResponseWriter, r *http.Request) {
 		rd := authz.SafeRedirect(code.Redirect, s.cfg.Domain, s.cfg.DefaultRedirect)
 		if err := s.sessions.SetOffer(w, session.Offer{CodeID: code.ID, Label: code.Label, Gen: cardGeneration(code)}, s.cfg.OTPTTL, now); err != nil {
 			// Non-fatal: fall through to a normal grant rather than fail the scan.
-			log.Printf("break-glass set offer: %v", err)
+			log.Printf("break-glass set offer: %v", logErr(err))
 		} else {
 			// Audit the deferred scan so the trail still shows the card was used,
 			// then send them on with their existing session intact. Best-effort: no
@@ -74,9 +74,9 @@ func (s *Server) handleBreakGlass(w http.ResponseWriter, r *http.Request) {
 				CodeID: code.ID, Label: code.Label, ClientIP: ip,
 				UserAgent: ua, Outcome: store.OutcomeRedirected,
 			}); err != nil {
-				log.Printf("break-glass record redirected event for %q: %v", code.Label, err)
+				log.Printf("break-glass record redirected event for %q: %v", logValue(code.Label), logErr(err))
 			}
-			log.Printf("break-glass redirect (existing session) for %q from %s", code.Label, ip)
+			log.Printf("break-glass redirect (existing session) for %q from %s", logValue(code.Label), logValue(ip))
 			http.Redirect(w, r, s.loginRedirect(rd), http.StatusFound)
 			return
 		}
@@ -115,7 +115,7 @@ func (s *Server) activeCard(w http.ResponseWriter, r *http.Request, token, ip, u
 				UserAgent: ua, Outcome: outcome,
 			})
 		}
-		log.Printf("break-glass denied (%s) from %s", outcome, ip)
+		log.Printf("break-glass denied (%s) from %s", outcome, logValue(ip))
 		s.cardNotAvailable(w)
 		return store.BreakGlassCode{}, false
 	}
@@ -142,9 +142,9 @@ func (s *Server) refuseGroupCard(w http.ResponseWriter, r *http.Request, code st
 		CodeID: code.ID, Label: code.Label, ClientIP: ip,
 		UserAgent: ua, Outcome: store.OutcomeRefusedTarget,
 	}); err != nil {
-		log.Printf("break-glass record refused event for %q: %v", code.Label, err)
+		log.Printf("break-glass record refused event for %q: %v", logValue(code.Label), logErr(err))
 	}
-	log.Printf("break-glass refused (the card names no app, or a role its app does not declare as a card role) for %q from %s", code.Label, ip)
+	log.Printf("break-glass refused (the card names no app, or a role its app does not declare as a card role) for %q from %s", logValue(code.Label), logValue(ip))
 	s.cardNotAvailable(w)
 	return true
 }
@@ -179,6 +179,7 @@ func (s *Server) grantBreakGlass(w http.ResponseWriter, r *http.Request, code st
 
 	// Resolve runtime settings (admin overrides, else env defaults).
 	ttl, notifyEmails, webhookURL := s.effectiveSettings(r.Context())
+	s.warnPlainWebhook(webhookURL)
 
 	// Notify admins out of band so a slow mail server or webhook never delays
 	// the emergency grant.
@@ -270,7 +271,7 @@ func (s *Server) handleBreakGlassActivate(w http.ResponseWriter, r *http.Request
 	// A re-mint replaces the card's code and ends its sessions, so an offer
 	// made from the old code is refused like a revoked card.
 	if !ok || code.Status != store.BreakGlassActive || offer.Gen != cardGeneration(code) {
-		log.Printf("break-glass activate denied (inactive, unknown or re-minted code %d) from %s", offer.CodeID, ip)
+		log.Printf("break-glass activate denied (inactive, unknown or re-minted code %d) from %s", offer.CodeID, logValue(ip))
 		s.cardNotAvailable(w)
 		return
 	}

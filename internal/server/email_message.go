@@ -99,7 +99,7 @@ func (s *Server) clockTime(t time.Time) string {
 func (s *Server) renderCodeEmailHTML(data codeEmailData, code, expires string) string {
 	var buf bytes.Buffer
 	if err := s.emailTmpl.ExecuteTemplate(&buf, "email_code", data); err != nil {
-		log.Printf("render code email: %v", err)
+		log.Printf("render code email: %v", logErr(err))
 		// code is a server-generated numeric string and expires is built
 		// from a time, so this is injection-safe.
 		return fmt.Sprintf(`<div style="font-family:sans-serif;max-width:420px;margin:auto">`+

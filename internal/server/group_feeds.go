@@ -194,7 +194,7 @@ func (s *Server) scheduledSync(ctx context.Context, group string) {
 	_, err := s.syncFeedAttempt(ctx, group, "group feed", "", true)
 	var tr *feedRetryErr
 	if errors.As(err, &tr) {
-		log.Printf("group feed %s: attempt 1 of %d failed, retrying: %s", group, 1+feedRetries, tr.detail)
+		log.Printf("group feed %s: attempt 1 of %d failed, retrying: %s", logValue(group), 1+feedRetries, logValue(tr.detail))
 		seq := s.feeds.startRetry(group, feedRetry{At: s.now(), Next: s.now().Add(s.feeds.retryDelay), Reason: tr.detail, Attempt: 1})
 		safego.Go("group feed "+group+" retry", func() { s.retryFeed(ctx, group, seq) })
 		return
@@ -230,7 +230,7 @@ func (s *Server) retryFeed(ctx context.Context, group string, seq uint64) {
 		_, err := s.syncFeedAttempt(ctx, group, "group feed", "", !last)
 		var tr *feedRetryErr
 		if !last && errors.As(err, &tr) {
-			log.Printf("group feed %s: attempt %d of %d failed, retrying: %s", group, attempt, 1+feedRetries, tr.detail)
+			log.Printf("group feed %s: attempt %d of %d failed, retrying: %s", logValue(group), attempt, 1+feedRetries, logValue(tr.detail))
 			if !s.feeds.advanceRetry(group, seq, feedRetry{At: s.now(), Next: s.now().Add(s.feeds.retryDelay), Reason: tr.detail, Attempt: attempt}) {
 				return
 			}
@@ -247,7 +247,7 @@ func (s *Server) logScheduled(group string, err error) {
 	if err == nil {
 		return
 	}
-	log.Printf("group feed %s: %v", group, err)
+	log.Printf("group feed %s: %v", logValue(group), logErr(err))
 	if errors.Is(err, errStateUnreadable) {
 		s.alertFeed(group, "The gateway could not read the group's last sync, so the feed has not been fetched.")
 	}
@@ -345,7 +345,7 @@ func (s *Server) postFeedAlert(title, msg string) {
 		}
 		resp, err := s.feeds.client.Do(req)
 		if err != nil {
-			log.Printf("group feed alert: %v", err)
+			log.Printf("group feed alert: %v", logErr(err))
 			return
 		}
 		resp.Body.Close()

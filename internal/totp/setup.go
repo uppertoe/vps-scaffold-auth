@@ -13,11 +13,17 @@ import (
 // or copied by hand is not mistaken.
 const setupAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
-// SetupCodeLength is the number of characters in a setup code: 16 base32
-// characters, 80 bits. The code is checked online only, against a per-address
-// and per-network cap, and lasts a day, so 80 bits is beyond any guessing; it
-// is short enough to read out over the phone.
-const SetupCodeLength = 16
+// SetupCodeLength is the number of characters in a setup code: 26 base32
+// characters, 130 bits, at least the 128 bits ASVS V11.5.1 asks of a secret
+// that unlocks an authenticator, though the code is checked online only,
+// against a per-address and per-network cap, and lasts a day. Grouped in
+// fours it is still short enough to read out over the phone.
+//
+// Codes made before the length rose to 26 were 16 characters. Nothing reads
+// the length of a typed code: it is matched by its hash alone, so a 16-
+// character code still pending works until it expires (24 hours), and none
+// can be pending a day after the release.
+const SetupCodeLength = 26
 
 // NewSetupCode returns a new random setup code, without separators.
 func NewSetupCode() (string, error) {

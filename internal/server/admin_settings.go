@@ -46,7 +46,7 @@ func (s *Server) effectiveSettings(ctx context.Context) (ttl time.Duration, noti
 
 	as, err := s.store.GetAppSettings(ctx)
 	if err != nil {
-		log.Printf("load app settings: %v", err)
+		log.Printf("load app settings: %v", logErr(err))
 		return
 	}
 	if !as.Exists {
@@ -59,6 +59,32 @@ func (s *Server) effectiveSettings(ctx context.Context) (ttl time.Duration, noti
 	notifyEmails = splitEmails(as.NotifyEmails)
 	webhookURL = trimField(as.WebhookURL)
 	return
+}
+
+// msgPlainWebhook is the operator's warning about a card-use webhook saved
+// with an http address. The webhook is still called, so a live server keeps
+// its notifications, but each card use is then sent unencrypted (ASVS
+// V12.3.1). The URL is never logged: it may carry a token.
+const msgPlainWebhook = "WARNING the card-use webhook is an http:// address, so each card-use notification is sent to it unencrypted. Change it to an https:// address on Admin, Settings."
+
+// warnPlainWebhookAtStart logs msgPlainWebhook at start-up if the saved
+// webhook is an http address.
+func (s *Server) warnPlainWebhookAtStart(ctx context.Context) {
+	_, _, webhookURL := s.effectiveSettings(ctx)
+	s.warnPlainWebhook(webhookURL)
+}
+
+// warnPlainWebhook logs msgPlainWebhook the first time, in this process, that
+// webhookURL is an http address: at start-up, or when a card is used after
+// an http webhook was saved.
+func (s *Server) warnPlainWebhook(webhookURL string) {
+	u, err := url.Parse(webhookURL)
+	if err != nil || !strings.EqualFold(u.Scheme, "http") {
+		return
+	}
+	if s.plainWebhookWarned.CompareAndSwap(false, true) {
+		log.Print(msgPlainWebhook)
+	}
 }
 
 // --- The site logo ---

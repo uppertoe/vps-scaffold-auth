@@ -64,7 +64,7 @@ func (s *Server) sendReminders(ctx context.Context) {
 	now := s.now()
 	as, err := s.store.ListRoleAssignments(ctx, "")
 	if err != nil {
-		log.Printf("reminders: reading assignments: %v", err)
+		log.Printf("reminders: reading assignments: %v", logErr(err))
 		return
 	}
 	for _, a := range as {
@@ -82,7 +82,7 @@ func (s *Server) sendReminders(ctx context.Context) {
 		}
 		first, err := s.store.MarkReminderSent(ctx, a.App, a.Role, a.Ref, a.Until, now)
 		if err != nil {
-			log.Printf("reminders: recording the reminder to %s: %v", a.Ref, err)
+			log.Printf("reminders: recording the reminder to %s: %v", logValue(a.Ref), logErr(err))
 			continue
 		}
 		if !first {

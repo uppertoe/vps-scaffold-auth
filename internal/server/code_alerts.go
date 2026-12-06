@@ -103,7 +103,7 @@ func (s *Server) alertAboutCodes(addr string, kind codeAlert, now time.Time) {
 		return
 	}
 	if !s.alertsPerDay.allow(maxCodeAlertsPerDay, now) {
-		log.Printf("code alert for %s not sent: %d alerts have been sent in the past day", addr, maxCodeAlertsPerDay)
+		log.Printf("code alert for %s not sent: %d alerts have been sent in the past day", logValue(addr), maxCodeAlertsPerDay)
 		// Someone could spend the cap on other addresses first and then
 		// work on the one they want unseen, so the first alert held back
 		// says that alerts have stopped, once a day.
@@ -112,7 +112,7 @@ func (s *Server) alertAboutCodes(addr string, kind codeAlert, now time.Time) {
 		}
 		return
 	}
-	log.Printf("code alert for %s (%s)", addr, kind)
+	log.Printf("code alert for %s (%s)", logValue(addr), kind)
 	s.sendCodeAlerts(func(to string) email.Message { return s.codeAlertEmail(to, addr, kind, now) })
 }
 

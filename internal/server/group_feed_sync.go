@@ -43,7 +43,7 @@ func (s *Server) syncFeedAttempt(ctx context.Context, group, actor, acceptHash s
 	if err != nil {
 		// Without the last state the hold checks cannot run; change nothing
 		// and record nothing.
-		log.Printf("group feed %s: reading sync state: %v", group, err)
+		log.Printf("group feed %s: reading sync state: %v", logValue(group), logErr(err))
 		return store.GroupSyncState{Group: group, Status: store.GroupSyncFailed}, errStateUnreadable
 	}
 	prev := states[group]

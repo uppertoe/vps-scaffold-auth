@@ -75,7 +75,7 @@ func (s *Server) handleRequest(w http.ResponseWriter, r *http.Request) {
 	// Opportunistically prune expired codes so decoys (below) stored for
 	// addresses that are never verified cannot accumulate without bound.
 	if err := s.store.DeleteExpiredCodes(r.Context(), now); err != nil {
-		log.Printf("prune expired codes: %v", err)
+		log.Printf("prune expired codes: %v", logErr(err))
 	}
 
 	// Generate + email a code only for permitted addresses under their per-email
@@ -147,7 +147,7 @@ func (s *Server) issueCode(r *http.Request, emailAddr string, permitted, solved 
 		// Fail on the safe side: an unknown answer is treated as "a live code
 		// was issued within the cooldown", so a transient read error cannot
 		// re-mint the code and hand a guesser fresh attempt counters.
-		log.Printf("recent-code check for %s: %v (treating as within cooldown)", emailAddr, err)
+		log.Printf("recent-code check for %s: %v (treating as within cooldown)", logValue(emailAddr), logErr(err))
 		recent = true
 	}
 	switch {
@@ -159,16 +159,16 @@ func (s *Server) issueCode(r *http.Request, emailAddr string, permitted, solved 
 		// time (so the flood cannot be seen, and through it who may sign in),
 		// and the decoy's expiry falls just short of the cooldown window, so
 		// the person's next request after the flood sends a code at once.
-		log.Printf("request for %s: no code sent, %d emails are already being sent", emailAddr, maxMailSends)
+		log.Printf("request for %s: no code sent, %d emails are already being sent", logValue(emailAddr), maxMailSends)
 		if err := s.storeDecoyCode(r.Context(), emailAddr, now); err != nil {
-			log.Printf("store decoy code for %s: %v", emailAddr, err)
+			log.Printf("store decoy code for %s: %v", logValue(emailAddr), logErr(err))
 		}
 	case s.dailyWrongReached(r.Context(), emailAddr, now):
 		// The address has had its day's wrong codes, so /verify-code will
 		// compare no code for it today: nothing is sent and no send token is
 		// spent, for either kind of address, as when over the send limit.
 		if err := s.storeDecoyCode(r.Context(), emailAddr, now); err != nil {
-			log.Printf("store decoy code for %s: %v", emailAddr, err)
+			log.Printf("store decoy code for %s: %v", logValue(emailAddr), logErr(err))
 		}
 	case s.sitePausedFor(r, emailAddr, solved, now):
 		// The site's budget of wrong codes is spent and the request is from
@@ -176,7 +176,7 @@ func (s *Server) issueCode(r *http.Request, emailAddr string, permitted, solved 
 		// address, and carries no proof of work: as above.
 		held = true
 		if err := s.storeDecoyCode(r.Context(), emailAddr, now); err != nil {
-			log.Printf("store decoy code for %s: %v", emailAddr, err)
+			log.Printf("store decoy code for %s: %v", logValue(emailAddr), logErr(err))
 		}
 	case recent:
 		// No-op: a live code was issued within the cooldown. Don't mint, don't
@@ -186,16 +186,16 @@ func (s *Server) issueCode(r *http.Request, emailAddr string, permitted, solved 
 	case s.allowSend(r.Context(), emailAddr, clientIP(r), now):
 		if permitted {
 			if err := s.sendCode(r, emailAddr, now); err != nil { // SaveCode(overwrite) + email
-				log.Printf("send code to %s: %v", emailAddr, err)
+				log.Printf("send code to %s: %v", logValue(emailAddr), logErr(err))
 			}
 		} else if err := s.saveDecoyCode(r.Context(), emailAddr, now); err != nil { // SaveCode(overwrite), no email
-			log.Printf("save decoy code for %s: %v", emailAddr, err)
+			log.Printf("save decoy code for %s: %v", logValue(emailAddr), logErr(err))
 		}
 	default:
 		// Over the send limit: do NOT clobber a possibly-live code we can't
 		// re-deliver. Insert-if-absent for both kinds of address.
 		if err := s.storeDecoyCode(r.Context(), emailAddr, now); err != nil {
-			log.Printf("store decoy code for %s: %v", emailAddr, err)
+			log.Printf("store decoy code for %s: %v", logValue(emailAddr), logErr(err))
 		}
 	}
 	return held
@@ -233,7 +233,7 @@ func (s *Server) codeDay(now time.Time) string {
 func (s *Server) dailyWrongReached(ctx context.Context, emailAddr string, now time.Time) bool {
 	n, err := s.store.WrongCodesToday(ctx, emailAddr, s.codeDay(now))
 	if err != nil {
-		log.Printf("wrong-code count for %s: %v (treating as at the daily cap)", emailAddr, err)
+		log.Printf("wrong-code count for %s: %v (treating as at the daily cap)", logValue(emailAddr), logErr(err))
 		return true
 	}
 	return n >= s.maxDailyWrong()
@@ -319,7 +319,7 @@ func (s *Server) allowSend(ctx context.Context, emailAddr, ip string, now time.T
 	}
 	known, err := s.store.HasRecentLogin(ctx, emailAddr, ip, now.Add(-knownDeviceWindow))
 	if err != nil {
-		log.Printf("recent-login check for %s: %v (treating as unknown)", emailAddr, err)
+		log.Printf("recent-login check for %s: %v (treating as unknown)", logValue(emailAddr), logErr(err))
 		return false
 	}
 	return known
@@ -390,7 +390,7 @@ func (s *Server) sendMailVia(slots chan struct{}, what string, send func(ctx con
 	select {
 	case slots <- struct{}{}:
 	default:
-		log.Printf("send %s: not sent, %d emails of this kind are already being sent", what, cap(slots))
+		log.Printf("send %s: not sent, %d emails of this kind are already being sent", logValue(what), cap(slots))
 		return
 	}
 	safego.Go("send "+what, func() {
@@ -400,7 +400,7 @@ func (s *Server) sendMailVia(slots chan struct{}, what string, send func(ctx con
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		if err := send(ctx); err != nil {
-			log.Printf("send %s: %v", what, err)
+			log.Printf("send %s: %v", logValue(what), logErr(err))
 		}
 	})
 }
@@ -464,7 +464,7 @@ func (s *Server) recordAuth(r *http.Request, email, eventType, outcome string) {
 		UserAgent: clampUserAgent(r.UserAgent()),
 		CreatedAt: s.now(),
 	}); err != nil {
-		log.Printf("record auth event %s/%s for %s: %v", eventType, outcome, email, err)
+		log.Printf("record auth event %s/%s for %s: %v", eventType, outcome, logValue(email), logErr(err))
 	}
 }
 

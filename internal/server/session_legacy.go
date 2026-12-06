@@ -88,7 +88,7 @@ func (s *Server) convertLegacy(r *http.Request, value, token string, now time.Ti
 	}
 	cut, err := s.store.ListSessionCutoffs(r.Context())
 	if err != nil {
-		log.Printf("session conversion: %v", err)
+		log.Printf("session conversion: %v", logErr(err))
 		return nil, errSessionsUnavailable
 	}
 	if legacyEnded(id, cut, s.cfg.SessionMaxAge, now) {
@@ -100,13 +100,13 @@ func (s *Server) convertLegacy(r *http.Request, value, token string, now time.Ti
 	if err := s.grantStillValid(r.Context(), session.Identity{Email: id.Email, PK: id.PK}); errors.Is(err, errGrantGone) {
 		return refuse()
 	} else if err != nil {
-		log.Printf("session conversion: %v", err)
+		log.Printf("session conversion: %v", logErr(err))
 		return nil, errSessionsUnavailable
 	}
 	var ok2 bool
 	x.ID, ok2, err = s.store.CreateMigratedSession(r.Context(), x, exp)
 	if err != nil {
-		log.Printf("session conversion for %s: %v", id.Email, err)
+		log.Printf("session conversion for %s: %v", logValue(id.Email), logErr(err))
 		return nil, errSessionsUnavailable
 	}
 	if !ok2 {

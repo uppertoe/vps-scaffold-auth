@@ -70,7 +70,7 @@ func (s *Server) readRouteAccess() []siteAccessView {
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		log.Printf("route access: %v", err)
+		log.Printf("route access: %v", logErr(err))
 		return nil
 	}
 	defer f.Close()
@@ -114,7 +114,7 @@ func (s *Server) readRouteAccess() []siteAccessView {
 		}
 	}
 	if err := sc.Err(); err != nil {
-		log.Printf("route access: %v", err)
+		log.Printf("route access: %v", logErr(err))
 		return nil
 	}
 	out := make([]siteAccessView, 0, len(byHost))

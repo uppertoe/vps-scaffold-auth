@@ -141,7 +141,7 @@ func TestPlainStoredSVGIsServedSandboxed(t *testing.T) {
 		t.Fatalf("upload = %d", rec.Code)
 	}
 	for _, rec := range []*httptest.ResponseRecorder{newClient(t, srv.Handler()).get("/logo.img", nil), c.get("/admin/branding/logo/img", nil)} {
-		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/svg+xml" ||
+		if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != svgContentType ||
 			rec.Header().Get("Content-Security-Policy") != "default-src 'none'; sandbox; frame-ancestors 'none'" || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
 			t.Errorf("logo = %d, %v", rec.Code, rec.Header())
 		}

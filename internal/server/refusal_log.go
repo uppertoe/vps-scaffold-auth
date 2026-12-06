@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/uppertoe/vps-scaffold-auth/internal/logsafe"
 )
 
 // The kinds of refusal the log records. Each kind has its own allowance, so
@@ -129,45 +131,28 @@ func (s *Server) logRefusal(kind string, r *http.Request, format string, args ..
 	log.Print(line)
 }
 
-// unsafeInLog reports whether r could break or disguise a log line: a C0 or
-// C1 control character (line breaks included), DEL, a Unicode line or
-// paragraph separator, or a bidirectional control, which can make a line
-// read in another order than it was written.
-func unsafeInLog(r rune) bool {
-	switch {
-	case r < ' ', r >= 0x7f && r <= 0x9f, r == 0x2028, r == 0x2029:
-		return true
-	case r == 0x200e, r == 0x200f, r >= 0x202a && r <= 0x202e, r >= 0x2066 && r <= 0x2069:
-		return true
-	}
-	return false
-}
-
 // maxLogValue bounds a request value in the log, in bytes.
-const maxLogValue = 120
+const maxLogValue = logsafe.MaxValue
 
-// logValue is v as the log may carry it: every character unsafeInLog
+// logValue is v as the log may carry it: every character logsafe.Unsafe
 // refuses, line breaks included, becomes a space (ASVS V16.4.1), and
 // anything past maxLogValue bytes is cut and marked.
-func logValue(v string) string {
-	v = strings.Map(func(r rune) rune {
-		if unsafeInLog(r) {
-			return ' '
-		}
-		return r
-	}, v)
-	if len(v) > maxLogValue {
-		cut := maxLogValue
-		for cut > 0 && !utf8RuneStart(v[cut]) {
-			cut--
-		}
-		v = v[:cut] + "…"
-	}
-	return v
-}
+func logValue(v string) string { return logsafe.Value(v) }
 
-// utf8RuneStart reports whether b starts a UTF-8 character.
-func utf8RuneStart(b byte) bool { return b&0xC0 != 0x80 }
+// logErr is err's message as the log may carry it, cleaned as logValue
+// cleans a value but cut at logsafe.MaxError bytes, since an error may wrap
+// a value from a request, the database or another server.
+func logErr(err error) string { return logsafe.Err(err) }
+
+// logList is vs joined with ", " for the log, each value cleaned by
+// logValue, so a long list keeps every value.
+func logList(vs []string) string {
+	out := make([]string, len(vs))
+	for i, v := range vs {
+		out[i] = logValue(v)
+	}
+	return strings.Join(out, ", ")
+}
 
 // route is the pattern that served r ("POST /invite/{token}"), never the
 // path itself, which may carry a token.

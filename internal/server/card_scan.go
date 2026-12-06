@@ -141,7 +141,7 @@ func (s *Server) cardLogo(ctx context.Context, id int64) cardLogoEntry {
 		return c.m[id]
 	}
 	if err != nil {
-		log.Printf("card logo %d: %v", id, err)
+		log.Printf("card logo %d: %v", id, logErr(err))
 		return c.m[id]
 	}
 	c.busy = false
@@ -278,7 +278,7 @@ func (s *Server) signInSentence(ctx context.Context, c store.BreakGlassCode) str
 	}
 	groups, err := s.store.ListGroups(ctx)
 	if err != nil {
-		log.Printf("break-glass sign-in sentence: %v", err)
+		log.Printf("break-glass sign-in sentence: %v", logErr(err))
 		return ""
 	}
 	var orgs []string
@@ -353,7 +353,7 @@ func (s *Server) handleBreakGlassScan(w http.ResponseWriter, r *http.Request) {
 			replaced = found && err == nil
 		}
 		if !replaced {
-			log.Printf("break-glass denied (%s) from %s", store.OutcomeUnknown, ip)
+			log.Printf("break-glass denied (%s) from %s", store.OutcomeUnknown, logValue(ip))
 			s.cardNotAvailable(w)
 			return
 		}
@@ -364,7 +364,7 @@ func (s *Server) handleBreakGlassScan(w http.ResponseWriter, r *http.Request) {
 			outcome = store.OutcomeReplaced
 		}
 		_ = s.store.RecordBreakGlassEvent(ctx, store.BreakGlassEvent{CodeID: code.ID, Label: code.Label, ClientIP: ip, UserAgent: ua, Outcome: outcome})
-		log.Printf("break-glass denied (%s) from %s", outcome, ip)
+		log.Printf("break-glass denied (%s) from %s", outcome, logValue(ip))
 		v := &scanView{Variant: scanGone, Label: code.Label, Replaced: replaced, SignIn: s.signInSentence(ctx, code),
 			LoginURL: s.loginURL(authz.SafeRedirect(code.Redirect, s.cfg.Domain, ""))}
 		s.scanBand(ctx, code, v)
@@ -382,10 +382,10 @@ func (s *Server) handleBreakGlassScan(w http.ResponseWriter, r *http.Request) {
 		if err := s.store.RecordBreakGlassEvent(ctx, store.BreakGlassEvent{
 			CodeID: code.ID, Label: code.Label, ClientIP: ip, UserAgent: ua, Outcome: store.OutcomeTested,
 		}); err != nil {
-			log.Printf("break-glass record test of %q: %v", code.Label, err)
+			log.Printf("break-glass record test of %q: %v", logValue(code.Label), logErr(err))
 		}
 		if err := s.store.MarkCardTested(ctx, code.ID, s.now()); err != nil {
-			log.Printf("break-glass mark %q tested: %v", code.Label, err)
+			log.Printf("break-glass mark %q tested: %v", logValue(code.Label), logErr(err))
 		}
 		v.Variant, v.Token = scanTest, ""
 		v.CardURL = s.cfg.PublicURL + "/admin/break/" + strconv.FormatInt(code.ID, 10)
@@ -397,7 +397,7 @@ func (s *Server) handleBreakGlassScan(w http.ResponseWriter, r *http.Request) {
 		UserAgent: ua, Outcome: store.OutcomeViewed,
 	}); err != nil {
 		// Nothing is granted here, so a failed write cannot hide a grant.
-		log.Printf("break-glass record viewed event for %q: %v", code.Label, err)
+		log.Printf("break-glass record viewed event for %q: %v", logValue(code.Label), logErr(err))
 	}
 	s.render(w, http.StatusOK, "break_confirm", pageData{Scan: v, BreakToken: token})
 }

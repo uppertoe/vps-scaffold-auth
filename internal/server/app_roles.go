@@ -123,12 +123,12 @@ func loadAppRoles(path, domain string, skipped func(string, ...any)) (roles.Mani
 func (s *Server) warnCardRoleAssignments(ctx context.Context, logf func(string, ...any)) {
 	as, err := s.store.ListRoleAssignments(ctx, "")
 	if err != nil {
-		logf("app roles: reading assignments for the card-role check: %v", err)
+		logf("app roles: reading assignments for the card-role check: %v", logErr(err))
 		return
 	}
 	invites, err := s.store.ListInvitations(ctx)
 	if err != nil {
-		logf("app roles: reading invitations for the card-role check: %v", err)
+		logf("app roles: reading invitations for the card-role check: %v", logErr(err))
 		return
 	}
 	n := map[string]int{}
@@ -199,17 +199,17 @@ func (s *Server) roleDataAt(ctx context.Context, now time.Time) roleState {
 	}
 	as, err := s.store.ListRoleAssignments(ctx, "")
 	if err != nil {
-		log.Printf("app roles: reading assignments: %v", err)
+		log.Printf("app roles: reading assignments: %v", logErr(err))
 		return s.roleCache.state
 	}
 	domains, err := s.store.ListGroupDomains(ctx)
 	if err != nil {
-		log.Printf("app roles: reading domain rules: %v", err)
+		log.Printf("app roles: reading domain rules: %v", logErr(err))
 		return s.roleCache.state
 	}
 	codes, err := s.store.ListBreakGlassCodes(ctx)
 	if err != nil {
-		log.Printf("app roles: reading cards: %v", err)
+		log.Printf("app roles: reading cards: %v", logErr(err))
 		return s.roleCache.state
 	}
 	cards := make(map[int64]store.BreakGlassCode, len(codes))
@@ -218,12 +218,12 @@ func (s *Server) roleDataAt(ctx context.Context, now time.Time) roleState {
 	}
 	invites, err := s.store.ListInvitations(ctx)
 	if err != nil {
-		log.Printf("app roles: reading invitations: %v", err)
+		log.Printf("app roles: reading invitations: %v", logErr(err))
 		return s.roleCache.state
 	}
 	groups, err := s.store.ListGroups(ctx)
 	if err != nil {
-		log.Printf("app roles: reading groups: %v", err)
+		log.Printf("app roles: reading groups: %v", logErr(err))
 		return s.roleCache.state
 	}
 	invited, invitedRoles := map[string]bool{}, map[string]bool{}

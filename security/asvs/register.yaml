@@ -518,11 +518,12 @@
   note: "Outside target level."
 - id: V4.1.1
   level: 1
-  status: fail
+  status: automated
   evidence:
+    - test TestTextResponsesNameCharset
     - code internal/server/handlers.go handleHealthz
     - code internal/server/members_api.go handleGroupMembers
-  note: "Pages and search.json carry a charset, but /healthz answers text/plain without one. Smallest fix: add charset=utf-8 there."
+  note: "Every text response names charset=utf-8: the pages, the scripts, search.json, http.Error's refusals, /healthz, and the SVGs, which are XML text (a card drawing and an uploaded SVG logo). The test sweeps the public and admin routes and fails on a text or SVG Content-Type without it. The members endpoint answers application/json, which defines no charset parameter and is UTF-8 (RFC 8259); images, fonts and the card PDF are not text."
 - id: V4.1.2
   level: 2
   status: not-applicable
@@ -1621,13 +1622,15 @@
   note: "No key is derived from a password; every key is random and set in the server's settings."
 - id: V11.5.1
   level: 2
-  status: fail
+  status: reviewed
   evidence:
     - code internal/totp/setup.go NewSetupCode
+    - test TestSetupCodes
+    - test TestSetupCodeLengthAndOlderCodes
     - test TestLoadChecksTheFirstAdministratorCode
     - row G44
     - row G46
-  note: "Session, card and invitation tokens are 256 or 128 bits from crypto/rand, and TOTP_SETUP_CODE must now carry 128 bits (G46). The setup code one administrator creates for another on Admin 2FA is still 16 Crockford characters, 80 bits (G44). Smallest fix: lengthen it to 26 characters (130 bits). Emailed codes are governed by V6.5.4."
+  note: "Session, card and invitation tokens are 256 or 128 bits from crypto/rand (read in the code), and TOTP_SETUP_CODE must carry 128 bits (G46). The setup code one administrator creates for another on Admin 2FA is 26 Crockford characters, 130 bits (G44), which the tests check. A 16-character code made before the change is matched by its hash like any other, so one still pending works until it expires within 24 hours. Emailed codes are governed by V6.5.4."
 - id: V11.5.2
   level: 3
   status: reviewed
@@ -1700,8 +1703,11 @@
   status: fail
   evidence:
     - code internal/server/admin_settings.go handleAdminSaveSettings
+    - code internal/server/admin_settings.go warnPlainWebhook
+    - test TestPlainWebhookWarnedOncePerStart
     - row C9
-  note: "SMTP requires TLS and the feeds require https, but the card webhook accepts an http address. Smallest fix: refuse an http webhook. The plain HTTP between Caddy and the gateway is a documented exception under V12.3.3."
+    - row G71
+  note: "SMTP requires TLS and the feeds require https, but the settings form still accepts an http card-use webhook. A stored http webhook is still called, and the gateway logs a warning once per start that it is sent unencrypted (G71). Smallest fix: refuse an http webhook at save, which needs an error message of its own, since the existing one says http(s) is allowed. The plain HTTP between Caddy and the gateway is a documented exception under V12.3.3."
 - id: V12.3.2
   level: 2
   status: reviewed
@@ -2136,12 +2142,22 @@
   note: "Store errors, mail failures (including TLS) and role-data outages are logged."
 - id: V16.4.1
   level: 2
-  status: unverified
+  status: reviewed
   evidence:
-    - test TestRefusalLogStripsLineBreaks
+    - code internal/logsafe/logsafe.go Value
+    - code internal/logsafe/logsafe.go Err
     - code internal/server/refusal_log.go logValue
+    - test TestValueAndErr
+    - test TestCutKeepsWholeCharacters
+    - test TestUnsafeCoversInvisibleCharacters
+    - test TestSendCodeLogLineCarriesNoLineBreak
+    - test TestLogSenderCannotForgeALine
+    - test TestRefusalLogStripsLineBreaks
+    - test TestLogLinesCarryNoLineBreaks
+    - test TestNotifierLogLines
+    - test TestRunPanicValueCannotForgeALine
     - row G68
-  note: "Refusal lines pass every request value through logValue, which turns control, line-separator and bidirectional characters into spaces. About 40 other log lines still write values with %s, mostly addresses that net/mail has validated, and no review has confirmed each of them."
+  note: "Every log line in non-test code was reviewed (December 2026). Each value from a request, the database or another server (addresses, labels, group and app names, client addresses, feed and relay replies, panic values) and every error is written through logsafe.Value or logsafe.Err (logValue and logErr in the server), which turn control, line-separator, bidirectional and zero-width characters into spaces and cut at 120 bytes, or 400 for an error. The tests prove the cleaning, including a cut that never splits a character, and a sample of the call sites: a store's error in the line for a code that could not be saved, a relay's reply in a sign-in code's error, the recipient in the development log mail backend, a recipient and reply in the card-use email, the webhook's error, which no longer carries its address, and a panic's value. Left as they are: integers, durations and the program's constants; r.RemoteAddr and the netsplit peer, which come from the socket; values from the operator's own environment, APP_ROLES_FILE and MEMBER_READERS_FILE (app names are validated at load, and most are quoted with %q), and the start-up errors in main that concern them; the stack after a recovered panic, which is the program's own and keeps its lines; and the subject and text of the development log mail backend, quoted with %q, which escapes these characters, and not cut, since the end-to-end tests read the code from it."
 - id: V16.4.2
   level: 2
   status: not-applicable

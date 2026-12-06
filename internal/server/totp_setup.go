@@ -116,12 +116,12 @@ func (s *Server) logFirstCode(ctx context.Context) {
 	}
 	spent, err := s.store.TOTPSetupSpent(ctx, otp.Hash(s.cfg.TOTPSetupCode))
 	if err != nil {
-		log.Printf("TOTP_SETUP_CODE: %v", err)
+		log.Printf("TOTP_SETUP_CODE: %v", logErr(err))
 		return
 	}
 	any, err := s.spendFirstCode(ctx)
 	if err != nil {
-		log.Printf("TOTP_SETUP_CODE: %v", err)
+		log.Printf("TOTP_SETUP_CODE: %v", logErr(err))
 		return
 	}
 	switch {
@@ -256,7 +256,7 @@ func (s *Server) checkTOTPCode(r *http.Request, emailAddr, code string, secret f
 	}
 	n, err := s.store.ReserveTOTPAttempt(r.Context(), emailAddr, totpLockoutWindow, now)
 	if err != nil {
-		log.Printf("reserve totp attempt for %s: %v", emailAddr, err)
+		log.Printf("reserve totp attempt for %s: %v", logValue(emailAddr), logErr(err))
 		return codeUnavailable
 	}
 	if n > s.cfg.OTPMaxAttempts {
@@ -274,7 +274,7 @@ func (s *Server) checkTOTPCode(r *http.Request, emailAddr, code string, secret f
 	}
 	s.wrongCodes.Refund(ip)
 	if err := s.store.ClearTOTPFailures(r.Context(), emailAddr); err != nil {
-		log.Printf("clear totp failures for %s: %v", emailAddr, err)
+		log.Printf("clear totp failures for %s: %v", logValue(emailAddr), logErr(err))
 	}
 	s.recordAuth(r, emailAddr, store.AuthEventTOTP, store.AuthOutcomeOK)
 	return codeOK
@@ -320,7 +320,7 @@ func (s *Server) renderSetup(w http.ResponseWriter, r *http.Request, id *session
 	}
 	if expired {
 		if err := s.store.DeleteTOTPPending(ctx, id.SID); err != nil {
-			log.Printf("delete expired pending authenticator for %s: %v", id.Email, err)
+			log.Printf("delete expired pending authenticator for %s: %v", logValue(id.Email), logErr(err))
 		}
 		if msg == "" {
 			msg = msgSetupKeyExpired
@@ -338,7 +338,7 @@ func (s *Server) renderSetup(w http.ResponseWriter, r *http.Request, id *session
 	if live {
 		qr, key, _, err := s.pendingQR(p)
 		if err != nil {
-			log.Printf("pending authenticator for %s cannot be shown: %v", id.Email, err)
+			log.Printf("pending authenticator for %s cannot be shown: %v", logValue(id.Email), logErr(err))
 			fail()
 			return
 		}
@@ -401,7 +401,7 @@ func (s *Server) handleTOTPSetup(w http.ResponseWriter, r *http.Request) {
 	}
 	n, err := s.store.ReserveTOTPAttempt(ctx, setupAttemptKey(id.Email), totpLockoutWindow, now)
 	if err != nil {
-		log.Printf("reserve setup code attempt for %s: %v", id.Email, err)
+		log.Printf("reserve setup code attempt for %s: %v", logValue(id.Email), logErr(err))
 		s.renderSetup(w, r, id, rd, http.StatusServiceUnavailable, msgSetupUnavailable)
 		return
 	}
@@ -412,7 +412,7 @@ func (s *Server) handleTOTPSetup(w http.ResponseWriter, r *http.Request) {
 	}
 	source, codeHash, ok, err := s.matchSetupCode(ctx, id.Email, r.PostFormValue("code"), now)
 	if err != nil {
-		log.Printf("check setup code for %s: %v", id.Email, err)
+		log.Printf("check setup code for %s: %v", logValue(id.Email), logErr(err))
 		s.renderSetup(w, r, id, rd, http.StatusServiceUnavailable, msgSetupUnavailable)
 		return
 	}
@@ -423,10 +423,10 @@ func (s *Server) handleTOTPSetup(w http.ResponseWriter, r *http.Request) {
 	}
 	s.wrongCodes.Refund(ip)
 	if err := s.store.ClearTOTPFailures(ctx, setupAttemptKey(id.Email)); err != nil {
-		log.Printf("clear setup code attempts for %s: %v", id.Email, err)
+		log.Printf("clear setup code attempts for %s: %v", logValue(id.Email), logErr(err))
 	}
 	if err := s.newPending(ctx, id, source, codeHash, now); err != nil {
-		log.Printf("new pending authenticator for %s: %v", id.Email, err)
+		log.Printf("new pending authenticator for %s: %v", logValue(id.Email), logErr(err))
 		s.renderSetup(w, r, id, rd, http.StatusInternalServerError, msgSetupFailed)
 		return
 	}
@@ -457,7 +457,7 @@ func (s *Server) handleTOTPSetupConfirm(w http.ResponseWriter, r *http.Request) 
 	}
 	secret, err := s.secrets.Open(p.Secret)
 	if err != nil {
-		log.Printf("pending authenticator for %s cannot be opened: %v", id.Email, err)
+		log.Printf("pending authenticator for %s cannot be opened: %v", logValue(id.Email), logErr(err))
 		s.renderSetup(w, r, id, rd, http.StatusInternalServerError, msgSetupFailed)
 		return
 	}
@@ -480,17 +480,17 @@ func (s *Server) handleTOTPSetupConfirm(w http.ResponseWriter, r *http.Request) 
 			// The pending secret can never be saved now; drop it, so the
 			// door asks for a new setup code.
 			if err := s.store.DeleteTOTPPending(ctx, id.SID); err != nil {
-				log.Printf("drop pending authenticator for %s: %v", id.Email, err)
+				log.Printf("drop pending authenticator for %s: %v", logValue(id.Email), logErr(err))
 			}
 			s.renderSetup(w, r, id, rd, http.StatusConflict, msgSetupCodeGone)
 		default:
-			log.Printf("save authenticator for %s: %v", id.Email, err)
+			log.Printf("save authenticator for %s: %v", logValue(id.Email), logErr(err))
 			s.renderSetup(w, r, id, rd, http.StatusInternalServerError, msgSetupFailed)
 		}
 		return
 	}
 	if _, err := s.spendFirstCode(ctx); err != nil {
-		log.Printf("spend TOTP_SETUP_CODE: %v", err)
+		log.Printf("spend TOTP_SETUP_CODE: %v", logErr(err))
 	}
 	detail, line := msgTOTPAuditFromFirst, fmt.Sprintf(msgTOTPEnrolLineFirst, id.Email)
 	if p.Source == store.TOTPSourceCode {
@@ -528,7 +528,7 @@ func (s *Server) recordAdminEvent(r *http.Request, actor, action, target, detail
 		UserAgent: clampUserAgent(r.UserAgent()),
 		CreatedAt: s.now(),
 	}); err != nil {
-		log.Printf("record admin event %s (actor=%s target=%q): %v", action, actor, target, err)
+		log.Printf("record admin event %s (actor=%s target=%q): %v", action, logValue(actor), logValue(target), logErr(err))
 	}
 }
 
