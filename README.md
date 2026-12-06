@@ -1071,6 +1071,14 @@ Rotate in a quiet hour, because every gated app is recreated.
   are. Break-glass sessions use a short, non-renewable
   TTL, end when their card is revoked or re-minted, and are never accepted by the
   admin UI.
+- **Drawing cards cannot use up the gateway's memory.** The gateway draws at
+  most two card PDFs, QR codes, previews or uploaded logos at once, and a
+  request for another waits up to 20 seconds for its turn before it is
+  answered 503. Sign-in, `/verify` and a card's scan page never wait for a
+  drawing. The image sets `GOMEMLIMIT=100MiB`, so that Go reclaims memory
+  before the container reaches its 128 MiB `mem_limit`. If you raise
+  `mem_limit`, set `GOMEMLIMIT` in `.env` to about four-fifths of it; the
+  value in `.env` takes precedence over the image's.
 - DB group names cannot be the reserved roles `admin`/`user`/`guest`, so no
   group can silently confer the admin tier or make a member of staff look like
   a guest. A card holds only its app's User role or a role the app keeps for
