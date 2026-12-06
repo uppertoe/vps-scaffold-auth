@@ -146,13 +146,6 @@ func (s *Server) totpIssuer() string {
 	return s.cfg.Domain
 }
 
-func orFallback(v, def string) string {
-	if trimField(v) == "" {
-		return def
-	}
-	return v
-}
-
 // splitEmails parses a comma/space/newline-separated email list, normalised.
 func splitEmails(s string) []string {
 	var out []string

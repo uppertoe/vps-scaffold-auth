@@ -359,10 +359,7 @@ func (s *Server) toAdminEventViews(w *rolesWorld, es []store.AdminEvent) []admin
 	return out
 }
 
-func loadAdminTemplates(loc *time.Location) (pages, error) {
-	if loc == nil {
-		loc = time.UTC
-	}
+func loadAdminTemplates() (pages, error) {
 	funcs := template.FuncMap{
 		"apptile": appTile,
 		// isaddr reports whether a value is a whole address, which the

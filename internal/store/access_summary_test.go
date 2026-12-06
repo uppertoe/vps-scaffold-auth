@@ -122,11 +122,11 @@ func TestGroupMembersResolved(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	s.AddGroupMember(ctx, "top", "t@x.org")
-	s.AddGroupMember(ctx, "mid", "m@x.org")
-	s.AddGroupMember(ctx, "low", "l@x.org")
-	s.AddGroupMember(ctx, "low", "t@x.org")
-	s.AddGroupMember(ctx, "aside", "a@x.org")
+	addGroupMember(ctx, s, "top", "t@x.org")
+	addGroupMember(ctx, s, "mid", "m@x.org")
+	addGroupMember(ctx, s, "low", "l@x.org")
+	addGroupMember(ctx, s, "low", "t@x.org")
+	addGroupMember(ctx, s, "aside", "a@x.org")
 	s.AddGroupInclude(ctx, "top", "mid")
 	s.AddGroupInclude(ctx, "mid", "low")
 	// A loop slipped past the include check must still end.

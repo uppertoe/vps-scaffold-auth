@@ -40,7 +40,6 @@ func rdhServerWith(t *testing.T, adjust func(*config.Config)) (*Server, *client)
 	srv, sender := testServerWith(t, func(c *config.Config) {
 		c.AppRolesFile, c.RouteAccessFile = roles, access
 		c.AdminEmails = []string{"admin@example.com"}
-		c.BreakGlassRefusedGroups = []string{"insights-admins"}
 		if adjust != nil {
 			adjust(c)
 		}
@@ -81,12 +80,11 @@ func TestOverviewUnusedGroupsCountEveryUse(t *testing.T) {
 		c.MemberReadersFilePairs = map[string][]string{"insights": {"rdh-relievers"}}
 	})
 	ctx := context.Background()
-	for _, g := range []string{"rdh-staff", "rdh-fellows", "rdh-trainees", "insights-admins", "rdh-relievers", "leftover"} {
+	for _, g := range []string{"rdh-staff", "rdh-fellows", "rdh-trainees", "rdh-relievers", "leftover"} {
 		mustGroup(t, srv, g)
 	}
 	// rdh-staff holds a role; rdh-trainees is included in rdh-staff;
-	// rdh-fellows is a feed; insights-admins is in BREAKGLASS_REFUSED_GROUPS;
-	// rdh-relievers is read by an app.
+	// rdh-fellows is a feed; rdh-relievers is read by an app.
 	mustAssign(t, srv, store.RoleAssignment{App: "insights", Role: "user", Kind: store.AssignList, Ref: "rdh-staff"})
 	if err := srv.store.AddGroupInclude(ctx, "rdh-staff", "rdh-trainees"); err != nil {
 		t.Fatal(err)
@@ -96,7 +94,7 @@ func TestOverviewUnusedGroupsCountEveryUse(t *testing.T) {
 	if !strings.Contains(line, "/admin/groups/leftover") {
 		t.Errorf("the Overview does not offer the unused group leftover: %q", line)
 	}
-	for _, g := range []string{"rdh-staff", "rdh-fellows", "rdh-trainees", "insights-admins", "rdh-relievers"} {
+	for _, g := range []string{"rdh-staff", "rdh-fellows", "rdh-trainees", "rdh-relievers"} {
 		if strings.Contains(line, "/admin/groups/"+g+"\"") {
 			t.Errorf("the Overview offers %s for deletion as unused: %q", g, line)
 		}

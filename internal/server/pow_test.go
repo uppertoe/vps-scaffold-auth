@@ -432,7 +432,7 @@ func TestPoWOnAnInvitation(t *testing.T) {
 		t.Fatalf("challenges on the invitation's held page = %+v", cs)
 	}
 	sender.reset()
-	rec = p.postWith("/invite/send", url.Values{"token": {token}, "pow": {solve(t, cs[1])}}, fromIP("198.51.100.70"))
+	p.postWith("/invite/send", url.Values{"token": {token}, "pow": {solve(t, cs[1])}}, fromIP("198.51.100.70"))
 	code := sender.code()
 	if code == "" {
 		t.Fatal("the invitation's send with a proof sent nothing")

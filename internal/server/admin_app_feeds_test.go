@@ -68,29 +68,29 @@ func TestReadersPageOffWithoutReaders(t *testing.T) {
 	}
 }
 
-// One row per pair, waiting rows first, each with the same four cells; an
-// app in MEMBER_READERS is listed as needing no approval; a missing group
-// is shown as missing, with nothing to do.
+// One row per pair, waiting rows first, then feeding, each with the same four
+// cells; a missing group is shown as missing, with nothing to do.
 func TestReadersPageRows(t *testing.T) {
 	srv, _ := testServerWith(t, func(c *config.Config) {
 		c.MemberReaders = []config.MemberReader{
-			{App: "alpha", Token: otherToken, Groups: []string{"ghost", "zeds"}, FromFile: true},
+			{App: "alpha", Token: otherToken, Groups: []string{"ghost", "zeds"}},
 			{App: "digest", Token: digestToken, Groups: []string{"coordinators"}},
 		}
 	})
 	ctx := context.Background()
 	srv.store.CreateGroup(ctx, "coordinators", "")
 	srv.store.CreateGroup(ctx, "zeds", "Zed team")
-	srv.store.AddGroupMember(ctx, "zeds", "amy@example.com")
+	addGroupMember(ctx, srv.store, "zeds", "amy@example.com")
+	srv.store.ApproveMemberReader(ctx, "digest", "coordinators", "admin@example.com", srv.now())
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, srv.sender.(*captureSender), "admin@example.com", nil)
 	page := c.get("/admin/app-feeds", nil).Body.String()
 
 	waiting := strings.Index(page, `<span class="l">Waiting to start</span>`)
-	env := strings.Index(page, `<span class="l">Started in the gateway&#39;s settings</span>`)
+	feeding := strings.Index(page, `<span class="l">Feeding</span>`)
 	missing := strings.Index(page, `<span class="l">Group does not exist yet</span>`)
-	if waiting < 0 || env < 0 || missing < 0 || !(waiting < env && env < missing) {
-		t.Fatalf("rows out of order: waiting %d, MEMBER_READERS %d, missing %d", waiting, env, missing)
+	if waiting < 0 || feeding < 0 || missing < 0 || !(waiting < feeding && feeding < missing) {
+		t.Fatalf("rows out of order: waiting %d, feeding %d, missing %d", waiting, feeding, missing)
 	}
 	if strings.Count(page, `<div class="rrow">`) != 3 || strings.Count(page, `<div class="act">`) != 3 {
 		t.Error("not one row of four cells per pair")

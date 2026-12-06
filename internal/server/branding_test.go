@@ -42,7 +42,7 @@ func TestOTPSubjectBrandedOverride(t *testing.T) {
 	srv, _ := testServer(t)
 	srv.cfg.OTPEmailSubject = "Login - {brand}"
 	srv.cfg.BrandName = "MDH Operations"
-	msg := srv.buildCodeEmail(context.Background(), "user@example.com", "123456")
+	msg := srv.buildCodeEmailAt(context.Background(), "user@example.com", "123456", srv.publicOrigin(), "", srv.now())
 	if msg.Subject != "Login - MDH Operations" {
 		t.Errorf("subject = %q, want %q", msg.Subject, "Login - MDH Operations")
 	}
@@ -52,7 +52,7 @@ func TestOTPSubjectBrandedOverride(t *testing.T) {
 func TestOTPSubjectDefaultLeadsWithCode(t *testing.T) {
 	srv, _ := testServer(t)
 	srv.cfg.OTPEmailSubject = "{code} is your sign-in code"
-	msg := srv.buildCodeEmail(context.Background(), "user@example.com", "123456")
+	msg := srv.buildCodeEmailAt(context.Background(), "user@example.com", "123456", srv.publicOrigin(), "", srv.now())
 	if msg.Subject != "123456 is your sign-in code" {
 		t.Errorf("subject = %q, want code-led default", msg.Subject)
 	}
@@ -63,7 +63,7 @@ func TestOTPSubjectDefaultLeadsWithCode(t *testing.T) {
 func TestOTPSubjectEmptyFallsBack(t *testing.T) {
 	srv, _ := testServer(t)
 	srv.cfg.OTPEmailSubject = "   "
-	msg := srv.buildCodeEmail(context.Background(), "user@example.com", "123456")
+	msg := srv.buildCodeEmailAt(context.Background(), "user@example.com", "123456", srv.publicOrigin(), "", srv.now())
 	if msg.Subject != "123456 is your sign-in code" {
 		t.Errorf("subject = %q, want code-led fallback", msg.Subject)
 	}
@@ -74,7 +74,7 @@ func TestOTPSubjectEmptyFallsBack(t *testing.T) {
 func TestCodeEmailCarriesTheCode(t *testing.T) {
 	srv, _ := testServer(t)
 	srv.cfg.BrandName = "RDH Operations"
-	msg := srv.buildCodeEmail(context.Background(), "user@example.com", "282397")
+	msg := srv.buildCodeEmailAt(context.Background(), "user@example.com", "282397", srv.publicOrigin(), "", srv.now())
 	if !strings.HasPrefix(msg.Text, "Your sign-in code\n\n282397\n\n") {
 		t.Fatalf("text = %q", msg.Text)
 	}

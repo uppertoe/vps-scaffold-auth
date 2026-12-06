@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
-	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
@@ -218,23 +217,11 @@ func searchScriptSrc() string { return searchScriptPath + "?v=" + searchScriptVe
 // refuses to start without); a host path source matches only that path, so
 // the policy never falls back to 'self'.
 func (s *Server) adminCSP(inline string) string {
-	script, connect := s.adminOrigin+searchScriptPath, s.adminOrigin+searchJSONPath
+	script, connect := s.origin+searchScriptPath, s.origin+searchJSONPath
 	if inline != "" {
 		script = scriptHash(inline) + " " + script
 	}
 	return s.csp + "; font-src 'self'; script-src " + script + "; connect-src " + connect
-}
-
-// publicOrigin is the scheme and host of AUTH_PUBLIC_URL, lowercased, or
-// empty when config.ValidPublicURL refuses it: a URL that is not http or
-// https, has no host, or has a wildcard, a user name or a character that
-// would end a source of the Content-Security-Policy.
-func publicOrigin(public string) string {
-	u, err := url.Parse(public)
-	if err != nil || config.ValidPublicURL(public) != nil {
-		return ""
-	}
-	return u.Scheme + "://" + strings.ToLower(u.Host)
 }
 
 // searchHref is the results page for q, of one kind or (empty) all.

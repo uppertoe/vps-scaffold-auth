@@ -38,7 +38,7 @@ func TestPasskeyPageIsRoleAware(t *testing.T) {
 		t.Fatalf("passkeys page for a role holder = %d, want 200", rec.Code)
 	}
 	// Once the role is taken away, the page sends them to sign in.
-	if err := srv.store.RemoveRoleAssignment(t.Context(), "caffeine", "user", store.AssignPerson, "visitor@other.org"); err != nil {
+	if err := removeRoleAssignment(t.Context(), srv.store, "caffeine", "user", store.AssignPerson, "visitor@other.org"); err != nil {
 		t.Fatal(err)
 	}
 	srv.forgetRoles()

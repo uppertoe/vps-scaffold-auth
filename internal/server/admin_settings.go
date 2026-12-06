@@ -30,8 +30,9 @@ const maxBrandingUpload = 2 << 20 // 2 MiB
 const maxBreakGlassTTL = 12 * time.Hour
 
 // effectiveSettings resolves the break-glass session TTL, notification email
-// recipients, and webhook URL from the admin-saved settings, falling back to the
-// environment defaults when nothing has been saved. The resolved TTL is clamped
+// recipients, and webhook URL from the admin-saved settings. Until settings are
+// saved, the TTL is BREAKGLASS_SESSION_TTL, the recipients are the
+// administrators and there is no webhook. The resolved TTL is clamped
 // to maxBreakGlassTTL on every path (env or DB), so no configuration can mint a
 // longer-lived emergency session than the model allows.
 func (s *Server) effectiveSettings(ctx context.Context) (ttl time.Duration, notifyEmails []string, webhookURL string) {
@@ -41,8 +42,7 @@ func (s *Server) effectiveSettings(ctx context.Context) (ttl time.Duration, noti
 		}
 	}()
 	ttl = s.cfg.BreakGlassSessionTTL
-	notifyEmails = s.cfg.BreakGlassNotifyEmails
-	webhookURL = s.cfg.BreakGlassWebhookURL
+	notifyEmails = s.cfg.AdminEmails
 
 	as, err := s.store.GetAppSettings(ctx)
 	if err != nil {
@@ -106,20 +106,6 @@ func allowSlowUpload(w http.ResponseWriter) {
 	rc := http.NewResponseController(w)
 	_ = rc.SetReadDeadline(time.Now().Add(2 * time.Minute))
 	_ = rc.SetWriteDeadline(time.Now().Add(2*time.Minute + 15*time.Second))
-}
-
-// validateImageFields checks each named upload (one being removed is skipped)
-// without storing anything.
-func validateImageFields(r *http.Request, fields ...string) error {
-	for _, f := range fields {
-		if r.PostFormValue("remove_"+f) != "" {
-			continue
-		}
-		if _, _, _, err := readUploadedImage(r, f); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // applyImageField stores an uploaded global-branding image, or clears it when

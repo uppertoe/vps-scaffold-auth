@@ -174,7 +174,7 @@ func TestOutsideListMemberIsMarkedEvenWithARole(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, m := range []string{"jo@outside.example.org"} {
-		if err := srv.store.AddGroupMember(ctx, "relievers", m); err != nil {
+		if err := addGroupMember(ctx, srv.store, "relievers", m); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -210,7 +210,7 @@ func TestNetworkAndGuestsOnlyForUser(t *testing.T) {
 	if body := html.UnescapeString(rec.Body.String()); rec.Code != 400 || !strings.Contains(body, msgNetworkUserOnly) {
 		t.Errorf("giving the admin role to a network = %d, without the refusal", rec.Code)
 	}
-	rec = c.postForm("/admin/apps/enquiries/save", map[string][]string{"c": {"give|admin|network|rdh|0"}, "csrf": {csrfOf(t, c, "/admin/apps/enquiries")}})
+	c.postForm("/admin/apps/enquiries/save", map[string][]string{"c": {"give|admin|network|rdh|0"}, "csrf": {csrfOf(t, c, "/admin/apps/enquiries")}})
 	if as, _ := srv.store.ListRoleAssignments(context.Background(), "enquiries"); len(as) != 0 {
 		t.Errorf("the save stored %+v", as)
 	}

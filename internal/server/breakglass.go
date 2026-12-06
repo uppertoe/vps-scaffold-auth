@@ -60,7 +60,7 @@ func (s *Server) handleBreakGlass(w http.ResponseWriter, r *http.Request) {
 	// offers a guest the one-tap grant (see handleDenied), so deferring would
 	// strand them, and a guest login is cheap to redo.
 	if id, ok := s.readSession(r, now); ok && id.Kind == "" {
-		rd := authz.SafeRedirect(code.Redirect, s.cfg.Domain, s.cfg.BreakGlassRedirect)
+		rd := authz.SafeRedirect(code.Redirect, s.cfg.Domain, s.cfg.DefaultRedirect)
 		if err := s.sessions.SetOffer(w, session.Offer{CodeID: code.ID, Label: code.Label, Gen: cardGeneration(code)}, s.cfg.OTPTTL, now); err != nil {
 			// Non-fatal: fall through to a normal grant rather than fail the scan.
 			log.Printf("break-glass set offer: %v", err)
@@ -189,8 +189,7 @@ func (s *Server) grantBreakGlass(w http.ResponseWriter, r *http.Request, code st
 		})
 
 	// A card's session carries no groups: it holds only the card's app role
-	// (roles.Held), and a session that carries a group is one an earlier
-	// release started from a group card, which holds nothing (cardIssuedAsNow).
+	// (roles.Held).
 	principal := "breakglass:" + code.Label
 	if err := s.startSession(w, r, session.Identity{Email: principal, Kind: session.KindBreakGlass, Card: code.ID, CardCode: code.TokenHash}, ttl, now); errors.Is(err, errGrantGone) {
 		// Withdrawn or replaced while this scan was under way.
@@ -200,7 +199,7 @@ func (s *Server) grantBreakGlass(w http.ResponseWriter, r *http.Request, code st
 		s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong"})
 		return
 	}
-	rd := authz.SafeRedirect(code.Redirect, s.cfg.Domain, s.cfg.BreakGlassRedirect)
+	rd := authz.SafeRedirect(code.Redirect, s.cfg.Domain, s.cfg.DefaultRedirect)
 	http.Redirect(w, r, s.loginRedirect(rd), http.StatusFound)
 }
 

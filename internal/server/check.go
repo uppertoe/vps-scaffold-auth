@@ -13,13 +13,13 @@ import (
 // prepared is what New builds from the configuration alone, before it reads
 // the store.
 type prepared struct {
-	loc         *time.Location
-	pages       pages
-	adminPages  pages
-	emailTmpl   *texttemplate.Template
-	secrets     *secretbox.Box
-	adminOrigin string
-	appRoles    roles.Manifest
+	loc        *time.Location
+	pages      pages
+	adminPages pages
+	emailTmpl  *texttemplate.Template
+	secrets    *secretbox.Box
+	origin     string
+	appRoles   roles.Manifest
 }
 
 // prepare makes every check New makes before it reads the store: the
@@ -35,19 +35,18 @@ func prepare(cfg *config.Config, skipped func(string, ...any)) (*prepared, error
 	if p.pages, err = loadTemplates(); err != nil {
 		return nil, err
 	}
-	if p.adminPages, err = loadAdminTemplates(p.loc); err != nil {
+	if p.adminPages, err = loadAdminTemplates(); err != nil {
 		return nil, err
 	}
 	if p.emailTmpl, err = loadEmailTemplate(); err != nil {
 		return nil, err
 	}
-	if p.secrets, err = secretbox.NewFromConfig(cfg.SessionSecret, cfg.DataEncryptionKey); err != nil {
+	if p.secrets, err = secretbox.New(cfg.DataEncryptionKey); err != nil {
 		return nil, err
 	}
-	// The admin pages' policy names this origin; config.Validate refuses a
-	// URL without a usable one, and so does New, for a config built
-	// otherwise.
-	if p.adminOrigin = publicOrigin(cfg.PublicURL); p.adminOrigin == "" {
+	// The gateway's origin, worked out once; config.Validate refuses a URL
+	// without a usable one, and so does New, for a config built otherwise.
+	if p.origin = originOf(cfg.PublicURL); p.origin == "" {
 		return nil, fmt.Errorf("AUTH_PUBLIC_URL must be an absolute http or https URL with a host, such as https://auth.example.org")
 	}
 	if p.appRoles, err = loadAppRoles(cfg.AppRolesFile, cfg.Domain, skipped); err != nil {

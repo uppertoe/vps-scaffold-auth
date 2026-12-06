@@ -38,7 +38,7 @@ func TestEveryAdminPageIsInTheShell(t *testing.T) {
 	}
 	srv, _, c := setupServer(t, func(cfg *config.Config) {
 		cfg.AppRolesFile = manifest
-		cfg.MemberReaders = []config.MemberReader{{App: "digest", Token: digestToken, Groups: []string{"coordinators"}, FromFile: true}}
+		cfg.MemberReaders = []config.MemberReader{{App: "digest", Token: digestToken, Groups: []string{"coordinators"}}}
 	})
 	mustDomainGroup(t, srv, "staff", "example.com")
 	mustAssign(t, srv, store.RoleAssignment{App: "notebook", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
@@ -177,6 +177,7 @@ func TestTileLettersAndInitials(t *testing.T) {
 			t.Errorf("initials(%q) = %q, want %q", in, got, want)
 		}
 	}
+	//lint:ignore SA4000 the test is that two calls give the same tile.
 	if appTile("handbook", "Handbook") != appTile("handbook", "Handbook") {
 		t.Error("an app's tile is not the same every time")
 	}

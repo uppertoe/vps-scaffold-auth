@@ -265,12 +265,3 @@ func (s *Server) getTOTPSecret(ctx context.Context, emailAddr string) (string, b
 	}
 	return plain, true, nil
 }
-
-// setTOTPSecret encrypts and stores a TOTP secret.
-func (s *Server) setTOTPSecret(ctx context.Context, emailAddr, secret string) error {
-	enc, err := s.secrets.Seal(secret)
-	if err != nil {
-		return err
-	}
-	return s.store.SetTOTPSecret(ctx, emailAddr, enc)
-}

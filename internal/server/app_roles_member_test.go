@@ -24,7 +24,7 @@ func TestRoleOnlyPersonIsAMember(t *testing.T) {
 	if err := srv.store.CreateGroup(ctx, "fellows", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.store.AddGroupMember(ctx, "fellows", "p@partner.org"); err != nil {
+	if err := addGroupMember(ctx, srv.store, "fellows", "p@partner.org"); err != nil {
 		t.Fatal(err)
 	}
 

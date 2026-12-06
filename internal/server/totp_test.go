@@ -32,9 +32,7 @@ func provisionTOTP(t *testing.T, srv *Server, email string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.store.SetTOTPSecret(context.Background(), email, sealed); err != nil {
-		t.Fatal(err)
-	}
+	setTOTPSecret(t, srv.store, email, sealed)
 	return en.Secret
 }
 
@@ -385,9 +383,7 @@ func TestUnsealedTOTPSecretFailsClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.store.SetTOTPSecret(ctx, "admin@example.com", sealed); err != nil {
-		t.Fatal(err)
-	}
+	setTOTPSecret(t, srv.store, "admin@example.com", sealed)
 	var logs lockedBuffer
 	log.SetOutput(&logs)
 	t.Cleanup(func() { log.SetOutput(os.Stderr) })
@@ -400,9 +396,7 @@ func TestUnsealedTOTPSecretFailsClosed(t *testing.T) {
 	if page.Code != http.StatusOK {
 		t.Fatalf("GET /totp = %d", page.Code)
 	}
-	if err := srv.store.SetTOTPSecret(ctx, "admin@example.com", en.Secret); err != nil {
-		t.Fatal(err)
-	}
+	setTOTPSecret(t, srv.store, "admin@example.com", en.Secret)
 	rec := c.postForm("/totp", url.Values{"code": {totpNow(t, en.Secret, time.Now())}, "csrf": {extractCSRF(t, page.Body.String())}})
 	if rec.Code == http.StatusFound {
 		t.Fatalf("a right code against a secret in clear passed the step: %d", rec.Code)

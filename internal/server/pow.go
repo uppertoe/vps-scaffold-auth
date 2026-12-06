@@ -25,7 +25,8 @@ import (
 // outside the listed networks, from a browser with no known-device entry for
 // the address, has its code checked, and is sent a code, only with a proof
 // of work: a counter n such that SHA-256(salt || n), n as eight bytes big
-// endian, starts with at least OTP_POW_BITS zero bits. A genuine new device
+// endian, starts with at least the configured number of zero bits
+// (config.DefaultOTPPoWBits). A genuine new device
 // still signs in, a second or two slower; mass guessing costs that much per
 // guess. The proof replaces only the refusal of a new device: the guess it
 // carries still counts against the address's cap and the site's budget.
@@ -138,7 +139,7 @@ func (s *Server) siteSpent(r *http.Request, now time.Time) bool {
 }
 
 // powFor is the challenge a code page for emailAddr carries: one while the
-// site is paused for this request, none otherwise or with OTP_POW_BITS 0.
+// site is paused for this request, none otherwise or with a difficulty of 0 (tests only).
 func (s *Server) powFor(r *http.Request, emailAddr string, now time.Time, auto bool) *powPage {
 	if s.cfg.OTPPoWBits <= 0 || !s.siteSpent(r, now) || s.exemptFromSitePause(r, emailAddr, now) {
 		return nil

@@ -36,6 +36,7 @@ func TestRefillOverTime(t *testing.T) {
 	clock := time.Unix(1_700_000_000, 0)
 	l.now = func() time.Time { return clock }
 
+	//lint:ignore SA4000 Allow spends a token, so each call is a separate step.
 	if !l.Allow("k") || !l.Allow("k") {
 		t.Fatal("first two should pass")
 	}
@@ -51,6 +52,7 @@ func TestRefillOverTime(t *testing.T) {
 
 func TestRefundReturnsOneToken(t *testing.T) {
 	l := New(2, time.Hour)
+	//lint:ignore SA4000 Allow spends a token, so each call is a separate step.
 	if !l.Allow("k") || !l.Allow("k") {
 		t.Fatal("first two should pass")
 	}
@@ -64,6 +66,7 @@ func TestRefundReturnsOneToken(t *testing.T) {
 	for i := 0; i < 5; i++ {
 		l.Refund("k")
 	}
+	//lint:ignore SA4000 Allow spends a token, so each call is a separate step.
 	if !l.Allow("k") || !l.Allow("k") || l.Allow("k") {
 		t.Error("refunds should not raise a bucket above its limit")
 	}

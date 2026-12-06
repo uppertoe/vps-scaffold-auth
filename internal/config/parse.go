@@ -21,7 +21,9 @@ func gethexkey(key string) ([]byte, error) {
 	}
 	b, err := hex.DecodeString(strings.TrimSpace(v))
 	if err != nil {
-		return nil, fmt.Errorf("%s: invalid hex: %w", key, err)
+		// hex's own error quotes the offending character, which is part of
+		// the key, so the message names only the setting.
+		return nil, fmt.Errorf("%s must be written in hex, such as the output of openssl rand -hex 32", key)
 	}
 	if len(b) != 32 {
 		return nil, fmt.Errorf("%s: must decode to 32 bytes (got %d)", key, len(b))
@@ -110,18 +112,6 @@ func getrate(key string, def RateLimit) (RateLimit, error) {
 		return RateLimit{}, fmt.Errorf("%s: invalid window %q", key, parts[1])
 	}
 	return RateLimit{Count: count, Window: win}, nil
-}
-
-// splitLowerList splits on spaces or commas, trims and lowercases, and drops
-// empties; for lists of group names.
-func splitLowerList(s string) []string {
-	var out []string
-	for _, p := range strings.FieldsFunc(s, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' || r == '\n' }) {
-		if p = strings.ToLower(strings.TrimSpace(p)); p != "" {
-			out = append(out, p)
-		}
-	}
-	return out
 }
 
 func splitLowerCSV(s string) []string {

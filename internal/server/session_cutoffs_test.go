@@ -50,7 +50,7 @@ func TestSignOutEverywhere(t *testing.T) {
 	if rec := verifyAny(t, srv, again); rec.Code != http.StatusOK {
 		t.Errorf("signing in again after signing out everywhere = %d", rec.Code)
 	}
-	events, _ := srv.store.ListAuthEvents(context.Background(), "amy@example.com", 20, 0)
+	events, _ := listAuthEvents(context.Background(), srv.store, "amy@example.com", 20)
 	found := false
 	for _, e := range events {
 		found = found || e.EventType == store.AuthEventSessionsEnd
@@ -146,7 +146,7 @@ func TestGroupRemovalTakesEffectAtOnce(t *testing.T) {
 	srv, sender := testServer(t)
 	ctx := context.Background()
 	srv.store.CreateGroup(ctx, "team", "")
-	srv.store.AddGroupMember(ctx, "team", "amy@example.com")
+	addGroupMember(ctx, srv.store, "team", "amy@example.com")
 	user, admin := newClient(t, srv.Handler()), newClient(t, srv.Handler())
 	loginAs(t, user, sender, "amy@example.com", nil)
 	loginAs(t, admin, sender, "admin@example.com", nil)
@@ -230,7 +230,13 @@ func TestReplacingAnAuthenticatorEndsSessions(t *testing.T) {
 		}
 	}
 	tick()
-	setUp(admin, "", srv.now())
+	// The authenticator codes are checked against the wall clock, not
+	// srv.now, so each is made from time.Now(): this one, the step's (one
+	// period earlier) and the replacement's current code (one period later)
+	// then fall in three different periods. Made from srv.now(), a second
+	// ahead, this code shared a period with the later one in the last
+	// seconds of a period, and the replay guard refused the later one.
+	setUp(admin, "", time.Now())
 	if rec := verifyAny(t, srv, elsewhere); rec.Code != http.StatusOK {
 		t.Fatalf("a first authenticator ended a session: %d", rec.Code)
 	}
@@ -301,7 +307,7 @@ func TestGroupRemovalSurvivesRestartAndSameSecond(t *testing.T) {
 			fixed := time.Now()
 			srv.now = func() time.Time { return fixed }
 			srv.store.CreateGroup(ctx, "team", "")
-			srv.store.AddGroupMember(ctx, "team", "amy@example.com")
+			addGroupMember(ctx, srv.store, "team", "amy@example.com")
 			user, admin := newClient(t, srv.Handler()), newClient(t, srv.Handler())
 			loginAs(t, user, sender, "amy@example.com", nil)
 			loginAs(t, admin, sender, "admin@example.com", nil)

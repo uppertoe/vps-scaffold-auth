@@ -42,7 +42,6 @@ func staffServer(t *testing.T, feedURL string) (*Server, *captureSender) {
 	rolesFile := write("app-roles.tsv", testAppRoles)
 	srv, sender := testServerNoStaff(t, func(c *config.Config) {
 		c.AppRolesFile = rolesFile
-		c.BreakGlassRefusedGroups = []string{"insights-admins", "rdh-advisers"}
 		if feedURL != "" {
 			c.GroupFeeds = []config.GroupFeed{{Group: "rdh-advisers", URL: feedURL, Token: testFeedToken}}
 		}
@@ -51,6 +50,14 @@ func staffServer(t *testing.T, feedURL string) (*Server, *captureSender) {
 	mustDomainGroup(t, srv, "staff", "example.com")
 	mustDomainGroup(t, srv, "partner", "partner.org")
 	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
+	// insights-admins and rdh-advisers hold an Administrator role, so both
+	// are staff only.
+	for _, g := range []string{"insights-admins", "rdh-advisers"} {
+		if err := srv.store.CreateGroupOfKind(context.Background(), g, "", store.GroupKindList); err != nil {
+			t.Fatal(err)
+		}
+		mustAssign(t, srv, store.RoleAssignment{App: "roster", Role: "admin", Kind: store.AssignList, Ref: g})
+	}
 	return srv, sender
 }
 
@@ -64,7 +71,7 @@ func partnerRole(t *testing.T, srv *Server, give bool) {
 		mustAssign(t, srv, a)
 		return
 	}
-	if err := srv.store.RemoveRoleAssignment(context.Background(), a.App, a.Role, a.Kind, a.Ref); err != nil {
+	if err := removeRoleAssignment(context.Background(), srv.store, a.App, a.Role, a.Kind, a.Ref); err != nil {
 		t.Fatal(err)
 	}
 	srv.forgetRoles()
@@ -140,7 +147,7 @@ func TestStaffSignIn(t *testing.T) {
 		t.Errorf("stranger session = kind %q groups %q, want a guest", id.Kind, id.Groups)
 	}
 
-	if err := srv.store.RemoveRoleAssignment(context.Background(), "caffeine", "user", store.AssignDomainGroup, "staff"); err != nil {
+	if err := removeRoleAssignment(context.Background(), srv.store, "caffeine", "user", store.AssignDomainGroup, "staff"); err != nil {
 		t.Fatal(err)
 	}
 	srv.forgetRoles()
@@ -179,8 +186,9 @@ func TestMembersEndpointReturnsStaff(t *testing.T) {
 	if err := srv.store.CreateGroup(ctx, "coordinators", ""); err != nil {
 		t.Fatal(err)
 	}
+	approveReaders(t, srv)
 	for _, e := range []string{"amy@example.com", strangerAddr, "admin@example.com"} {
-		if err := srv.store.AddGroupMember(ctx, "coordinators", e); err != nil {
+		if err := addGroupMember(ctx, srv.store, "coordinators", e); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -201,7 +209,7 @@ func TestMembersEndpointReturnsStaff(t *testing.T) {
 }
 
 // A staff-only list (prototypes holds enquiries' Administrator role, and
-// BREAKGLASS_REFUSED_GROUPS names insights-admins) is dropped from a
+// insights-admins the roster's) is dropped from a
 // stranger's and a member's groups, and kept in a member of staff's. A list
 // that holds only User (planka-users) is kept for everyone.
 func TestRefusedListsStrippedFromOutsiders(t *testing.T) {
@@ -213,7 +221,7 @@ func TestRefusedListsStrippedFromOutsiders(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, e := range []string{"amy@example.com", strangerAddr, "p@elsewhere.org"} {
-			if err := srv.store.AddGroupMember(ctx, g, e); err != nil {
+			if err := addGroupMember(ctx, srv.store, g, e); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -238,7 +246,7 @@ func TestGroupsPageMarksOutsiders(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, e := range []string{"amy@example.com", strangerAddr} {
-		if err := srv.store.AddGroupMember(ctx, "reviewers", e); err != nil {
+		if err := addGroupMember(ctx, srv.store, "reviewers", e); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -292,9 +300,8 @@ func TestDomainGroupChangesTheTierAtTheNextRequest(t *testing.T) {
 
 // A guest session stays a stranger's: when the guest's domain later becomes
 // a staff domain, the session still loses the staff-only lists until its person
-// signs in again. insights-admins is staff only through BREAKGLASS_REFUSED_GROUPS, so
-// that the guest holds no role through it and stays a guest rather than a
-// member.
+// signs in again. insights-admins is staff only, so the guest holds no role
+// through it and stays a guest rather than a member.
 func TestGuestStaysAGuestWhenItsDomainBecomesStaff(t *testing.T) {
 	srv, sender := staffServer(t, "")
 	ctx := context.Background()
@@ -303,7 +310,7 @@ func TestGuestStaysAGuestWhenItsDomainBecomesStaff(t *testing.T) {
 		if err := srv.store.CreateGroup(ctx, g, ""); err != nil {
 			t.Fatal(err)
 		}
-		if err := srv.store.AddGroupMember(ctx, g, addr); err != nil {
+		if err := addGroupMember(ctx, srv.store, g, addr); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -344,7 +351,7 @@ func TestFeedListStrippedAfterItsDomainGoes(t *testing.T) {
 	if got := srv.computeGroups(ctx, "amy@example.com", authz.RoleGuest); got != "guest" {
 		t.Errorf("guest-tier groups = %q, want guest only", got)
 	}
-	if err := srv.store.RemoveRoleAssignment(ctx, "caffeine", "user", store.AssignDomainGroup, "staff"); err != nil {
+	if err := removeRoleAssignment(ctx, srv.store, "caffeine", "user", store.AssignDomainGroup, "staff"); err != nil {
 		t.Fatal(err)
 	}
 	srv.forgetRoles()
@@ -474,7 +481,8 @@ func TestRoleDataNeverLoaded(t *testing.T) {
 	if err := srv.store.CreateGroup(ctx, "coordinators", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.store.AddGroupMember(ctx, "coordinators", "amy@example.com"); err != nil {
+	approveReaders(t, srv)
+	if err := addGroupMember(ctx, srv.store, "coordinators", "amy@example.com"); err != nil {
 		t.Fatal(err)
 	}
 	if st, err := srv.syncFeed(ctx, "rdh-advisers", "group feed", ""); err != nil || st.Status != store.GroupSyncOK {

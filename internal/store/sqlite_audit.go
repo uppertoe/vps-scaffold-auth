@@ -71,38 +71,6 @@ func (s *SQLite) HasRecentLogin(ctx context.Context, email, clientIP string, sin
 	return err == nil, err
 }
 
-// ListAuthEvents returns login-flow events, newest first. Empty email = all.
-func (s *SQLite) ListAuthEvents(ctx context.Context, email string, limit, offset int) ([]AuthEvent, error) {
-	if limit <= 0 {
-		limit = 100
-	}
-	query := `SELECT id, email, event_type, outcome, client_ip, user_agent, created_at FROM auth_events`
-	args := []any{}
-	if email != "" {
-		query += ` WHERE email = ?`
-		args = append(args, email)
-	}
-	query += ` ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
-	args = append(args, limit, offset)
-
-	rows, err := s.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []AuthEvent
-	for rows.Next() {
-		var e AuthEvent
-		var created int64
-		if err := rows.Scan(&e.ID, &e.Email, &e.EventType, &e.Outcome, &e.ClientIP, &e.UserAgent, &created); err != nil {
-			return nil, err
-		}
-		e.CreatedAt = time.Unix(created, 0)
-		out = append(out, e)
-	}
-	return out, rows.Err()
-}
-
 // RecordAppAccess records one app access, ignoring a repeat within the same hour
 // bucket (the UNIQUE constraint makes this idempotent).
 func (s *SQLite) RecordAppAccess(ctx context.Context, a AppAccess) error {
@@ -261,38 +229,6 @@ func (s *SQLite) ListAuthEventsFiltered(ctx context.Context, f AccessFilter, lim
 		}
 		e.CreatedAt = time.Unix(created, 0)
 		out = append(out, e)
-	}
-	return out, rows.Err()
-}
-
-// ListAppAccess returns app-access rows, newest first. Empty email = all.
-func (s *SQLite) ListAppAccess(ctx context.Context, email string, limit, offset int) ([]AppAccess, error) {
-	if limit <= 0 {
-		limit = 100
-	}
-	query := `SELECT id, email, host, kind, bucket, created_at FROM app_access`
-	args := []any{}
-	if email != "" {
-		query += ` WHERE email = ?`
-		args = append(args, email)
-	}
-	query += ` ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?`
-	args = append(args, limit, offset)
-
-	rows, err := s.db.QueryContext(ctx, query, args...)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []AppAccess
-	for rows.Next() {
-		var a AppAccess
-		var created int64
-		if err := rows.Scan(&a.ID, &a.Email, &a.Host, &a.Kind, &a.Bucket, &created); err != nil {
-			return nil, err
-		}
-		a.CreatedAt = time.Unix(created, 0)
-		out = append(out, a)
 	}
 	return out, rows.Err()
 }

@@ -152,29 +152,6 @@ func TestGroupCardOpensNothing(t *testing.T) {
 	}
 }
 
-// A card session that carries a group was started by an earlier release
-// from a group card. It holds nothing: not its group's roles, and not its
-// card's app, even after the card was moved onto that app. A session issued
-// as a scan issues one today, with no groups, holds the app's User role.
-func TestOldGroupCardSessionHoldsNothing(t *testing.T) {
-	srv, _ := testServer(t)
-	guard := groupGuard(t, srv, "bg_warehouse")
-	token := mintCode(t, srv, "Warehouse", "bg_warehouse")
-	code, _, err := srv.store.LookupBreakGlassByTokenHash(context.Background(), otp.Hash(token))
-	if err != nil {
-		t.Fatal(err)
-	}
-	card := session.Identity{Email: "breakglass:Warehouse", Kind: session.KindBreakGlass, Card: code.ID, CardCode: code.TokenHash}
-	old := card
-	old.Groups = "bg_warehouse"
-	if rec := mintSession(t, srv, old, time.Hour).get("/verify", guard); rec.Code == http.StatusOK {
-		t.Error("a card session that carries a group was admitted")
-	}
-	if rec := mintSession(t, srv, card, time.Hour).get("/verify", guard); rec.Code != http.StatusOK {
-		t.Errorf("a card session with no groups = %d, want 200", rec.Code)
-	}
-}
-
 // mintCardAs inserts a card with the app and role given, written to the
 // store directly as an older or hand-edited row could be, and returns its
 // token.

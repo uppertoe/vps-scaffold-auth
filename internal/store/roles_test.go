@@ -60,7 +60,7 @@ func TestGroupKindsAndDomainRules(t *testing.T) {
 		t.Errorf("domains = %v, want %v", got, want)
 	}
 	// A domain group has no members.
-	if err := s.AddGroupMember(ctx, "staff", "a@rdh.org.example"); !errors.Is(err, ErrGroupKind) {
+	if err := addGroupMember(ctx, s, "staff", "a@rdh.org.example"); !errors.Is(err, ErrGroupKind) {
 		t.Errorf("AddGroupMember on a domain group = %v, want ErrGroupKind", err)
 	}
 	if _, err := s.AddGroupMembers(ctx, "staff", []string{"a@rdh.org.example"}); !errors.Is(err, ErrGroupKind) {
@@ -98,7 +98,7 @@ func TestRoleAssignments(t *testing.T) {
 		{App: "enquiries", Role: "admin", Kind: AssignPerson, Ref: "p@gov.example", How: AssignedByInvite, Until: until},
 	}
 	for _, a := range ok {
-		if err := s.AddRoleAssignment(ctx, a); err != nil {
+		if err := addRoleAssignment(ctx, s, a); err != nil {
 			t.Fatalf("AddRoleAssignment(%+v): %v", a, err)
 		}
 	}
@@ -118,7 +118,7 @@ func TestRoleAssignments(t *testing.T) {
 		{RoleAssignment{App: "x", Role: "user", Kind: "everyone"}, ErrInvalidAssignment},
 	}
 	for _, b := range bad {
-		if err := s.AddRoleAssignment(ctx, b.a); !errors.Is(err, b.want) {
+		if err := addRoleAssignment(ctx, s, b.a); !errors.Is(err, b.want) {
 			t.Errorf("AddRoleAssignment(%+v) = %v, want %v", b.a, err, b.want)
 		}
 	}
@@ -141,14 +141,14 @@ func TestRoleAssignments(t *testing.T) {
 		t.Errorf("person ref not lowered or created_by lost: %+v", roster[0])
 	}
 	// Adding again replaces until and how.
-	if err := s.AddRoleAssignment(ctx, RoleAssignment{App: "enquiries", Role: "admin", Kind: AssignPerson, Ref: "p@gov.example", How: AssignedByAdmin}); err != nil {
+	if err := addRoleAssignment(ctx, s, RoleAssignment{App: "enquiries", Role: "admin", Kind: AssignPerson, Ref: "p@gov.example", How: AssignedByAdmin}); err != nil {
 		t.Fatal(err)
 	}
 	enq, _ = s.ListRoleAssignments(ctx, "enquiries")
 	if !enq[0].Until.IsZero() || enq[0].How != AssignedByAdmin {
 		t.Errorf("replace did not take: %+v", enq[0])
 	}
-	if err := s.RemoveRoleAssignment(ctx, "roster", "admin", AssignPerson, "A.CITIZEN@rdh.org.example"); err != nil {
+	if err := removeRoleAssignment(ctx, s, "roster", "admin", AssignPerson, "A.CITIZEN@rdh.org.example"); err != nil {
 		t.Fatal(err)
 	}
 	if roster, _ := s.ListRoleAssignments(ctx, "roster"); len(roster) != 1 {
@@ -170,16 +170,6 @@ func TestBreakGlassRole(t *testing.T) {
 	if c.App != "" || c.Role != "" {
 		t.Errorf("a card with no app has app/role %q/%q", c.App, c.Role)
 	}
-	if err := s.SetBreakGlassRole(ctx, id, "notebook", "admin"); !errors.Is(err, ErrCardRole) {
-		t.Errorf("admin role on a card = %v, want ErrCardRole", err)
-	}
-	if err := s.SetBreakGlassRole(ctx, id, "notebook", RoleUser); err != nil {
-		t.Fatal(err)
-	}
-	c, _, _ = s.LookupBreakGlassByTokenHash(ctx, "h")
-	if c.App != "notebook" || c.Role != RoleUser {
-		t.Errorf("card = %+v", c)
-	}
 	id2, err := s.CreateBreakGlassCode(ctx, BreakGlassCode{Label: "Lab 2", App: "handbook", Role: RoleUser, TokenEnc: "e2", TokenHash: "h2"})
 	if err != nil {
 		t.Fatal(err)
@@ -200,7 +190,7 @@ func TestAssignmentRefusesReservedGroupNames(t *testing.T) {
 			t.Fatalf("create %q: %v", name, err)
 		}
 		for _, kind := range []string{AssignList, AssignDomainGroup} {
-			err := s.AddRoleAssignment(ctx, RoleAssignment{App: "enquiries", Role: "admin", Kind: kind, Ref: name})
+			err := addRoleAssignment(ctx, s, RoleAssignment{App: "enquiries", Role: "admin", Kind: kind, Ref: name})
 			if !errors.Is(err, ErrInvalidAssignment) {
 				t.Errorf("assign %s %q: err = %v, want ErrInvalidAssignment", kind, name, err)
 			}
@@ -217,14 +207,14 @@ func TestNetworkAndGuestsHoldOnlyTheUserRole(t *testing.T) {
 		{App: "enquiries", Role: "admin", Kind: AssignNetwork, Ref: "rdh"},
 		{App: "enquiries", Role: "admin", Kind: AssignGuests},
 	} {
-		if err := s.AddRoleAssignment(ctx, a); !errors.Is(err, ErrInvalidAssignment) {
+		if err := addRoleAssignment(ctx, s, a); !errors.Is(err, ErrInvalidAssignment) {
 			t.Errorf("assign %s to admin: err = %v, want ErrInvalidAssignment", a.Kind, err)
 		}
 		if err := s.ApplyRoleChanges(ctx, []RoleAssignment{a}, nil, nil); err == nil {
 			t.Errorf("ApplyRoleChanges gave %s the admin role", a.Kind)
 		}
 		a.Role = RoleUser
-		if err := s.AddRoleAssignment(ctx, a); err != nil {
+		if err := addRoleAssignment(ctx, s, a); err != nil {
 			t.Errorf("assign %s to user: %v", a.Kind, err)
 		}
 	}

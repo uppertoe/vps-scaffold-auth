@@ -1,0 +1,4 @@
+# The groups the e2e reader app may read, as a server renders them from its
+# apps' scaffold-members markers. No administrator approves the pair here, so
+# the endpoint answers the reader and refuses the read.
+reader	staff

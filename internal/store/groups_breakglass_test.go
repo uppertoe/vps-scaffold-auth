@@ -21,10 +21,10 @@ func TestGroupsCRUDAndMembership(t *testing.T) {
 		t.Fatalf("ListGroups = %+v, %v", groups, err)
 	}
 
-	if err := s.AddGroupMember(ctx, "whitelisted", "a@example.com"); err != nil {
+	if err := addGroupMember(ctx, s, "whitelisted", "a@example.com"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.AddGroupMember(ctx, "whitelisted", "a@example.com"); err != nil {
+	if err := addGroupMember(ctx, s, "whitelisted", "a@example.com"); err != nil {
 		t.Fatalf("re-add should be idempotent: %v", err)
 	}
 	members, err := s.ListGroupMembers(ctx, "whitelisted")
@@ -45,7 +45,7 @@ func TestGroupsCRUDAndMembership(t *testing.T) {
 	}
 
 	// Deleting the group cascades its (now empty) membership rows.
-	if err := s.AddGroupMember(ctx, "whitelisted", "b@example.com"); err != nil {
+	if err := addGroupMember(ctx, s, "whitelisted", "b@example.com"); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DeleteGroup(ctx, "whitelisted"); err != nil {

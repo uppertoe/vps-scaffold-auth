@@ -60,13 +60,13 @@ func (s *Server) endedAt(r *http.Request, now time.Time) (time.Time, bool) {
 	if !ok || session.IsLegacy(value) {
 		return time.Time{}, false
 	}
-	h := string(session.TokenHash(value))
+	h := session.TokenHash(value)
 	l := s.live
 	l.mu.RLock()
-	x, found := l.ended[h]
+	x, found := l.ended[string(h)]
 	// A session recorded as ended whose deletion then failed is still live,
 	// and is not marked.
-	_, live := l.byHash[h]
+	_, live := l.byHash[string(h)]
 	l.mu.RUnlock()
 	if !found || live || !now.Before(x.Until) {
 		return time.Time{}, false

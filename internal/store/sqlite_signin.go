@@ -379,52 +379,6 @@ func (s *SQLite) DeletePasskeys(ctx context.Context, email string) (int, error) 
 	return int(n), err
 }
 
-// TOTPFailureCount returns the number of failed TOTP verifications recorded for
-// email within the rolling window ending at now. A stale window (last failure
-// older than window) reports 0. This backs the per-account lockout that the
-// shared per-IP limiter alone cannot provide.
-func (s *SQLite) TOTPFailureCount(ctx context.Context, email string, window time.Duration, now time.Time) (int, error) {
-	var count int
-	var start int64
-	err := s.db.QueryRowContext(ctx,
-		`SELECT fail_count, window_start FROM totp_failures WHERE email = ?`, email).Scan(&count, &start)
-	if err == sql.ErrNoRows {
-		return 0, nil
-	}
-	if err != nil {
-		return 0, err
-	}
-	if now.Sub(time.Unix(start, 0)) >= window {
-		return 0, nil
-	}
-	return count, nil
-}
-
-// RecordTOTPFailure registers one failed TOTP verification for email and returns
-// the resulting count within the rolling window. When the previous window has
-// elapsed the counter restarts at 1.
-func (s *SQLite) RecordTOTPFailure(ctx context.Context, email string, window time.Duration, now time.Time) (int, error) {
-	var count int
-	var start int64
-	err := s.db.QueryRowContext(ctx,
-		`SELECT fail_count, window_start FROM totp_failures WHERE email = ?`, email).Scan(&count, &start)
-	switch {
-	case err == sql.ErrNoRows || now.Sub(time.Unix(start, 0)) >= window:
-		count, start = 1, now.Unix()
-	case err != nil:
-		return 0, err
-	default:
-		count++
-	}
-	if _, err := s.db.ExecContext(ctx,
-		`INSERT INTO totp_failures (email, fail_count, window_start) VALUES (?, ?, ?)
-		 ON CONFLICT(email) DO UPDATE SET fail_count = excluded.fail_count, window_start = excluded.window_start`,
-		email, count, start); err != nil {
-		return 0, err
-	}
-	return count, nil
-}
-
 // ReserveTOTPAttempt increments the per-account attempt counter inside one
 // transaction and returns the new count. See the Store interface for why the
 // reservation precedes the check. The connection pool holds a single

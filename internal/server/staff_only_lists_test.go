@@ -1,12 +1,10 @@
 package server
 
 import (
-	"bytes"
 	"context"
-	"log"
+	"fmt"
 	"net/http"
 	"net/url"
-	"os"
 	"reflect"
 	"sort"
 	"strings"
@@ -18,23 +16,16 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
-// The lists BREAKGLASS_REFUSED_GROUPS named on two servers in November 2026,
-// RDH and MDH, with the roles each holds. cms-editors holds the CMS's Editor
-// role once a separate change ships; until then it holds the CMS's User role,
-// and the setting keeps it staff only. Every list the setting names stays
-// staff only, because the setting is still read; the role rule alone makes
-// every RDH list staff only, and on MDH every list but planka-users, which
-// holds only User.
+// The lists RDH and MDH made staff only in November 2026, with the roles each
+// holds. byRoles are the lists the role rule makes staff only: every RDH list,
+// and on MDH every list but planka-users, which holds only User.
 var serverLists = []struct {
 	server  string
-	setting []string
 	holds   []store.RoleAssignment
-	// byRoles are the lists the role rule makes staff only without the setting.
 	byRoles []string
 }{
 	{
-		server:  "RDH",
-		setting: []string{"airdb_admin", "prototypes", "fellowship_admin", "planka-admins", "insights-admins"},
+		server: "RDH",
 		holds: []store.RoleAssignment{
 			{App: "air-db", Role: "admin", Ref: "airdb_admin"},
 			{App: "air-db", Role: "admin", Ref: "prototypes"},
@@ -46,8 +37,7 @@ var serverLists = []struct {
 		byRoles: []string{"airdb_admin", "fellowship_admin", "insights-admins", "planka-admins", "prototypes"},
 	},
 	{
-		server:  "MDH",
-		setting: []string{"planka-admins", "planka-owners", "planka-users", "cms-editors"},
+		server: "MDH",
 		holds: []store.RoleAssignment{
 			{App: "planka", Role: "admin", Ref: "planka-admins"},
 			{App: "planka", Role: "owner", Ref: "planka-owners"},
@@ -58,92 +48,54 @@ var serverLists = []struct {
 	},
 }
 
-// serverListsServer is a server with one server's lists and roles, and the
-// setting when withSetting is true.
-func serverListsServer(t *testing.T, i int, withSetting bool) *Server {
-	t.Helper()
-	sl := serverLists[i]
-	srv, _ := testServerWith(t, func(c *config.Config) {
-		if withSetting {
-			c.BreakGlassRefusedGroups = sl.setting
-		}
-	})
-	ctx := context.Background()
-	for _, g := range sl.setting {
-		if err := srv.store.CreateGroupOfKind(ctx, g, "", store.GroupKindList); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, a := range sl.holds {
-		a.Kind = store.AssignList
-		mustAssign(t, srv, a)
-	}
-	return srv
-}
-
-// Every list the setting names on RDH and MDH today is staff only under the new
-// rule with the setting still read, and the role rule alone makes the lists
-// in byRoles staff only.
-func TestRefusedGroupsSettingStillStaffOnlyOnBothServerShapes(t *testing.T) {
-	for i, sl := range serverLists {
+// The role rule makes exactly the lists in byRoles staff only on each server,
+// and each is refused for an outsider as staff only.
+func TestStaffOnlyListsOnBothServerShapes(t *testing.T) {
+	for _, sl := range serverLists {
 		t.Run(sl.server, func(t *testing.T) {
 			ctx := context.Background()
-			srv := serverListsServer(t, i, true)
+			srv, _ := testServer(t)
+			for _, a := range sl.holds {
+				if err := srv.store.CreateGroupOfKind(ctx, a.Ref, "", store.GroupKindList); err != nil {
+					t.Fatal(err)
+				}
+				a.Kind = store.AssignList
+				mustAssign(t, srv, a)
+			}
 			staffOnly, loaded := srv.staffOnlyLists(ctx)
 			if !loaded {
 				t.Fatal("the role data was not read")
 			}
-			for _, g := range sl.setting {
-				if !staffOnly[g] {
-					t.Errorf("%s is not staff only with the setting read", g)
-				}
+			var got []string
+			for g := range staffOnly {
+				got = append(got, g)
 				if reason, _ := srv.targetRefusal(ctx, g); reason != refusedAppRole {
 					t.Errorf("%s is not refused as staff only: reason %q", g, reason)
 				}
 			}
-			alone := serverListsServer(t, i, false)
-			staffOnly, _ = alone.staffOnlyLists(ctx)
-			var got []string
-			for g := range staffOnly {
-				got = append(got, g)
-			}
 			sort.Strings(got)
 			if !reflect.DeepEqual(got, sl.byRoles) {
-				t.Errorf("the role rule alone makes %v staff only, want %v", got, sl.byRoles)
+				t.Errorf("the role rule makes %v staff only, want %v", got, sl.byRoles)
 			}
 		})
 	}
 }
 
-// The start log says the setting is deprecated and names each list that only
-// the setting makes staff only: on MDH, planka-users.
-func TestRefusedGroupsSettingLogsDeprecation(t *testing.T) {
-	srv := serverListsServer(t, 1, true)
-	var buf bytes.Buffer
-	log.SetOutput(&buf)
-	srv.logRefusedGroupsDeprecated(context.Background())
-	log.SetOutput(os.Stderr)
-	out := buf.String()
-	for _, want := range []string{"BREAKGLASS_REFUSED_GROUPS is deprecated", "alone makes planka-users staff only,"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("start log lacks %q:\n%s", want, out)
-		}
-	}
-	rdh := serverListsServer(t, 0, true)
-	buf.Reset()
-	log.SetOutput(&buf)
-	rdh.logRefusedGroupsDeprecated(context.Background())
-	log.SetOutput(os.Stderr)
-	if strings.Contains(buf.String(), "alone makes") {
-		t.Errorf("RDH's start log names a list the role rule leaves open to any address:\n%s", buf.String())
+// A retired setting still set is named in a warning at start, and nothing is
+// logged without one.
+func TestRetiredSettingsWarnAtStart(t *testing.T) {
+	srv, _ := testServerWith(t, func(c *config.Config) { c.RetiredSet = []string{"BREAKGLASS_REFUSED_GROUPS"} })
+	var lines []string
+	logf := func(format string, args ...any) { lines = append(lines, fmt.Sprintf(format, args...)) }
+	srv.logRetiredSettings(logf)
+	if len(lines) != 1 || !strings.Contains(lines[0], "WARNING: BREAKGLASS_REFUSED_GROUPS is no longer read") {
+		t.Errorf("start log = %q", lines)
 	}
 	none, _ := testServer(t)
-	buf.Reset()
-	log.SetOutput(&buf)
-	none.logRefusedGroupsDeprecated(context.Background())
-	log.SetOutput(os.Stderr)
-	if buf.Len() != 0 {
-		t.Errorf("a server without the setting logs %q", buf.String())
+	lines = nil
+	none.logRetiredSettings(logf)
+	if len(lines) != 0 {
+		t.Errorf("a server without a retired setting logs %q", lines)
 	}
 }
 
@@ -164,6 +116,7 @@ func TestOutsiderIsNeverAMemberOfAStaffOnlyList(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	approveReaders(t, srv)
 	for _, tier := range []string{authz.RoleGuest, authz.RoleMember} {
 		if got := srv.computeGroups(ctx, strangerAddr, tier); got != tier+",planka-users" {
 			t.Errorf("an outsider's groups on the %s tier = %q, want %s,planka-users", tier, got, tier)

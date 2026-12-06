@@ -27,7 +27,7 @@ func adminWithGroups(t *testing.T, groups ...string) (*Server, *client, string) 
 func TestBulkAddShowsConfirmationThenAddsTicked(t *testing.T) {
 	srv, c, tok := adminWithGroups(t, "team")
 	ctx := context.Background()
-	if err := srv.store.AddGroupMember(ctx, "team", "old@example.com"); err != nil {
+	if err := addGroupMember(ctx, srv.store, "team", "old@example.com"); err != nil {
 		t.Fatal(err)
 	}
 	paste := "Jane Citizen <Jane@Example.com>, old@example.com; bad@\nstranger@other.org\n jane@example.com"
@@ -94,7 +94,7 @@ func TestGroupListRoutesNeedCSRFAndRealGroups(t *testing.T) {
 func TestIncludedGroupAdmitsThroughGate(t *testing.T) {
 	srv, admin, tok := adminWithGroups(t, "planka-users", "rdh-advisers")
 	ctx := context.Background()
-	if err := srv.store.AddGroupMember(ctx, "rdh-advisers", "user@example.com"); err != nil {
+	if err := addGroupMember(ctx, srv.store, "rdh-advisers", "user@example.com"); err != nil {
 		t.Fatal(err)
 	}
 	if rec := admin.postForm("/admin/groups/planka-users/includes", url.Values{"csrf": {tok}, "included": {"rdh-advisers"}}); rec.Code != http.StatusFound {

@@ -357,6 +357,7 @@ func TestLoginFormsRequireSameOrigin(t *testing.T) {
 func TestSameOriginToleratesExplicitDefaultPort(t *testing.T) {
 	srv, _ := testServer(t)
 	srv.cfg.PublicURL = "https://auth.example.com:443"
+	srv.origin = originOf(srv.cfg.PublicURL)
 	c := newClient(t, srv.Handler())
 	req := httptest.NewRequest(http.MethodPost, "/request", strings.NewReader("email=user@example.com"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -366,6 +367,7 @@ func TestSameOriginToleratesExplicitDefaultPort(t *testing.T) {
 		t.Fatal("a same-origin post was refused because the public URL carries :443")
 	}
 	srv.cfg.PublicURL = "https://auth.example.com"
+	srv.origin = originOf(srv.cfg.PublicURL)
 	req = httptest.NewRequest(http.MethodPost, "/request", strings.NewReader("email=user@example.com"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Origin", "https://auth.example.com:8443")
@@ -374,9 +376,8 @@ func TestSameOriginToleratesExplicitDefaultPort(t *testing.T) {
 	}
 }
 
-// publicOrigin matches what a browser sends as Origin for the public URL.
+// originOf matches what a browser sends as Origin for the public URL.
 func TestPublicOriginForms(t *testing.T) {
-	srv, _ := testServer(t)
 	for in, want := range map[string]string{
 		"https://auth.example.com":      "https://auth.example.com",
 		"https://auth.example.com:443":  "https://auth.example.com",
@@ -385,9 +386,8 @@ func TestPublicOriginForms(t *testing.T) {
 		"https://[::1]:443":             "https://[::1]",
 		"https://[::1]:8443":            "https://[::1]:8443",
 	} {
-		srv.cfg.PublicURL = in
-		if got := srv.publicOrigin(); got != want {
-			t.Errorf("publicOrigin(%q) = %q, want %q", in, got, want)
+		if got := originOf(in); got != want {
+			t.Errorf("originOf(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

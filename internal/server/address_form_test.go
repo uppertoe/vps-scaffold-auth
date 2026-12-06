@@ -280,7 +280,7 @@ func mustListWith(t *testing.T, srv *Server, name string, members ...string) {
 		t.Fatal(err)
 	}
 	for _, m := range members {
-		if err := srv.store.AddGroupMember(ctx, name, m); err != nil {
+		if err := addGroupMember(ctx, srv.store, name, m); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -429,8 +429,7 @@ func FuzzMatchFirstLast(f *testing.F) {
 		if !matchFirstLast(local) {
 			return
 		}
-		r := []rune(local)
-		r = []rune(strings.TrimRight(local, "0123456789"))
+		r := []rune(strings.TrimRight(local, "0123456789"))
 		if !strings.Contains(local, ".") || len(r) == 0 || !unicode.IsLetter(r[0]) || !unicode.IsLetter(r[len(r)-1]) {
 			t.Fatalf("%q matched", local)
 		}
@@ -457,6 +456,10 @@ func TestAddressNoticeWordingAndLink(t *testing.T) {
 	srv.forgetRoles()
 	rd := "https://app.example.com/rosters?week=2"
 	rec := newClient(t, srv.Handler()).postForm("/request", url.Values{"email": {"smithteam@example.com"}, "rd": {rd}})
+	// Wait for this request's code, which is sent on its own goroutine, so
+	// that it cannot arrive during the sign-in below and be taken for that
+	// sign-in's code.
+	sender.code()
 	body := html.UnescapeString(rec.Body.String())
 	want := `<p class="sub notice">Some apps at RDH need your firstname.lastname@example.com address. <a href="/login?rd=` + url.QueryEscape(rd) + `"><strong>` +
 		msgAddressNoticeLink + `</strong></a> ` + msgAddressNoticeTail + `</p>`

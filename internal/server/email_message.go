@@ -38,12 +38,6 @@ type codeEmailData struct {
 	WhereBefore, WhereAfter string // the note's text either side of the host
 }
 
-// buildCodeEmail composes the code email for an address, for a request with
-// no known device at the current time.
-func (s *Server) buildCodeEmail(ctx context.Context, to, code string) email.Message {
-	return s.buildCodeEmailAt(ctx, to, code, s.publicOrigin(), "", s.now())
-}
-
 // buildCodeEmailAt composes the code email (HTML and plain text). origin is
 // the gateway's public origin and device the requesting browser's
 // deviceSummary, both read on the request goroutine; now is the request's

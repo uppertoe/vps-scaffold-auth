@@ -37,7 +37,7 @@ func sessionID(t *testing.T, srv *Server, c *client) int64 {
 // authEvents lists the sign-in audit's event types for email.
 func authEvents(t *testing.T, srv *Server, email string) map[string]int {
 	t.Helper()
-	events, err := srv.store.ListAuthEvents(context.Background(), email, 100, 0)
+	events, err := listAuthEvents(context.Background(), srv.store, email, 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -409,7 +409,7 @@ func TestRotationKeepsGroupsStale(t *testing.T) {
 		if admin {
 			email = "admin@example.com"
 		}
-		if err := srv.store.AddGroupMember(ctx, "warehouse", email); err != nil {
+		if err := addGroupMember(ctx, srv.store, "warehouse", email); err != nil {
 			t.Fatal(err)
 		}
 		guard := groupGuard(t, srv, "warehouse")

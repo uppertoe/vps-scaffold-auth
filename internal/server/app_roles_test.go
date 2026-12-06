@@ -52,7 +52,7 @@ func roleGuard(app, role string) map[string]string {
 
 func mustAssign(t *testing.T, srv *Server, a store.RoleAssignment) {
 	t.Helper()
-	if err := srv.store.AddRoleAssignment(context.Background(), a); err != nil {
+	if err := addRoleAssignment(context.Background(), srv.store, a); err != nil {
 		t.Fatalf("assign %+v: %v", a, err)
 	}
 	srv.forgetRoles()
@@ -98,9 +98,9 @@ func TestRoleGuardDomainGroup(t *testing.T) {
 	if got := rec.Header().Get("Remote-Email"); got != "user@example.com" {
 		t.Errorf("Remote-Email = %q", got)
 	}
-	// Apps decide by Remote-Roles; the gateway sends the groups empty.
-	if got, sent := rec.Header()["Remote-Groups"]; !sent || len(got) != 1 || got[0] != "" {
-		t.Errorf("Remote-Groups = %q, want one empty value", got)
+	// Apps decide by Remote-Roles; the gateway sends no groups.
+	if got, sent := rec.Header()["Remote-Groups"]; sent {
+		t.Errorf("Remote-Groups = %q, want none", got)
 	}
 	wantDenied(t, "admin role not held", c.get("/verify", roleGuard("caffeine", "admin")))
 	wantDenied(t, "another app", c.get("/verify", roleGuard("enquiries", "")))
@@ -156,10 +156,13 @@ func TestRoleGuardNetworkWithoutSession(t *testing.T) {
 	}
 	// Sent, but empty, so a guard's copy of each header is empty rather
 	// than Caddy's placeholder text.
-	for _, k := range []string{"Remote-User", "Remote-Email", "Remote-Groups"} {
+	for _, k := range []string{"Remote-User", "Remote-Email"} {
 		if got, sent := rec.Header()[k]; !sent || len(got) != 1 || got[0] != "" {
 			t.Errorf("%s = %q for a request with no session, want one empty value", k, got)
 		}
+	}
+	if got, sent := rec.Header()["Remote-Groups"]; sent {
+		t.Errorf("Remote-Groups = %q, want none", got)
 	}
 	if got := rec.Header().Get("Remote-Roles"); got != "user" {
 		t.Errorf("Remote-Roles = %q, want user", got)
@@ -202,18 +205,9 @@ func TestRoleGuardNetworkWrittenAsMappedRange(t *testing.T) {
 
 func TestRoleGuardBreakGlassCard(t *testing.T) {
 	srv, _ := rolesServer(t, "")
-	ctx := context.Background()
 	mustDomainGroup(t, srv, "everyone", "example.com")
 	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "everyone"})
-	token := mintCode(t, srv, "Lab 1", "bg_lab")
-	codes, err := srv.store.ListBreakGlassCodes(ctx)
-	if err != nil || len(codes) != 1 {
-		t.Fatalf("codes = %v, %v", codes, err)
-	}
-	if err := srv.store.SetBreakGlassRole(ctx, codes[0].ID, "nd", "user"); err != nil {
-		t.Fatal(err)
-	}
-	srv.forgetRoles()
+	token := mintCardFor(t, srv, "Lab 1", "bg_lab", "nd")
 	c := newClient(t, srv.Handler())
 	if rec := c.scan(token); rec.Code != http.StatusFound {
 		t.Fatalf("scan = %d, want 302", rec.Code)
@@ -241,7 +235,7 @@ func TestSignInByRole(t *testing.T) {
 	if err := srv.store.CreateGroup(ctx, "exec", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.store.AddGroupMember(ctx, "exec", "x@partner.org"); err != nil {
+	if err := addGroupMember(ctx, srv.store, "exec", "x@partner.org"); err != nil {
 		t.Fatal(err)
 	}
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignList, Ref: "exec"})

@@ -95,7 +95,7 @@ func TestPerAppGroupGate(t *testing.T) {
 	if err := srv.store.CreateGroup(ctx, "dashboard", ""); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.store.AddGroupMember(ctx, "dashboard", "user@example.com"); err != nil {
+	if err := addGroupMember(ctx, srv.store, "dashboard", "user@example.com"); err != nil {
 		t.Fatal(err)
 	}
 	c := newClient(t, srv.Handler())
@@ -270,7 +270,7 @@ func TestGroupRecheckClearsRevokedPrincipal(t *testing.T) {
 	loginAs(t, c, sender, "user@example.com", nil)
 	// The domain group loses its role and the person is added to the group.
 	unseedStaff(t, srv)
-	if err := srv.store.AddGroupMember(ctx, "team", "user@example.com"); err != nil {
+	if err := addGroupMember(ctx, srv.store, "team", "user@example.com"); err != nil {
 		t.Fatal(err)
 	}
 	rec := c.get("/verify", groupGuard(t, srv, "team"))
@@ -294,7 +294,7 @@ func TestGroupRecheckGivesNewAdminNoAdminTier(t *testing.T) {
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
 	srv.policy = authz.NewPolicy([]string{"admin@example.com", "user@example.com"})
-	if err := srv.store.AddGroupMember(ctx, "team", "user@example.com"); err != nil {
+	if err := addGroupMember(ctx, srv.store, "team", "user@example.com"); err != nil {
 		t.Fatal(err)
 	}
 	rec := c.get("/verify", groupGuard(t, srv, "team"))
@@ -312,7 +312,7 @@ func TestGroupRecheckKeepsGuestKind(t *testing.T) {
 	c := newClient(t, srv.Handler())
 	loginGuest(t, c, sender, "stranger@other.org")
 	before := sessionOf(t, srv, c)
-	if err := srv.store.AddGroupMember(ctx, "applicants", "stranger@other.org"); err != nil {
+	if err := addGroupMember(ctx, srv.store, "applicants", "stranger@other.org"); err != nil {
 		t.Fatal(err)
 	}
 	if rec := c.get("/verify", groupGuard(t, srv, "applicants")); rec.Code != http.StatusOK {

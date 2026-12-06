@@ -38,13 +38,14 @@ func membersServer(t *testing.T) (*Server, http.Handler) {
 		}
 	}
 	// coordinators admits its own members and, through an include, the leads.
-	srv.store.AddGroupMember(ctx, "coordinators", "amy@example.com")
-	srv.store.AddGroupMember(ctx, "coordinators", "outsider@elsewhere.org") // not on the allow-list
-	srv.store.AddGroupMember(ctx, "leads", "bob@example.com")
-	srv.store.AddGroupMember(ctx, "reviewers", "cal@example.com")
+	addGroupMember(ctx, srv.store, "coordinators", "amy@example.com")
+	addGroupMember(ctx, srv.store, "coordinators", "outsider@elsewhere.org") // not on the allow-list
+	addGroupMember(ctx, srv.store, "leads", "bob@example.com")
+	addGroupMember(ctx, srv.store, "reviewers", "cal@example.com")
 	if err := srv.store.AddGroupInclude(ctx, "coordinators", "leads"); err != nil {
 		t.Fatal(err)
 	}
+	approveReaders(t, srv)
 	return srv, srv.MembersHandler()
 }
 
@@ -203,8 +204,8 @@ func TestMembersEndpointFromTheReadersFile(t *testing.T) {
 	for k, v := range map[string]string{
 		"AUTH_PUBLIC_URL": "https://auth.example.com", "DOMAIN": "example.com",
 		"APP_ROLES_FILE": "/etc/vps-auth/app-roles.tsv", "ADMIN_EMAILS": "admin@example.com",
-		"SESSION_SECRET": "0123456789abcdef0123456789abcdef", "EMAIL_BACKEND": "log",
-		"COOKIE_INSECURE": "true", "ALLOW_ADMIN_WITHOUT_TOTP": "true", "MEMBER_READERS": "",
+		"SESSION_SECRET": "0123456789abcdef0123456789abcdef", "DATA_ENCRYPTION_KEY": "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff", "EMAIL_BACKEND": "log",
+		"COOKIE_INSECURE": "true", "TOTP_ENABLED": "true",
 		"MEMBER_READERS_FILE": path, "MEMBER_READER_TOKEN_DIGEST": digestToken,
 	} {
 		t.Setenv(k, v)
@@ -225,8 +226,8 @@ func TestMembersEndpointFromTheReadersFile(t *testing.T) {
 	if err := srv.store.CreateGroupOfKind(ctx, "rdh-staff", "", store.GroupKindDomain); err != nil {
 		t.Fatal(err)
 	}
-	srv.store.AddGroupMember(ctx, "coordinators", "amy@example.com")
-	srv.store.AddGroupMember(ctx, "reviewers", "cal@example.com")
+	addGroupMember(ctx, srv.store, "coordinators", "amy@example.com")
+	addGroupMember(ctx, srv.store, "reviewers", "cal@example.com")
 	// The file proposes; an administrator approves (see
 	// TestMembersFileReadsNeedApproval for the approval itself).
 	for _, g := range []string{"coordinators", "rdh-staff"} {
@@ -272,6 +273,9 @@ func TestMembersEndpointRefusesDomainGroups(t *testing.T) {
 	if err := srv.store.CreateGroupOfKind(ctx, "ghost", "", store.GroupKindDomain); err != nil {
 		t.Fatal(err)
 	}
+	// The App feeds page offers no approval for a domain group, but its
+	// handler takes one, so the endpoint still refuses the read.
+	approveReaders(t, srv)
 	rec := membersGet(h, "/v1/groups/ghost/members", digestToken, nil)
 	var body map[string]string
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusConflict || body["error"] != "domain group has no member list" {
@@ -287,14 +291,15 @@ func TestMembersEndpointRefusesDomainGroups(t *testing.T) {
 	}
 }
 
-// fileReadersServer is a test server whose reader "digest" comes from the
-// readers file (coordinators and leads), with two administrators.
+// fileReadersServer is a test server with two administrators and two readers:
+// "digest" (coordinators and leads), waiting for approval, and "other"
+// (reviewers), already approved.
 func fileReadersServer(t *testing.T) (*Server, *captureSender) {
 	t.Helper()
 	srv, sender := testServerWith(t, func(c *config.Config) {
 		c.AdminEmails = []string{"admin@example.com", "boss@example.com"}
 		c.MemberReaders = []config.MemberReader{
-			{App: "digest", Token: digestToken, Groups: []string{"coordinators", "leads"}, FromFile: true},
+			{App: "digest", Token: digestToken, Groups: []string{"coordinators", "leads"}},
 			{App: "other", Token: otherToken, Groups: []string{"reviewers"}},
 		}
 	})
@@ -304,15 +309,18 @@ func fileReadersServer(t *testing.T) (*Server, *captureSender) {
 			t.Fatal(err)
 		}
 	}
-	srv.store.AddGroupMember(ctx, "coordinators", "amy@example.com")
-	srv.store.AddGroupMember(ctx, "reviewers", "cal@example.com")
+	addGroupMember(ctx, srv.store, "coordinators", "amy@example.com")
+	addGroupMember(ctx, srv.store, "reviewers", "cal@example.com")
+	if ok, err := srv.store.ApproveMemberReader(ctx, "other", "reviewers", "admin@example.com", srv.now()); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
 	return srv, sender
 }
 
 // A pair from the readers file is served only once an administrator has
 // approved it on the Access page, and not once the approval is withdrawn.
 // Before approval the app gets the answer a group it may not read gets, and
-// nothing is recorded. An app in MEMBER_READERS needs no approval.
+// nothing is recorded. Every reader needs approval.
 func TestMembersFileReadsNeedApproval(t *testing.T) {
 	srv, sender := fileReadersServer(t)
 	ctx := context.Background()
@@ -324,7 +332,7 @@ func TestMembersFileReadsNeedApproval(t *testing.T) {
 		t.Fatalf("before approval = %d %s", waiting.Code, waiting.Body)
 	}
 	if rec := membersGet(h, "/v1/groups/reviewers/members", otherToken, nil); rec.Code != http.StatusOK {
-		t.Fatalf("the env reader = %d", rec.Code)
+		t.Fatalf("the approved reader = %d", rec.Code)
 	}
 
 	c := newClient(t, srv.Handler())
@@ -339,14 +347,15 @@ func TestMembersFileReadsNeedApproval(t *testing.T) {
 	if !strings.Contains(page, "Starting the feed sends Digest the email address of everyone in coordinators, and keeps Digest up to date as the group changes.") || strings.Count(page, `action="/admin/member-readers/approve"`) != 1 {
 		t.Fatal("the App feeds page does not confirm the approval")
 	}
-	if list, _ := srv.store.ListMemberReaderApprovals(ctx); len(list) != 0 {
+	// Only other's approval, made in fileReadersServer, is held.
+	if list, _ := srv.store.ListMemberReaderApprovals(ctx); len(list) != 1 {
 		t.Fatalf("asking approved: %+v", list)
 	}
 	csrf := adminCSRF(t, c, "/admin/app-feeds?confirm=approve&app=digest&group=coordinators")
 	// Only a pair the file lists can be approved.
 	c.postForm("/admin/member-readers/approve", url.Values{"csrf": {csrf}, "app": {"digest"}, "group": {"reviewers"}})
-	c.postForm("/admin/member-readers/approve", url.Values{"csrf": {csrf}, "app": {"other"}, "group": {"reviewers"}})
-	if list, _ := srv.store.ListMemberReaderApprovals(ctx); len(list) != 0 {
+	c.postForm("/admin/member-readers/approve", url.Values{"csrf": {csrf}, "app": {"other"}, "group": {"coordinators"}})
+	if list, _ := srv.store.ListMemberReaderApprovals(ctx); len(list) != 1 {
 		t.Fatalf("approved a pair the file does not list: %+v", list)
 	}
 
@@ -439,11 +448,14 @@ func TestMemberReaderApprovalNeedsAnAdministrator(t *testing.T) {
 // At start-up the gateway clears an approval only when the readers file was
 // read whole and no longer lists the pair, so a row removed and added again
 // needs approval again. The clearing is in the admin log and emailed once.
-// An unreadable file, an app whose token is unusable for now, and an app
-// moved into MEMBER_READERS keep their approvals.
+// An unreadable file and an app whose token is unusable for now keep their
+// approvals.
 func TestStaleReaderApprovalsClearedAtStart(t *testing.T) {
 	srv, sender := fileReadersServer(t)
 	ctx := context.Background()
+	if _, err := srv.store.WithdrawMemberReader(ctx, "other", "reviewers"); err != nil {
+		t.Fatal(err)
+	}
 	for _, p := range [][2]string{{"digest", "coordinators"}, {"digest", "leads"}, {"weak", "leads"}, {"moved", "leads"}} {
 		srv.store.ApproveMemberReader(ctx, p[0], p[1], "admin@example.com", srv.now())
 	}
@@ -457,9 +469,8 @@ func TestStaleReaderApprovalsClearedAtStart(t *testing.T) {
 	}
 	restart := func(read bool, pairs map[string][]string) *Server {
 		cfg := *srv.cfg
-		cfg.MemberReaders = []config.MemberReader{{App: "digest", Token: digestToken, Groups: pairs["digest"], FromFile: true}}
+		cfg.MemberReaders = []config.MemberReader{{App: "digest", Token: digestToken, Groups: pairs["digest"]}}
 		cfg.MemberReadersFileRead, cfg.MemberReadersFilePairs = read, pairs
-		cfg.MemberReadersEnvApps = []string{"moved"}
 		next, err := New(&cfg, srv.store, srv.sender)
 		if err != nil {
 			t.Fatal(err)
@@ -476,9 +487,8 @@ func TestStaleReaderApprovalsClearedAtStart(t *testing.T) {
 
 	// The coordinators row leaves the file. "weak" is still listed (its
 	// token is unusable, so it is not a reader) and keeps its approval.
-	// "moved" is now in MEMBER_READERS, which decides its groups, so its
-	// file approval is cleared and cannot be served if it moves back.
-	next := restart(true, map[string][]string{"digest": {"leads"}, "weak": {"leads"}, "moved": {"leads"}})
+	// "moved" has left the file, so its approval is cleared too.
+	next := restart(true, map[string][]string{"digest": {"leads"}, "weak": {"leads"}})
 	if got := strings.Join(approved(), " "); got != "digest:leads weak:leads" {
 		t.Fatalf("approvals = %s", got)
 	}
@@ -501,7 +511,7 @@ func TestStaleReaderApprovalsClearedAtStart(t *testing.T) {
 	}
 	if !strings.Contains(mails[0].Text, "The gateway made these changes") ||
 		!strings.Contains(mails[0].Text, "- Cleared the approval for digest to read the members of coordinators, which the readers file no longer lists") ||
-		!strings.Contains(mails[0].Text, "- Cleared the approval for moved to read the members of leads, because MEMBER_READERS now decides its groups") {
+		!strings.Contains(mails[0].Text, "- Cleared the approval for moved to read the members of leads, which the readers file no longer lists") {
 		t.Errorf("email = %q", mails[0].Text)
 	}
 
@@ -517,7 +527,7 @@ func TestStaleReaderApprovalsClearedAtStart(t *testing.T) {
 // a group deletes its approvals, and each is audited.
 func TestReaderApprovalNeedsAnExistingGroup(t *testing.T) {
 	srv, _ := testServerWith(t, func(c *config.Config) {
-		c.MemberReaders = []config.MemberReader{{App: "digest", Token: digestToken, Groups: []string{"later", "leads"}, FromFile: true}}
+		c.MemberReaders = []config.MemberReader{{App: "digest", Token: digestToken, Groups: []string{"later", "leads"}}}
 	})
 	ctx := context.Background()
 	srv.store.CreateGroup(ctx, "leads", "")

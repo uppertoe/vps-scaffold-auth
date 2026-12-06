@@ -381,7 +381,7 @@ func TestCardRoleLeftoversGiveNothing(t *testing.T) {
 	if err := srv.store.CreateGroupOfKind(ctx, "exec", "Executive", store.GroupKindList); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.store.AddGroupMember(ctx, "exec", "x@partner.org"); err != nil {
+	if err := addGroupMember(ctx, srv.store, "exec", "x@partner.org"); err != nil {
 		t.Fatal(err)
 	}
 	mustDomainGroup(t, srv, "partners", "partner.org")
@@ -644,7 +644,7 @@ func TestCardRoleLeftoverRemindersAndSentences(t *testing.T) {
 	}
 
 	// Only a group given a card role holds anything in the card's app.
-	if err := srv.store.RemoveRoleAssignment(ctx, "warehouse", "user", store.AssignDomainGroup, "staff"); err != nil {
+	if err := removeRoleAssignment(ctx, srv.store, "warehouse", "user", store.AssignDomainGroup, "staff"); err != nil {
 		t.Fatal(err)
 	}
 	mustDomainGroup(t, srv, "metro", "metro.example")
@@ -707,10 +707,13 @@ func TestCardInAnotherAppIsAnAnonymousVisitor(t *testing.T) {
 	if rec.Code != http.StatusOK || rec.Header().Get("Remote-Roles") != "user" {
 		t.Fatalf("card in another app inside the network = %d %q, want 200 and user", rec.Code, rec.Header().Get("Remote-Roles"))
 	}
-	for _, h := range []string{"Remote-User", "Remote-Email", "Remote-Groups"} {
+	for _, h := range []string{"Remote-User", "Remote-Email"} {
 		if v, ok := rec.Header()[h]; !ok || len(v) != 1 || v[0] != "" {
 			t.Errorf("%s = %q, want present and empty", h, rec.Header().Values(h))
 		}
+	}
+	if v, ok := rec.Header()["Remote-Groups"]; ok {
+		t.Errorf("Remote-Groups = %q, want none", v)
 	}
 	// Its own app is unchanged: the card still holds exactly its role there.
 	if rec := c.get("/verify", warehouseGuard("emergency")); rec.Code != http.StatusOK || rec.Header().Get("Remote-Email") != "breakglass:Desk 16" {

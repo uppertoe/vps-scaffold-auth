@@ -41,15 +41,12 @@ func staffOnlyListServer(t *testing.T, adjust func(*config.Config)) (*Server, *c
 }
 
 // A list that holds any app role other than User is staff only; a list that
-// holds only User, or nothing, is not. BREAKGLASS_REFUSED_GROUPS makes the
-// lists it names as well, and a reserved name in it is ignored.
-func TestStaffOnlyListsFromRolesAndSetting(t *testing.T) {
-	srv, _ := staffOnlyListServer(t, func(c *config.Config) {
-		c.BreakGlassRefusedGroups = []string{"insights-admins", "Admin"}
-	})
+// holds only User, or nothing, is not.
+func TestStaffOnlyListsFromRoles(t *testing.T) {
+	srv, _ := staffOnlyListServer(t, nil)
 	ctx := context.Background()
 	got := srv.refusedTargets(ctx)
-	for _, g := range []string{"airdb_admin", "prototypes", "planka-admins", "insights-admins"} {
+	for _, g := range []string{"airdb_admin", "prototypes", "planka-admins"} {
 		if r, _ := got.reason(g); r != refusedAppRole {
 			t.Errorf("%s: reason %q, want %q", g, r, refusedAppRole)
 		}
@@ -60,7 +57,7 @@ func TestStaffOnlyListsFromRolesAndSetting(t *testing.T) {
 		}
 	}
 	staffOnly, loaded := srv.staffOnlyLists(ctx)
-	if !loaded || staffOnly["planka-users"] || !staffOnly["insights-admins"] {
+	if !loaded || staffOnly["planka-users"] || !staffOnly["planka-admins"] {
 		t.Errorf("staffOnlyLists = %v, %v", staffOnly, loaded)
 	}
 }
@@ -82,7 +79,7 @@ func TestListIsStaffOnlyWhileItHoldsSuchARole(t *testing.T) {
 	if !isStaffOnly("planka-users") {
 		t.Error("planka-users is not staff only once it holds Board owner")
 	}
-	if err := srv.store.RemoveRoleAssignment(ctx, "planka", "owner", store.AssignList, "planka-users"); err != nil {
+	if err := removeRoleAssignment(ctx, srv.store, "planka", "owner", store.AssignList, "planka-users"); err != nil {
 		t.Fatal(err)
 	}
 	srv.forgetRoles()

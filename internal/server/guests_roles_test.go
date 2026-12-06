@@ -128,7 +128,7 @@ func TestGuestReachWhereHostsAreShared(t *testing.T) {
 	adminGuard := guardFor("open")
 	adminGuard["X-Auth-Role"] = "admin"
 	wantDenied(t, "a guest at the open app's Administrator", g.get("/verify", adminGuard))
-	if err := srv.store.AddRoleAssignment(context.Background(), store.RoleAssignment{App: "open", Role: "admin", Kind: store.AssignGuests}); err == nil {
+	if err := addRoleAssignment(context.Background(), srv.store, store.RoleAssignment{App: "open", Role: "admin", Kind: store.AssignGuests}); err == nil {
 		t.Error("the store gave guests a role other than User")
 	}
 	// The auth host is never a destination open to guests, even if a
@@ -151,7 +151,7 @@ func TestManifestNamingTheAuthHostIsRefused(t *testing.T) {
 	}
 	defer st.Close()
 	cfg := &config.Config{PublicURL: "https://Auth.example.com", Domain: "example.com", AdminEmails: []string{"admin@example.com"},
-		SessionSecret: []byte("0123456789abcdef0123456789abcdef"), AppRolesFile: path, SessionTTL: time.Hour}
+		SessionSecret: []byte("0123456789abcdef0123456789abcdef"), DataEncryptionKey: testDataKey, AppRolesFile: path, SessionTTL: time.Hour}
 	if _, err := New(cfg, st, newCaptureSender()); err == nil || !strings.Contains(err.Error(), "auth host") {
 		t.Fatalf("New with an app on the auth host = %v, want a refusal", err)
 	}
@@ -183,7 +183,7 @@ func TestReleaseIsRecordedOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg := &config.Config{PublicURL: "https://auth.example.com", Domain: "example.com", AdminEmails: []string{"admin@example.com"},
-		SessionSecret: []byte("0123456789abcdef0123456789abcdef"), AppRolesFile: manifest, SessionTTL: time.Hour}
+		SessionSecret: []byte("0123456789abcdef0123456789abcdef"), DataEncryptionKey: testDataKey, AppRolesFile: manifest, SessionTTL: time.Hour}
 	srv, err := New(cfg, st, newCaptureSender())
 	if err != nil {
 		t.Fatal(err)
@@ -436,7 +436,7 @@ func TestManifestUnreadableOrEmptyRefusesStart(t *testing.T) {
 			t.Fatal(err)
 		}
 		cfg := &config.Config{PublicURL: "https://auth.example.com", Domain: "example.com", AdminEmails: []string{"admin@example.com"},
-			SessionSecret: []byte("0123456789abcdef0123456789abcdef"), AppRolesFile: path, SessionTTL: time.Hour}
+			SessionSecret: []byte("0123456789abcdef0123456789abcdef"), DataEncryptionKey: testDataKey, AppRolesFile: path, SessionTTL: time.Hour}
 		if _, err := New(cfg, st, newCaptureSender()); err == nil || !strings.Contains(err.Error(), "APP_ROLES_FILE") {
 			t.Errorf("%s: New = %v, want a refusal naming APP_ROLES_FILE", name, err)
 		}
@@ -708,7 +708,7 @@ func TestRecheckStrandedWithOrphanAfterAdminRemoval(t *testing.T) {
 	if rec := g.get("/verify", guardFor("enquiries")); rec.Code != http.StatusOK {
 		t.Fatalf("guest before = %d", rec.Code)
 	}
-	if err := srv.store.RemoveRoleAssignment(context.Background(), "enquiries", "user", store.AssignGuests, ""); err != nil {
+	if err := removeRoleAssignment(context.Background(), srv.store, "enquiries", "user", store.AssignGuests, ""); err != nil {
 		t.Fatal(err)
 	}
 	srv.forgetRoles()
@@ -736,7 +736,7 @@ func TestDeclaredAppsAreRecordedAtEachStart(t *testing.T) {
 			t.Fatal(err)
 		}
 		srv, err := New(&config.Config{PublicURL: "https://auth.example.com", Domain: "example.com", AdminEmails: []string{"admin@example.com"},
-			SessionSecret: []byte("0123456789abcdef0123456789abcdef"), AppRolesFile: path, SessionTTL: time.Hour}, st, newCaptureSender())
+			SessionSecret: []byte("0123456789abcdef0123456789abcdef"), DataEncryptionKey: testDataKey, AppRolesFile: path, SessionTTL: time.Hour}, st, newCaptureSender())
 		if err != nil {
 			t.Fatal(err)
 		}
