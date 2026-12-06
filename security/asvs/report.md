@@ -13,11 +13,11 @@ The target is Level 2 in every chapter and Level 3 in V6, V7, V8, V9, V11 and V1
 
 | Status | Within the target | All requirements |
 |---|---:|---:|
-| automated | 78 | 78 |
+| automated | 79 | 79 |
 | reviewed | 96 | 96 |
 | excepted | 8 | 8 |
 | not-applicable | 91 | 153 |
-| fail | 8 | 8 |
+| fail | 7 | 7 |
 | unverified | 2 | 2 |
 
 Of the 345 requirements, 283 are within the target. Every requirement outside it is not-applicable with the note "Outside target level."
@@ -37,7 +37,7 @@ Of the 345 requirements, 283 are within the target. Every requirement outside it
 | V9 Self-contained Tokens | 4 | 3 | 0 | 0 | 0 | 0 |
 | V10 OAuth and OIDC | 0 | 0 | 0 | 29 | 0 | 0 |
 | V11 Cryptography | 3 | 16 | 1 | 3 | 1 | 0 |
-| V12 Secure Communication | 0 | 1 | 1 | 6 | 1 | 0 |
+| V12 Secure Communication | 1 | 1 | 1 | 6 | 0 | 0 |
 | V13 Configuration | 2 | 6 | 0 | 4 | 1 | 0 |
 | V14 Data Protection | 1 | 7 | 1 | 0 | 0 | 0 |
 | V15 Secure Coding and Architecture | 4 | 9 | 0 | 0 | 0 | 0 |
@@ -54,7 +54,6 @@ The gateway does not meet these requirements. Each note gives the reason and, wh
 | V5.4.3 | 2 | No antivirus scanner checks uploads. Raster logos are re-encoded and SVG logos must pass the allowlist in G64, so nothing active is stored or served, but that is validation rather than scanning. The owner may record it as an exception on that basis. |
 | V7.5.2 | 2 | People can view and end their sessions on Your sessions, but ending them needs no fresh authentication. Smallest fix: require a sign-in within 15 minutes, as adding a passkey does. |
 | V11.2.2 | 2 | Sealed values carry a v1: prefix and the signing key can be rotated through AUTH_SIGNING_KEYS_FILE, but DATA_ENCRYPTION_KEY cannot be changed while secrets are stored, as the key-management page records. Smallest fix: accept a previous data key at start and seal again with the new one, as resealDerived does for the derived key. |
-| V12.3.1 | 2 | SMTP requires TLS and the feeds require https, but the settings form still accepts an http card-use webhook. A stored http webhook is still called, and the gateway logs a warning once per start that it is sent unencrypted (G71). Smallest fix: refuse an http webhook at save, which needs an error message of its own, since the existing one says http(s) is allowed. The plain HTTP between Caddy and the gateway is a documented exception under V12.3.3. |
 | V13.2.1 | 2 | Caddy's calls to /verify carry no credential and rely on the private network, and apps read members with long-lived static tokens. Meeting this needs short-lived or certificate-based credentials. |
 | V16.2.4 | 2 | Process log lines are free text from log.Printf, not a common format. Smallest fix: switch to slog's JSON handler. |
 | V16.3.2 | 2 | A role guard's refusal of a signed-in reader is now logged, within a per-kind allowance, which meets the Level 2 text. The Level 3 clause, which the target includes for V16, asks for every authorisation decision: admissions are recorded once per person, app and hour, and refusals past the allowance are counted rather than written. |

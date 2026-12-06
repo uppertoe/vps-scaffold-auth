@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"html"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -308,6 +309,17 @@ func TestAdminSettingsPageAndSave(t *testing.T) {
 	// Invalid hours rejected.
 	if rec := c.postForm("/admin/settings", url.Values{"csrf": {tok}, "hours": {"999"}}); rec.Code != http.StatusBadRequest {
 		t.Fatalf("out-of-range hours = %d, want 400", rec.Code)
+	}
+	// A plain http webhook is refused, with the approved wording, and saves
+	// nothing.
+	for _, hook := range []string{"http://ntfy.sh/x", "HTTP://ntfy.sh/x", "ftp://ntfy.sh/x", "//ntfy.sh/x"} {
+		rec := c.postForm("/admin/settings", url.Values{"csrf": {tok}, "hours": {"8"}, "webhook": {hook}})
+		if rec.Code != http.StatusBadRequest || !strings.Contains(html.UnescapeString(rec.Body.String()), msgWebhookNotHTTPS) {
+			t.Fatalf("webhook %q = %d, want 400 with the https message", hook, rec.Code)
+		}
+	}
+	if as, _ := srv.store.GetAppSettings(context.Background()); as.WebhookURL != "" {
+		t.Fatalf("a refused webhook was saved: %q", as.WebhookURL)
 	}
 	// Valid save.
 	rec := c.postForm("/admin/settings", url.Values{

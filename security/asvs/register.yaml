@@ -1700,14 +1700,15 @@
   note: "Assessed in the server platform's register."
 - id: V12.3.1
   level: 2
-  status: fail
+  status: automated
   evidence:
     - code internal/server/admin_settings.go handleAdminSaveSettings
     - code internal/server/admin_settings.go warnPlainWebhook
+    - test TestAdminSettingsPageAndSave
     - test TestPlainWebhookWarnedOncePerStart
     - row C9
     - row G71
-  note: "SMTP requires TLS and the feeds require https, but the settings form still accepts an http card-use webhook. A stored http webhook is still called, and the gateway logs a warning once per start that it is sent unencrypted (G71). Smallest fix: refuse an http webhook at save, which needs an error message of its own, since the existing one says http(s) is allowed. The plain HTTP between Caddy and the gateway is a documented exception under V12.3.3."
+  note: "SMTP requires TLS, the feeds require https, and the settings form now refuses any card-use webhook that is not an absolute https URL, with the owner's wording (TestAdminSettingsPageAndSave). An http webhook saved before that check is still called, so a live server keeps its notifications, and the gateway logs once per start that it is sent unencrypted (G71). The plain HTTP between Caddy and the gateway is a documented exception under V12.3.3."
 - id: V12.3.2
   level: 2
   status: reviewed
