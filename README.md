@@ -1021,6 +1021,17 @@ Rotate in a quiet hour, because every gated app is recreated.
 
 ## Security notes
 
+The assumptions register, [docs/security-assumptions.md](docs/security-assumptions.md),
+names what each part of the chain relies on and the test that proves it. The
+[OWASP ASVS 5.0.0 evidence register](security/asvs/README.md) records the
+evidence for every ASVS requirement, and its [summary](security/asvs/report.md)
+lists each requirement the gateway does not yet meet. The
+[NIST SP 800-63B-4 mapping](security/nist/authentication-profiles.md) sets
+each way of signing in against the authenticator assurance levels. The
+[security policies](security/policies/) cover key management, the
+cryptographic inventory, vulnerability remediation, the log inventory and
+session lifetimes. None of these is a certification.
+
 - **Every app on the cookie domain is trusted equally.** The session cookie is
   scoped to `.<domain>` so one login serves every app, which also means any
   host on that domain can set, overwrite or shadow a cookie of the same name in
