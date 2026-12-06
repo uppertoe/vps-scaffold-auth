@@ -141,7 +141,7 @@ func TestKeyRotationFullCycle(t *testing.T) {
 	if !strings.Contains(logged, "secrets: 4 stored secrets (2 in totp_secrets.secret, 1 in totp_pending.secret, 1 in break_glass_codes.token_enc) were sealed with DATA_ENCRYPTION_KEY_PREVIOUS and have been sealed again with DATA_ENCRYPTION_KEY") {
 		t.Errorf("start log = %q", logged)
 	}
-	if !strings.Contains(logged, "WARNING secrets: this start will re-seal 4 values under a DATA_ENCRYPTION_KEY that opens none of them today") {
+	if !strings.Contains(logged, "WARN secrets: this start will re-seal 4 values under a DATA_ENCRYPTION_KEY that opens none of them today") {
 		t.Errorf("the start did not say it re-seals under a key that opens nothing yet: %q", logged)
 	}
 	noKeyMaterial(t, "the start log", logged)

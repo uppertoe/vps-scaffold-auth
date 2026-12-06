@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -122,7 +123,7 @@ func (a *membersAPI) noteToken(r memberReader, next bool, now time.Time) {
 	if next {
 		env, which = config.MemberReaderNextTokenEnv(r.app), "next"
 	}
-	log.Printf("members: %s read with its %s token, %s", r.app, which, env)
+	slog.Info(fmt.Sprintf("members: %s read with its %s token, %s", r.app, which, env))
 }
 
 // MembersHandler serves the members endpoint. It is mounted on its own
