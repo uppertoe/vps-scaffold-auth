@@ -64,6 +64,16 @@ type Store interface {
 	// email, or for SiteWrongCodes, on day (see ConsumeCode).
 	WrongCodesToday(ctx context.Context, email, day string) (int, error)
 
+	// HasLoginBefore reports whether email signed in successfully before
+	// before, to the second, as auth_events records it.
+	HasLoginBefore(ctx context.Context, email string, before time.Time) (bool, error)
+	// MarkNewBrowserNotice records that email is sent the new-browser
+	// notice on day, and reports false when it had been recorded already.
+	MarkNewBrowserNotice(ctx context.Context, email, day string) (bool, error)
+	// UnmarkNewBrowserNotice forgets the day's notice for email, after the
+	// mail relay refused it.
+	UnmarkNewBrowserNotice(ctx context.Context, email, day string) error
+
 	// DeleteExpiredCodes removes code rows whose expiry has passed. Called
 	// opportunistically so decoys for never-verified addresses cannot accumulate
 	// without bound.

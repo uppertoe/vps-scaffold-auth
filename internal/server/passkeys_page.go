@@ -3,10 +3,8 @@
 package server
 
 import (
-	"bytes"
 	"context"
 	"fmt"
-	"html"
 	"log"
 	"net/http"
 	"net/url"
@@ -183,6 +181,9 @@ func (s *Server) handleAdminRemovePasskeys(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	s.auditAdmin(r, store.AdminActionPasskeysRemove, emailAddr, strconv.Itoa(n))
+	if n > 0 {
+		s.notifyPasskeysRemovedByAdmin(emailAddr, s.now())
+	}
 	http.Redirect(w, r, "/admin/access?email="+url.QueryEscape(emailAddr)+"&passkeys_removed=1", http.StatusFound)
 }
 
@@ -292,45 +293,6 @@ func (s *Server) notifyPasskeyRemoved(r *http.Request, to string, now time.Time)
 	s.sendNotice("passkey notice to "+to, func(ctx context.Context) error { return s.sender.Send(ctx, msg) })
 }
 
-// passkeyNoticeData is the view model for a personal notice. The template
-// renders with text/template, which does not escape, so every string is
-// HTML-escaped by renderPasskeyNoticeHTML (and emailLookAt).
-type passkeyNoticeData struct {
-	emailLook
-	Heading, First, OK, NotYou, Link, LinkLabel string
-}
-
-// renderPasskeyNoticeHTML lays a notice out in the sign-in code email's
-// design and the admin branding's colours, falling back to plain paragraphs
-// if the template ever fails so that the notice is still sent.
-func (s *Server) renderPasskeyNoticeHTML(heading, first, ok, notYou, linkLabel, link string, now time.Time) string {
-	esc := html.EscapeString
-	var buf bytes.Buffer
-	err := s.emailTmpl.ExecuteTemplate(&buf, "email_passkey_notice", passkeyNoticeData{
-		emailLook: s.emailLookAt(context.Background(), s.publicOrigin(), "", now),
-		Heading:   esc(heading), First: esc(first), OK: esc(ok), NotYou: esc(notYou), Link: esc(link), LinkLabel: esc(linkLabel),
-	})
-	if err == nil {
-		return buf.String()
-	}
-	log.Printf("render passkey notice: %v", err)
-	return noticeFallbackHTML(first, ok, notYou, linkLabel, link)
-}
-
-// noticeFallbackHTML is a notice as plain paragraphs, leaving out an empty
-// notYou line and an empty link, as the template does.
-func noticeFallbackHTML(first, ok, notYou, linkLabel, link string) string {
-	esc := html.EscapeString
-	out := `<p>` + esc(first) + `</p><p>` + esc(ok) + `</p>`
-	if notYou != "" {
-		out += `<p>` + esc(notYou) + `</p>`
-	}
-	if link != "" {
-		out += `<p><a href="` + esc(link) + `">` + esc(linkLabel) + `</a></p>`
-	}
-	return out
-}
-
 // passkeyDevice names the kind of phone or computer for the notice, or "" if
 // unknown.
 func passkeyDevice(ua string) string {
@@ -366,22 +328,6 @@ func (s *Server) noticeStamp(now time.Time) string {
 	return when.Format("2 January 2006") + " at " + strings.ToLower(when.Format("3:04 pm"))
 }
 
-// personalNotice is an email to the account holder about a change to their
-// account (a passkey added or removed, sessions signed out): a heading, three
-// sentences and a button to the page where they can check it.
-// A notice with no notYou line or no link leaves each out.
-func (s *Server) personalNotice(to, subject, first, ok, notYou, linkLabel, link string, now time.Time) email.Message {
-	text := first + "\n\n" + ok + "\n"
-	if notYou != "" {
-		text += "\n" + notYou + "\n"
-	}
-	if link != "" {
-		text += "\n" + linkLabel + ": " + link + "\n"
-	}
-	htmlBody := s.renderPasskeyNoticeHTML(subject, first, ok, notYou, linkLabel, link, now)
-	return email.Message{To: to, Subject: subject, Text: text, HTML: htmlBody}
-}
-
 func (s *Server) passkeyAddedEmail(to, device string, now time.Time) email.Message {
 	return s.passkeyNotice(to, "A passkey has been added to your account", "added to", device,
 		"If you added this passkey, there is nothing more to do.",
@@ -392,4 +338,26 @@ func (s *Server) passkeyRemovedEmail(to, device string, now time.Time) email.Mes
 	return s.passkeyNotice(to, "A passkey has been removed from your account", "removed from", device,
 		"If you removed this passkey, there is nothing more to do.",
 		"If you did not remove it, sign in, check Your passkeys, then contact an administrator for assistance.", now)
+}
+
+// The owner's approved wording for the notice that an administrator removed
+// every passkey of an account (ASVS V6.3.7).
+const (
+	msgPkAdminRemovedSubject = "Your passkeys have been removed"
+	msgPkAdminRemovedFirst   = "An administrator removed every passkey from your account at %s on %s."
+	msgPkAdminRemovedOK      = "You can still sign in with a code sent to this address, then add a new passkey on Your passkeys."
+	msgPkAdminRemovedNotYou  = "If you did not ask for your passkeys to be removed, you can contact an administrator for assistance."
+)
+
+// notifyPasskeysRemovedByAdmin emails the account holder that an
+// administrator removed their passkeys, through the notice slots, so that a
+// removal the person did not ask for is noticed.
+func (s *Server) notifyPasskeysRemovedByAdmin(to string, now time.Time) {
+	msg := s.passkeysRemovedByAdminEmail(to, now)
+	s.sendNotice("passkeys removed notice to "+to, func(ctx context.Context) error { return s.sender.Send(ctx, msg) })
+}
+
+func (s *Server) passkeysRemovedByAdminEmail(to string, now time.Time) email.Message {
+	first := fmt.Sprintf(msgPkAdminRemovedFirst, s.relyingParty().ID, s.noticeStamp(now))
+	return s.personalNotice(to, msgPkAdminRemovedSubject, first, msgPkAdminRemovedOK, msgPkAdminRemovedNotYou, "Your passkeys", s.passkeysURL(), now)
 }

@@ -619,16 +619,30 @@ func (s *Server) saveRoleChanges(r *http.Request, world *rolesWorld, a *roles.Ap
 // emailOtherAdmins sends one email about a saved change to every
 // administrator except the one who made it.
 func (s *Server) emailOtherAdmins(actor, subject string, lines []string) {
-	var b strings.Builder
-	for _, l := range lines {
-		b.WriteString("- " + l + "\n")
-	}
-	text := fmt.Sprintf(msgChangeBody, actor, s.longDate(s.now()), b.String())
 	for _, to := range s.cfg.AdminEmails {
 		if to == actor {
 			continue
 		}
-		msg := email.Message{To: to, Subject: subject, Text: text}
+		msg := s.accessChangedEmail(to, actor, subject, lines, s.now())
 		s.sendNotice("access change to "+to, func(ctx context.Context) error { return s.sender.Send(ctx, msg) })
+	}
+}
+
+// accessChangedEmail is the email about a saved change: who made it and
+// when, one line for each change, and where it is recorded. In the plain
+// text each change is a line starting "- "; in the HTML, a row of a list.
+func (s *Server) accessChangedEmail(to, actor, subject string, lines []string, now time.Time) email.Message {
+	var b strings.Builder
+	for _, l := range lines {
+		b.WriteString("- " + l + "\n")
+	}
+	lead, tail, _ := strings.Cut(msgChangeBody, "\n\n%s\n")
+	first := fmt.Sprintf(lead, actor, s.longDate(now))
+	return email.Message{
+		To: to, Subject: subject,
+		Text: fmt.Sprintf(msgChangeBody, actor, s.longDate(now), b.String()),
+		HTML: s.renderNoticeHTML(subject, first, []emailBlock{
+			para(first), {Kind: blockList, Items: lines}, muted(strings.TrimSuffix(tail, "\n")),
+		}, now),
 	}
 }

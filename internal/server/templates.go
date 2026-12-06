@@ -208,7 +208,7 @@ var (
 // desktop Outlook. Every string field is HTML-escaped by the caller before
 // rendering (see emailLookAt); the colours are computed "#rrggbb" values.
 func loadEmailTemplate() (*texttemplate.Template, error) {
-	return texttemplate.ParseFS(templatesFS, "templates/email_parts.html", "templates/email_code.html", "templates/email_passkey_notice.html")
+	return texttemplate.ParseFS(templatesFS, "templates/email_parts.html", "templates/email_code.html", "templates/email_notice.html")
 }
 
 // render writes a page using the base layout. On error it falls back to a plain

@@ -208,7 +208,7 @@ func TestSaveIsAtomicAuditedAndEmailedOnce(t *testing.T) {
 		t.Errorf("role events = %d, want one per change", n)
 	}
 	mail := noticesAfter(sender, 1)
-	if len(mail) != 1 || mail[0].To != "boss@example.com" || mail[0].Subject != "Access to Fellowship enquiries has changed." {
+	if len(mail) != 1 || mail[0].To != "boss@example.com" || mail[0].Subject != "Access to Fellowship enquiries has changed" {
 		t.Fatalf("emails = %+v, want one, to the other administrator", mail)
 	}
 	for _, want := range []string{"admin@example.com made these changes on ", "User · Give to · Guests", "Administrator · Take from · staff", "Administrator · Give to · visitor@other.org, until ", "Each change is recorded in the admin log."} {

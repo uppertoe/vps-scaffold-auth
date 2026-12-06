@@ -593,11 +593,11 @@ func TestRemindersSentOnce(t *testing.T) {
 	for _, m := range mail {
 		switch m.To {
 		case "p@metro.example":
-			if m.Subject != "Your access to Fellowship enquiries ends on "+ends+"." || !strings.Contains(m.Text, "you can ask boss@example.com to extend it") {
+			if m.Subject != "Your access to Fellowship enquiries ends on "+ends || !strings.Contains(m.Text, "you can ask boss@example.com to extend it") {
 				t.Errorf("person's reminder = %+v", m)
 			}
 		case "boss@example.com":
-			if m.Subject != "Access for p@metro.example ends on "+ends+"." || !strings.Contains(m.Text, "p@metro.example holds Administrator in Fellowship enquiries until "+ends+".") {
+			if m.Subject != "Access for p@metro.example ends on "+ends || !strings.Contains(m.Text, "p@metro.example holds Administrator in Fellowship enquiries until "+ends+".") {
 				t.Errorf("admin's reminder = %+v", m)
 			}
 		default:

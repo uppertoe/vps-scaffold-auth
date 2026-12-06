@@ -120,9 +120,10 @@ func (s *SMTPSender) Send(ctx context.Context, msg Message) error {
 // the body parts are written verbatim, so the unguessable boundary is what keeps
 // body content from breaking the MIME structure.)
 //
-// A message with no HTML part (a break-glass notification carries text only)
-// is sent as plain text, not as a multipart whose HTML alternative is empty:
-// a client that prefers HTML would otherwise show an empty incident notice.
+// A message with no HTML part is sent as plain text, not as a multipart
+// whose HTML alternative is empty: a client that prefers HTML would otherwise
+// show an empty notice. The gateway's own emails all carry HTML; a
+// break-glass notifier built without WithEmail sends text only.
 func buildMIME(from string, msg Message) []byte {
 	var b strings.Builder
 	fmt.Fprintf(&b, "From: %s\r\n", sanitizeHeader(from))

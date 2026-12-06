@@ -29,9 +29,9 @@ var (
 
 // The reminders' strings, approved on 13 November 2026.
 const (
-	msgEndsPersonSubject = "Your access to %s ends on %s."
+	msgEndsPersonSubject = "Your access to %s ends on %s"
 	msgEndsPersonBody    = "Your access to %s as %s ends on %s. If you still need it after that date, you can ask %s to extend it.\n"
-	msgEndsAdminSubject  = "Access for %s ends on %s."
+	msgEndsAdminSubject  = "Access for %s ends on %s"
 	msgEndsAdminBody     = "%s holds %s in %s until %s. You can extend it on the app's page.\n\n%s\n"
 	msgEndsNoAdmin       = "an administrator"
 )
@@ -105,16 +105,23 @@ func (s *Server) reminderEmails(a store.RoleAssignment) []email.Message {
 	if by == "" {
 		by = msgEndsNoAdmin
 	}
-	out := []email.Message{{
-		To:      a.Ref,
-		Subject: fmt.Sprintf(msgEndsPersonSubject, app.Label, ends),
-		Text:    fmt.Sprintf(msgEndsPersonBody, app.Label, role, ends, by),
-	}}
+	now := s.now()
+	subject := fmt.Sprintf(msgEndsPersonSubject, app.Label, ends)
+	body := fmt.Sprintf(msgEndsPersonBody, app.Label, role, ends, by)
+	line := strings.TrimSuffix(body, "\n")
+	out := []email.Message{{To: a.Ref, Subject: subject, Text: body, HTML: s.renderNoticeHTML(subject, line, []emailBlock{para(line)}, now)}}
 	if a.CreatedBy != "" && strings.Contains(a.CreatedBy, "@") && a.CreatedBy != a.Ref {
+		subject := fmt.Sprintf(msgEndsAdminSubject, a.Ref, ends)
+		link := s.cfg.PublicURL + "/admin/apps/" + a.App
+		// The body's sentence comes before the page's address, which the
+		// HTML gives as a button named as the admin pages name it.
+		lead, _, _ := strings.Cut(msgEndsAdminBody, "\n\n")
+		line := fmt.Sprintf(lead, a.Ref, role, app.Label, ends)
 		out = append(out, email.Message{
 			To:      a.CreatedBy,
-			Subject: fmt.Sprintf(msgEndsAdminSubject, a.Ref, ends),
-			Text:    fmt.Sprintf(msgEndsAdminBody, a.Ref, role, app.Label, ends, s.cfg.PublicURL+"/admin/apps/"+a.App),
+			Subject: subject,
+			Text:    fmt.Sprintf(msgEndsAdminBody, a.Ref, role, app.Label, ends, link),
+			HTML:    s.renderNoticeHTML(subject, line, []emailBlock{para(line), button("", msgWaitOpenApp, link)}, now),
 		})
 	}
 	return out
