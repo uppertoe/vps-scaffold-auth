@@ -24,5 +24,9 @@ FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c
 COPY --from=build /out/auth /app
 COPY --from=build --chown=65532:65532 /data /data
 USER nonroot:nonroot
+# A soft memory ceiling below the compose file's 128 MiB mem_limit, so Go
+# collects garbage harder before the container is killed. An operator's own
+# GOMEMLIMIT (in .env or the environment) takes precedence over this one.
+ENV GOMEMLIMIT=100MiB
 EXPOSE 8080
 ENTRYPOINT ["/app"]

@@ -1,0 +1,131 @@
+# Benchmarks
+
+This page records what the gateway costs to run: the time and memory of its
+hot paths in process, and the image under the production limits in
+`deploy/docker-compose.yml` (128 MiB of memory, 128 processes, a read-only
+root, no capabilities, the nonroot user).
+
+## The finding that matters
+
+Rendering cards concurrently is the one load that approaches the container's
+memory limit. Each PDF allocates about 5 MiB and each QR PNG about 2 MiB, and
+16 concurrent renderings raised the gateway's peak RSS to between 116 and
+133 MiB. At 32 concurrent PDFs the kernel killed the gateway in one run
+(OOM-killed, exit code 137), and at 64 concurrent QR images in the other.
+Four concurrent renderings peaked at about 70 MiB.
+
+Only an administrator can render a card, and an administrator rarely renders
+more than one or two at once. A limit on concurrent renderings in the
+gateway, or a `GOMEMLIMIT` below the container's limit, would remove the risk;
+neither is set today.
+
+`/verify` stays well within the limit: 200 concurrent requests for 30 seconds
+peaked at 58 to 64 MiB.
+
+## The machine
+
+| | |
+|---|---|
+| Date | 6 December 2026 |
+| Machine | MacBook Air (Mac14,2), Apple M2, 8 cores, 24 GiB, macOS 27.0.1 |
+| Docker | Docker Desktop 29.8.2: a Linux VM (7.0.14-linuxkit) with 8 CPUs and 7.7 GiB |
+| Go | 1.27.4 |
+| Commit | `perf/benchmarks` on `main` at 2002863 |
+
+The load generator and the gateway share the VM's CPUs, so the `/verify`
+rates below are bounded by both, and they move with whatever else the
+machine is doing. The second container run began with a load average of 13,
+after other work on the machine, and its `/verify` numbers are lower for that
+reason. A production server has fewer, slower cores, so its rates
+will be lower and its memory much the same.
+
+## In process
+
+`go test -bench` with `-benchmem`, the median of three runs. The `/verify`
+benchmarks use the test harness's SQLite store on a temporary file, and a
+staff domain, a person assignment and a network as in production.
+
+| Benchmark | Time per operation | Memory per operation | Allocations |
+|---|---|---|---|
+| `/verify`, a person session (`BenchmarkVerifyPerson`) | 4.2 µs | 4.1 KiB | 42 |
+| `/verify`, a role guard (`BenchmarkVerifyRoleGuard`) | 4.5 µs | 4.2 KiB | 44 |
+| `/verify`, a network reader (`BenchmarkVerifyNetworkReader`) | 5.3 µs | 3.3 KiB | 31 |
+| A code request (`BenchmarkRequestCode`) | 387 µs | 58 KiB | 408 |
+| A code check that signs in (`BenchmarkCheckCode`) | 674 µs | 14 KiB | 265 |
+| A card's PDF, A5 with a logo (`BenchmarkCardPDF`) | 7.4 ms | 5.1 MiB | 4,568 |
+| A card's QR PNG at 1,024 pixels (`BenchmarkCardQRPNG`) | 6.1 ms | 2.1 MiB | 765 |
+
+A code request and a code check each write to SQLite, which accounts for most
+of their time; the mail is sent off the request and is not counted.
+
+## In the container
+
+`scripts/bench-container.sh`, run twice. The seeded database holds one staff
+domain, a person with a role of their own, a network, a session for each and
+an administrator's session.
+
+| | Run 1 | Run 2 |
+|---|---|---|
+| Image size (arm64) | 31.1 MiB | 31.1 MiB |
+| Start to the first 200 from `/healthz`, empty database | 263 ms | 340 ms |
+| Start to the first 200 from `/healthz`, seeded database | 205 ms | 370 ms |
+| Idle RSS, 20 s after start | 34.5 MiB | 32.3 MiB |
+
+Docker reports a container healthy at its first health check after
+`/healthz` answers, so with the compose file's 15-second interval and
+10-second start period it reports healthy up to 15 seconds later than these
+times.
+
+### `/verify` under load
+
+There were 200 concurrent requests for 30 seconds, sent in turn as a person,
+a role guard and a network reader, with no errors in either run.
+
+| | Run 1 | Run 2 |
+|---|---|---|
+| Requests a second, all three kinds | 125,246 | 92,623 |
+| p50 latency | 0.92 ms | 1.25 ms |
+| p99 latency | 8.6 ms | 11.5 ms |
+| Slowest request | 49 ms | 73 ms |
+| Peak RSS | 64.1 MiB | 57.6 MiB |
+| RSS afterwards | 54.9 MiB | 48.6 MiB |
+
+The three kinds had the same latency to within 0.1 ms in both runs.
+
+### Rendering cards concurrently
+
+An administrator's card PDF and QR PNG were requested concurrently, each
+level for 15 seconds, on a freshly started gateway. The peak is the largest
+RSS sampled every 50 ms and the process's own peak (VmHWM), whichever is
+larger.
+
+| Concurrent | PDF a second (run 1 / run 2) | PDF p99 | QR PNG a second | QR PNG p99 | Peak RSS (run 1 / run 2) |
+|---|---|---|---|---|---|
+| 1 | 147 / 144 | 9 ms | 173 / 167 | 9 ms | 49 / 49 MiB |
+| 4 | 474 / 393 | 14 / 17 ms | 562 / 442 | 13 / 17 ms | 71 / 70 MiB |
+| 16 | 694 / 448 | 54 / 102 ms | 800 / 633 | 56 / 78 ms | 116 / 133 MiB |
+| 32 | 647 / killed | 119 ms / – | 689 / – | 165 ms / – | 135 MiB / killed |
+| 64 | 453 / – | 386 ms / – | killed / – | – | 139 MiB / – |
+
+RSS counts the binary's mapped pages, which the kernel can reclaim, so a
+reading a little above 128 MiB is possible before the kill.
+
+## How to reproduce
+
+```sh
+# In process
+go test ./internal/server/ ./internal/breakglass/ -run '^$' -bench . -benchmem -count 3
+
+# In the container (needs Docker and Go; takes about five minutes)
+scripts/bench-container.sh
+```
+
+The script builds the image and a load generator (`cmd/benchload`) for the
+image's architecture. It starts the gateway as `deploy/docker-compose.yml`
+does, then stops it and seeds sessions, roles and a card with the gateway's
+own store code. The load generator runs in a container that shares the
+gateway's network and process namespaces, so it reaches `/verify` on
+`127.0.0.1:8080` and reads the gateway's memory from `/proc/1/status`. It
+reaches the gateway without Caddy, so the latencies leave out Caddy's own
+work. `BENCH_CONCURRENCY`, `BENCH_DURATION`, `BENCH_CARD_LEVELS` and
+`BENCH_CARD_DURATION` change the load; the script's header lists them.

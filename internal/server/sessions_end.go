@@ -208,14 +208,26 @@ func sessionsForKey(key string) func(*store.Session) bool {
 	return func(x *store.Session) bool { return x.Kind != session.KindBreakGlass && x.Email == key }
 }
 
-// endThisSession ends the request's own session and clears its cookie.
+// endThisSession ends the request's own session and clears its cookie. A
+// failure to end it is logged and the cookie is cleared all the same; the
+// refusals in /verify use it, and a refused session is refused again at its
+// next request. The ordinary sign-out uses endOwnSession, and reports one.
 func (s *Server) endThisSession(w http.ResponseWriter, r *http.Request, id *session.Identity) {
-	if id != nil && id.SID != 0 {
-		if _, err := s.endSessionsWhere(r.Context(), func(x *store.Session) bool { return x.ID == id.SID }); err != nil {
-			log.Printf("end session of %s: %v", id.Email, err)
-		}
+	if err := s.endOwnSession(r, id); err != nil {
+		log.Printf("end session of %s: %v", id.Email, err)
 	}
 	s.sessions.ClearSession(w)
+}
+
+// endOwnSession ends the request's own session, in the database and then in
+// memory. If the database cannot delete it, nothing changes and the error is
+// returned: the session stays live.
+func (s *Server) endOwnSession(r *http.Request, id *session.Identity) error {
+	if id == nil || id.SID == 0 {
+		return nil
+	}
+	_, err := s.endSessionsWhere(r.Context(), func(x *store.Session) bool { return x.ID == id.SID })
+	return err
 }
 
 // liveSessionsNow returns a copy of every live session, most recently seen

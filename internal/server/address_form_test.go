@@ -294,6 +294,11 @@ func TestAddressNoticeAfterAWrongCodeAndOnTheWelcomePage(t *testing.T) {
 
 	c := newClient(t, srv.Handler())
 	c.postForm("/request", url.Values{"email": {"smithteam@example.com"}})
+	// The code is sent in the background: wait for it, or it can land after
+	// loginAs below has cleared the sender and be taken for the fresh code.
+	if sender.code() == "" {
+		t.Fatal("no code was sent for the first request")
+	}
 	rec := c.postForm("/verify-code", url.Values{"code": {"000000"}})
 	if body := html.UnescapeString(rec.Body.String()); rec.Code != http.StatusUnauthorized || !strings.Contains(body, codeNotice("example.com")) {
 		t.Errorf("wrong code: %d, notice shown = %v", rec.Code, strings.Contains(body, codeNotice("example.com")))

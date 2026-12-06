@@ -4,5 +4,6 @@
 {{with .Passkey}}{{if .Gone}}<div id="passkey-gone" hidden data-rpid="{{.RPID}}" data-gone="{{.Gone}}"></div>{{end}}{{end}}
 {{if .Message}}<p class="sub">{{.Message}}</p>{{end}}
 {{if .Error}}<div class="err">{{.Error}}</div>{{end}}
-<div class="links"><a href="{{if .LinkHref}}{{.LinkHref}}{{else}}/login?rd={{.Redirect | urlquery}}{{end}}">{{if .LinkText}}{{.LinkText}}{{else}}Back to sign in{{end}}</a></div>
+{{if .SignOutAgain}}<form method="post" action="/logout">{{if .Redirect}}<input type="hidden" name="rd" value="{{.Redirect}}">{{end}}<button type="submit">Try again</button></form>
+{{else}}<div class="links"><a href="{{if .LinkHref}}{{.LinkHref}}{{else}}/login?rd={{.Redirect | urlquery}}{{end}}">{{if .LinkText}}{{.LinkText}}{{else}}Back to sign in{{end}}</a></div>{{end}}
 {{end}}

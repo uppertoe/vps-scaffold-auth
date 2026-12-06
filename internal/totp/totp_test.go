@@ -107,3 +107,17 @@ func TestShortSecretsAreRefused(t *testing.T) {
 		t.Errorf("a ten-byte secret: %q, %v", code, err)
 	}
 }
+
+// A secret and URL that pquerna/otp v1.5.0 wrote, as stored for an
+// authenticator enrolled before the change, are read and written the same.
+func TestSecretEnrolledByTheOldLibrary(t *testing.T) {
+	const secret = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
+	const pquernaURL = "otpauth://totp/Example%20Hospital:admin@example.com?algorithm=SHA1&digits=6&issuer=Example%20Hospital&period=30&secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
+	if u, err := KeyURL("Example Hospital", "admin@example.com", secret); err != nil || u != pquernaURL {
+		t.Errorf("KeyURL = %q, %v", u, err)
+	}
+	// pquerna/otp's code for this secret at 1,800,000,000.
+	if c, _ := GenerateCode(secret, time.Unix(1_800_000_000, 0)); c != "877905" {
+		t.Errorf("code = %q, want 877905", c)
+	}
+}

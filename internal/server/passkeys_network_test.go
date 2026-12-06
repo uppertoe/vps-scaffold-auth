@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	pqtotp "github.com/pquerna/otp/totp"
+	"github.com/uppertoe/vps-scaffold-auth/internal/totp"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/passkey/passkeytest"
@@ -193,7 +193,7 @@ func TestAdminComputerOnTheNetworkSpendsNoCode(t *testing.T) {
 	if rec := c.get("/passkeys/confirm", computerOnNet); rec.Code != http.StatusFound || rec.Header().Get("Location") != srv.passkeysURL() {
 		t.Fatalf("the confirmation on the network = %d to %q, want the passkeys page", rec.Code, rec.Header().Get("Location"))
 	}
-	code, _ := pqtotp.GenerateCode(secret, time.Now())
+	code, _ := totp.GenerateCode(secret, time.Now())
 	if rec := c.postWith("/passkeys/confirm", url.Values{"csrf": {csrf}, "code": {code}}, computerOnNet); rec.Code != http.StatusFound || rec.Header().Get("Location") != srv.passkeysURL() {
 		t.Fatalf("a code posted on the network = %d, want the passkeys page", rec.Code)
 	}

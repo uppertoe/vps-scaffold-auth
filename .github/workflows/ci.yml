@@ -65,6 +65,13 @@ jobs:
             go test ./internal/authz/ -run '^$' -fuzz "^$f\$" -fuzztime 30s
           done
           go test ./internal/passkey/ -run '^$' -fuzz '^FuzzVerifyNeverAcceptsWithoutTheKey$' -fuzztime 30s
+      - name: Fuzz the passkey verifier against go-webauthn
+        # Any disagreement not listed in byDesign (differential_test.go) fails.
+        run: |
+          set -e
+          for f in FuzzDifferentialSignIn FuzzDifferentialRegistration; do
+            go test ./internal/passkey/ -run '^$' -fuzz "^$f\$" -fuzztime 30s
+          done
 
   e2e:
     # The whole chain: the production Caddy with deploy/auth.caddy, the image

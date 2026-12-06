@@ -21,7 +21,7 @@ import (
 // <name>.example.com with a user and an admin role.
 // Tests that only need "a guard that admits a signed-in person" use the
 // helpers below rather than writing a manifest of their own.
-func testGuardApp(t *testing.T, srv *Server, name string) {
+func testGuardApp(t testing.TB, srv *Server, name string) {
 	t.Helper()
 	if srv.appRoles.Apps == nil {
 		srv.appRoles.Apps = map[string]*roles.App{}

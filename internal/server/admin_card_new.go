@@ -236,7 +236,7 @@ func (s *Server) handleAdminBreakPreview(w http.ResponseWriter, r *http.Request)
 		label = sampleLocation
 	}
 	card := breakglass.Card{Design: s.drawDesign(r.Context(), d), Location: label, App: clampLabel(trimField(q.Get("app")))}
-	writeSVG(w, card.SVG())
+	s.drawSVG(w, r, card)
 }
 
 // handleAdminBreakCreate makes a card. A card opens one of an app's card

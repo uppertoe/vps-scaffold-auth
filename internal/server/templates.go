@@ -91,6 +91,10 @@ type pageData struct {
 	// host (through /verify), where a relative /login would not reach the
 	// gateway.
 	LinkHref string
+	// SignOutAgain puts a Try again button on the message page that posts
+	// the ordinary sign-out once more, carrying Redirect, in place of the
+	// link: the sign-out failed and the person is still signed in.
+	SignOutAgain bool
 	// EmailPlaceholder is the login field's example address, derived from the
 	// effective domain (the route requirement, else the staff domains)
 	// as you@<domain>; empty falls back to a generic example in the template.
