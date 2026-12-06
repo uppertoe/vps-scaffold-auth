@@ -113,11 +113,15 @@
   note: "Input that reaches a page, an email or a log is clamped in length and stripped of control and format characters where the context needs it."
 - id: V1.3.4
   level: 2
-  status: fail
+  status: automated
   evidence:
+    - test TestCheckSVGRefusesActiveContent
+    - test TestCheckSVGKeepsLocalReferences
+    - test TestScriptedSVGRefusedAtUpload
+    - test TestScriptedStoredSVGIsNeitherServedNorDrawn
     - code internal/breakglass/image.go CheckSVG
-    - code internal/server/handlers.go setImageHeaders
-  note: "CheckSVG bounds an uploaded SVG's size and refuses DOCTYPE, use and dashes, but it does not refuse script, foreignObject, event attributes or external references. The stored logo is served as uploaded, under a sandboxing Content-Security-Policy. Smallest fix: refuse those elements and attributes in CheckSVG."
+    - row G64
+  note: "CheckSVG is now an allowlist of drawing elements, attributes, inert namespaces and same-document references, applied at upload, before every drawing and before the site logo is served. A stored logo that fails it is treated as no logo."
 - id: V1.3.5
   level: 2
   status: not-applicable
@@ -411,12 +415,13 @@
   note: "Every response carries Referrer-Policy: no-referrer."
 - id: V3.4.6
   level: 2
-  status: fail
+  status: automated
   evidence:
-    - code internal/server/handlers.go setImageHeaders
-    - code internal/server/admin_cards.go writeSVG
+    - test TestEveryPolicyForbidsFraming
+    - test TestPowWorkerHasItsOwnPolicy
     - code internal/server/server.go cspPolicy
-  note: "Pages carry frame-ancestors 'none', but images, card drawings and the proof-of-work worker replace the policy with one that has no frame-ancestors; only the obsolete X-Frame-Options covers them. Smallest fix: add frame-ancestors 'none' to those three policies."
+    - row G66
+  note: "Every response, the images, drawings and proof-of-work worker included, carries one Content-Security-Policy with frame-ancestors 'none'."
 - id: V3.4.7
   level: 3
   status: not-applicable
@@ -678,8 +683,10 @@
   level: 2
   status: fail
   evidence:
+    - test TestScriptedStoredSVGIsNeitherServedNorDrawn
     - code internal/breakglass/image.go CheckSVG
-  note: "Uploaded logos are not scanned. Raster images are re-encoded, but an SVG is stored and served as uploaded. Smallest fix: sanitise SVGs as V1.3.4 describes, or draw them to PNG before storing."
+    - row G64
+  note: "No antivirus scanner checks uploads. Raster logos are re-encoded and SVG logos must pass the allowlist in G64, so nothing active is stored or served, but that is validation rather than scanning. The owner may record it as an exception on that basis."
 - id: V6.1.1
   level: 1
   status: reviewed
@@ -799,11 +806,16 @@
   note: "The census tests read every route from the source, so a new sign-in route is checked without anyone listing it. The six ways in are documented in the NIST mapping."
 - id: V6.3.5
   level: 3
-  status: fail
+  status: automated
   evidence:
-    - row G28
+    - test TestNewBrowserNoticeAfterACode
+    - test TestNewBrowserNoticeAfterAPasskey
+    - test TestNewBrowserNoticeOncePerDayAcrossARestart
+    - test TestNewBrowserNoticeIgnoresForgedCookies
     - test TestDailyCeilingAlertsAdministratorsOnce
-  note: "A person is emailed every code requested for their address, and administrators are told when an address reaches a cap, but nobody is told when a session starts on a new browser or after failed attempts, as the assumptions register accepts. Smallest fix: email the person when a sign-in succeeds from a browser without a known-device entry."
+    - row G28
+    - row G70
+  note: "A person is emailed when a browser new to their address signs in, and every code requested for their address; administrators are told when an address reaches a cap. G70's limits: at most one notice a day, so a second new browser that day is not reported; a browser whose cookies were cleared, a private window, or one shared by more than 20 addresses reads as new; a copied entry suppresses the notice for its address until the session secret is rotated; a guest's or card's sign-in sends none."
 - id: V6.3.6
   level: 3
   status: excepted
@@ -814,13 +826,16 @@
   note: "Email is the owner's deliberate primary sign-in factor, for the reasons recorded under V6.3.3: low-risk apps, no passwords, passkeys offered for phishing resistance, and a second step always required of administrators."
 - id: V6.3.7
   level: 3
-  status: fail
+  status: automated
   evidence:
     - test TestAddingAPasskeySendsANotice
     - test TestRemovingAPasskeySendsANotice
+    - test TestAdminRemovingPasskeysNotifies
     - test TestReplaceOwnAuthenticator
-    - code internal/server/passkeys_page.go handleAdminRemovePasskeys
-  note: "The holder is emailed when a passkey is added, when they remove one and when their authenticator is set up or replaced. When an administrator removes all of a person's passkeys, only the other administrators are emailed. Smallest fix: email the holder in handleAdminRemovePasskeys."
+    - row G26
+    - row G47
+    - row G69
+  note: "The holder is emailed when a passkey is added, when they remove one, when an administrator removes their passkeys and when their authenticator is set up or replaced. A person's address cannot be changed."
 - id: V6.3.8
   level: 3
   status: automated
@@ -900,11 +915,13 @@
   note: "Codes are at least six random digits; the configuration refuses fewer."
 - id: V6.5.5
   level: 2
-  status: fail
+  status: excepted
   evidence:
+    - test TestOTPTTLIsAtMostTenMinutes
+    - test TestCheckConfigBad
     - code internal/totp/totp.go validateAt
-    - code internal/config/validate.go validate
-  note: "An emailed code lasts 10 minutes by default, but OTP_TTL may be set longer. Smallest fix: refuse OTP_TTL above 10 minutes. An authenticator code is accepted one 30-second step either side of now, for up to 90 seconds; the owner keeps that window for clock skew, as a documented exception."
+    - row G14
+  note: "The gateway refuses OTP_TTL above 10 minutes, so an emailed code lives at most 10 minutes. An authenticator code is accepted one 30-second step either side of now, for up to 90 seconds; the owner keeps that window for clock skew, as a documented exception."
 - id: V6.5.6
   level: 3
   status: automated
@@ -1607,9 +1624,10 @@
   status: fail
   evidence:
     - code internal/totp/setup.go NewSetupCode
-    - code internal/session/session.go NewToken
-    - code internal/breakglass/token.go
-  note: "Session, card and invitation tokens are 256 or 128 bits from crypto/rand, but an authenticator setup code is 80 bits. It is capped per address and lasts 24 hours. Smallest fix: lengthen the setup code to 26 Crockford characters (130 bits). Emailed codes are governed by V6.5.4."
+    - test TestLoadChecksTheFirstAdministratorCode
+    - row G44
+    - row G46
+  note: "Session, card and invitation tokens are 256 or 128 bits from crypto/rand, and TOTP_SETUP_CODE must now carry 128 bits (G46). The setup code one administrator creates for another on Admin 2FA is still 16 Crockford characters, 80 bits (G44). Smallest fix: lengthen it to 26 characters (130 bits). Emailed codes are governed by V6.5.4."
 - id: V11.5.2
   level: 3
   status: reviewed
@@ -2058,10 +2076,13 @@
   note: "Audit rows record the time, address, network address, browser, event and outcome. Process log lines are free text with a time and the subject where there is one."
 - id: V16.2.2
   level: 2
-  status: fail
+  status: automated
   evidence:
-    - code main.go main
-  note: "Audit rows are stored as instants, but process log lines use Go's default timestamp, which has no time zone. Smallest fix: log.SetFlags with log.LUTC, or slog with RFC 3339 times."
+    - test TestLogTimesAreUTC
+    - test TestMainLogsInUTC
+    - code logtime.go utcLog
+    - row G67
+  note: "Every process log line starts with its time in UTC as RFC 3339, and audit rows are stored as instants. Synchronising the host's clock belongs to the server platform."
 - id: V16.2.3
   level: 2
   status: reviewed
@@ -2092,15 +2113,20 @@
   level: 2
   status: fail
   evidence:
-    - code internal/server/verify.go handleVerify
+    - test TestRefusalsAreLogged
+    - test TestRefusalLogIsBounded
     - code internal/server/access_audit.go record
-  note: "Admissions are recorded once per person, app and hour, but a signed-in person refused by a role guard is not recorded. Smallest fix: record refusals in the access log beside admissions."
+    - row G68
+  note: "A role guard's refusal of a signed-in reader is now logged, within a per-kind allowance, which meets the Level 2 text. The Level 3 clause, which the target includes for V16, asks for every authorisation decision: admissions are recorded once per person, app and hour, and refusals past the allowance are counted rather than written."
 - id: V16.3.3
   level: 2
-  status: fail
+  status: automated
   evidence:
-    - code internal/server/handlers.go requireSameOrigin
-  note: "Misconfigured guards are logged, but a refused cross-origin post, a failed form token or a dot-segment path is refused without a record. Smallest fix: log each refusal once with its address and reason."
+    - test TestRefusalsAreLogged
+    - test TestRefusalLogIsBounded
+    - code internal/server/refusal_log.go logRefusal
+    - row G68
+  note: "Cross-origin posts, failed form tokens, dot-segment paths and misconfigured guards are each logged with the client address, within an allowance whose overflow is counted and reported."
 - id: V16.3.4
   level: 2
   status: reviewed
@@ -2112,8 +2138,10 @@
   level: 2
   status: unverified
   evidence:
-    - code internal/server/handlers.go validEmail
-  note: "Some log lines quote values with %q, but most write addresses with %s. Addresses pass net/mail, and no review has confirmed that every logged value is free of line breaks."
+    - test TestRefusalLogStripsLineBreaks
+    - code internal/server/refusal_log.go logValue
+    - row G68
+  note: "Refusal lines pass every request value through logValue, which turns control, line-separator and bidirectional characters into spaces. About 40 other log lines still write values with %s, mostly addresses that net/mail has validated, and no review has confirmed each of them."
 - id: V16.4.2
   level: 2
   status: not-applicable
@@ -2150,11 +2178,16 @@
   note: "Each failure tested here refuses rather than admits."
 - id: V16.5.4
   level: 3
-  status: fail
+  status: automated
   evidence:
-    - code internal/breakglass/image.go drawWithin
-    - code main.go main
-  note: "net/http recovers a panic in a request, and the drawing code recovers its own, but a panic in a background goroutine (mail sending, feed sync, audit pruning) would stop the process. Smallest fix: a recover-and-log wrapper for those goroutines."
+    - test TestGoSurvivesAPanic
+    - test TestRunRecoversAndLogs
+    - test TestPanickingMailSenderReturnsItsSlot
+    - test TestPanickingFeedRoundRunsAgain
+    - test TestPanickingNoticesAreRecovered
+    - code internal/safego/safego.go Go
+    - row G65
+  note: "net/http recovers its handlers, and every background goroutine runs through safego, which recovers and logs a panic and releases what the work held. The listeners' Serve goroutines are left unwrapped on purpose, so that Docker restarts a gateway that no longer serves."
 - id: V17.1.1
   level: 2
   status: not-applicable

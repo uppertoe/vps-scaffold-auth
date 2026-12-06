@@ -6,7 +6,7 @@ kept. The records in the database are described in more detail in
 
 | Log | Holds | Format | Kept in | Read by | Kept for |
 |---|---|---|---|---|---|
-| Process log | Start-up settings, warnings, errors, refused misconfigured guards, outages and mail failures | One line of text each, from Go's `log` package, written to standard output | The server's journal, through Docker | The server's operator | As the server's journal keeps it |
+| Process log | Start-up settings, warnings, errors, recovered panics, outages, mail failures, and refused requests within a per-kind allowance (G68) | One line of text each, from Go's `log` package, starting with its time in UTC as RFC 3339 (G67), written to standard output | The server's journal, through Docker | The server's operator | As the server's journal keeps it |
 | Sign-in log (`auth_events`) | Address, network address, browser, step, outcome and time of each code, passkey, authenticator and session event | Database rows | The gateway's database | Administrators, on the Access log | One year |
 | Access log (`app_access`) | Address, app host, kind of reader and hour of each admission | Database rows, one per combination an hour | The gateway's database | Administrators | One year |
 | Card scans (`break_glass_events`) | Card, network address, browser and time of each scan | Database rows | The gateway's database | Administrators | Indefinitely |

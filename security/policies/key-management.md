@@ -14,11 +14,14 @@ settings keys; the gateway never writes them to its database or its log.
 | Passkey public keys | The person's device | The database, in the clear, since a public key signs nobody in | The server's database backups | The person adding a new passkey and removing the old one (G20) |
 
 `SESSION_SECRET` keys the HMACs on the gateway's short-lived cookies, the
-keyed hash of each emailed code, the known-device entries and the
-proof-of-work challenges. Sessions do not depend on it, because a session is a
-random token whose hash is stored (G36). Changing it therefore signs nobody
-out, but it voids every sign-in under way, every live emailed code, every form
-token and every known-device entry, so it is best done in a quiet hour.
+keyed hash of each emailed code, the known-device entries, the seen-browser
+entries and the proof-of-work challenges. Sessions do not depend on it,
+because a session is a random token whose hash is stored (G36). Changing it
+therefore signs nobody out, but it voids every sign-in under way, every live
+emailed code, every form token, every known-device entry and every
+seen-browser entry, so it is best done in a quiet hour. After a change, a
+person's next sign-in from a browser they already use may send a new-browser
+notice (G70).
 
 `DATA_ENCRYPTION_KEY` seals the two secrets the gateway must read back: the
 authenticator secrets and the cards' codes. A stored secret opens with this
