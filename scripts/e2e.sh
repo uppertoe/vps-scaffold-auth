@@ -12,7 +12,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-PROJECT=vpsauth-e2e
+# E2E_PROJECT names the compose project, so that two runs on one machine
+# (two worktrees, say) keep apart; give each its own E2E_PORT too.
+PROJECT="${E2E_PROJECT:-vpsauth-e2e}"
 export E2E_PORT="${E2E_PORT:-18443}"
 export E2E_ADDR="127.0.0.1:$E2E_PORT"
 export E2E_COMPOSE="docker compose -p $PROJECT -f $ROOT/e2e/compose.yml"
@@ -22,6 +24,12 @@ E2E_SESSION_SECRET="$(openssl rand -hex 32)"
 E2E_DATA_KEY="$(openssl rand -hex 32)"
 E2E_TOTP_SETUP_CODE="$(openssl rand -hex 16)"
 export E2E_SESSION_SECRET E2E_DATA_KEY E2E_TOTP_SETUP_CODE
+# A fresh signing key from the gateway's own generator: the seed for
+# AUTH_SIGNING_KEY, and its line for the published key set, which the gateway
+# is given as AUTH_SIGNING_KEYS_FILE and the test verifies the assertions with.
+{ read -r E2E_SIGNING_KEY; read -r E2E_SIGNING_PUB; } < <(go run . -gen-signing-key)
+printf '# e2e signing key, made by scripts/e2e.sh\n%s\n' "$E2E_SIGNING_PUB" > "$ROOT/e2e/.signing-keys.pub"
+export E2E_SIGNING_KEY E2E_SIGNING_PUB
 
 cleanup() {
   status=$?
@@ -32,7 +40,7 @@ cleanup() {
     $E2E_COMPOSE logs --no-color caddy >&2 || true
   fi
   $E2E_COMPOSE down -v --remove-orphans >/dev/null 2>&1 || true
-  rm -f "$E2E_CA" "$ROOT/e2e/.auth-under-test.caddy"
+  rm -f "$E2E_CA" "$ROOT/e2e/.auth-under-test.caddy" "$ROOT/e2e/.signing-keys.pub"
   exit "$status"
 }
 trap cleanup EXIT
@@ -83,6 +91,18 @@ if sed -n '/^auth\.[^ ]* {/,/^}/p' "$catalogue" | grep -q '^[[:space:]]*@interna
 else
   export E2E_INTERNAL_404=
   echo "e2e: the catalogue's auth host does not answer 404 for /verify and /healthz; skipping that case"
+fi
+
+# The guards copy the gateway's Remote-Assertion to the app and delete a
+# client's copy. The reference catalogue is always held to that. A server's
+# copy that does not mention Remote-Assertion at all, because it predates the
+# assertion, runs those cases as skipped until it takes the lines from
+# deploy/auth.caddy; a copy that carries some of the lines is held to all.
+if [ -z "${E2E_AUTH_CADDY:-}" ] || grep -q 'Remote-Assertion' "$catalogue"; then
+  export E2E_ASSERTION=1
+else
+  export E2E_ASSERTION=
+  echo "e2e: the catalogue's guards do not carry Remote-Assertion; skipping the assertion cases"
 fi
 
 # Two passes, each on a fresh stack. The main pass runs TestChain with no

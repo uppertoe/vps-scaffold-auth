@@ -13,8 +13,10 @@ import (
 )
 
 // gethexkey decodes an optional hex-encoded key. Empty yields a nil key; a
-// non-empty value must decode to exactly 32 bytes (AES-256).
-func gethexkey(key string) ([]byte, error) {
+// non-empty value must decode to exactly 32 bytes (an AES-256 key or an
+// Ed25519 seed). how names the command that makes one, for the messages,
+// which never quote the value.
+func gethexkey(key, how string) ([]byte, error) {
 	v := getenv(key, "")
 	if v == "" {
 		return nil, nil
@@ -23,10 +25,10 @@ func gethexkey(key string) ([]byte, error) {
 	if err != nil {
 		// hex's own error quotes the offending character, which is part of
 		// the key, so the message names only the setting.
-		return nil, fmt.Errorf("%s must be written in hex, such as the output of openssl rand -hex 32", key)
+		return nil, fmt.Errorf("%s must be written in hex, such as the output of %s", key, how)
 	}
 	if len(b) != 32 {
-		return nil, fmt.Errorf("%s: must decode to 32 bytes (got %d)", key, len(b))
+		return nil, fmt.Errorf("%s: must decode to 32 bytes (got %d); make one with %s", key, len(b), how)
 	}
 	return b, nil
 }

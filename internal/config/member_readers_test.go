@@ -111,7 +111,9 @@ func TestMemberReadersWeakTokens(t *testing.T) {
 	t.Setenv("MEMBER_READER_TOKEN_SESSION", "0123456789abcdef0123456789abcdef") // SESSION_SECRET
 	t.Setenv("MEMBER_READER_TOKEN_RESEND", "re_0123456789abcdefghijklmnopqrstuvwxyz")
 	t.Setenv("MEMBER_READER_TOKEN_NINE", strings.Repeat("abcdefghi", 4)) // nine symbols: enough
-	writeReadersFile(t, "repeat\tstaff\nsession\tstaff\neight\tstaff\nresend\tstaff\nnine\tstaff\n")
+	t.Setenv("AUTH_SIGNING_KEY", strings.Repeat("fedcba9876543210", 4))
+	t.Setenv("MEMBER_READER_TOKEN_SIGNING", strings.Repeat("fedcba9876543210", 4)) // AUTH_SIGNING_KEY
+	writeReadersFile(t, "repeat\tstaff\nsession\tstaff\neight\tstaff\nresend\tstaff\nsigning\tstaff\nnine\tstaff\n")
 	c, err := Load()
 	if err != nil {
 		t.Fatal(err)
@@ -124,6 +126,7 @@ func TestMemberReadersWeakTokens(t *testing.T) {
 		"eight":   ProblemSimpleToken,
 		"session": ProblemSecretToken,
 		"resend":  ProblemSecretToken,
+		"signing": ProblemSecretToken,
 	}
 	if len(c.UnusableMemberReaders) != len(want) {
 		t.Fatalf("unusable = %+v", c.UnusableMemberReaders)
@@ -137,7 +140,7 @@ func TestMemberReadersWeakTokens(t *testing.T) {
 		t.Errorf("logs = %q", *logs)
 	}
 	for _, l := range *logs {
-		if strings.Contains(l, "0123456789abcdef") || strings.Contains(l, "re_0123") {
+		if strings.Contains(l, "0123456789abcdef") || strings.Contains(l, "re_0123") || strings.Contains(l, "fedcba98") {
 			t.Errorf("a secret reached the log: %q", l)
 		}
 	}

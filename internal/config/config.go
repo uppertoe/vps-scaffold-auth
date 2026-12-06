@@ -205,6 +205,15 @@ type Config struct {
 	// secrets kept at rest. Required.
 	DataEncryptionKey []byte
 
+	// SigningKey is the Ed25519 seed (32 bytes, from AUTH_SIGNING_KEY in
+	// hex) that signs the identity assertion /verify returns in
+	// Remote-Assertion. Optional: without it, no assertion is sent.
+	SigningKey []byte
+	// SigningKeysFile is the published public-key set (AUTH_SIGNING_KEYS_FILE,
+	// signing-keys.pub in a server repo), one "kid x" line per key. Optional:
+	// when it is set, the gateway refuses to start unless its own key is in it.
+	SigningKeysFile string
+
 	OTPTTL         time.Duration
 	OTPLength      int
 	OTPMaxAttempts int
@@ -382,12 +391,16 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 		}
 		c.DisplayLocation = loc
 	}
-	if c.DataEncryptionKey, err = gethexkey("DATA_ENCRYPTION_KEY"); err != nil {
+	if c.DataEncryptionKey, err = gethexkey("DATA_ENCRYPTION_KEY", "openssl rand -hex 32"); err != nil {
 		return nil, err
 	}
 	if len(c.DataEncryptionKey) == 0 {
 		return nil, fmt.Errorf("DATA_ENCRYPTION_KEY is required: set it to the output of openssl rand -hex 32. A gateway that ran without it seals its stored secrets again with it at the next start")
 	}
+	if c.SigningKey, err = gethexkey("AUTH_SIGNING_KEY", "the gateway's -gen-signing-key flag"); err != nil {
+		return nil, err
+	}
+	c.SigningKeysFile = strings.TrimSpace(getenv("AUTH_SIGNING_KEYS_FILE", ""))
 	if c.OTPTTL, err = getdur("OTP_TTL", 10*time.Minute); err != nil {
 		return nil, err
 	}

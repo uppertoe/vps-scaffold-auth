@@ -395,6 +395,8 @@ for the annotated list. Key ones:
 | `DISPLAY_TIMEZONE` | IANA name for admin-UI timestamps (e.g. `Australia/Melbourne`); empty = UTC |
 | `MEMBER_READERS_FILE` | The scaffold-rendered list of the groups each app may read (`.generated/caddy/member-readers.tsv`, mounted read-only at `/etc/vps-auth/member-readers.tsv`); see [Group members for apps](#group-members-for-apps) |
 | `MEMBER_READER_TOKEN_<APP>` | Each reading app's own bearer token, from `openssl rand -hex 32` |
+| `AUTH_SIGNING_KEY` | Optional. The Ed25519 seed, 32 bytes in hex, that signs `Remote-Assertion`; make one with `-gen-signing-key`. See [Signed identity for apps](#signed-identity-for-apps) |
+| `AUTH_SIGNING_KEYS_FILE` | Optional. The published public-key set (`signing-keys.pub`). When it is set, the gateway refuses to start unless the file lists its own key |
 | `DOMAIN` | The server domain (provided by the server `.env`) |
 
 The gateway refuses to start without `ADMIN_EMAILS` or `APP_ROLES_FILE`, with
@@ -906,6 +908,58 @@ app, group, caller address and hour, and the App feeds page lists the
 reads of the last 30 days. A token used from a second container shows there
 as a second address.
 
+### Signed identity for apps
+
+An app behind a guard trusts `Remote-User` and `Remote-Roles` because Caddy
+strips any copy a client sends. With `AUTH_SIGNING_KEY` set, every `/verify`
+that admits a request also returns `Remote-Assertion`, a compact JWS signed
+with Ed25519 (`alg` `EdDSA`), and every guard copies it to the app beside the
+other headers. An app that verifies it no longer depends on the proxy alone.
+
+The header is `{"alg":"EdDSA","typ":"JWT","kid":…}`, where `kid` is the RFC
+7638 thumbprint of the public key. The claims are `iss` (the gateway's
+origin), `aud` (the app named in the guard), `sub` (the same value as
+`Remote-User`, empty for a network reader), `roles` (the same value as
+`Remote-Roles`), `reader` (`person`, `network` or `card`, as
+`Remote-Reader`), `iat`, `exp` (60 seconds later) and a random `jti`.
+
+This is phase 1: the gateway signs and the guards pass the token through,
+but no app checks it yet. The apps' kit will verify it first in log-only mode,
+then refuse a request without a valid assertion. Without `AUTH_SIGNING_KEY`,
+the gateway sends `Remote-Assertion` empty, and `-check-config` and the start
+log say so. A gateway too old to sign sends none, and its guards then hand the
+app Caddy's placeholder text, so the kit must treat anything that does not
+verify as no assertion, and enforcement must wait until every server runs a
+gateway that signs.
+
+To set up a server, generate the pair with the gateway image. The command
+reads no settings and uses neither the network nor the database:
+
+```bash
+docker run --rm ghcr.io/uppertoe/vps-scaffold-auth:<tag> -gen-signing-key
+```
+
+It prints two lines. The first is the seed, which is a secret: put it in the
+server's sops secrets as `AUTH_SIGNING_KEY`. The second is the public key's
+line, `kid x`, which goes in the server repo's `apps/auth/signing-keys.pub`,
+committed in the clear. Mount that file read-only into the gateway and point
+`AUTH_SIGNING_KEYS_FILE` at it, so that the gateway refuses to start with a
+key the apps were not given. The route renderer copies the same file into each
+app's environment.
+
+The file takes one key per line, a `kid`, a space and the key in base64url.
+Blank lines and lines starting with `#` are skipped. The gateway refuses a
+line whose `kid` is not the thumbprint of its key.
+
+Rotate the key in three reviewed commits, each deployed before the next:
+
+1. Generate a new pair, add its public line to `signing-keys.pub`, and
+   deploy. The apps now accept both keys.
+2. Switch `AUTH_SIGNING_KEY` to the new seed, and deploy.
+3. Remove the old public line, and deploy.
+
+Rotate in a quiet hour, because every gated app is recreated.
+
 ## Security notes
 
 - **Every app on the cookie domain is trusted equally.** The session cookie is
@@ -1055,6 +1109,7 @@ internal/authz          domain/whitelist roles, group set, redirect validation
 internal/email          smtp | resend | log backends
 internal/totp           optional admin TOTP (RFC 6238, standard library)
 internal/secretbox      AES-256-GCM at-rest encryption for stored secrets
+internal/assertion      the signed identity assertion (Ed25519 JWS, standard library)
 internal/breakglass     token gen, QR (boombuler), branded PDF (go-pdf/fpdf
                         + oksvg), async notifier
 internal/ratelimit      in-memory token-bucket limiter

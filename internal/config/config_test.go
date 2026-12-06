@@ -478,3 +478,35 @@ func TestDataEncryptionKeyRequired(t *testing.T) {
 		t.Fatalf("Load without DATA_ENCRYPTION_KEY = %v, want the refusal", err)
 	}
 }
+
+// AUTH_SIGNING_KEY is optional. When it is set, it must be 32 bytes in hex,
+// and a refusal names the setting and the way to make a key without quoting
+// any character of the value.
+func TestSigningKey(t *testing.T) {
+	setValid(t)
+	t.Setenv("AUTH_SIGNING_KEY", "")
+	t.Setenv("AUTH_SIGNING_KEYS_FILE", "")
+	c, err := Load()
+	if err != nil || c.SigningKey != nil || c.SigningKeysFile != "" {
+		t.Fatalf("Load without a signing key = %v, %v", c, err)
+	}
+	seed := "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60"
+	t.Setenv("AUTH_SIGNING_KEY", " "+seed+"\n")
+	t.Setenv("AUTH_SIGNING_KEYS_FILE", " /etc/vps-auth/signing-keys.pub ")
+	if c, err = Load(); err != nil || len(c.SigningKey) != 32 || c.SigningKeysFile != "/etc/vps-auth/signing-keys.pub" {
+		t.Fatalf("Load with a signing key = %v, %v", c, err)
+	}
+	for _, bad := range []string{seed[:62] + "zq", seed[:62], seed + "00", "G" + seed[1:]} {
+		t.Setenv("AUTH_SIGNING_KEY", bad)
+		_, err := Load()
+		if err == nil || !strings.Contains(err.Error(), "AUTH_SIGNING_KEY") || !strings.Contains(err.Error(), "-gen-signing-key") {
+			t.Fatalf("Load with AUTH_SIGNING_KEY=%q: %v, want a refusal naming the setting", bad, err)
+		}
+		for i := 0; i+4 <= len(bad); i++ {
+			if strings.Contains(err.Error(), bad[i:i+4]) {
+				t.Errorf("the refusal %q quotes %q, part of the key", err, bad[i:i+4])
+				break
+			}
+		}
+	}
+}

@@ -55,6 +55,9 @@ func runCheckConfig(stdout, stderr io.Writer) int {
 		if err := server.CheckConfig(cfg, skipped); err != nil {
 			problem("server: %v", err)
 		}
+		if len(cfg.SigningKey) == 0 {
+			fmt.Fprintln(stdout, "AUTH_SIGNING_KEY is not set, so the gateway sends the apps no signed identity assertion (Remote-Assertion).")
+		}
 		switch err := store.CheckSchema(cfg.SQLitePath); {
 		case errors.Is(err, fs.ErrNotExist):
 			fmt.Fprintf(stdout, "The database schema was not checked: there is no database at %s. A start creates one there.\n", cfg.SQLitePath)

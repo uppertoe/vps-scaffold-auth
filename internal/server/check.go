@@ -5,6 +5,7 @@ import (
 	texttemplate "text/template"
 	"time"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/assertion"
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/roles"
 	"github.com/uppertoe/vps-scaffold-auth/internal/secretbox"
@@ -20,10 +21,12 @@ type prepared struct {
 	secrets    *secretbox.Box
 	origin     string
 	appRoles   roles.Manifest
+	signer     *assertion.Signer // nil without AUTH_SIGNING_KEY
 }
 
 // prepare makes every check New makes before it reads the store: the
-// templates, the at-rest key, the auth origin, and the app-roles manifest.
+// templates, the at-rest key, the auth origin, the app-roles manifest, and the
+// signing key with the published key set.
 // It neither reads nor writes the store, so -check-config runs it as it is.
 // Each manifest line the parser skips is passed to skipped.
 func prepare(cfg *config.Config, skipped func(string, ...any)) (*prepared, error) {
@@ -53,6 +56,9 @@ func prepare(cfg *config.Config, skipped func(string, ...any)) (*prepared, error
 		return nil, err
 	}
 	if err := refuseAuthHostApps(cfg.PublicURL, p.appRoles); err != nil {
+		return nil, err
+	}
+	if p.signer, err = loadSigner(cfg, p.origin); err != nil {
 		return nil, err
 	}
 	return p, nil

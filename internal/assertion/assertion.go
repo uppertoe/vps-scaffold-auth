@@ -1,0 +1,183 @@
+// Package assertion mints the signed identity assertion that /verify returns
+// in Remote-Assertion: a compact JWS, signed with Ed25519 (alg EdDSA), whose
+// claims repeat the Remote-* headers of the same answer. An app that checks
+// the signature, and that the claims equal the headers, no longer depends on
+// the proxy alone to keep a forged identity out.
+//
+// It uses only the standard library: crypto/ed25519, encoding/json and
+// base64url without padding. There is no JWT dependency, and nothing here
+// parses a token: the gateway only mints.
+//
+// The key is an Ed25519 seed (AUTH_SIGNING_KEY). Its kid is the RFC 7638
+// thumbprint of the public key as an OKP JWK, so the published key set
+// (signing-keys.pub) names each key by a value anyone can recompute from it.
+package assertion
+
+import (
+	"bufio"
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+	"time"
+)
+
+// Lifetime is how long an assertion is valid: exp is iat plus this. A
+// verifier allows its own leeway for clock skew.
+const Lifetime = 60 * time.Second
+
+// Alg is the only algorithm the gateway signs with, and the only one a
+// verifier should accept.
+const Alg = "EdDSA"
+
+// b64 is base64url without padding, as JWS and JWK use.
+var b64 = base64.RawURLEncoding
+
+// header is the JWS protected header. Its fields are fixed per key: the
+// gateway never signs with any other alg.
+type header struct {
+	Alg string `json:"alg"`
+	Typ string `json:"typ"`
+	Kid string `json:"kid"`
+}
+
+// Claims are the assertion's claims. Sub, Roles and Reader are exactly the
+// values of Remote-User, Remote-Roles and Remote-Reader in the same answer
+// (Sub is empty for a request admitted by a network).
+type Claims struct {
+	Iss    string `json:"iss"`
+	Aud    string `json:"aud"`
+	Sub    string `json:"sub"`
+	Roles  string `json:"roles"`
+	Reader string `json:"reader"`
+	Iat    int64  `json:"iat"`
+	Exp    int64  `json:"exp"`
+	Jti    string `json:"jti"`
+}
+
+// Signer mints assertions with one key, for one issuer.
+type Signer struct {
+	key    ed25519.PrivateKey
+	kid    string
+	iss    string
+	header string // the encoded protected header, the same for every token
+}
+
+// NewSigner returns a signer for the 32-byte Ed25519 seed, naming issuer as
+// iss. The error never quotes the seed.
+func NewSigner(seed []byte, issuer string) (*Signer, error) {
+	if len(seed) != ed25519.SeedSize {
+		return nil, fmt.Errorf("the signing key must be a %d-byte Ed25519 seed (got %d bytes)", ed25519.SeedSize, len(seed))
+	}
+	if issuer == "" {
+		return nil, fmt.Errorf("the signing key needs an issuer, the gateway's origin")
+	}
+	key := ed25519.NewKeyFromSeed(seed)
+	kid := Thumbprint(key.Public().(ed25519.PublicKey))
+	h, err := json.Marshal(header{Alg: Alg, Typ: "JWT", Kid: kid})
+	if err != nil {
+		return nil, err
+	}
+	return &Signer{key: key, kid: kid, iss: issuer, header: b64.EncodeToString(h)}, nil
+}
+
+// KID is the key's id, its RFC 7638 thumbprint.
+func (s *Signer) KID() string { return s.kid }
+
+// PublicKey is the key's public half.
+func (s *Signer) PublicKey() ed25519.PublicKey { return s.key.Public().(ed25519.PublicKey) }
+
+// Mint returns a compact JWS for an admitted request to the app aud, with
+// sub, roles and reader exactly as the gateway sends them in Remote-User,
+// Remote-Roles and Remote-Reader.
+func (s *Signer) Mint(aud, sub, roles, reader string, now time.Time) string {
+	var jti [12]byte // 96 bits
+	rand.Read(jti[:])
+	iat := now.Unix()
+	c, err := json.Marshal(Claims{
+		Iss: s.iss, Aud: aud, Sub: sub, Roles: roles, Reader: reader,
+		Iat: iat, Exp: iat + int64(Lifetime/time.Second), Jti: b64.EncodeToString(jti[:]),
+	})
+	if err != nil {
+		// Claims holds only strings and integers, which always encode.
+		panic(err)
+	}
+	signing := s.header + "." + b64.EncodeToString(c)
+	return signing + "." + b64.EncodeToString(ed25519.Sign(s.key, []byte(signing)))
+}
+
+// Thumbprint is the RFC 7638 JWK thumbprint of an Ed25519 public key: the
+// SHA-256 of its OKP JWK's required members (crv, kty, x) in lexicographic
+// order with no whitespace, in base64url.
+func Thumbprint(pub ed25519.PublicKey) string {
+	sum := sha256.Sum256([]byte(`{"crv":"Ed25519","kty":"OKP","x":"` + b64.EncodeToString(pub) + `"}`))
+	return b64.EncodeToString(sum[:])
+}
+
+// KeyLine is the key's line in the published key set: its kid, a space, and
+// the public key in base64url.
+func KeyLine(pub ed25519.PublicKey) string {
+	return Thumbprint(pub) + " " + b64.EncodeToString(pub)
+}
+
+// Generate makes a new key and returns its seed in hex (AUTH_SIGNING_KEY) and
+// its line for the published key set.
+func Generate() (seedHex, line string) {
+	seed := make([]byte, ed25519.SeedSize)
+	rand.Read(seed)
+	pub := ed25519.NewKeyFromSeed(seed).Public().(ed25519.PublicKey)
+	return hex.EncodeToString(seed), KeyLine(pub)
+}
+
+// ParseKeySet reads a published key set: one key per line as "kid x", where x
+// is the public key in base64url. Blank lines and lines starting with # are
+// skipped. A line whose kid is not the thumbprint of its key, a key of the
+// wrong length and a kid listed twice are refused.
+func ParseKeySet(r io.Reader) (map[string]ed25519.PublicKey, error) {
+	set := map[string]ed25519.PublicKey{}
+	sc := bufio.NewScanner(r)
+	n := 0
+	for sc.Scan() {
+		n++
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		f := strings.Fields(line)
+		if len(f) != 2 {
+			return nil, fmt.Errorf("line %d: want a kid and a public key, separated by a space", n)
+		}
+		raw, err := b64.DecodeString(f[1])
+		if err != nil || len(raw) != ed25519.PublicKeySize {
+			return nil, fmt.Errorf("line %d: the public key is not %d bytes in base64url", n, ed25519.PublicKeySize)
+		}
+		pub := ed25519.PublicKey(raw)
+		if Thumbprint(pub) != f[0] {
+			return nil, fmt.Errorf("line %d: the kid %s is not the thumbprint of its key, which is %s", n, f[0], Thumbprint(pub))
+		}
+		if _, dup := set[f[0]]; dup {
+			return nil, fmt.Errorf("line %d: the kid %s is listed twice", n, f[0])
+		}
+		set[f[0]] = pub
+	}
+	if err := sc.Err(); err != nil {
+		return nil, err
+	}
+	return set, nil
+}
+
+// ReadKeySet reads the published key set at path (see ParseKeySet).
+func ReadKeySet(path string) (map[string]ed25519.PublicKey, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	return ParseKeySet(f)
+}

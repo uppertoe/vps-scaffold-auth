@@ -13,6 +13,7 @@ import (
 	texttemplate "text/template"
 	"time"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/assertion"
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
@@ -63,10 +64,11 @@ type Server struct {
 	emailTmpl    *texttemplate.Template
 	handler      http.Handler
 	now          func() time.Time
-	loc          *time.Location // timezone for rendering timestamps in the admin UI
-	branding     brandingCache  // public branding snapshot (see logo_cache.go)
-	appRoles     roles.Manifest // each app's roles (APP_ROLES_FILE, see app_roles.go)
-	roleCache    roleCache      // role assignments as /verify reads them
+	loc          *time.Location    // timezone for rendering timestamps in the admin UI
+	branding     brandingCache     // public branding snapshot (see logo_cache.go)
+	appRoles     roles.Manifest    // each app's roles (APP_ROLES_FILE, see app_roles.go)
+	signer       *assertion.Signer // signs Remote-Assertion; nil without AUTH_SIGNING_KEY (signed_identity.go)
+	roleCache    roleCache         // role assignments as /verify reads them
 	// guestsReleasedAt is when the release that retired the allow-list first
 	// ran on this database (carriedOverAsGuest). Remove after 1 March 2027.
 	guestsReleasedAt time.Time
@@ -124,6 +126,7 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 		now:           time.Now,
 		loc:           p.loc,
 		appRoles:      p.appRoles,
+		signer:        p.signer,
 	}
 	// Anti-replay reads the clock through s.now so tests sharing a fake clock stay
 	// consistent with the rest of the server.
@@ -154,6 +157,7 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 	s.warnCardRoleAssignments(context.Background(), logPrintf)
 	s.logFirstCode(context.Background())
 	s.logRetiredSettings(logPrintf)
+	s.logSigner(logPrintf)
 	s.logDomainGroupReads(context.Background())
 	s.clearStaleReaderApprovals(context.Background())
 	s.handler = s.routes()
