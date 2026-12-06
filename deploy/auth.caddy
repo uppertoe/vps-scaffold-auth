@@ -380,6 +380,9 @@ auth.{$DOMAIN} {
 	header_up -X-Auth-App
 	header_up -X-Auth-Role
 	header_up -X-Auth-Require
+	# Reserved for tenancy (security/app-identity-contract.md): no app may
+	# ever read a client's copy.
+	header_up -Remote-Tenant
 }
 
 # Delete any client-supplied identity headers from the request BEFORE forward_auth
@@ -412,6 +415,8 @@ auth.{$DOMAIN} {
 	request_header -X-Auth-Require
 	request_header -X-Auth-App
 	request_header -X-Auth-Role
+	# Reserved for tenancy: deleted ahead of any app reading it.
+	request_header -Remote-Tenant
 	# The gateway's signed identity assertion, which the guard copies from
 	# /verify's answer. A client's copy is deleted, so the only assertion an
 	# app ever receives is the one the gateway minted for this request.
