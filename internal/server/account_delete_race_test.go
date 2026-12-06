@@ -211,6 +211,12 @@ func TestCodeSignInRacingDeletion(t *testing.T) {
 	if loc := rec.Header().Get("Location"); rec.Code != http.StatusSeeOther || !strings.Contains(loc, "/login") {
 		t.Errorf("the refused sign-in = %d to %q, want 303 to the sign-in page", rec.Code, loc)
 	}
+	// Nothing of the refused sign-in survives: its state cookie is cleared.
+	for name := range b.cookies {
+		if strings.HasSuffix(name, session.StateCookie) {
+			t.Errorf("the refused sign-in left its state cookie %s", name)
+		}
+	}
 	if n := liveCount(srv, deleteGuest); n != 0 {
 		t.Errorf("%d sessions live after the deletion", n)
 	}
