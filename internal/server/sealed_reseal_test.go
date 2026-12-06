@@ -190,8 +190,8 @@ func TestResealDerivedWithTheWrongKeyFailsClosed(t *testing.T) {
 // resealFails is a store whose re-seal cannot be written.
 type resealFails struct{ store.Store }
 
-func (resealFails) ResealSecrets(context.Context, func(string, string) (string, bool, error)) error {
-	return errors.New("disk full")
+func (resealFails) ResealSecrets(context.Context, time.Time, func(string, string) (string, bool, error)) (bool, error) {
+	return false, errors.New("disk full")
 }
 
 // When the re-seal cannot be written the gateway does not start, and
@@ -205,7 +205,7 @@ func TestResealFailureRefusesStart(t *testing.T) {
 	}
 	st := resealWorld(t)
 	before, beforePending, beforeCard := storedSealed(t, st)
-	err := st.ResealSecrets(context.Background(), func(column, value string) (string, bool, error) {
+	_, err := st.ResealSecrets(context.Background(), time.Now(), func(column, value string) (string, bool, error) {
 		if column == "break_glass_codes.token_enc" {
 			return "", false, errors.New("stop")
 		}
@@ -222,5 +222,42 @@ func TestResealFailureRefusesStart(t *testing.T) {
 	}
 	if afterPending != beforePending || afterCard != beforeCard {
 		t.Error("a failed re-seal changed a secret")
+	}
+}
+
+// The re-seal runs once. After it has completed, a value sealed with the
+// derived key and written into the database later (by someone with write
+// access who also knows SESSION_SECRET) is left as it is at every later
+// start, and never opens with DATA_ENCRYPTION_KEY. A re-seal that failed
+// records nothing, so the next start tries again.
+func TestResealRunsOnce(t *testing.T) {
+	st := resealWorld(t)
+	failed := errors.New("stop")
+	if _, err := st.ResealSecrets(context.Background(), time.Now(), func(string, string) (string, bool, error) { return "", false, failed }); !errors.Is(err, failed) {
+		t.Fatalf("a failing re-seal = %v", err)
+	}
+	var lines []string
+	if err := resealDerived(context.Background(), st, []byte(resealSessionSecret), resealKey, captureLogf(&lines)); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(strings.Join(lines, "\n"), "3 stored secrets were sealed") {
+		t.Fatalf("the re-seal after a failed one did not run: %q", lines)
+	}
+	derived, _ := secretbox.NewFromConfig([]byte(resealSessionSecret), nil)
+	planted, err := derived.Seal(resealPlainTOTP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetTOTPSecret(context.Background(), "planted@example.com", planted); err != nil {
+		t.Fatal(err)
+	}
+	lines = nil
+	if err := resealDerived(context.Background(), st, []byte(resealSessionSecret), resealKey, captureLogf(&lines)); err != nil || len(lines) != 0 {
+		t.Fatalf("a later start = %v, %q; want nothing done", err, lines)
+	}
+	got, _, _ := st.GetTOTPSecret(context.Background(), "planted@example.com")
+	configured, _ := secretbox.New(resealKey)
+	if _, err := configured.Open(got); got != planted || err == nil {
+		t.Error("a value planted after the re-seal was sealed again with DATA_ENCRYPTION_KEY")
 	}
 }
