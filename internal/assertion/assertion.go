@@ -23,6 +23,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/big"
 	"os"
 	"strings"
 	"time"
@@ -158,6 +159,9 @@ func ParseKeySet(r io.Reader) (map[string]ed25519.PublicKey, error) {
 			return nil, fmt.Errorf("line %d: the public key is not %d bytes in base64url", n, ed25519.PublicKeySize)
 		}
 		pub := ed25519.PublicKey(raw)
+		if weakKey(pub) {
+			return nil, fmt.Errorf("line %d: the public key is a small-order or non-canonical point, which no real Ed25519 key is, and a signature under it can be forged", n)
+		}
 		if Thumbprint(pub) != f[0] {
 			return nil, fmt.Errorf("line %d: the kid %s is not the thumbprint of its key, which is %s", n, f[0], Thumbprint(pub))
 		}
@@ -180,4 +184,98 @@ func ReadKeySet(path string) (map[string]ed25519.PublicKey, error) {
 	}
 	defer f.Close()
 	return ParseKeySet(f)
+}
+
+// smallOrder holds the encodings of the eight points of small order on
+// Ed25519, with the sign bit cleared (as libsodium's blocklist): the
+// identity and the points of order 2, 4 and 8, and the two non-canonical
+// encodings of order 1 and 4. Go's ed25519.Verify accepts a forged
+// signature under such a key, so the published set refuses one (weakKey).
+var smallOrder = [][32]byte{
+	{0x00}, // y = 0, order 4
+	{0x01}, // y = 1, the identity
+	{0x26, 0xe8, 0x95, 0x8f, 0xc2, 0xb2, 0x27, 0xb0, 0x45, 0xc3, 0xf4, 0x89, 0xf2, 0xef, 0x98, 0xf0,
+		0xd5, 0xdf, 0xac, 0x05, 0xd3, 0xc6, 0x33, 0x39, 0xb1, 0x38, 0x02, 0x88, 0x6d, 0x53, 0xfc, 0x05}, // order 8
+	{0xc7, 0x17, 0x6a, 0x70, 0x3d, 0x4d, 0xd8, 0x4f, 0xba, 0x3c, 0x0b, 0x76, 0x0d, 0x10, 0x67, 0x0f,
+		0x2a, 0x20, 0x53, 0xfa, 0x2c, 0x39, 0xcc, 0xc6, 0x4e, 0xc7, 0xfd, 0x77, 0x92, 0xac, 0x03, 0x7a}, // order 8
+	{0xec, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+		0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f}, // y = p-1, order 2
+	{0xed, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+		0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f}, // y = p, non-canonical 0
+	{0xee, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff,
+		0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0x7f}, // y = p+1, non-canonical 1
+}
+
+// weakKey reports whether pub is a point of small order, under either sign,
+// a non-canonical encoding (y >= p), or not a point on the curve at all,
+// none of which a real key can be.
+func weakKey(pub ed25519.PublicKey) bool {
+	if !onCurve(pub) {
+		return true
+	}
+	var y [32]byte
+	copy(y[:], pub)
+	y[31] &= 0x7f
+	for _, b := range smallOrder {
+		if y == b {
+			return true
+		}
+	}
+	// y >= p = 2^255 - 19: every byte from 1 to 30 is 0xff, the top byte
+	// (sign bit cleared) is 0x7f and the lowest byte is at least 0xed.
+	if y[31] != 0x7f || y[0] < 0xed {
+		return false
+	}
+	for _, b := range y[1:31] {
+		if b != 0xff {
+			return false
+		}
+	}
+	return true
+}
+
+// curveP and curveD are Ed25519's field prime, 2^255 - 19, and its curve
+// constant d = -121665/121666 mod p.
+var (
+	curveP = new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 255), big.NewInt(19))
+	curveD = func() *big.Int {
+		inv := new(big.Int).ModInverse(big.NewInt(121666), curveP)
+		d := new(big.Int).Mul(big.NewInt(-121665), inv)
+		return d.Mod(d, curveP)
+	}()
+)
+
+// onCurve reports whether pub decodes to a point on Ed25519 (RFC 8032
+// section 5.1.3): x^2 = (y^2 - 1) / (d y^2 + 1) must have a square root,
+// and x = 0 must not carry the sign bit. A canonical y is checked separately
+// (weakKey).
+func onCurve(pub ed25519.PublicKey) bool {
+	if len(pub) != ed25519.PublicKeySize {
+		return false
+	}
+	b := make([]byte, 32)
+	for i := range b {
+		b[i] = pub[31-i]
+	}
+	sign := b[0]>>7 == 1
+	b[0] &= 0x7f
+	y := new(big.Int).SetBytes(b)
+	if y.Cmp(curveP) >= 0 {
+		return true // left to the canonical check, which refuses it
+	}
+	y2 := new(big.Int).Mul(y, y)
+	u := new(big.Int).Sub(y2, big.NewInt(1))
+	u.Mod(u, curveP)
+	v := new(big.Int).Mul(curveD, y2)
+	v.Add(v, big.NewInt(1)).Mod(v, curveP)
+	vinv := new(big.Int).ModInverse(v, curveP)
+	if vinv == nil {
+		return false
+	}
+	x2 := u.Mul(u, vinv)
+	x2.Mod(x2, curveP)
+	if x2.Sign() == 0 {
+		return !sign
+	}
+	return new(big.Int).ModSqrt(x2, curveP) != nil
 }
