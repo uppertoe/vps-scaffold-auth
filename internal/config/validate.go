@@ -19,8 +19,9 @@ import (
 // readers' tokens, as written in the environment.
 func (c *Config) secrets() []string {
 	out := []string{string(c.SessionSecret), c.SMTPPassword, c.ResendAPIKey, c.FeedAlertToken,
-		strings.TrimSpace(getenv("DATA_ENCRYPTION_KEY", "")), strings.TrimSpace(getenv("AUTH_SIGNING_KEY", ""))}
-	for _, k := range [][]byte{c.DataEncryptionKey, c.SigningKey} {
+		strings.TrimSpace(getenv("DATA_ENCRYPTION_KEY", "")), strings.TrimSpace(getenv("DATA_ENCRYPTION_KEY_PREVIOUS", "")),
+		strings.TrimSpace(getenv("AUTH_SIGNING_KEY", ""))}
+	for _, k := range [][]byte{c.DataEncryptionKey, c.DataEncryptionKeyPrevious, c.SigningKey} {
 		if len(k) > 0 {
 			out = append(out, hex.EncodeToString(k), string(k))
 		}

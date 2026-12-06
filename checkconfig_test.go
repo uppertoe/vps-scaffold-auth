@@ -5,17 +5,143 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/secretbox"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
 const goodManifest = "demo\tuser\tUser\tapp.{$DOMAIN}\n"
+
+// checkDataKey is checkEnv's DATA_ENCRYPTION_KEY; checkOldKey is a key it
+// replaced.
+const (
+	checkDataKey = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+	checkOldKey  = "ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100"
+)
+
+// sealedWith seals plain with a key written in hex.
+func sealedWith(t *testing.T, keyHex, plain string) string {
+	t.Helper()
+	key, _ := hex.DecodeString(keyHex)
+	b, err := secretbox.New(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := b.Seal(plain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+// setKeyCheck stores the key check sealed with a key written in hex, as a
+// start would.
+func setKeyCheck(t *testing.T, st *store.SQLite, keyHex string) {
+	t.Helper()
+	if err := st.RotateSealed(context.Background(), time.Now(), sealedWith(t, keyHex, "vps-auth key check v1"), nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// -check-config opens the key check and the stored secrets with the at-rest
+// keys, read-only, and reports what a start would do: a rotation under way,
+// a previous key no longer needed, an orphan as a warning, and, as a
+// problem, a key check that opens with neither key, a database without one
+// whose secrets no key opens, or a previous key equal to the current one.
+// Nothing reported carries a key or a value.
+func TestCheckConfigReportsTheKeyRotation(t *testing.T) {
+	dir := checkEnv(t)
+	db := filepath.Join(dir, "auth.db")
+	st, err := store.OpenSQLite(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := st.SetTOTPSecret(ctx, "admin@example.com", sealedWith(t, checkOldKey, "JBSWY3DPEHPK3PXP")); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetTOTPSecret(ctx, "second@example.com", sealedWith(t, checkDataKey, "JBSWY3DPEHPK3PXP")); err != nil {
+		t.Fatal(err)
+	}
+	setKeyCheck(t, st, checkOldKey)
+	st.Close()
+	before := dirState(t, dir)
+
+	t.Setenv("DATA_ENCRYPTION_KEY_PREVIOUS", checkOldKey)
+	code, out, errOut := runCheck(t)
+	if code != 0 || !strings.Contains(out, "The key check opens with DATA_ENCRYPTION_KEY_PREVIOUS, so a rotation is under way. 1 stored secrets open with DATA_ENCRYPTION_KEY. 1 (1 in totp_secrets.secret) open only with DATA_ENCRYPTION_KEY_PREVIOUS, and the next start seals them again with DATA_ENCRYPTION_KEY.") {
+		t.Errorf("mid-rotation: code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+	for name, c := range map[string]struct{ previous, want string }{
+		"without the previous key": {"", "problem: stored secrets: the key check does not open with DATA_ENCRYPTION_KEY"},
+		"a wrong previous key":     {strings.Repeat("cd", 32), "problem: stored secrets: the key check opens with neither DATA_ENCRYPTION_KEY nor DATA_ENCRYPTION_KEY_PREVIOUS"},
+		"the same key twice":       {checkDataKey, "DATA_ENCRYPTION_KEY_PREVIOUS is the same as DATA_ENCRYPTION_KEY"},
+	} {
+		t.Setenv("DATA_ENCRYPTION_KEY_PREVIOUS", c.previous)
+		code, out, errOut := runCheck(t)
+		if code != 1 || !strings.Contains(errOut, c.want) {
+			t.Errorf("%s: code %d, stdout %q, stderr %q", name, code, out, errOut)
+		}
+		for _, s := range []string{checkOldKey, checkDataKey, "JBSWY3DP", "v1:"} {
+			if strings.Contains(out+errOut, s) {
+				t.Errorf("%s: the check printed key material or a secret: %q %q", name, out, errOut)
+			}
+		}
+	}
+	if after := dirState(t, dir); after != before {
+		t.Fatalf("the check changed the directory:\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+
+	// After the rotation: the key check and both secrets under the current
+	// key, and one orphan.
+	st, err = store.OpenSQLite(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetTOTPSecret(ctx, "admin@example.com", sealedWith(t, checkDataKey, "JBSWY3DPEHPK3PXP")); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetTOTPSecret(ctx, "orphan@example.com", sealedWith(t, strings.Repeat("ef", 32), "JBSWY3DPEHPK3PXP")); err != nil {
+		t.Fatal(err)
+	}
+	setKeyCheck(t, st, checkDataKey)
+	st.Close()
+	t.Setenv("DATA_ENCRYPTION_KEY_PREVIOUS", checkOldKey)
+	if code, out, errOut := runCheck(t); code != 0 || !strings.Contains(out, "The key check opens with DATA_ENCRYPTION_KEY. 2 stored secrets open with DATA_ENCRYPTION_KEY. No stored secret needs DATA_ENCRYPTION_KEY_PREVIOUS, so it can be removed.") ||
+		!strings.Contains(errOut, "warning: 1 sealed values (1 in totp_secrets.secret) open with neither DATA_ENCRYPTION_KEY nor DATA_ENCRYPTION_KEY_PREVIOUS; they were left as they are") {
+		t.Errorf("after the rotation: code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+}
+
+// A database without a key check, from before the release that adds it:
+// the check says the next start makes one, unless secrets are stored and
+// not one opens with the keys, which a start refuses.
+func TestCheckConfigKeyCheckBootstrap(t *testing.T) {
+	dir := checkEnv(t)
+	st, err := store.OpenSQLite(filepath.Join(dir, "auth.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetTOTPSecret(context.Background(), "admin@example.com", sealedWith(t, checkDataKey, "JBSWY3DPEHPK3PXP")); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	if code, out, errOut := runCheck(t); code != 0 || !strings.Contains(out, "There is no key check yet; the next start makes one with DATA_ENCRYPTION_KEY. 1 stored secrets open with DATA_ENCRYPTION_KEY.") {
+		t.Errorf("the right key: code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+	t.Setenv("DATA_ENCRYPTION_KEY", strings.Repeat("ab", 32))
+	if code, out, errOut := runCheck(t); code != 1 || !strings.Contains(errOut, "problem: stored secrets: there is no key check yet, and none of the 1 sealed values (1 in totp_secrets.secret) opens with DATA_ENCRYPTION_KEY, so the key is wrong") {
+		t.Errorf("the wrong key: code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+}
 
 // checkEnv sets a configuration that starts, with its manifest and database
 // path in a fresh directory, and returns that directory.
@@ -31,14 +157,14 @@ func checkEnv(t *testing.T) string {
 	t.Setenv("ADMIN_EMAILS", "admin@example.com")
 	t.Setenv("APP_ROLES_FILE", manifest)
 	t.Setenv("SESSION_SECRET", "0123456789abcdef0123456789abcdef")
-	t.Setenv("DATA_ENCRYPTION_KEY", "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff")
+	t.Setenv("DATA_ENCRYPTION_KEY", checkDataKey)
 	t.Setenv("EMAIL_BACKEND", "smtp")
 	t.Setenv("SMTP_HOST", "smtp.invalid")
 	t.Setenv("EMAIL_FROM", "auth@example.com")
 	t.Setenv("TOTP_ENABLED", "true")
 	t.Setenv("SQLITE_PATH", filepath.Join(dir, "auth.db"))
 	for _, k := range []string{"ALLOW_ADMIN_WITHOUT_TOTP", "COOKIE_INSECURE", "NETWORK_RANGES", "SESSION_TTL",
-		"MEMBER_READERS_FILE", "GROUP_FEEDS", "TOTP_SETUP_CODE", "AUTH_SIGNING_KEY", "AUTH_SIGNING_KEYS_FILE", "OTP_TTL"} {
+		"MEMBER_READERS_FILE", "GROUP_FEEDS", "DATA_ENCRYPTION_KEY_PREVIOUS", "TOTP_SETUP_CODE", "AUTH_SIGNING_KEY", "AUTH_SIGNING_KEYS_FILE", "OTP_TTL"} {
 		t.Setenv(k, "")
 	}
 	return dir
@@ -279,7 +405,7 @@ func TestCheckConfigLeavesDatabaseAlone(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := st.SetTOTPSecret(context.Background(), "admin@example.com", "sealed"); err != nil {
+		if err := st.SetTOTPSecret(context.Background(), "admin@example.com", sealedWith(t, checkDataKey, "JBSWY3DPEHPK3PXP")); err != nil {
 			t.Fatal(err)
 		}
 		st.Close()
@@ -328,6 +454,27 @@ func TestCheckConfigLeavesDatabaseAlone(t *testing.T) {
 			t.Fatal("the check changed the database file")
 		}
 	})
+}
+
+// When the new key opens none of the stored secrets, as at the start of a
+// rotation, -check-config says that the next start re-seals every one of
+// them under it, so that a mistyped key is seen. It is a warning, never a
+// problem.
+func TestCheckConfigWarnsOfANewKeyThatOpensNothing(t *testing.T) {
+	dir := checkEnv(t)
+	st, err := store.OpenSQLite(filepath.Join(dir, "auth.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetTOTPSecret(context.Background(), "admin@example.com", sealedWith(t, checkOldKey, "JBSWY3DPEHPK3PXP")); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	t.Setenv("DATA_ENCRYPTION_KEY_PREVIOUS", checkOldKey)
+	code, out, errOut := runCheck(t)
+	if code != 0 || !strings.Contains(errOut, "warning: this start will re-seal 1 values under a DATA_ENCRYPTION_KEY that opens none of them today") {
+		t.Errorf("code %d, stdout %q, stderr %q", code, out, errOut)
+	}
 }
 
 // A LISTEN_ADDR on the members endpoint's port is a warning, not a problem:

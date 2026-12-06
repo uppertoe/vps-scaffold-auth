@@ -2,10 +2,7 @@ package store
 
 import (
 	"database/sql"
-	"errors"
 	"fmt"
-	"io/fs"
-	"os"
 	"sort"
 	"strings"
 )
@@ -61,7 +58,7 @@ func (s *SQLite) openSchema() error {
 		}
 	}
 	// Tables added after the baseline, made at every open (totpSetupSchema).
-	if _, err := tx.Exec(totpSetupSchema + endedSessionSchema + wrongCodeDaySchema + resealSchema + newBrowserSchema); err != nil {
+	if _, err := tx.Exec(totpSetupSchema + endedSessionSchema + wrongCodeDaySchema + resealSchema + keyCheckSchema + newBrowserSchema); err != nil {
 		return err
 	}
 	// Columns added after the baseline, added at every open when missing.
@@ -114,19 +111,11 @@ func (s *SQLite) checkVersion() (int, error) {
 // writes the database file does not yet have, so the database is opened
 // read-only through it as any other reader would.
 func CheckSchema(path string) error {
-	if _, err := os.Stat(path); err != nil {
-		return err
-	}
-	mode := "mode=ro"
-	if _, err := os.Stat(path + "-wal"); errors.Is(err, fs.ErrNotExist) {
-		mode += "&immutable=1"
-	}
-	db, err := sql.Open("sqlite", fmt.Sprintf("file:%s?%s&_pragma=busy_timeout(5000)", path, mode))
+	db, err := openReadOnly(path)
 	if err != nil {
 		return err
 	}
 	defer db.Close()
-	db.SetMaxOpenConns(1)
 	_, err = (&SQLite{db: db}).checkVersion()
 	return err
 }

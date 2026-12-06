@@ -3,7 +3,10 @@
 // admin TOTP seeds. Nothing reversible is stored in clear, so a stolen SQLite
 // file is inert without the key.
 //
-// The key is DATA_ENCRYPTION_KEY, apart from session signing. DeriveKey gives
+// The key is DATA_ENCRYPTION_KEY, apart from session signing. During a
+// rotation a Keyring also opens with DATA_ENCRYPTION_KEY_PREVIOUS, until the
+// start-up re-seal has sealed again with the new key what the old one sealed
+// (internal/server/key_rotation.go). DeriveKey gives
 // the key that releases before it was required derived from the session
 // secret; the gateway uses it only to seal again, with DATA_ENCRYPTION_KEY,
 // what such a release sealed (internal/server/sealed_reseal.go).
@@ -19,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"sync/atomic"
 )
 
 // version prefixes every ciphertext so the format can evolve. Open refuses a
@@ -102,4 +106,79 @@ func (b *Box) Open(token string) (string, error) {
 		return "", fmt.Errorf("secretbox: decrypt failed: %w", err)
 	}
 	return string(plaintext), nil
+}
+
+// Key names the key a sealed value opened with.
+type Key int
+
+const (
+	// Current is DATA_ENCRYPTION_KEY.
+	Current Key = iota
+	// Previous is DATA_ENCRYPTION_KEY_PREVIOUS, the key being replaced.
+	Previous
+)
+
+// Keyring seals with the current key and opens with it, falling back to the
+// previous key, during a rotation, only until Retire is called. The gateway
+// calls Retire once the start-up re-seal has sealed again with the current
+// key every value the previous key sealed (internal/server/key_rotation.go),
+// so from then on a value sealed with the previous key is refused.
+type Keyring struct {
+	current  *Box
+	previous atomic.Pointer[Box]
+}
+
+// NewKeyring builds a Keyring from the current key and, during a rotation,
+// the previous one (nil otherwise). It refuses a previous key equal to the
+// current one, which would make the rotation a no-op that looks like one.
+func NewKeyring(current, previous []byte) (*Keyring, error) {
+	cur, err := New(current)
+	if err != nil {
+		return nil, err
+	}
+	k := &Keyring{current: cur}
+	if len(previous) == 0 {
+		return k, nil
+	}
+	if hmac.Equal(current, previous) {
+		return nil, errors.New("secretbox: the previous key is the same as the current key")
+	}
+	prev, err := New(previous)
+	if err != nil {
+		return nil, fmt.Errorf("previous key: %w", err)
+	}
+	k.previous.Store(prev)
+	return k, nil
+}
+
+// Rotating reports whether the keyring still opens with the previous key.
+func (k *Keyring) Rotating() bool { return k.previous.Load() != nil }
+
+// Retire drops the previous key: from then on Open uses the current key
+// alone.
+func (k *Keyring) Retire() { k.previous.Store(nil) }
+
+// Seal seals with the current key.
+func (k *Keyring) Seal(plaintext string) (string, error) { return k.current.Seal(plaintext) }
+
+// Open opens with the current key, or with the previous key while the
+// keyring has one.
+func (k *Keyring) Open(token string) (string, error) {
+	plain, _, err := k.OpenWhich(token)
+	return plain, err
+}
+
+// OpenWhich is Open, and also names the key the value opened with. When
+// neither key opens it, the error is the current key's.
+func (k *Keyring) OpenWhich(token string) (string, Key, error) {
+	plain, err := k.current.Open(token)
+	if err == nil {
+		return plain, Current, nil
+	}
+	if prev := k.previous.Load(); prev != nil {
+		if plain, perr := prev.Open(token); perr == nil {
+			return plain, Previous, nil
+		}
+	}
+	return "", Current, err
 }

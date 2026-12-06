@@ -101,7 +101,7 @@ func TestResealDerivedSecrets(t *testing.T) {
 	st := resealWorld(t)
 	beforeTOTP, _, _ := storedSealed(t, st)
 	var lines []string
-	if err := resealDerived(context.Background(), st, []byte(resealSessionSecret), resealKey, captureLogf(&lines)); err != nil {
+	if err := resealDerived(context.Background(), st, []byte(resealSessionSecret), keyring(t, resealKey, nil), captureLogf(&lines)); err != nil {
 		t.Fatal(err)
 	}
 	totp, pending, card := storedSealed(t, st)
@@ -132,7 +132,7 @@ func TestResealDerivedSecrets(t *testing.T) {
 
 	// A second start finds nothing to seal again and writes nothing.
 	lines = nil
-	if err := resealDerived(context.Background(), st, []byte(resealSessionSecret), resealKey, captureLogf(&lines)); err != nil {
+	if err := resealDerived(context.Background(), st, []byte(resealSessionSecret), keyring(t, resealKey, nil), captureLogf(&lines)); err != nil {
 		t.Fatal(err)
 	}
 	again, againPending, againCard := storedSealed(t, st)
@@ -156,7 +156,7 @@ func TestResealDerivedWithTheWrongKeyFailsClosed(t *testing.T) {
 	st := resealWorld(t)
 	beforeTOTP, _, _ := storedSealed(t, st)
 	var lines []string
-	if err := resealDerived(context.Background(), st, []byte(resealSessionSecret), otherKey, captureLogf(&lines)); err != nil {
+	if err := resealDerived(context.Background(), st, []byte(resealSessionSecret), keyring(t, otherKey, nil), captureLogf(&lines)); err != nil {
 		t.Fatal(err)
 	}
 	totp, _, _ := storedSealed(t, st)
@@ -222,7 +222,7 @@ func TestResealRunsOnce(t *testing.T) {
 		t.Fatalf("a failing re-seal = %v", err)
 	}
 	var lines []string
-	if err := resealDerived(context.Background(), st, []byte(resealSessionSecret), resealKey, captureLogf(&lines)); err != nil {
+	if err := resealDerived(context.Background(), st, []byte(resealSessionSecret), keyring(t, resealKey, nil), captureLogf(&lines)); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(strings.Join(lines, "\n"), "3 stored secrets were sealed") {
@@ -237,7 +237,7 @@ func TestResealRunsOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines = nil
-	if err := resealDerived(context.Background(), st, []byte(resealSessionSecret), resealKey, captureLogf(&lines)); err != nil || len(lines) != 0 {
+	if err := resealDerived(context.Background(), st, []byte(resealSessionSecret), keyring(t, resealKey, nil), captureLogf(&lines)); err != nil || len(lines) != 0 {
 		t.Fatalf("a later start = %v, %q; want nothing done", err, lines)
 	}
 	got, _, _ := st.GetTOTPSecret(context.Background(), "planted@example.com")
@@ -245,4 +245,15 @@ func TestResealRunsOnce(t *testing.T) {
 	if _, err := configured.Open(got); got != planted || err == nil {
 		t.Error("a value planted after the re-seal was sealed again with DATA_ENCRYPTION_KEY")
 	}
+}
+
+// keyring is the gateway's at-rest keyring for current and, during a
+// rotation, previous.
+func keyring(t *testing.T, current, previous []byte) *secretbox.Keyring {
+	t.Helper()
+	k, err := secretbox.NewKeyring(current, previous)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return k
 }

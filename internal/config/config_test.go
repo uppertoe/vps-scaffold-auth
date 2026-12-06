@@ -16,6 +16,7 @@ func setValid(t *testing.T) {
 	t.Setenv("APP_ROLES_FILE", "/etc/vps-auth/app-roles.tsv")
 	t.Setenv("SESSION_SECRET", "0123456789abcdef0123456789abcdef") // 32 bytes
 	t.Setenv("DATA_ENCRYPTION_KEY", "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff")
+	t.Setenv("DATA_ENCRYPTION_KEY_PREVIOUS", "")
 	t.Setenv("EMAIL_BACKEND", "log")
 	// The log backend is dev-only (it writes OTP codes to the process log) and
 	// is gated behind the insecure-cookie dev flag; a minimal *valid* config
@@ -509,6 +510,51 @@ func TestDataEncryptionKeyRequired(t *testing.T) {
 	t.Setenv("DATA_ENCRYPTION_KEY", "")
 	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "DATA_ENCRYPTION_KEY is required") || !strings.Contains(err.Error(), "openssl rand -hex 32") {
 		t.Fatalf("Load without DATA_ENCRYPTION_KEY = %v, want the refusal", err)
+	}
+}
+
+// DATA_ENCRYPTION_KEY_PREVIOUS is optional. When it is set it must be 32
+// bytes in hex and differ from DATA_ENCRYPTION_KEY, and a refusal never
+// quotes either key. A member reader's token may not equal it.
+func TestDataEncryptionKeyPrevious(t *testing.T) {
+	setValid(t)
+	const current = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+	const previous = "ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100"
+	t.Setenv("DATA_ENCRYPTION_KEY_PREVIOUS", previous)
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.DataEncryptionKeyPrevious) != 32 || c.DataEncryptionKeyPrevious[0] != 0xff {
+		t.Errorf("DataEncryptionKeyPrevious = %x", c.DataEncryptionKeyPrevious)
+	}
+	for value, want := range map[string]string{
+		current:              "DATA_ENCRYPTION_KEY_PREVIOUS is the same as DATA_ENCRYPTION_KEY",
+		" " + current + "\n": "DATA_ENCRYPTION_KEY_PREVIOUS is the same as DATA_ENCRYPTION_KEY",
+		"zz" + current[2:]:   "DATA_ENCRYPTION_KEY_PREVIOUS must be written in hex",
+		current[:40]:         "DATA_ENCRYPTION_KEY_PREVIOUS: must decode to 32 bytes",
+	} {
+		t.Setenv("DATA_ENCRYPTION_KEY_PREVIOUS", value)
+		_, err := Load()
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("DATA_ENCRYPTION_KEY_PREVIOUS=%q: %v, want %q", value, err, want)
+			continue
+		}
+		if strings.Contains(err.Error(), current[:16]) || strings.Contains(err.Error(), "zz") {
+			t.Errorf("the refusal quotes the key: %v", err)
+		}
+	}
+
+	t.Setenv("DATA_ENCRYPTION_KEY_PREVIOUS", previous)
+	captureLogs(t)
+	t.Setenv("MEMBER_READER_TOKEN_DIGEST", previous)
+	writeReadersFile(t, "digest\tstaff\n")
+	c, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.UnusableMemberReaders) != 1 || c.UnusableMemberReaders[0].Problem != ProblemSecretToken {
+		t.Errorf("a reader token equal to DATA_ENCRYPTION_KEY_PREVIOUS: unusable = %+v", c.UnusableMemberReaders)
 	}
 }
 

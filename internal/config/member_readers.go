@@ -16,9 +16,12 @@ import (
 // for work it does outside a request (a weekly digest, say). Readers are
 // configured here, on the server, and never from the admin pages.
 type MemberReader struct {
-	App    string   // the app's name, used in the audit
-	Token  string   // bearer token the app sends
-	Groups []string // the groups the app may read, each once approved
+	App   string // the app's name, used in the audit
+	Token string // bearer token the app sends
+	// NextToken is the token the app moves to during a rotation
+	// (MemberReaderNextTokenEnv), accepted alongside Token; empty otherwise.
+	NextToken string
+	Groups    []string // the groups the app may read, each once approved
 }
 
 // UnusableMemberReader is a read the gateway refuses that the App feeds page
@@ -35,6 +38,12 @@ type UnusableMemberReader struct {
 // MEMBER_READER_TOKEN_ plus the app name upper-cased with "-" as "_".
 func MemberReaderTokenEnv(app string) string {
 	return "MEMBER_READER_TOKEN_" + strings.ToUpper(strings.ReplaceAll(app, "-", "_"))
+}
+
+// MemberReaderNextTokenEnv is the environment variable holding the token a
+// reader moves to during a rotation: MemberReaderTokenEnv(app) plus "_NEXT".
+func MemberReaderNextTokenEnv(app string) string {
+	return MemberReaderTokenEnv(app) + "_NEXT"
 }
 
 // DefaultMembersListenAddr is where the members endpoint listens when
@@ -159,6 +168,15 @@ func tokenProblem(token string, secrets []string) string {
 // tokenProblem and which no other app may share. An app whose token does not
 // is left without access, logged once and listed on the App feeds page, and
 // is never fatal, so the other apps and sign-in carry on.
+//
+// During a rotation an app may also have a next token, in
+// MemberReaderNextTokenEnv(app), which is accepted alongside the current one
+// (ASVS V13.2.1). It passes the same checks, and may not be shared with
+// another app's current or next token. A next token that fails them is
+// logged and ignored, and the app keeps its current token. When one app's
+// next token is another app's current token, the second app is refused as
+// sharing its token, and the first app's next token is ignored while its
+// current token is still accepted.
 func fileMemberReaders(fileGroups map[string][]string, order []string, secrets []string, logf func(string, ...any)) ([]MemberReader, []UnusableMemberReader) {
 	var unusable []UnusableMemberReader
 	refuse := func(r MemberReader, problem string) {
@@ -172,26 +190,50 @@ func fileMemberReaders(fileGroups map[string][]string, order []string, secrets [
 			refuse(r, p)
 			continue
 		}
+		next := strings.TrimSpace(os.Getenv(MemberReaderNextTokenEnv(app)))
+		switch p := tokenProblem(next, secrets); {
+		case next == "":
+		case next == r.Token:
+			logf("ERROR member readers: %s is the same as %s, so the gateway ignores it; set it to a new token from openssl rand -hex 32, or remove it.",
+				MemberReaderNextTokenEnv(app), MemberReaderTokenEnv(app))
+		case p != "":
+			logf("ERROR member readers: the gateway ignores %s and accepts only %s from %q. %s",
+				MemberReaderNextTokenEnv(app), MemberReaderTokenEnv(app), app, p)
+		default:
+			r.NextToken = next
+		}
 		added = append(added, r)
 	}
-	// No two apps may share a token: every app whose token another app also
-	// has is left out.
-	count := map[string]int{}
+	// No two apps may share a token, current or next: every app whose
+	// current token another app also has is left out, and a next token
+	// another app also has is ignored.
+	holders := map[string][]string{}
 	for _, r := range added {
-		count[r.Token]++
+		holders[r.Token] = append(holders[r.Token], r.App)
+		if r.NextToken != "" {
+			holders[r.NextToken] = append(holders[r.NextToken], r.App)
+		}
+	}
+	others := func(token, app string) []string {
+		var names []string
+		for _, o := range holders[token] {
+			if o != app {
+				names = append(names, o)
+			}
+		}
+		sort.Strings(names)
+		return names
 	}
 	var out []MemberReader
 	for _, r := range added {
-		if count[r.Token] > 1 {
-			var names []string
-			for _, o := range added {
-				if o.Token == r.Token && o.App != r.App {
-					names = append(names, o.App)
-				}
-			}
-			sort.Strings(names)
+		if names := others(r.Token, r.App); len(names) > 0 {
 			refuse(r, fmt.Sprintf(problemSharedFormat, strings.Join(names, ", ")))
 			continue
+		}
+		if names := others(r.NextToken, r.App); r.NextToken != "" && len(names) > 0 {
+			logf("ERROR member readers: %s is the same as a token for %s, so the gateway ignores it; each app needs its own.",
+				MemberReaderNextTokenEnv(r.App), strings.Join(names, ", "))
+			r.NextToken = ""
 		}
 		out = append(out, r)
 	}

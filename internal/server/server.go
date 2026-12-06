@@ -35,7 +35,7 @@ type Server struct {
 	sender        email.Sender
 	sessions      *session.Manager
 	policy        *authz.Policy
-	secrets       *secretbox.Box
+	secrets       *secretbox.Keyring
 	emailLimiter  *ratelimit.Limiter // codes sent, per (address, client IP)
 	emailCeiling  *ratelimit.Limiter // codes sent, per address from all IPs
 	emailDaily    *ratelimit.Limiter // the same, over a day
@@ -99,7 +99,10 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 	logCardRoles(p.appRoles, logPrintf)
 	// Before anything is served, so that no request reads a secret the
 	// re-seal is about to rewrite.
-	if err := resealDerived(context.Background(), st, cfg.SessionSecret, cfg.DataEncryptionKey, logPrintf); err != nil {
+	if err := resealDerived(context.Background(), st, cfg.SessionSecret, p.secrets, logPrintf); err != nil {
+		return nil, err
+	}
+	if err := rotateSealed(context.Background(), st, p.secrets, time.Now(), logPrintf); err != nil {
 		return nil, err
 	}
 	live, err := loadSessions(context.Background(), st, time.Now())

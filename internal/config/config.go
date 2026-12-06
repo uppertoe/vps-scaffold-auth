@@ -4,6 +4,7 @@
 package config
 
 import (
+	"crypto/hmac"
 	"fmt"
 	"net/netip"
 	"net/url"
@@ -204,6 +205,11 @@ type Config struct {
 	// DataEncryptionKey (32 bytes, from DATA_ENCRYPTION_KEY in hex) seals the
 	// secrets kept at rest. Required.
 	DataEncryptionKey []byte
+	// DataEncryptionKeyPrevious (DATA_ENCRYPTION_KEY_PREVIOUS) is set only
+	// during a rotation of DataEncryptionKey: the key being replaced. At
+	// start the gateway seals again with DataEncryptionKey every stored
+	// secret that opens only with it (internal/server/key_rotation.go).
+	DataEncryptionKeyPrevious []byte
 
 	// SigningKey is the Ed25519 seed (32 bytes, from AUTH_SIGNING_KEY in
 	// hex) that signs the identity assertion /verify returns in
@@ -402,6 +408,12 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 	}
 	if len(c.DataEncryptionKey) == 0 {
 		return nil, fmt.Errorf("DATA_ENCRYPTION_KEY is required: set it to the output of openssl rand -hex 32. A gateway that ran without it seals its stored secrets again with it at the next start")
+	}
+	if c.DataEncryptionKeyPrevious, err = gethexkey("DATA_ENCRYPTION_KEY_PREVIOUS", "the DATA_ENCRYPTION_KEY being replaced"); err != nil {
+		return nil, err
+	}
+	if len(c.DataEncryptionKeyPrevious) > 0 && hmac.Equal(c.DataEncryptionKeyPrevious, c.DataEncryptionKey) {
+		return nil, fmt.Errorf("DATA_ENCRYPTION_KEY_PREVIOUS is the same as DATA_ENCRYPTION_KEY: during a rotation it holds the key being replaced, so set DATA_ENCRYPTION_KEY to a new key from openssl rand -hex 32, or remove DATA_ENCRYPTION_KEY_PREVIOUS")
 	}
 	if c.SigningKey, err = gethexkey("AUTH_SIGNING_KEY", "the gateway's -gen-signing-key flag"); err != nil {
 		return nil, err

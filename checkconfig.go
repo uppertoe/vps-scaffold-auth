@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
@@ -21,7 +22,8 @@ import (
 //
 // It never listens, takes the database lock, sends mail, or opens the
 // database for writing. It reads the database only to make the schema
-// refusals, read-only, and only when the file is there.
+// refusals and to open the stored secrets with the at-rest keys, read-only,
+// and only when the file is there.
 //
 // A manifest line the parser would skip is a problem here, although a start
 // only logs it: a skipped line leaves an app out or refuses its guards, which
@@ -63,6 +65,17 @@ func runCheckConfig(stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "The database schema was not checked: there is no database at %s. A start creates one there.\n", cfg.SQLitePath)
 		case err != nil:
 			problem("store: %v", err)
+		default:
+			// The stored secrets against the at-rest keys, so that a
+			// wrong key, or a rotation's state, is known before a start.
+			if line, warnings, err := server.CheckSealed(cfg, time.Now()); err != nil {
+				problem("%v", err)
+			} else {
+				fmt.Fprintln(stdout, line)
+				for _, w := range warnings {
+					warn("%s", w)
+				}
+			}
 		}
 	}
 
