@@ -136,12 +136,16 @@ func openKeyCheck(keys *secretbox.Keyring, sealed string) (secretbox.Key, bool) 
 	return which, err == nil && plain == keyCheckText
 }
 
+// keyCheckDamaged ends every key-check refusal: the way out when the keys
+// are right and the key check itself is damaged.
+const keyCheckDamaged = " If both keys are right, the key check may be damaged: with the gateway stopped, delete the key_check row and start again"
+
 // keyCheckRefusal is the error for a key check that opens with neither key.
 func keyCheckRefusal(rotating bool) error {
 	if rotating {
-		return errors.New("stored secrets: the key check opens with neither DATA_ENCRYPTION_KEY nor DATA_ENCRYPTION_KEY_PREVIOUS, so the gateway does not start: one of them must be the key the gateway last ran with, which during a rotation is DATA_ENCRYPTION_KEY_PREVIOUS")
+		return errors.New("stored secrets: the key check opens with neither DATA_ENCRYPTION_KEY nor DATA_ENCRYPTION_KEY_PREVIOUS, so the gateway does not start: one of them must be the key the gateway last ran with, which during a rotation is DATA_ENCRYPTION_KEY_PREVIOUS." + keyCheckDamaged)
 	}
-	return errors.New("stored secrets: the key check does not open with DATA_ENCRYPTION_KEY, so it is not the key the gateway last ran with and the gateway does not start: set DATA_ENCRYPTION_KEY to that key, or, to rotate it or to start on a database restored from an older backup, set DATA_ENCRYPTION_KEY_PREVIOUS to the key that database was sealed with")
+	return errors.New("stored secrets: the key check does not open with DATA_ENCRYPTION_KEY, so it is not the key the gateway last ran with and the gateway does not start: set DATA_ENCRYPTION_KEY to that key, or, to rotate it or to start on a database restored from an older backup, set DATA_ENCRYPTION_KEY_PREVIOUS to the key that database was sealed with." + keyCheckDamaged)
 }
 
 // bootstrapRefusal is the error for a database without a key check whose

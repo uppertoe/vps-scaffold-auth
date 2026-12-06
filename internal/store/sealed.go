@@ -194,6 +194,14 @@ func (s *SQLite) KeyCheck(ctx context.Context) (sealed string, ok bool, err erro
 	return keyCheckIn(ctx, s.db)
 }
 
+// DeleteKeyCheck deletes the key check, as an operator does by hand
+// (DELETE FROM key_check) to recover from a lost key or a damaged key
+// check; the next start makes a new one, or names what no key opens.
+func (s *SQLite) DeleteKeyCheck(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM key_check`)
+	return err
+}
+
 func keyCheckIn(ctx context.Context, db *sql.DB) (string, bool, error) {
 	var v string
 	err := db.QueryRowContext(ctx, `SELECT sealed FROM key_check WHERE id = 1`).Scan(&v)

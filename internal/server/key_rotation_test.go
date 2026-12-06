@@ -333,6 +333,61 @@ func TestKeyCheckRefusesWrongKeys(t *testing.T) {
 	})
 }
 
+// Every key-check refusal says how to recover from a damaged key check,
+// and doing so loses nothing: with the right key and the key check deleted,
+// the next start makes a new one from the secrets that open.
+func TestKeyCheckDamagedRecovers(t *testing.T) {
+	for _, rotating := range []bool{false, true} {
+		if err := keyCheckRefusal(rotating); !strings.HasSuffix(err.Error(), "If both keys are right, the key check may be damaged: with the gateway stopped, delete the key_check row and start again") {
+			t.Errorf("rotating %v: refusal = %q", rotating, err)
+		}
+	}
+	st := rotationWorld(t, rotationOldKey)
+	mustStart(t, st, rotationOldKey, nil)
+	// A damaged key check: one sealed with another key.
+	third, _ := secretbox.New(rotationThirdKey)
+	if err := st.RotateSealed(context.Background(), time.Now(), sealWith(t, third, keyCheckText), nil); err != nil {
+		t.Fatal(err)
+	}
+	refused(t, st, rotationOldKey, nil, "If both keys are right, the key check may be damaged")
+	if err := st.DeleteKeyCheck(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	mustStart(t, st, rotationOldKey, nil)
+	if !keyCheckOpensWith(t, st, rotationOldKey) {
+		t.Error("no new key check")
+	}
+	opensWith(t, st, rotationOldKey)
+}
+
+// A lost key: with the key check deleted, the start refuses and names the
+// columns no key opens; with those rows deleted, it starts.
+func TestKeyCheckLostKeyRecovery(t *testing.T) {
+	st := rotationWorld(t, rotationOldKey)
+	mustStart(t, st, rotationOldKey, nil)
+	if err := st.DeleteKeyCheck(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	refused(t, st, rotationNewKey, nil, refusedBootstrap+" 4 sealed values (2 in totp_secrets.secret, 1 in totp_pending.secret, 1 in break_glass_codes.token_enc)")
+	ctx := context.Background()
+	for _, e := range []string{"a@example.com", "b@example.com"} {
+		if err := st.DeleteTOTPSecret(ctx, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.DeleteTOTPPending(ctx, 7); err != nil {
+		t.Fatal(err)
+	}
+	card, _, _ := st.LookupBreakGlassByTokenHash(ctx, "h1")
+	if err := st.RevokeBreakGlassCode(ctx, card.ID); err != nil {
+		t.Fatal(err)
+	}
+	mustStart(t, st, rotationNewKey, nil)
+	if !keyCheckOpensWith(t, st, rotationNewKey) {
+		t.Error("no new key check")
+	}
+}
+
 // The reviewer's case: one stored secret that no key opens, a rotation,
 // and a restart before DATA_ENCRYPTION_KEY_PREVIOUS is removed. Nothing has
 // changed, so the restart starts, and logs the orphan.

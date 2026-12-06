@@ -595,10 +595,25 @@ opened again.
 Rotating the key is enough when the key was exposed alone. If the key was
 exposed together with the database or a backup, the secrets themselves are
 known, so after the rotation every administrator must set up a new
-authenticator and every card must be replaced. If the old key has been lost,
-the secrets it sealed cannot be recovered. In that case, delete the named rows
-from the database while the gateway is stopped, and set up those
-authenticators and cards again.
+authenticator and every card must be replaced.
+
+If the key the secrets were sealed with has been lost, those secrets cannot be
+recovered, and the authenticators and cards they belong to must be set up
+again. To start without them, take these steps with the gateway stopped:
+
+1. Delete the key check with `DELETE FROM key_check;`.
+2. Start the gateway. It refuses with `there is no key check yet, and none of
+   the N sealed values (…)`, naming each table and column.
+3. Delete the rows in those columns: `DELETE FROM totp_secrets;`,
+   `DELETE FROM totp_pending;` or `DELETE FROM break_glass_codes WHERE status = 'active';`,
+   as named.
+4. Start the gateway, which makes a new key check, then set up those
+   authenticators and cards again.
+
+If both keys are known to be right but the start is still refused, the key
+check may be damaged. With the gateway stopped, delete it with
+`DELETE FROM key_check;` and start again. The gateway makes a new one from the
+secrets that open, and nothing is lost.
 
 A release from before key rotation ignores `DATA_ENCRYPTION_KEY_PREVIOUS`, so
 the first start with the new key must be on a release that has it. Once the

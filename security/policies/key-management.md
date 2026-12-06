@@ -89,5 +89,11 @@ needed depends on what was exposed with it:
   change them. After the rotation, every administrator sets up a new
   authenticator, and every card is replaced with a new code and reprinted.
 - If `DATA_ENCRYPTION_KEY` has been lost, the secrets it sealed cannot be
-  recovered. Delete the rows the refusal names while the gateway is stopped,
-  then set up those authenticators and cards again.
+  recovered, and those authenticators and cards must be set up again. With
+  the gateway stopped, delete the `key_check` row. The next start refuses
+  and names the columns whose values open with no key. Delete those rows,
+  then start the gateway, which makes a new key check.
+- If both keys are known to be right but the start is refused, the key check
+  may be damaged. With the gateway stopped, delete the `key_check` row and
+  start again. The gateway makes a new one from the secrets that open, and
+  nothing is lost.
