@@ -111,7 +111,7 @@ func TestDatabaseFromALaterReleaseIsRefused(t *testing.T) {
 	}
 }
 
-// A database with no card design is given Department standard, with the
+// A database with no card design is given the Standard design, with the
 // values a new database has.
 func TestDatabaseWithoutADesignIsGivenTheStandard(t *testing.T) {
 	path := openAltered(t, `DELETE FROM card_designs`)

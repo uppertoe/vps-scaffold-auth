@@ -103,7 +103,9 @@ type rolesWorld struct {
 	members map[string]int
 	feeds   map[string]bool
 	cards   []store.BreakGlassCode // active cards that name an app role
-	invites []store.Invitation     // every invitation, newest sent first
+	// anyCard is whether any card has ever been made, whatever its state.
+	anyCard bool
+	invites []store.Invitation // every invitation, newest sent first
 	now     time.Time
 	// standing is each list's listOutsiders answer, read once per request.
 	standing map[string]listStanding
@@ -142,6 +144,7 @@ func (s *Server) loadRolesWorld(ctx context.Context) (*rolesWorld, error) {
 	if err != nil {
 		return nil, err
 	}
+	w.anyCard = len(codes) > 0
 	for _, c := range codes {
 		if c.Status == store.BreakGlassActive && c.App != "" {
 			w.cards = append(w.cards, c)

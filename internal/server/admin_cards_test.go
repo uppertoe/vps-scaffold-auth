@@ -152,7 +152,7 @@ func TestCardPagesRender(t *testing.T) {
 		"/admin/break/new?app=notebook":            {"Page a scan opens", "Item search", "notebook.example.com/search", "One card already", "Create the card"},
 		"/admin/break/" + sid:                      {"Opens Notebook for whoever holds it", "Notebook home page", "Download the PDF", "Replace or withdraw the card", "Nobody has scanned this card yet."},
 		"/admin/break/" + sid + "?confirm=replace": {"Replace the card for Assembly Lab 1?", "Keep the card"},
-		"/admin/break/designs":                     {"Department standard", "One card uses it · A6"},
+		"/admin/break/designs":                     {"Standard", "One card uses it · A6"},
 		"/admin/break/designs/" + did:              {"One active card uses this design.", "Saving the design changes the look of one card.", "Easiest to read", "Postcard, 105 × 148 mm"},
 		"/admin/break/designs/new":                 {"This design is not saved yet.", "Saving adds the design to the list."},
 		"/admin/apps/notebook":                     {"Create a break-glass card for this role", "/admin/break/new?app=notebook"},
@@ -342,7 +342,7 @@ func TestDesignInUseAndSave(t *testing.T) {
 	if got.Header != "#9b1c1c" || got.Title != "Code blue" || got.Size != "A4" {
 		t.Errorf("saved design = %+v", got)
 	}
-	mail := mailWithSubject(sender, "The card design Department standard has changed.")
+	mail := mailWithSubject(sender, "The card design Standard has changed.")
 	if len(mail) != 1 || !strings.Contains(mail[0].Text, "one card uses it") {
 		t.Fatalf("emails = %+v", mail)
 	}

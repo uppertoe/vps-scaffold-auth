@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// A new database has one design, Department standard, at A6.
+// A new database has one design, Standard, at A6.
 func TestFreshDatabaseHasTheStandardDesign(t *testing.T) {
 	s := newTestStore(t)
 	ds, err := s.ListCardDesigns(context.Background())

@@ -90,6 +90,9 @@ type adminData struct {
 	ReadersMenu    string
 	ReadersWaiting int
 	ReadersTitle   string
+	// FeedsOn is whether GROUP_FEEDS names any feed, read from the
+	// configuration with no query. The Groups pages mention feeds only then.
+	FeedsOn bool
 	// Sessions page.
 	Sessions *sessionsView
 	// People page: the search, or one person (admin_people.go).
@@ -159,6 +162,9 @@ type settingsView struct {
 	WebhookURL      string
 	WebhookTimeout  string
 	HasLogo         bool
+	// CardsUsed shows the card settings and the logo's card clause once a
+	// card has been made or the manifest declares a card role.
+	CardsUsed bool
 }
 
 type groupView struct {
@@ -406,6 +412,7 @@ func (s *Server) renderAdmin(w http.ResponseWriter, r *http.Request, status int,
 	if data.Notice == "" && data.Warning == "" && !data.NoticeInPage {
 		data.Notice, data.Warning = s.takeNotice(w, r)
 	}
+	data.FeedsOn = len(s.cfg.GroupFeeds) > 0
 	if data.ReadersOn = s.readersOn(); data.ReadersOn {
 		data.ReadersMenu = msgFeedsMenu
 		if apps := s.waitingReaders(r.Context()); len(apps) > 0 {

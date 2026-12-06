@@ -18,9 +18,9 @@
 {{if .Apps}}{{template "rolelist" .Apps}}{{else}}<div class="focus off"><span>No app matches the filter.</span></div>{{end}}
 {{with .Key}}
 <div class="rkey">
-  <div><span>{{range .Amber}}{{template "token" .}}{{end}}</span><span>Amber tokens admit strangers, or people who have not signed in.</span></div>
+  {{if .ShowAmber}}<div><span>{{range .Amber}}{{template "token" .}}{{end}}</span><span>Amber tokens admit strangers, or people who have not signed in.</span></div>{{end}}
   <div><span>{{range .Grey}}{{template "token" .}}{{end}}</span><span>Grey tokens admit signed-in staff: everyone at a domain, the people on a list, or people given the role directly.</span></div>
-  <div><span>{{template "token" .Card}}</span><span>Red tokens admit whoever carries a break-glass card, who is not identified.</span></div>
+  {{if .ShowCard}}<div><span>{{template "token" .Card}}</span><span>Red tokens admit whoever carries a break-glass card, who is not identified.</span></div>{{end}}
   <div><span><span class="tok static">{{template "ico" "k-lock"}}<span class="l">Open to everyone</span></span></span><span>The app leaves these paths open to everyone, with a reason for each.</span></div>
 </div>
 <div class="rscale"><h4>Reach, from the most people to the fewest</h4><div class="ladder">

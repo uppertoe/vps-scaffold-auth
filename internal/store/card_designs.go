@@ -10,7 +10,7 @@ import (
 
 // Card designs. A design sets the colours, logo, title, steps and printed
 // size of the break-glass cards that use it. The store keeps at least one:
-// openSchema adds Department standard to a database with none, and the last
+// openSchema adds Standard to a database with none, and the last
 // design cannot be deleted.
 
 // Where a design's logo comes from.
@@ -27,8 +27,9 @@ const (
 	DesignLogoPanel = "panel"
 )
 
-// StandardDesignName names the design a new database is given.
-const StandardDesignName = "Department standard"
+// StandardDesignName names the design a new database is given. A database
+// seeded before it was renamed keeps the name it was given.
+const StandardDesignName = "Standard"
 
 // Default design values: the Department preset and the prototype's wording.
 const (
@@ -127,7 +128,7 @@ func standardDesign() CardDesign {
 	}
 }
 
-// seedDesign gives a database with no card design Department standard.
+// seedDesign gives a database with no card design Standard.
 func seedDesign(tx *sql.Tx) error {
 	var n int
 	if err := tx.QueryRow(`SELECT COUNT(*) FROM card_designs`).Scan(&n); err != nil || n > 0 {
