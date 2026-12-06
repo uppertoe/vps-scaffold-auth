@@ -36,10 +36,11 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     read_only: true
-    tmpfs: [/tmp]
+    tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
     volumes:
       - auth_data:/data
       - ./app-roles.tsv:/etc/vps-auth/app-roles.tsv:ro
+      - ./member-readers.tsv:/etc/vps-auth/member-readers.tsv:ro
     mem_limit: 128m
     pids_limit: 128
     environment:
@@ -65,7 +66,7 @@ services:
       # Code requests per client IP; the last test spends the rest of it.
       - RATELIMIT_PER_IP=40/15m
       # One app reads group members over its own network, as on the servers.
-      - MEMBER_READERS=reader=staff
+      - MEMBER_READERS_FILE=/etc/vps-auth/member-readers.tsv
       - MEMBER_READER_TOKEN_READER=e2e-reader-token-0123456789abcdefghij
       # Empty in the main pass. The network pass (scripts/e2e.sh) sets it to
       # every IPv4 address, so that each test client is inside the network.

@@ -32,7 +32,11 @@ services:
       - caddy_config:/config
     networks: [web]
     depends_on: [auth]
-    # Caddy keeps the caps it needs to bind :80/:443; we just stop it gaining more.
+    # Caddy keeps only the capability it needs to bind :80 and :443.
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
     security_opt:
       - no-new-privileges:true
 
@@ -59,8 +63,9 @@ services:
     security_opt:
       - no-new-privileges:true
     read_only: true
+    # A small /tmp that holds no programs, as on the scaffold's servers.
     tmpfs:
-      - /tmp
+      - /tmp:size=16m,noexec,nosuid,nodev
     mem_limit: 128m
     pids_limit: 128
     healthcheck:
@@ -77,6 +82,8 @@ services:
     image: traefik/whoami@sha256:c4717a8d1f0134a7444e24f881160e033991f23027c6c5a9a3f8fd22e70d1d44
     restart: unless-stopped
     networks: [web]
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
 

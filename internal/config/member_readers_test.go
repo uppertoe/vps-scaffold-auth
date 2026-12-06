@@ -10,21 +10,6 @@ import (
 
 const readerToken = "0123456789abcdef0123456789abcdef-a"
 
-func TestMemberReaders(t *testing.T) {
-	setValid(t)
-	t.Setenv("MEMBER_READER_TOKEN_TEACHING_CASES", readerToken)
-	t.Setenv("MEMBER_READERS", "teaching-cases=teaching_cases_coordinators,Rdh-Advisers,rdh-advisers")
-	c, err := Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(c.MemberReaders) != 1 || c.MemberReaders[0].App != "teaching-cases" ||
-		strings.Join(c.MemberReaders[0].Groups, " ") != "teaching_cases_coordinators rdh-advisers" ||
-		c.MembersListenAddr != DefaultMembersListenAddr {
-		t.Fatalf("readers = %+v on %q", c.MemberReaders, c.MembersListenAddr)
-	}
-}
-
 func TestMemberReadersOffByDefault(t *testing.T) {
 	setValid(t)
 	c, err := Load()
@@ -38,40 +23,6 @@ func TestMemberReadersOffByDefault(t *testing.T) {
 	// public connections there.
 	if c.MembersAlias != "auth-members" || c.MembersReadersSet {
 		t.Fatalf("alias %q, readers set %v", c.MembersAlias, c.MembersReadersSet)
-	}
-}
-
-func TestMemberReadersRefused(t *testing.T) {
-	for name, tc := range map[string]struct {
-		readers string
-		env     map[string]string
-		want    string
-	}{
-		"a base role":      {"app=admin", map[string]string{"MEMBER_READER_TOKEN_APP": readerToken}, "may not read"},
-		"guest":            {"app=staff,guest", map[string]string{"MEMBER_READER_TOKEN_APP": readerToken}, "may not read"},
-		"a capital role":   {"app=staff,Admin", map[string]string{"MEMBER_READER_TOKEN_APP": readerToken}, "may not read"},
-		"no token":         {"app=staff", nil, "needs MEMBER_READER_TOKEN_APP"},
-		"a short token":    {"app=staff", map[string]string{"MEMBER_READER_TOKEN_APP": "short-token-0123456789"}, "32+"},
-		"a shared token":   {"app=staff two=staff", map[string]string{"MEMBER_READER_TOKEN_APP": readerToken, "MEMBER_READER_TOKEN_TWO": readerToken}, "share a token"},
-		"no groups":        {"app=", map[string]string{"MEMBER_READER_TOKEN_APP": readerToken}, "want app=group"},
-		"a bad group name": {"app=Staff!", map[string]string{"MEMBER_READER_TOKEN_APP": readerToken}, "may not read"},
-		"listed twice":     {"app=a app=b", map[string]string{"MEMBER_READER_TOKEN_APP": readerToken}, "listed twice"},
-		"the public port":  {"app=staff", map[string]string{"MEMBER_READER_TOKEN_APP": readerToken, "LISTEN_ADDR": ":8080", "MEMBERS_LISTEN_ADDR": "0.0.0.0:8080"}, "different port"},
-		"the port by name": {"app=staff", map[string]string{"MEMBER_READER_TOKEN_APP": readerToken, "LISTEN_ADDR": ":80", "MEMBERS_LISTEN_ADDR": ":http"}, "different port"},
-		"a padded port":    {"app=staff", map[string]string{"MEMBER_READER_TOKEN_APP": readerToken, "LISTEN_ADDR": ":8080", "MEMBERS_LISTEN_ADDR": ":08080"}, "different port"},
-		"no port":          {"app=staff", map[string]string{"MEMBER_READER_TOKEN_APP": readerToken, "MEMBERS_LISTEN_ADDR": "auth"}, "needs a port"},
-		"no network name":  {"app=staff", map[string]string{"MEMBER_READER_TOKEN_APP": readerToken, "MEMBERS_LISTEN_ADDR": ":8081"}, "needs the name"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			setValid(t)
-			for k, v := range tc.env {
-				t.Setenv(k, v)
-			}
-			t.Setenv("MEMBER_READERS", tc.readers)
-			if _, err := Load(); err == nil || !strings.Contains(err.Error(), tc.want) {
-				t.Fatalf("err = %v, want %q", err, tc.want)
-			}
-		})
 	}
 }
 
@@ -148,50 +99,19 @@ func TestMemberReadersFile(t *testing.T) {
 	}
 }
 
-// An app in MEMBER_READERS keeps exactly its groups there: the file's rows
-// for it are ignored, and any group only the file names is listed as refused.
-// An app only in the file keeps its own groups.
-func TestMemberReadersEnvDecidesAnAppInBoth(t *testing.T) {
-	setValid(t)
-	logs := captureLogs(t)
-	t.Setenv("MEMBER_READER_TOKEN_DIGEST", readerToken)
-	t.Setenv("MEMBER_READER_TOKEN_ROSTER", readerToken+"-roster")
-	t.Setenv("MEMBER_READER_TOKEN_PLANNER", readerToken+"-planner")
-	t.Setenv("MEMBER_READERS", "digest=coordinators,leads roster=fellows")
-	writeReadersFile(t, "digest\tleads\ndigest\texecutive\ndigest\tadmins\nroster\tfellows\nplanner\tadvisers\n")
-	c, err := Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := readerGroups(c)
-	if len(got) != 3 || got["digest"] != "coordinators leads" || got["roster"] != "fellows" || got["planner"] != "advisers" {
-		t.Fatalf("readers = %v", got)
-	}
-	if len(c.UnusableMemberReaders) != 1 || c.UnusableMemberReaders[0].App != "digest" ||
-		strings.Join(c.UnusableMemberReaders[0].Groups, " ") != "executive admins" || c.UnusableMemberReaders[0].Problem != ProblemEnvWins {
-		t.Fatalf("unusable = %+v", c.UnusableMemberReaders)
-	}
-	// One line for each app in both: digest names the ignored groups, and
-	// roster, whose rows add nothing, is still noted.
-	if len(*logs) != 2 || !strings.Contains((*logs)[0], "executive, admins") || !strings.Contains((*logs)[1], `"roster"`) {
-		t.Errorf("logs = %q", *logs)
-	}
-}
-
 // A token must have more than eight distinct characters and must not be any
 // of the gateway's other secrets. A token that fails leaves its app without
-// access, from either setting, and never stops the gateway.
+// access, and never stops the gateway.
 func TestMemberReadersWeakTokens(t *testing.T) {
 	setValid(t)
 	logs := captureLogs(t)
 	t.Setenv("RESEND_API_KEY", "re_0123456789abcdefghijklmnopqrstuvwxyz")
-	t.Setenv("MEMBER_READER_TOKEN_REPEAT", strings.Repeat("a", 40))             // env, too simple
-	t.Setenv("MEMBER_READER_TOKEN_EIGHT", strings.Repeat("abcdefgh", 5))        // file, eight symbols
+	t.Setenv("MEMBER_READER_TOKEN_REPEAT", strings.Repeat("a", 40))             // too simple
+	t.Setenv("MEMBER_READER_TOKEN_EIGHT", strings.Repeat("abcdefgh", 5))        // eight symbols
 	t.Setenv("MEMBER_READER_TOKEN_SESSION", "0123456789abcdef0123456789abcdef") // SESSION_SECRET
 	t.Setenv("MEMBER_READER_TOKEN_RESEND", "re_0123456789abcdefghijklmnopqrstuvwxyz")
 	t.Setenv("MEMBER_READER_TOKEN_NINE", strings.Repeat("abcdefghi", 4)) // nine symbols: enough
-	t.Setenv("MEMBER_READERS", "repeat=staff session=staff")
-	writeReadersFile(t, "eight\tstaff\nresend\tstaff\nnine\tstaff\n")
+	writeReadersFile(t, "repeat\tstaff\nsession\tstaff\neight\tstaff\nresend\tstaff\nnine\tstaff\n")
 	c, err := Load()
 	if err != nil {
 		t.Fatal(err)
@@ -223,7 +143,7 @@ func TestMemberReadersWeakTokens(t *testing.T) {
 	}
 }
 
-// The file and MEMBER_READERS accept exactly the gateway's own group names:
+// The file accepts exactly the gateway's own group names:
 // lower case after lower-casing, letters, digits, "-" and "_", no dots.
 func TestMemberReadersGroupGrammar(t *testing.T) {
 	setValid(t)
@@ -237,41 +157,31 @@ func TestMemberReadersGroupGrammar(t *testing.T) {
 	if got := readerGroups(c); got["digest"] != "_leads rdh-relievers" {
 		t.Fatalf("readers = %v", got)
 	}
-	setValid(t)
-	t.Setenv("MEMBER_READERS_FILE", "")
-	t.Setenv("MEMBER_READERS", "digest=night-shift.v2")
-	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "may not read") {
-		t.Fatalf("err = %v", err)
-	}
 }
 
-// The members alias is set whenever either setting is, even with no usable
-// reader, so the public listener always refuses the members networks. With
-// readers only from the file, a bad MEMBERS_LISTEN_ADDR is logged, not
-// fatal, and the gateway runs without the members listener.
+// The members endpoint listens on DefaultMembersListenAddr whenever the
+// file is set, even with no usable reader. A LISTEN_ADDR on the same port is
+// logged, not fatal, and the gateway runs without the members listener; the
+// alias is refused on the public listener either way.
 func TestMembersListenFromTheFile(t *testing.T) {
 	for name, tc := range map[string]struct {
-		addr, listen, alias string
+		listenAddr, listen string
 	}{
-		"default":         {"", DefaultMembersListenAddr, "auth-members"},
-		"no host":         {":8081", "", "auth-members"},
-		"no port":         {"auth", "", "auth-members"},
-		"the public port": {"members:8080", "", "members"},
+		"default":            {":8080", DefaultMembersListenAddr},
+		"the members port":   {":8081", ""},
+		"the port by number": {"0.0.0.0:08081", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			setValid(t)
 			logs := captureLogs(t)
-			t.Setenv("LISTEN_ADDR", ":8080")
-			if tc.addr != "" {
-				t.Setenv("MEMBERS_LISTEN_ADDR", tc.addr)
-			}
+			t.Setenv("LISTEN_ADDR", tc.listenAddr)
 			writeReadersFile(t, "# no apps yet\n")
 			c, err := Load()
 			if err != nil {
 				t.Fatal(err)
 			}
-			if c.MembersListenAddr != tc.listen || c.MembersAlias != tc.alias || c.MembersRequired {
-				t.Fatalf("listen %q alias %q required %v", c.MembersListenAddr, c.MembersAlias, c.MembersRequired)
+			if c.MembersListenAddr != tc.listen || c.MembersAlias != "auth-members" || !c.MembersReadersSet {
+				t.Fatalf("listen %q alias %q readers set %v", c.MembersListenAddr, c.MembersAlias, c.MembersReadersSet)
 			}
 			if (tc.listen == "") != (len(*logs) == 1) {
 				t.Errorf("logs = %q", *logs)
@@ -280,36 +190,48 @@ func TestMembersListenFromTheFile(t *testing.T) {
 	}
 }
 
+// MEMBER_READERS and MEMBERS_LISTEN_ADDR are retired: a gateway that still
+// sets them starts, with no reader and the usual alias, and names them for
+// the start-up warning.
+func TestRetiredMemberSettingsAreIgnored(t *testing.T) {
+	setValid(t)
+	captureLogs(t)
+	t.Setenv("MEMBER_READER_TOKEN_DIGEST", readerToken)
+	t.Setenv("MEMBER_READERS", "digest=coordinators")
+	t.Setenv("MEMBERS_LISTEN_ADDR", "members:9000")
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.MemberReaders) != 0 || c.MembersListenAddr != "" || c.MembersAlias != "auth-members" || c.MembersReadersSet {
+		t.Fatalf("readers %+v on %q, alias %q", c.MemberReaders, c.MembersListenAddr, c.MembersAlias)
+	}
+	if strings.Join(c.RetiredSet, " ") != "MEMBER_READERS MEMBERS_LISTEN_ADDR" {
+		t.Errorf("RetiredSet = %v", c.RetiredSet)
+	}
+}
+
 // A problem with the file never stops the gateway: a missing file is logged
-// and the environment's readers still apply.
+// and leaves no reader, the endpoint still listens, and the alias is still
+// refused on the public listener.
 func TestMemberReadersFileMissing(t *testing.T) {
 	setValid(t)
 	logs := captureLogs(t)
 	t.Setenv("MEMBER_READER_TOKEN_DIGEST", readerToken)
-	t.Setenv("MEMBER_READERS", "digest=coordinators")
 	t.Setenv("MEMBER_READERS_FILE", filepath.Join(t.TempDir(), "absent.tsv"))
 	c, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := readerGroups(c); len(got) != 1 || got["digest"] != "coordinators" || c.MembersListenAddr == "" {
-		t.Fatalf("readers = %v on %q", got, c.MembersListenAddr)
+	if len(c.MemberReaders) != 0 || c.MembersListenAddr != DefaultMembersListenAddr || c.MembersAlias != "auth-members" {
+		t.Fatalf("readers = %+v on %q, alias %q", c.MemberReaders, c.MembersListenAddr, c.MembersAlias)
 	}
 	// An unreadable file must never clear approvals.
-	if c.MemberReadersFileRead || strings.Join(c.MemberReadersEnvApps, " ") != "digest" {
-		t.Fatalf("file read %v, env apps %v", c.MemberReadersFileRead, c.MemberReadersEnvApps)
+	if c.MemberReadersFileRead {
+		t.Fatal("an unreadable file counts as read")
 	}
 	if len(*logs) != 1 || !strings.Contains((*logs)[0], "ERROR member readers") || !strings.Contains((*logs)[0], "absent.tsv") {
 		t.Errorf("logs = %q", *logs)
-	}
-
-	// With nothing else configured, a missing file leaves no reader, but
-	// the members alias is still refused on the public listener.
-	setValid(t)
-	t.Setenv("MEMBER_READERS", "")
-	c, err = Load()
-	if err != nil || len(c.MemberReaders) != 0 || c.MembersAlias != "auth-members" {
-		t.Fatalf("readers = %+v on %q, %v", c.MemberReaders, c.MembersAlias, err)
 	}
 }
 
@@ -322,11 +244,9 @@ func TestMemberReadersFileAppWithoutToken(t *testing.T) {
 	logs := captureLogs(t)
 	t.Setenv("MEMBER_READER_TOKEN_DIGEST", readerToken)
 	t.Setenv("MEMBER_READER_TOKEN_SHORT_ONE", "short-token-0123456789")
-	t.Setenv("MEMBER_READER_TOKEN_COPY", readerToken)           // the same as digest's
-	t.Setenv("MEMBER_READER_TOKEN_TWIN_A", readerToken+"-twin") // two file apps share
+	t.Setenv("MEMBER_READER_TOKEN_TWIN_A", readerToken+"-twin") // two apps share
 	t.Setenv("MEMBER_READER_TOKEN_TWIN_B", readerToken+"-twin") // this token
-	t.Setenv("MEMBER_READERS", "digest=coordinators")
-	writeReadersFile(t, "teaching-cases\tcoordinators\nteaching-cases\tleads\nshort-one\treviewers\ncopy\treviewers\ntwin-a\tleads\ntwin-b\tleads\n")
+	writeReadersFile(t, "digest\tcoordinators\nteaching-cases\tcoordinators\nteaching-cases\tleads\nshort-one\treviewers\ntwin-a\tleads\ntwin-b\tleads\n")
 	c, err := Load()
 	if err != nil {
 		t.Fatal(err)
@@ -343,7 +263,6 @@ func TestMemberReadersFileAppWithoutToken(t *testing.T) {
 		t.Fatalf("file read %v, pairs %v", c.MemberReadersFileRead, c.MemberReadersFilePairs)
 	}
 	want := map[string]string{
-		"copy":           "MEMBER_READER_TOKEN_COPY",
 		"short-one":      "MEMBER_READER_TOKEN_SHORT_ONE",
 		"teaching-cases": "MEMBER_READER_TOKEN_TEACHING_CASES",
 		"twin-a":         "MEMBER_READER_TOKEN_TWIN_A",
@@ -372,21 +291,9 @@ func TestMemberReadersFileAppWithoutToken(t *testing.T) {
 	// Only an app without a token: the endpoint still runs, and answers it
 	// as an unknown token.
 	setValid(t)
-	t.Setenv("MEMBER_READERS", "")
 	writeReadersFile(t, "teaching-cases\tcoordinators\n")
 	c, err = Load()
 	if err != nil || len(c.MemberReaders) != 0 || len(c.UnusableMemberReaders) != 1 || c.MembersListenAddr != DefaultMembersListenAddr {
 		t.Fatalf("readers = %+v, unusable %+v on %q, %v", c.MemberReaders, c.UnusableMemberReaders, c.MembersListenAddr, err)
-	}
-}
-
-// Problems in MEMBER_READERS itself still stop the gateway, with the file set.
-func TestMemberReadersEnvStillRefusedWithFile(t *testing.T) {
-	setValid(t)
-	captureLogs(t)
-	writeReadersFile(t, "digest\tcoordinators\n")
-	t.Setenv("MEMBER_READERS", "app=staff")
-	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "needs MEMBER_READER_TOKEN_APP") {
-		t.Fatalf("err = %v", err)
 	}
 }

@@ -71,19 +71,13 @@ var adminWarnings = map[string]string{
 // It is HttpOnly, SameSite=Strict, lives for a few seconds and is cleared when
 // read. With TLS the __Host- prefix also stops a sibling subdomain setting it.
 func (s *Server) noticeCookieName() string {
-	if s.cfg.CookieInsecure {
-		return "admin_notice"
-	}
-	return "__Host-admin_notice"
+	return s.hostCookie("admin_notice")
 }
 
 // redirectDone sends the browser back to path after an admin action, with the
 // notice code in a short-lived cookie.
 func (s *Server) redirectDone(w http.ResponseWriter, r *http.Request, path, done, group string) {
-	http.SetCookie(w, &http.Cookie{
-		Name: s.noticeCookieName(), Value: done, Path: "/", MaxAge: 30,
-		HttpOnly: true, Secure: !s.cfg.CookieInsecure, SameSite: http.SameSiteStrictMode,
-	})
+	s.setHostCookie(w, s.noticeCookieName(), done, 30, http.SameSiteStrictMode)
 	target := path
 	// An action on a group returns to that group's page. Only a well-formed
 	// group name goes into the Location header.
@@ -109,8 +103,5 @@ func (s *Server) takeNotice(w http.ResponseWriter, r *http.Request) (notice, war
 
 // clearNotice deletes the notice cookie.
 func (s *Server) clearNotice(w http.ResponseWriter) {
-	http.SetCookie(w, &http.Cookie{
-		Name: s.noticeCookieName(), Value: "", Path: "/", MaxAge: -1,
-		HttpOnly: true, Secure: !s.cfg.CookieInsecure, SameSite: http.SameSiteStrictMode,
-	})
+	s.setHostCookie(w, s.noticeCookieName(), "", -1, http.SameSiteStrictMode)
 }

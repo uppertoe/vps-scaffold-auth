@@ -66,3 +66,17 @@ func setTOTPSecret(t *testing.T, st store.Store, email, sealed string) {
 		t.Fatal(err)
 	}
 }
+
+// approveReaders approves every existing group each of srv's member readers
+// lists, as an administrator does on the App feeds page. A group that does
+// not exist cannot be approved and is left out.
+func approveReaders(t *testing.T, srv *Server) {
+	t.Helper()
+	for _, r := range srv.members.readers {
+		for _, g := range r.groups {
+			if _, err := srv.store.ApproveMemberReader(context.Background(), r.app, g, "admin@example.com", srv.now()); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+}

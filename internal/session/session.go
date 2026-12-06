@@ -275,26 +275,53 @@ func (m *Manager) decodeExp(typ string, token string, now time.Time, v any) (tim
 	return time.Unix(env.Exp, 0), nil
 }
 
-func (m *Manager) setCookie(w http.ResponseWriter, name, value, domain string, ttl time.Duration) {
+// HostCookie is the name a host-only cookie is set under. Under TLS it
+// carries the __Host- prefix, which a browser accepts only from this host,
+// Secure, with no Domain and Path=/, so a sibling app on the domain can
+// neither plant the cookie nor shadow it with a Domain cookie of the same
+// name. Without TLS (development) the prefix would make the browser refuse
+// the cookie, so it is left off.
+func HostCookie(secure bool, base string) string {
+	if secure {
+		return "__Host-" + base
+	}
+	return base
+}
+
+// SetHostCookie writes a host-only cookie: Path=/, no Domain, HttpOnly, and
+// Secure under TLS, with the name from HostCookie. A maxAge below zero
+// deletes it. Every host-only cookie the gateway writes goes through here.
+func SetHostCookie(w http.ResponseWriter, secure bool, name, value string, maxAge int, sameSite http.SameSite) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     name,
 		Value:    value,
 		Path:     "/",
-		Domain:   domain,
-		MaxAge:   int(ttl.Seconds()),
-		Secure:   m.secure,
+		MaxAge:   maxAge,
+		Secure:   secure,
 		HttpOnly: true,
-		SameSite: http.SameSiteLaxMode,
+		SameSite: sameSite,
 	})
 }
 
-func (m *Manager) clearCookie(w http.ResponseWriter, name, domain string) {
+// setHostCookie writes one of the Manager's host-only cookies for ttl.
+func (m *Manager) setHostCookie(w http.ResponseWriter, name, value string, ttl time.Duration) {
+	SetHostCookie(w, m.secure, name, value, int(ttl.Seconds()), http.SameSiteLaxMode)
+}
+
+// clearHostCookie deletes one of the Manager's host-only cookies.
+func (m *Manager) clearHostCookie(w http.ResponseWriter, name string) {
+	SetHostCookie(w, m.secure, name, "", -1, http.SameSiteLaxMode)
+}
+
+// writeSessionCookie writes the session cookie, which is set for the cookie
+// domain; a maxAge below zero deletes it.
+func (m *Manager) writeSessionCookie(w http.ResponseWriter, value string, maxAge int) {
 	http.SetCookie(w, &http.Cookie{
-		Name:     name,
-		Value:    "",
+		Name:     SessionCookie,
+		Value:    value,
 		Path:     "/",
-		Domain:   domain,
-		MaxAge:   -1,
+		Domain:   m.cookieDomain,
+		MaxAge:   maxAge,
 		Secure:   m.secure,
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
@@ -375,7 +402,7 @@ func (m *Manager) SessionToken(r *http.Request) (string, bool) {
 // browser as one header.
 func (m *Manager) SetSession(w http.ResponseWriter, token string, expires, now time.Time) {
 	dropSessionCookie(w)
-	m.setCookie(w, SessionCookie, token, m.cookieDomain, expires.Sub(now))
+	m.writeSessionCookie(w, token, int(expires.Sub(now).Seconds()))
 }
 
 func dropSessionCookie(w http.ResponseWriter) {
@@ -463,5 +490,5 @@ func (m *Manager) MarkSignedOut(w http.ResponseWriter, now time.Time) {
 // already written to this response.
 func (m *Manager) ClearSession(w http.ResponseWriter) {
 	dropSessionCookie(w)
-	m.clearCookie(w, SessionCookie, m.cookieDomain)
+	m.writeSessionCookie(w, "", -1)
 }

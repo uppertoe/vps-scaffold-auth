@@ -186,6 +186,7 @@ func TestMembersEndpointReturnsStaff(t *testing.T) {
 	if err := srv.store.CreateGroup(ctx, "coordinators", ""); err != nil {
 		t.Fatal(err)
 	}
+	approveReaders(t, srv)
 	for _, e := range []string{"amy@example.com", strangerAddr, "admin@example.com"} {
 		if err := addGroupMember(ctx, srv.store, "coordinators", e); err != nil {
 			t.Fatal(err)
@@ -480,6 +481,7 @@ func TestRoleDataNeverLoaded(t *testing.T) {
 	if err := srv.store.CreateGroup(ctx, "coordinators", ""); err != nil {
 		t.Fatal(err)
 	}
+	approveReaders(t, srv)
 	if err := addGroupMember(ctx, srv.store, "coordinators", "amy@example.com"); err != nil {
 		t.Fatal(err)
 	}

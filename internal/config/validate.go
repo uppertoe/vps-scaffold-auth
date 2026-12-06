@@ -4,6 +4,7 @@ package config
 
 import (
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net"
 	"net/url"
@@ -29,55 +30,20 @@ func (c *Config) secrets() []string {
 // membersListen sets the members listener's address and the alias whose
 // addresses the public listener refuses. The alias is always set, so an app
 // on a members network never reaches the public listener, whatever the
-// settings; the listener's address is set whenever MEMBER_READERS or
-// MEMBER_READERS_FILE is, even with no usable reader.
-//
-// With readers in MEMBER_READERS (required), a bad MEMBERS_LISTEN_ADDR stops
-// the gateway, as it always has. With readers only from the file, it is
-// logged instead: the gateway runs without the members listener and still
-// refuses public connections on the alias's addresses.
-func (c *Config) membersListen(required bool, logf func(string, ...any)) error {
-	addr := strings.TrimSpace(getenv("MEMBERS_LISTEN_ADDR", DefaultMembersListenAddr))
-	host, _, splitErr := net.SplitHostPort(addr)
-	host = strings.TrimSpace(host)
-	if !required && c.MemberReadersFile == "" {
-		// No readers, so no members listener; but the gateway may still be on
-		// a members network (the scaffold joins it whenever an app has a
-		// marker), so the public listener refuses on the alias all the same.
-		if host == "" {
-			host, _, _ = net.SplitHostPort(DefaultMembersListenAddr)
-		}
-		c.MembersAlias = host
-		return nil
+// settings; the listener's address is set whenever MEMBER_READERS_FILE is,
+// even with no usable reader. A LISTEN_ADDR on the members port is logged,
+// and the gateway then runs without the members listener.
+func (c *Config) membersListen(logf func(string, ...any)) {
+	c.MembersAlias, _, _ = net.SplitHostPort(DefaultMembersListenAddr)
+	if c.MemberReadersFile == "" {
+		return
 	}
-	c.MembersRequired, c.MembersReadersSet = required, true
-	var problem error
-	switch {
-	case listenPort(addr) == 0:
-		problem = fmt.Errorf("MEMBERS_LISTEN_ADDR %q needs a port, such as auth-members:8081", addr)
-	case sameListener(addr, c.ListenAddr):
-		problem = fmt.Errorf("MEMBERS_LISTEN_ADDR must use a different port from LISTEN_ADDR, which Caddy proxies")
-	// The host names the gateway's members networks (see internal/netsplit):
-	// without one the members listener would answer on every network, and
-	// the public listener on the members networks.
-	case splitErr != nil || host == "":
-		problem = fmt.Errorf("MEMBERS_LISTEN_ADDR %q needs the name the gateway has on its members networks, such as auth-members:8081", addr)
+	c.MembersReadersSet = true
+	if sameListener(DefaultMembersListenAddr, c.ListenAddr) {
+		logf("ERROR members endpoint: LISTEN_ADDR uses the members endpoint's port, %s, which Caddy must never reach; the gateway runs without the members listener", DefaultMembersListenAddr)
+		return
 	}
-	if problem == nil {
-		c.MembersListenAddr, c.MembersAlias = addr, host
-		return nil
-	}
-	if required {
-		return problem
-	}
-	// The renderer gives the gateway the default alias on every members
-	// network, so refuse on it when the setting names no host of its own.
-	if host == "" {
-		host, _, _ = net.SplitHostPort(DefaultMembersListenAddr)
-	}
-	c.MembersAlias = host
-	logf("ERROR members endpoint: %v; the gateway runs without the members listener, and the public listener still refuses connections on the addresses of %q", problem, host)
-	return nil
+	c.MembersListenAddr = DefaultMembersListenAddr
 }
 
 // minTOTPSetupCode is the shortest TOTP_SETUP_CODE accepted.
@@ -112,11 +78,10 @@ func (c *Config) validate() error {
 	}
 	// Without TOTP the admin door asks for nothing more than the emailed
 	// code, so anyone who can read an administrator's inbox holds the admin
-	// pages. That is refused unless the operator says, by name, that it is
-	// what they want.
-	if len(c.AdminEmails) > 0 && !c.TOTPEnabled && !c.AllowAdminWithoutTOTP {
+	// pages. That is always refused.
+	if len(c.AdminEmails) > 0 && !c.TOTPEnabled {
 		return fmt.Errorf("TOTP_ENABLED is off, so an emailed code alone would open the admin pages for every address in ADMIN_EMAILS; " +
-			"set TOTP_ENABLED=true (and TOTP_SETUP_CODE for the first administrator), or set ALLOW_ADMIN_WITHOUT_TOTP=true to accept the emailed code as the only factor")
+			"set TOTP_ENABLED=true, and TOTP_SETUP_CODE for the first administrator (openssl rand -hex 16)")
 	}
 	if c.AppRolesFile == "" {
 		return fmt.Errorf("APP_ROLES_FILE must be set: staff, members and guests are decided by the app roles")
@@ -167,26 +132,21 @@ func (c *Config) validate() error {
 	// code, or a person who mistypes would be stopped for the day by the cap
 	// before the per-network limit tells them to ask for a new code.
 	if c.OTPMaxDailyWrong < c.OTPMaxAttempts {
-		return fmt.Errorf("OTP_MAX_DAILY_WRONG must be >= OTP_MAX_ATTEMPTS (got %d < %d)", c.OTPMaxDailyWrong, c.OTPMaxAttempts)
+		return fmt.Errorf("OTP_MAX_ATTEMPTS must be at most %d, the daily cap on wrong codes for one address (got %d)", c.OTPMaxDailyWrong, c.OTPMaxAttempts)
 	}
-	// The site's budget must hold at least one address's whole day, or one
-	// address could pause codes for everyone on its own.
-	if c.OTPMaxDailyWrongSite < c.OTPMaxDailyWrong {
-		return fmt.Errorf("OTP_MAX_DAILY_WRONG_SITE must be >= OTP_MAX_DAILY_WRONG (got %d < %d)", c.OTPMaxDailyWrongSite, c.OTPMaxDailyWrong)
-	}
-	// The proof of work's difficulty fits the one byte the challenge holds,
-	// and the 32 bits the solver reads; 0 turns it off.
-	if c.OTPPoWBits < 0 || c.OTPPoWBits > 32 {
-		return fmt.Errorf("OTP_POW_BITS must be between 0 and 32 (got %d)", c.OTPPoWBits)
-	}
-	// A cooldown >= TTL means a code always expires before its resend unlocks, so
-	// the user could never legitimately resend; a non-positive one disables the
-	// no-op guard entirely.
-	if c.OTPResendCooldown <= 0 || c.OTPResendCooldown >= c.OTPTTL {
-		return fmt.Errorf("OTP_RESEND_COOLDOWN (%s) must be > 0 and < OTP_TTL (%s)", c.OTPResendCooldown, c.OTPTTL)
+	// A code that expires before its resend unlocks could never be resent.
+	if c.OTPResendCooldown >= c.OTPTTL {
+		return fmt.Errorf("OTP_TTL must be longer than %s, the time before a new code may replace a live one (got %s)", c.OTPResendCooldown, c.OTPTTL)
 	}
 	if c.TOTPEnabled && c.TOTPIssuer == "" {
 		c.TOTPIssuer = c.Domain
+	}
+	// The issuer is written into the otpauth:// URL's label and query as it
+	// is, and the escaping there leaves & and = alone, so one of these
+	// characters could add a parameter (a second secret, say) or split the
+	// label. DOMAIN, the default, never holds one.
+	if strings.ContainsAny(c.TOTPIssuer, "&=?#:%") {
+		return fmt.Errorf("TOTP_ISSUER must not contain any of & = ? # : %%, which would change the authenticator app's link (got %q)", c.TOTPIssuer)
 	}
 	if c.SessionRememberTTL < c.SessionTTL {
 		return fmt.Errorf("SESSION_REMEMBER_TTL (%s) must be >= SESSION_TTL (%s)", c.SessionRememberTTL, c.SessionTTL)
@@ -196,12 +156,6 @@ func (c *Config) validate() error {
 	}
 	if c.SessionRenew >= c.SessionTTL {
 		return fmt.Errorf("SESSION_RENEW_AFTER (%s) must be less than SESSION_TTL (%s), or a session expires before it can slide-renew", c.SessionRenew, c.SessionTTL)
-	}
-	if c.BreakGlassWebhookURL != "" {
-		u, err := url.Parse(c.BreakGlassWebhookURL)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			return fmt.Errorf("BREAKGLASS_WEBHOOK_URL must be an absolute http(s) URL")
-		}
 	}
 	return nil
 }
@@ -227,7 +181,7 @@ func ValidPublicURL(public string) error {
 	case u.Host == "" || !publicHost.MatchString(u.Host):
 		return fmt.Errorf("AUTH_PUBLIC_URL must name a host, such as https://auth.example.org, with no wildcard")
 	case u.User != nil || u.Opaque != "" || (u.Path != "" && u.Path != "/") || strings.ContainsAny(public, "?#"):
-		return fmt.Errorf(only)
+		return errors.New(only)
 	}
 	if p := u.Port(); p != "" {
 		if n, err := strconv.Atoi(p); err != nil || n < 1 || n > 65535 {

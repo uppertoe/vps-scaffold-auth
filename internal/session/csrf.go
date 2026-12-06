@@ -50,7 +50,7 @@ func (m *Manager) EnsureCSRF(w http.ResponseWriter, r *http.Request, ttl time.Du
 	if err != nil {
 		return "", err
 	}
-	m.setCookie(w, m.flowName(CSRFCookie), token, "", ttl)
+	m.setHostCookie(w, m.flowName(CSRFCookie), token, ttl)
 	return token, nil
 }
 

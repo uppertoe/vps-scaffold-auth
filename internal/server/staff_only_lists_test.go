@@ -116,6 +116,7 @@ func TestOutsiderIsNeverAMemberOfAStaffOnlyList(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	approveReaders(t, srv)
 	for _, tier := range []string{authz.RoleGuest, authz.RoleMember} {
 		if got := srv.computeGroups(ctx, strangerAddr, tier); got != tier+",planka-users" {
 			t.Errorf("an outsider's groups on the %s tier = %q, want %s,planka-users", tier, got, tier)

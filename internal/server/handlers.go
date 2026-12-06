@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
+	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
@@ -136,12 +137,20 @@ func (s *Server) onwardFromSignIn(r *http.Request) func(*session.Identity) strin
 	return func(*session.Identity) string { return s.loginRedirect(s.signInRD(r)) }
 }
 
-// publicOrigin is scheme://host[:port] of AUTH_PUBLIC_URL, the only origin the
-// sign-in forms are served from.
-func (s *Server) publicOrigin() string {
-	u, err := url.Parse(s.cfg.PublicURL)
-	if err != nil || u.Host == "" {
-		return s.cfg.PublicURL
+// publicOrigin is the gateway's own origin (originOf AUTH_PUBLIC_URL), the
+// only origin the sign-in forms are served from. The origin check, the
+// passkey check, the pages' script sources and the admin pages' policy all
+// use this one value.
+func (s *Server) publicOrigin() string { return s.origin }
+
+// originOf is scheme://host[:port] of AUTH_PUBLIC_URL, written as a browser
+// writes an Origin, or empty when config.ValidPublicURL refuses the URL: one
+// that is not http or https, has no host, or has a wildcard, a user name or a
+// character that would end a source of the Content-Security-Policy.
+func originOf(public string) string {
+	u, err := url.Parse(public)
+	if err != nil || config.ValidPublicURL(public) != nil {
+		return ""
 	}
 	// A browser's Origin omits the scheme's default port, so an explicit
 	// ":443" or ":80" in AUTH_PUBLIC_URL must not make every sign-in post

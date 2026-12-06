@@ -10,18 +10,11 @@ import (
 // --- Flow cookies: names ---
 
 // flowName is the name a flow cookie (state, offer, form token) is set
-// under. Under TLS it carries the __Host- prefix, which a browser accepts
-// only from this host, with Secure, no Domain and Path=/, as the passkey
-// challenge cookies do (pkCookie). Without it a sibling app on the domain
-// could set a Domain cookie of the same name that the browser sends beside,
-// or ahead of, the gateway's own, and r.Cookie reads whichever comes first.
-// Without TLS (development) the prefix would make the browser refuse the
-// cookie, so it is left off.
+// under (HostCookie). Without the prefix a sibling app on the domain could
+// set a Domain cookie of the same name that the browser sends beside, or
+// ahead of, the gateway's own, and r.Cookie reads whichever comes first.
 func (m *Manager) flowName(base string) string {
-	if m.secure {
-		return "__Host-" + base
-	}
-	return base
+	return HostCookie(m.secure, base)
 }
 
 // flowCookie returns the flow cookie by its current name.
@@ -44,9 +37,9 @@ func (m *Manager) flowCookie(r *http.Request, base string) (*http.Cookie, error)
 // clearFlow expires the flow cookie under its current name and, while the
 // fallback in flowCookie lasts, under the old one.
 func (m *Manager) clearFlow(w http.ResponseWriter, base string) {
-	m.clearCookie(w, m.flowName(base), "")
+	m.clearHostCookie(w, m.flowName(base))
 	if m.secure {
-		m.clearCookie(w, base, "")
+		m.clearHostCookie(w, base)
 	}
 }
 
@@ -58,7 +51,7 @@ func (m *Manager) SetState(w http.ResponseWriter, st State, ttl time.Duration, n
 	if err != nil {
 		return err
 	}
-	m.setCookie(w, m.flowName(StateCookie), tok, "", ttl)
+	m.setHostCookie(w, m.flowName(StateCookie), tok, ttl)
 	return nil
 }
 
@@ -90,7 +83,7 @@ func (m *Manager) SetOffer(w http.ResponseWriter, o Offer, ttl time.Duration, no
 	if err != nil {
 		return err
 	}
-	m.setCookie(w, m.flowName(OfferCookie), tok, "", ttl)
+	m.setHostCookie(w, m.flowName(OfferCookie), tok, ttl)
 	return nil
 }
 
@@ -114,20 +107,15 @@ func (m *Manager) ClearOffer(w http.ResponseWriter) {
 
 // --- Passkey challenges (host-only cookies) ---
 
-// pkCookie names the challenge cookie. Under TLS the name carries the
-// __Host- prefix, which a browser accepts only from this host, with Secure, no
-// Domain and Path=/: a sibling app on the domain cannot plant a challenge of
-// its own to spoil a person's passkey sign-in. Without TLS (development) the
-// prefix would make the browser refuse the cookie, so it is left off.
+// pkCookie names the challenge cookie (HostCookie): a sibling app on the
+// domain cannot plant a challenge of its own to spoil a person's passkey
+// sign-in.
 func (m *Manager) pkCookie(register bool) (name, typ string) {
 	name, typ = PasskeyLoginCookie, typPKLogin
 	if register {
 		name, typ = PasskeyRegCookie, typPKReg
 	}
-	if m.secure {
-		name = "__Host-" + name
-	}
-	return name, typ
+	return HostCookie(m.secure, name), typ
 }
 
 // SetPasskeyChallenge writes the challenge for a passkey sign-in or, when
@@ -138,7 +126,7 @@ func (m *Manager) SetPasskeyChallenge(w http.ResponseWriter, register bool, c Pa
 	if err != nil {
 		return err
 	}
-	m.setCookie(w, name, tok, "", ttl)
+	m.setHostCookie(w, name, tok, ttl)
 	return nil
 }
 
@@ -159,5 +147,5 @@ func (m *Manager) ReadPasskeyChallenge(r *http.Request, register bool, now time.
 // ClearPasskeyChallenge expires the challenge cookie.
 func (m *Manager) ClearPasskeyChallenge(w http.ResponseWriter, register bool) {
 	name, _ := m.pkCookie(register)
-	m.clearCookie(w, name, "")
+	m.clearHostCookie(w, name)
 }

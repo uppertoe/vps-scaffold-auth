@@ -570,22 +570,15 @@ func (s *Server) groupUses(g *groupView, readers map[string][]string) []groupUse
 	return out
 }
 
-// readerGroups are the groups each app reads from the members endpoint, from
-// the readers file and MEMBER_READERS, usable or not.
+// readerGroups are the groups each app reads from the members endpoint: every
+// pair the readers file lists, usable or not.
 func (s *Server) readerGroups() map[string][]string {
 	out := map[string][]string{}
 	for app, gs := range s.cfg.MemberReadersFilePairs {
 		out[app] = append(out[app], gs...)
 	}
 	for _, r := range s.members.readers {
-		if !r.fromFile {
-			out[r.app] = append(out[r.app], r.groups...)
-		}
-	}
-	for _, u := range s.cfg.UnusableMemberReaders {
-		if _, listed := s.cfg.MemberReadersFilePairs[u.App]; !listed {
-			out[u.App] = append(out[u.App], u.Groups...)
-		}
+		out[r.app] = append(out[r.app], r.groups...)
 	}
 	for app, gs := range out {
 		sort.Strings(gs)
