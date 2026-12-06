@@ -23,9 +23,10 @@ import (
 // error line: it stays unreadable, and is refused where it is used (an
 // administrator's step, a card's sheet), as before. Refusing to start over
 // it would also shut out every break-glass card. rotateSealed, which runs
-// next, stops the start only when the keys are plainly wrong (G77). During
-// a rotation of DATA_ENCRYPTION_KEY, configured also opens with the
-// previous key, so a value sealed with that is left for rotateSealed.
+// next, stops the start only when its key check opens with neither key
+// (G77). During a rotation of DATA_ENCRYPTION_KEY, configured also opens
+// with the previous key, so a value sealed with that is left for
+// rotateSealed.
 func resealDerived(ctx context.Context, st store.Store, sessionSecret []byte, configured *secretbox.Keyring, logf func(string, ...any)) error {
 	derived, err := secretbox.New(secretbox.DeriveKey(sessionSecret))
 	if err != nil {

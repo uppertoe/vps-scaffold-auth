@@ -12,26 +12,45 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
-// rotateSealed checks, at every start and before anything is served, the
-// stored secrets against the at-rest keys, and completes a rotation of
-// DATA_ENCRYPTION_KEY (ASVS V11.2.2, G77). It considers only live rows: an
-// expired pending secret and a withdrawn card's code are never opened again
+// keyCheckText is the fixed text the key check seals. It is not a secret:
+// the key check shows only which key sealed it.
+const keyCheckText = "vps-auth key check v1"
+
+// rotateSealed checks, at every start and before anything is served, that
+// DATA_ENCRYPTION_KEY is the key the gateway last ran with, and completes a
+// rotation of it (ASVS V11.2.2, G77).
+//
+// The check is definitive, not a count: the key check (store.KeyCheck) is
+// keyCheckText sealed with the key the gateway last ran with.
+//
+//   - It opens with DATA_ENCRYPTION_KEY: the key is right. A stored secret
+//     that opens only with DATA_ENCRYPTION_KEY_PREVIOUS is sealed again with
+//     DATA_ENCRYPTION_KEY.
+//   - It opens only with DATA_ENCRYPTION_KEY_PREVIOUS: a rotation is under
+//     way. Every stored secret that opens only with the previous key, and
+//     the key check, are sealed again with DATA_ENCRYPTION_KEY.
+//   - It opens with neither: the start is refused, naming the settings to
+//     check and never a value.
+//
+// Either way the re-seal is one transaction, so a start that stops part-way
+// leaves everything as it was and the next start does it all again. Once it
+// has committed, the keyring drops the previous key, and from then on a
+// value sealed with it is refused.
+//
+// A database without a key check, at the first start after the upgrade
+// that adds it, gets one sealed with DATA_ENCRYPTION_KEY, provided that
+// some stored secret opens with DATA_ENCRYPTION_KEY or
+// DATA_ENCRYPTION_KEY_PREVIOUS, or that none is stored (bootstrapAllowed).
+// When secrets are stored and not one opens with either key, the key is
+// wrong at the upgrade, and the start is refused.
+//
+// Nothing else refuses a start. A stored secret that opens with no key, or
+// is held in clear, is logged by column with a count at each start, left as
+// it is, and refused where it is used (an administrator's step, a card's
+// sheet), as before: refusing to start over one such value would also shut
+// out every break-glass card. Only live rows are considered: an expired
+// pending secret and a withdrawn card's code are never opened again
 // (store.SealedValues).
-//
-// It refuses to start only when the keys are plainly wrong (sealedState.
-// refusal): sealed values are stored and not one opens with either key, or,
-// during a rotation, DATA_ENCRYPTION_KEY_PREVIOUS opens none of them while
-// some open with neither key. Any other value that opens with no key, or is
-// held in clear, is logged by column with a count and left as it is, and is
-// refused where it is used (an administrator's step, a card's sheet), as
-// before. Refusing to start over one such value would also shut out every
-// break-glass card.
-//
-// A value that opens only with the previous key is sealed again with
-// DATA_ENCRYPTION_KEY, every such value in one transaction, so a start that
-// stops part-way leaves every value as it was and the next start does it
-// all again. Once that has committed, the keyring drops the previous key,
-// and from then on a value sealed with it is refused.
 //
 // It logs counts only, never a value or a key.
 func rotateSealed(ctx context.Context, st store.Store, keys *secretbox.Keyring, now time.Time, logf func(string, ...any)) error {
@@ -40,25 +59,54 @@ func rotateSealed(ctx context.Context, st store.Store, keys *secretbox.Keyring, 
 		return fmt.Errorf("stored secrets: %w", err)
 	}
 	state := classifySealed(values, keys, nil)
-	if err := state.refusal(keys.Rotating()); err != nil {
-		return err
+	check, hasCheck, err := st.KeyCheck(ctx)
+	if err != nil {
+		return fmt.Errorf("stored secrets: %w", err)
+	}
+	var newCheck string // the key check to store, if any
+	if hasCheck {
+		which, ok := openKeyCheck(keys, check)
+		if !ok {
+			return keyCheckRefusal(keys.Rotating())
+		}
+		if which == secretbox.Previous {
+			if newCheck, err = keys.Seal(keyCheckText); err != nil {
+				return fmt.Errorf("stored secrets: %w", err)
+			}
+		}
+	} else {
+		if !state.bootstrapAllowed() {
+			return bootstrapRefusal(state, keys.Rotating())
+		}
+		if newCheck, err = keys.Seal(keyCheckText); err != nil {
+			return fmt.Errorf("stored secrets: %w", err)
+		}
 	}
 	for _, line := range state.warnings(keys.Rotating()) {
 		logf("ERROR secrets: %s", line)
 	}
-	if !keys.Rotating() {
-		return nil
-	}
-	if state.previous == 0 {
-		logf("secrets: no stored secret needs DATA_ENCRYPTION_KEY_PREVIOUS; remove it at the next deploy")
-		keys.Retire()
+	if !keys.Rotating() || state.previous == 0 {
+		if newCheck != "" {
+			if err := st.RotateSealed(ctx, now, newCheck, nil); err != nil {
+				return fmt.Errorf("stored secrets: %w", err)
+			}
+			if hasCheck {
+				logf("secrets: the key check has been sealed again with DATA_ENCRYPTION_KEY")
+			} else {
+				logf("secrets: the key check has been made with DATA_ENCRYPTION_KEY")
+			}
+		}
+		if keys.Rotating() {
+			logf("secrets: no stored secret needs DATA_ENCRYPTION_KEY_PREVIOUS; remove it at the next deploy")
+			keys.Retire()
+		}
 		return nil
 	}
 	if line := state.newKeyNotice(); line != "" {
 		logf("WARNING secrets: %s", line)
 	}
 	resealed := 0
-	err = st.RotateSealed(ctx, now, func(column, value string) (string, bool, error) {
+	err = st.RotateSealed(ctx, now, newCheck, func(column, value string) (string, bool, error) {
 		plain, which, err := keys.OpenWhich(value)
 		if err != nil || which == secretbox.Current {
 			// One that opens with no key was counted above, and is left
@@ -79,6 +127,32 @@ func rotateSealed(ctx context.Context, st store.Store, keys *secretbox.Keyring, 
 	logf("secrets: %d stored secrets (%s) were sealed with DATA_ENCRYPTION_KEY_PREVIOUS and have been sealed again with DATA_ENCRYPTION_KEY; every one of them now opens with DATA_ENCRYPTION_KEY, so remove DATA_ENCRYPTION_KEY_PREVIOUS at the next deploy",
 		resealed, byColumn(state.previousIn))
 	return nil
+}
+
+// openKeyCheck opens the key check, reporting which key opened it; ok is
+// false when neither does, or when it does not hold keyCheckText.
+func openKeyCheck(keys *secretbox.Keyring, sealed string) (secretbox.Key, bool) {
+	plain, which, err := keys.OpenWhich(sealed)
+	return which, err == nil && plain == keyCheckText
+}
+
+// keyCheckRefusal is the error for a key check that opens with neither key.
+func keyCheckRefusal(rotating bool) error {
+	if rotating {
+		return errors.New("stored secrets: the key check opens with neither DATA_ENCRYPTION_KEY nor DATA_ENCRYPTION_KEY_PREVIOUS, so the gateway does not start: one of them must be the key the gateway last ran with, which during a rotation is DATA_ENCRYPTION_KEY_PREVIOUS")
+	}
+	return errors.New("stored secrets: the key check does not open with DATA_ENCRYPTION_KEY, so it is not the key the gateway last ran with and the gateway does not start: set DATA_ENCRYPTION_KEY to that key, or, to rotate it or to start on a database restored from an older backup, set DATA_ENCRYPTION_KEY_PREVIOUS to the key that database was sealed with")
+}
+
+// bootstrapRefusal is the error for a database without a key check whose
+// stored secrets all fail to open (bootstrapAllowed).
+func bootstrapRefusal(s sealedState, rotating bool) error {
+	keys := "DATA_ENCRYPTION_KEY"
+	if rotating {
+		keys = "DATA_ENCRYPTION_KEY or DATA_ENCRYPTION_KEY_PREVIOUS"
+	}
+	return fmt.Errorf("stored secrets: there is no key check yet, and none of the %d sealed values (%s) opens with %s, so the key is wrong and the gateway does not start: set DATA_ENCRYPTION_KEY to the key these secrets were sealed with",
+		total(s.unreadable), byColumn(s.unreadable), keys)
 }
 
 // sealedState counts the stored secrets in live rows by the key they open
@@ -128,36 +202,13 @@ func total(m map[string]int) int {
 	return n
 }
 
-// refusal is the error that stops a start because the keys are plainly
-// wrong, or nil. It is one of two cases, and values held in clear count
-// towards neither:
-//
-//   - sealed values are stored and not one opens with any key the start
-//     holds (the current key, the previous key during a rotation, or, for
-//     -check-config before that re-seal has run, the derived key): the
-//     current key is wrong, and the previous one too if it is set;
-//   - during a rotation, the previous key opens none of the stored secrets
-//     while some open with neither key: the previous key is wrong, since
-//     the values it should open are the ones nothing opens. Removing
-//     DATA_ENCRYPTION_KEY_PREVIOUS lets the gateway start as before.
-func (s sealedState) refusal(rotating bool) error {
-	n := total(s.unreadable)
-	if n == 0 {
-		return nil
-	}
-	if s.current == 0 && s.previous == 0 && s.derived == 0 {
-		keys := "DATA_ENCRYPTION_KEY"
-		if rotating {
-			keys = "DATA_ENCRYPTION_KEY or DATA_ENCRYPTION_KEY_PREVIOUS"
-		}
-		return fmt.Errorf("stored secrets: none of the %d sealed values (%s) opens with %s, so the key is wrong and the gateway does not start: set DATA_ENCRYPTION_KEY to the key these secrets were sealed with",
-			n, byColumn(s.unreadable), keys)
-	}
-	if rotating && s.previous == 0 {
-		return fmt.Errorf("stored secrets: DATA_ENCRYPTION_KEY_PREVIOUS opens none of the stored secrets, and %d (%s) open with neither key, so DATA_ENCRYPTION_KEY_PREVIOUS is wrong and the gateway does not start: set it to the key being replaced, or remove it",
-			n, byColumn(s.unreadable))
-	}
-	return nil
+// bootstrapAllowed reports whether a database without a key check may get
+// one sealed with the current key: some sealed value opens with the current
+// key, the previous key, or (for -check-config, before that re-seal has
+// run) the derived key, or no sealed value is stored at all. Values held in
+// clear count for neither.
+func (s sealedState) bootstrapAllowed() bool {
+	return s.current+s.previous+s.derived > 0 || total(s.unreadable) == 0
 }
 
 // warnings are the lines on values that are left as they are and refused
@@ -200,12 +251,13 @@ func byColumn(m map[string]int) string {
 }
 
 // CheckSealed is -check-config's view of the stored secrets: it reads the
-// database at cfg.SQLitePath read-only, never writing it, and returns a line
-// on the state of the at-rest keys and the warnings a start would log, or
-// the error a start would stop with. The error satisfies
+// database at cfg.SQLitePath read-only, never writing it, opens the key
+// check and the stored secrets as a start would, and returns a line on the
+// state of the at-rest keys and the warnings a start would log, or the
+// error a start would stop with. The error satisfies
 // errors.Is(err, fs.ErrNotExist) when there is no database.
 func CheckSealed(cfg *config.Config, now time.Time) (string, []string, error) {
-	values, derivedDone, err := store.ReadSealedFile(cfg.SQLitePath, now)
+	f, err := store.ReadSealedFile(cfg.SQLitePath, now)
 	if err != nil {
 		return "", nil, err
 	}
@@ -214,7 +266,7 @@ func CheckSealed(cfg *config.Config, now time.Time) (string, []string, error) {
 		return "", nil, err
 	}
 	var derived *secretbox.Box
-	if !derivedDone {
+	if !f.DerivedResealed {
 		// Transitional, with resealDerived: a database a release from
 		// before DATA_ENCRYPTION_KEY last ran, whose values the next start
 		// seals again.
@@ -222,21 +274,37 @@ func CheckSealed(cfg *config.Config, now time.Time) (string, []string, error) {
 			return "", nil, err
 		}
 	}
-	state := classifySealed(values, keys, derived)
-	if err := state.refusal(keys.Rotating()); err != nil {
-		return "", nil, err
+	state := classifySealed(f.Values, keys, derived)
+	var line string
+	rotating := false
+	switch which, ok := openKeyCheck(keys, f.KeyCheck); {
+	case !f.HasKeyCheck && !state.bootstrapAllowed():
+		return "", nil, bootstrapRefusal(state, keys.Rotating())
+	case !f.HasKeyCheck:
+		line = "There is no key check yet; the next start makes one with DATA_ENCRYPTION_KEY."
+		rotating = keys.Rotating() && state.previous > 0
+	case !ok:
+		return "", nil, keyCheckRefusal(keys.Rotating())
+	case which == secretbox.Previous:
+		line = "The key check opens with DATA_ENCRYPTION_KEY_PREVIOUS, so a rotation is under way."
+		rotating = true
+	default:
+		line = "The key check opens with DATA_ENCRYPTION_KEY."
+		rotating = keys.Rotating() && state.previous > 0
 	}
 	warnings := state.warnings(keys.Rotating())
-	if line := state.newKeyNotice(); line != "" && keys.Rotating() {
-		warnings = append(warnings, line)
+	if n := state.newKeyNotice(); n != "" && rotating {
+		warnings = append(warnings, n)
 	}
-	line := fmt.Sprintf("%d stored secrets open with DATA_ENCRYPTION_KEY", state.current)
+	line += fmt.Sprintf(" %d stored secrets open with DATA_ENCRYPTION_KEY", state.current)
 	if state.derived > 0 {
 		line += fmt.Sprintf(", and %d with the key derived from SESSION_SECRET, which the next start seals again with DATA_ENCRYPTION_KEY", state.derived)
 	}
 	switch {
 	case keys.Rotating() && state.previous > 0:
 		line += fmt.Sprintf(". %d (%s) open only with DATA_ENCRYPTION_KEY_PREVIOUS, and the next start seals them again with DATA_ENCRYPTION_KEY.", state.previous, byColumn(state.previousIn))
+	case keys.Rotating() && rotating:
+		line += ". The next start seals the key check again with DATA_ENCRYPTION_KEY."
 	case keys.Rotating():
 		line += ". No stored secret needs DATA_ENCRYPTION_KEY_PREVIOUS, so it can be removed."
 	default:

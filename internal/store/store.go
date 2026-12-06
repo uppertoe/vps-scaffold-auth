@@ -111,10 +111,14 @@ type Store interface {
 	// left out, since neither is opened again.
 	SealedValues(ctx context.Context, now time.Time) ([]SealedValue, error)
 	// RotateSealed passes every sealed value SealedValues would return to
-	// reseal and writes back each value reseal changes, in one transaction:
-	// every change is saved, or, when reseal or a write fails, none is. It
-	// records nothing.
-	RotateSealed(ctx context.Context, now time.Time, reseal func(column, value string) (string, bool, error)) error
+	// reseal (unless nil) and writes back each value reseal changes, and
+	// stores keyCheck as the key check unless it is empty, in one
+	// transaction: every change is saved, or, when reseal or a write
+	// fails, none is.
+	RotateSealed(ctx context.Context, now time.Time, keyCheck string, reseal func(column, value string) (string, bool, error)) error
+	// KeyCheck returns the stored key check (key_rotation.go in the
+	// server); ok is false when there is none.
+	KeyCheck(ctx context.Context) (sealed string, ok bool, err error)
 
 	// --- Authenticator setup (totp_setup.go) ---
 

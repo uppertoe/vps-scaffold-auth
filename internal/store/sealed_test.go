@@ -57,7 +57,7 @@ func TestSealedValuesSkipRowsNeverOpenedAgain(t *testing.T) {
 		t.Errorf("sealed values = %q, want %q", got, want)
 	}
 	seen := 0
-	must(s.RotateSealed(ctx, now, func(column, value string) (string, bool, error) {
+	must(s.RotateSealed(ctx, now, "", func(column, value string) (string, bool, error) {
 		seen++
 		return value, false, nil
 	}))
@@ -89,8 +89,8 @@ func TestOpenReadOnlyRefusesWrites(t *testing.T) {
 	if _, err := db.Exec(`DELETE FROM totp_secrets`); err == nil {
 		t.Fatal("the read-only open wrote to the database")
 	}
-	values, _, err := ReadSealedFile(path, time.Now())
-	if err != nil || len(values) != 1 {
-		t.Errorf("ReadSealedFile beside a live gateway = %v, %v", values, err)
+	f, err := ReadSealedFile(path, time.Now())
+	if err != nil || len(f.Values) != 1 {
+		t.Errorf("ReadSealedFile beside a live gateway = %+v, %v", f, err)
 	}
 }

@@ -45,19 +45,22 @@ as at the start of every rotation, the start log and `-check-config` warn
 that the start will re-seal them under a key that opens none of them today,
 so that a mistyped key is caught before the previous key is removed.
 
-The gateway refuses to start, and `-check-config` fails, only when the keys
-are plainly wrong: when not one stored secret opens with either key, or when
-the previous key opens none of them while some open with neither key. It
-also refuses two keys that are the same. A single stored secret that opens
-with no key does not stop the gateway. It is logged at each start by table
-and column with a count, and refused where it is used (G77). An expired
-pending secret and a withdrawn card's code are never opened again, so the
-check passes over them, and withdrawing a card clears its sealed code.
+The gateway keeps a key check: a fixed text sealed with the key it last ran
+with. At each start, and in `-check-config`, the gateway refuses to start
+only when the key check opens with neither key, or, at the first start after
+the upgrade that adds the key check, when secrets are stored and not one
+opens with either key. It also refuses two keys that are the same. A stored
+secret that opens with no key never stops the gateway. It is logged at each
+start by table and column with a count, and refused where it is used (G77).
+An expired pending secret and a withdrawn card's code are never opened again,
+so the check passes over them, and withdrawing a card clears its sealed code.
 
 A database backup taken before the rotation stays readable with the old key.
 The old key therefore stays in the secrets repository's history for as long
 as such backups are kept, and the two are kept apart. To restore such a
-backup, set the old key as `DATA_ENCRYPTION_KEY_PREVIOUS` again.
+backup, set the old key as `DATA_ENCRYPTION_KEY_PREVIOUS` again. The restored
+key check opens with it, and the next start seals the backup again with the
+current key.
 
 A member reader's token is replaced in the same overlapping way. The operator
 adds the new token as `MEMBER_READER_TOKEN_<APP>_NEXT`, gives it to the app,

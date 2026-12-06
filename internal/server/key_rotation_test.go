@@ -197,9 +197,9 @@ type interruptedRotation struct {
 
 var errPowerLost = errors.New("power lost")
 
-func (s interruptedRotation) RotateSealed(ctx context.Context, now time.Time, reseal func(string, string) (string, bool, error)) error {
+func (s interruptedRotation) RotateSealed(ctx context.Context, now time.Time, keyCheck string, reseal func(string, string) (string, bool, error)) error {
 	n := 0
-	return s.Store.RotateSealed(ctx, now, func(column, value string) (string, bool, error) {
+	return s.Store.RotateSealed(ctx, now, keyCheck, func(column, value string) (string, bool, error) {
 		if n++; n > s.after {
 			return "", false, errPowerLost
 		}
@@ -230,6 +230,9 @@ func TestKeyRotationResumesAfterAnInterruptedReseal(t *testing.T) {
 		}
 	}
 	opensWith(t, st, rotationOldKey)
+	if _, ok, _ := st.KeyCheck(context.Background()); ok {
+		t.Error("an interrupted re-seal stored the key check")
+	}
 
 	// The restart, through New, completes it.
 	if _, _, err := startWith(t, st, rotationNewKey, rotationOldKey); err != nil {
@@ -238,42 +241,233 @@ func TestKeyRotationResumesAfterAnInterruptedReseal(t *testing.T) {
 	opensWith(t, st, rotationNewKey)
 }
 
-// The start is refused, before anything is written, only when the keys are
-// plainly wrong: not one stored secret opens with the current key, nor with
-// the previous key during a rotation; or, during a rotation, the previous
-// key opens nothing while some values open with neither key. The refusal
-// names the tables and columns with counts, never a key or a value.
-func TestKeyRotationRefusesWrongKeys(t *testing.T) {
-	newBox, _ := secretbox.New(rotationNewKey)
-	for _, c := range []struct {
-		name              string
-		current, previous []byte
-		extraNew          bool // one more value, sealed with rotationNewKey
-		want              string
-	}{
-		{"wrong key", rotationThirdKey, nil, false, "none of the 4 sealed values (2 in totp_secrets.secret, 1 in totp_pending.secret, 1 in break_glass_codes.token_enc) opens with DATA_ENCRYPTION_KEY, so the key is wrong"},
-		{"wrong keys during a rotation", rotationNewKey, rotationThirdKey, false, "none of the 4 sealed values (2 in totp_secrets.secret, 1 in totp_pending.secret, 1 in break_glass_codes.token_enc) opens with DATA_ENCRYPTION_KEY or DATA_ENCRYPTION_KEY_PREVIOUS"},
-		{"wrong previous key", rotationNewKey, rotationThirdKey, true, "DATA_ENCRYPTION_KEY_PREVIOUS opens none of the stored secrets, and 4 (2 in totp_secrets.secret, 1 in totp_pending.secret, 1 in break_glass_codes.token_enc) open with neither key"},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			st := rotationWorld(t, rotationOldKey)
-			if c.extraNew {
-				if err := st.SetTOTPSecret(context.Background(), "c@example.com", sealWith(t, newBox, "C")); err != nil {
-					t.Fatal(err)
-				}
-			}
-			before := sealedValues(t, st)
-			_, logged, err := startWith(t, st, c.current, c.previous)
-			if err == nil || !strings.Contains(err.Error(), c.want) {
-				t.Fatalf("start = %v, want a refusal with %q", err, c.want)
-			}
-			noKeyMaterial(t, "the refusal", err.Error())
-			noKeyMaterial(t, "the start log", logged)
-			if !equalSealed(before, sealedValues(t, st)) {
-				t.Error("a refused start wrote a value")
-			}
-		})
+// keyCheckOpensWith reports whether the stored key check opens with key.
+func keyCheckOpensWith(t *testing.T, st store.Store, key []byte) bool {
+	t.Helper()
+	v, ok, err := st.KeyCheck(context.Background())
+	if err != nil || !ok {
+		t.Fatalf("key check = %v, %v", ok, err)
 	}
+	b, _ := secretbox.New(key)
+	plain, err := b.Open(v)
+	return err == nil && plain == keyCheckText
+}
+
+// emptyWorld is a database with no stored secrets.
+func emptyWorld(t *testing.T) *store.SQLite {
+	t.Helper()
+	st, err := store.OpenSQLite(filepath.Join(t.TempDir(), "auth.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	return st
+}
+
+// mustStart starts the gateway on st, failing the test on a refusal.
+func mustStart(t *testing.T, st store.Store, current, previous []byte) string {
+	t.Helper()
+	_, logged, err := startWith(t, st, current, previous)
+	if err != nil {
+		t.Fatalf("start = %v", err)
+	}
+	return logged
+}
+
+// refused starts the gateway on st and checks that the start is refused
+// with want, writes nothing, and names no key or value.
+func refused(t *testing.T, st store.Store, current, previous []byte, want string) {
+	t.Helper()
+	before := sealedValues(t, st)
+	check, hadCheck, _ := st.KeyCheck(context.Background())
+	_, logged, err := startWith(t, st, current, previous)
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("start = %v, want a refusal with %q", err, want)
+	}
+	noKeyMaterial(t, "the refusal", err.Error())
+	noKeyMaterial(t, "the start log", logged)
+	after, hasCheck, _ := st.KeyCheck(context.Background())
+	if !equalSealed(before, sealedValues(t, st)) || after != check || hasCheck != hadCheck {
+		t.Error("a refused start wrote a value or the key check")
+	}
+}
+
+const (
+	refusedNoRotation = "the key check does not open with DATA_ENCRYPTION_KEY, so it is not the key the gateway last ran with"
+	refusedRotation   = "the key check opens with neither DATA_ENCRYPTION_KEY nor DATA_ENCRYPTION_KEY_PREVIOUS"
+	refusedBootstrap  = "there is no key check yet, and none of the"
+)
+
+// The key check decides whether DATA_ENCRYPTION_KEY is right. A start whose
+// key does not open it is refused, with or without a stored secret, and so
+// is a rotation whose previous key does not open it while it is still
+// sealed with the previous key. Once a rotation has sealed it again with
+// the new key, a start with the new key starts whatever
+// DATA_ENCRYPTION_KEY_PREVIOUS holds.
+func TestKeyCheckRefusesWrongKeys(t *testing.T) {
+	t.Run("wrong key, no rotation", func(t *testing.T) {
+		st := rotationWorld(t, rotationOldKey)
+		mustStart(t, st, rotationOldKey, nil)
+		refused(t, st, rotationThirdKey, nil, refusedNoRotation)
+	})
+	t.Run("wrong key, no stored secret", func(t *testing.T) {
+		st := emptyWorld(t)
+		mustStart(t, st, rotationOldKey, nil)
+		refused(t, st, rotationNewKey, nil, refusedNoRotation)
+	})
+	t.Run("wrong previous key while the key check is under it", func(t *testing.T) {
+		st := rotationWorld(t, rotationOldKey)
+		mustStart(t, st, rotationOldKey, nil)
+		refused(t, st, rotationNewKey, rotationThirdKey, refusedRotation)
+	})
+	t.Run("any previous key once the key check is sealed again", func(t *testing.T) {
+		st := rotationWorld(t, rotationOldKey)
+		mustStart(t, st, rotationOldKey, nil)
+		mustStart(t, st, rotationNewKey, rotationOldKey)
+		if !keyCheckOpensWith(t, st, rotationNewKey) {
+			t.Fatal("the rotation did not seal the key check again")
+		}
+		mustStart(t, st, rotationNewKey, rotationThirdKey)
+		refused(t, st, rotationOldKey, nil, refusedNoRotation)
+		opensWith(t, st, rotationNewKey)
+	})
+}
+
+// The reviewer's case: one stored secret that no key opens, a rotation,
+// and a restart before DATA_ENCRYPTION_KEY_PREVIOUS is removed. Nothing has
+// changed, so the restart starts, and logs the orphan.
+func TestKeyRotationOrphanSurvivesARestartMidRotation(t *testing.T) {
+	st := rotationWorld(t, rotationOldKey)
+	mustStart(t, st, rotationOldKey, nil)
+	third, _ := secretbox.New(rotationThirdKey)
+	if _, err := st.CreateBreakGlassCode(context.Background(), store.BreakGlassCode{Label: "Lab 2", App: "lab", Role: "user", TokenEnc: sealWith(t, third, "orphan"), TokenHash: "h2"}); err != nil {
+		t.Fatal(err)
+	}
+	mustStart(t, st, rotationNewKey, rotationOldKey)
+	logged := mustStart(t, st, rotationNewKey, rotationOldKey)
+	if !strings.Contains(logged, "1 sealed values (1 in break_glass_codes.token_enc) open with neither") {
+		t.Errorf("restart log = %q", logged)
+	}
+	mustStart(t, st, rotationNewKey, nil)
+}
+
+// A database whose only stored secret opens with no key starts, once it
+// has a key check, and logs the orphan.
+func TestKeyCheckSoleOrphanStarts(t *testing.T) {
+	st := emptyWorld(t)
+	mustStart(t, st, rotationNewKey, nil)
+	third, _ := secretbox.New(rotationThirdKey)
+	if err := st.SetTOTPSecret(context.Background(), "a@example.com", sealWith(t, third, "x")); err != nil {
+		t.Fatal(err)
+	}
+	logged := mustStart(t, st, rotationNewKey, nil)
+	if !strings.Contains(logged, "1 sealed values (1 in totp_secrets.secret) do not open with DATA_ENCRYPTION_KEY") {
+		t.Errorf("start log = %q", logged)
+	}
+}
+
+// At the first start after the upgrade, a database without a key check
+// gets one sealed with DATA_ENCRYPTION_KEY when some stored secret opens
+// with it or with the previous key, or when none is stored. When secrets
+// are stored and not one opens with either key, the key is wrong at the
+// upgrade: the start is refused and no key check is made.
+func TestKeyCheckBootstrap(t *testing.T) {
+	t.Run("the key opens the stored secrets", func(t *testing.T) {
+		st := rotationWorld(t, rotationOldKey)
+		logged := mustStart(t, st, rotationOldKey, nil)
+		if !keyCheckOpensWith(t, st, rotationOldKey) || !strings.Contains(logged, "secrets: the key check has been made with DATA_ENCRYPTION_KEY") {
+			t.Errorf("no key check made: %q", logged)
+		}
+		opensWith(t, st, rotationOldKey)
+	})
+	t.Run("an orphan beside secrets the key opens", func(t *testing.T) {
+		st := rotationWorld(t, rotationOldKey)
+		third, _ := secretbox.New(rotationThirdKey)
+		if err := st.SetTOTPSecret(context.Background(), "c@example.com", sealWith(t, third, "x")); err != nil {
+			t.Fatal(err)
+		}
+		mustStart(t, st, rotationOldKey, nil)
+		if !keyCheckOpensWith(t, st, rotationOldKey) {
+			t.Error("no key check made")
+		}
+	})
+	t.Run("with a rotation", func(t *testing.T) {
+		st := rotationWorld(t, rotationOldKey)
+		mustStart(t, st, rotationNewKey, rotationOldKey)
+		if !keyCheckOpensWith(t, st, rotationNewKey) {
+			t.Error("the key check was not made with the new key")
+		}
+		opensWith(t, st, rotationNewKey)
+	})
+	t.Run("no stored secret", func(t *testing.T) {
+		st := emptyWorld(t)
+		mustStart(t, st, rotationOldKey, nil)
+		if !keyCheckOpensWith(t, st, rotationOldKey) {
+			t.Error("no key check made")
+		}
+	})
+	t.Run("only secrets held in clear", func(t *testing.T) {
+		st := emptyWorld(t)
+		if err := st.SetTOTPSecret(context.Background(), "a@example.com", "JBSWY3DPEHPK3PXP"); err != nil {
+			t.Fatal(err)
+		}
+		mustStart(t, st, rotationOldKey, nil)
+	})
+	t.Run("the wrong key at the upgrade", func(t *testing.T) {
+		st := rotationWorld(t, rotationOldKey)
+		refused(t, st, rotationThirdKey, nil, refusedBootstrap+" 4 sealed values (2 in totp_secrets.secret, 1 in totp_pending.secret, 1 in break_glass_codes.token_enc) opens with DATA_ENCRYPTION_KEY, so the key is wrong")
+	})
+	t.Run("the wrong keys at the upgrade, during a rotation", func(t *testing.T) {
+		st := rotationWorld(t, rotationOldKey)
+		refused(t, st, rotationNewKey, rotationThirdKey, refusedBootstrap+" 4 sealed values (2 in totp_secrets.secret, 1 in totp_pending.secret, 1 in break_glass_codes.token_enc) opens with DATA_ENCRYPTION_KEY or DATA_ENCRYPTION_KEY_PREVIOUS")
+	})
+}
+
+// A database restored from a backup taken before a rotation has its key
+// check, like its secrets, sealed with the old key. A start with the new
+// key alone is refused; with the old key as DATA_ENCRYPTION_KEY_PREVIOUS,
+// as the documentation says, it starts and seals everything again.
+func TestKeyCheckBackupRestore(t *testing.T) {
+	dir := t.TempDir()
+	live := filepath.Join(dir, "auth.db")
+	st, err := store.OpenSQLite(live)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := secretbox.New(rotationOldKey)
+	if err := st.SetTOTPSecret(context.Background(), "a@example.com", sealWith(t, b, resealPlainTOTP)); err != nil {
+		t.Fatal(err)
+	}
+	mustStart(t, st, rotationOldKey, nil)
+	st.Close()
+	backup, err := os.ReadFile(live)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The rotation on the live database.
+	st, err = store.OpenSQLite(live)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustStart(t, st, rotationNewKey, rotationOldKey)
+	mustStart(t, st, rotationNewKey, nil)
+	st.Close()
+
+	restored := filepath.Join(dir, "restored.db")
+	if err := os.WriteFile(restored, backup, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	st, err = store.OpenSQLite(restored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	refused(t, st, rotationNewKey, nil, refusedNoRotation)
+	mustStart(t, st, rotationNewKey, rotationOldKey)
+	if !keyCheckOpensWith(t, st, rotationNewKey) {
+		t.Error("the restored key check was not sealed again")
+	}
+	mustStart(t, st, rotationNewKey, nil)
 }
 
 // A value that no key opens, among others that do, does not stop the

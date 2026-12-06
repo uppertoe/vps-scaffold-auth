@@ -20,6 +20,16 @@ CREATE TABLE IF NOT EXISTS secret_reseals (
 	done_at INTEGER NOT NULL
 );`
 
+// keyCheckSchema is a table added after the baseline, made at every open
+// like resealSchema; a release from before it ignores it. Its one row holds
+// the key check: a fixed text sealed with the at-rest key the gateway last
+// ran with (internal/server/key_rotation.go).
+const keyCheckSchema = `
+CREATE TABLE IF NOT EXISTS key_check (
+	id     INTEGER PRIMARY KEY CHECK (id = 1),
+	sealed TEXT NOT NULL
+);`
+
 // resealDerivedName names the re-seal of values sealed with the key derived
 // from SESSION_SECRET.
 const resealDerivedName = "derived-key"
@@ -154,47 +164,90 @@ func (s *SQLite) SealedValues(ctx context.Context, now time.Time) ([]SealedValue
 	return out, nil
 }
 
-// RotateSealed passes each sealed value in a live row to reseal and writes back
-// those it changes, in one transaction: an error from reseal, or a failure
+// RotateSealed passes each sealed value in a live row to reseal and writes
+// back those it changes, and, when keyCheck is not empty, stores it as the
+// key check, all in one transaction: an error from reseal, or a failure
 // part-way, writes nothing, so the next start finds every value as it was
-// and does it all again. Unlike ResealSecrets it records nothing, and runs
-// whenever it is called.
-func (s *SQLite) RotateSealed(ctx context.Context, now time.Time, reseal func(column, value string) (string, bool, error)) error {
+// and does it all again. A nil reseal changes no value. Unlike
+// ResealSecrets it records nothing else, and runs whenever it is called.
+func (s *SQLite) RotateSealed(ctx context.Context, now time.Time, keyCheck string, reseal func(column, value string) (string, bool, error)) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
-	if err := resealColumns(ctx, tx, now, reseal); err != nil {
-		return err
+	if reseal != nil {
+		if err := resealColumns(ctx, tx, now, reseal); err != nil {
+			return err
+		}
+	}
+	if keyCheck != "" {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO key_check (id, sealed) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET sealed = excluded.sealed`, keyCheck); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }
 
-// ReadSealedFile reads, read-only, every sealed value in the database at
-// path, for -check-config, and whether the re-seal of the derived key's
-// values (ResealSecrets) has run on it. Like CheckSchema it never writes,
-// and returns an fs.ErrNotExist error when there is no file.
-func ReadSealedFile(path string, now time.Time) (values []SealedValue, derivedResealed bool, err error) {
+// KeyCheck returns the stored key check; ok is false when there is none.
+func (s *SQLite) KeyCheck(ctx context.Context) (sealed string, ok bool, err error) {
+	return keyCheckIn(ctx, s.db)
+}
+
+func keyCheckIn(ctx context.Context, db *sql.DB) (string, bool, error) {
+	var v string
+	err := db.QueryRowContext(ctx, `SELECT sealed FROM key_check WHERE id = 1`).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	return v, err == nil, err
+}
+
+// SealedFile is what -check-config reads of a database (ReadSealedFile).
+type SealedFile struct {
+	Values          []SealedValue
+	DerivedResealed bool   // the derived key's re-seal has run
+	KeyCheck        string // the key check, when HasKeyCheck
+	HasKeyCheck     bool
+}
+
+// ReadSealedFile reads, read-only, every sealed value in a live row of the
+// database at path, the key check, and whether the re-seal of the derived
+// key's values (ResealSecrets) has run on it, for -check-config. Like
+// CheckSchema it never writes, and returns an fs.ErrNotExist error when
+// there is no file. A database from before a table was added lacks it,
+// which reads as nothing recorded.
+func ReadSealedFile(path string, now time.Time) (SealedFile, error) {
+	var f SealedFile
 	db, err := openReadOnly(path)
 	if err != nil {
-		return nil, false, err
+		return f, err
 	}
 	defer db.Close()
 	ctx := context.Background()
-	var tables int
-	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'secret_reseals'`).Scan(&tables); err != nil {
-		return nil, false, err
+	has := func(table string) (bool, error) {
+		var n int
+		err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, table).Scan(&n)
+		return n > 0, err
 	}
-	if tables > 0 {
+	if ok, err := has("secret_reseals"); err != nil {
+		return f, err
+	} else if ok {
 		var done int
 		if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM secret_reseals WHERE name = ?`, resealDerivedName).Scan(&done); err != nil {
-			return nil, false, err
+			return f, err
 		}
-		derivedResealed = done > 0
+		f.DerivedResealed = done > 0
 	}
-	values, err = (&SQLite{db: db}).SealedValues(ctx, now)
-	return values, derivedResealed, err
+	if ok, err := has("key_check"); err != nil {
+		return f, err
+	} else if ok {
+		if f.KeyCheck, f.HasKeyCheck, err = keyCheckIn(ctx, db); err != nil {
+			return f, err
+		}
+	}
+	f.Values, err = (&SQLite{db: db}).SealedValues(ctx, now)
+	return f, err
 }
 
 // openReadOnly opens the database at path read-only, as CheckSchema does.

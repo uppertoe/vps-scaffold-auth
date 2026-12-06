@@ -569,15 +569,28 @@ stays readable with the old key, so keep the old key for as long as such
 backups are kept. To restore one, set the old key as
 `DATA_ENCRYPTION_KEY_PREVIOUS` again.
 
-The gateway refuses to start, and `-check-config` fails, only when the keys
-are plainly wrong: when not one stored secret opens with either key, or when
-`DATA_ENCRYPTION_KEY_PREVIOUS` opens none of them while some open with
-neither key. The gateway also refuses a `DATA_ENCRYPTION_KEY_PREVIOUS` equal
-to `DATA_ENCRYPTION_KEY`. A single stored secret that opens with no key, or
-is held in clear, does not stop the gateway: each start logs it by table and
-column with a count, and it is refused where it is used. No message carries
-a key or a value. The check passes over expired pending secrets and withdrawn
-cards, which are never opened again.
+The gateway keeps a key check: a fixed text sealed with the key it last ran
+with. At each start, and in `-check-config`, the key check decides whether the
+keys are right. If it opens with `DATA_ENCRYPTION_KEY`, the gateway starts.
+If it opens only with `DATA_ENCRYPTION_KEY_PREVIOUS`, a rotation is under way,
+and the gateway seals the key check again with the new key along with the
+secrets. If it opens with neither, the gateway refuses to start and names the
+settings to check. On a database restored from a backup taken before a
+rotation, set the key that backup was sealed with as
+`DATA_ENCRYPTION_KEY_PREVIOUS`, and the next start seals it again.
+
+The first start after the upgrade that adds the key check makes one with
+`DATA_ENCRYPTION_KEY`, provided that some stored secret opens with
+`DATA_ENCRYPTION_KEY` or `DATA_ENCRYPTION_KEY_PREVIOUS`, or that none is
+stored. If secrets are stored and not one opens with either key, the key is
+wrong, and the gateway refuses to start. The gateway also refuses a
+`DATA_ENCRYPTION_KEY_PREVIOUS` equal to `DATA_ENCRYPTION_KEY`.
+
+A stored secret that opens with no key, or is held in clear, never stops the
+gateway. Each start logs it by table and column with a count, and it is
+refused where it is used. No message carries a key or a value. The check
+passes over expired pending secrets and withdrawn cards, which are never
+opened again.
 
 Rotating the key is enough when the key was exposed alone. If the key was
 exposed together with the database or a backup, the secrets themselves are

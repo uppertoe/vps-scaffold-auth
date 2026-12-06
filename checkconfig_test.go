@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/secretbox"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
@@ -41,15 +42,25 @@ func sealedWith(t *testing.T, keyHex, plain string) string {
 	return v
 }
 
-// -check-config opens the stored secrets with the at-rest keys, read-only,
-// and reports the state of a rotation of DATA_ENCRYPTION_KEY: secrets that
-// open only with DATA_ENCRYPTION_KEY_PREVIOUS, a previous key no longer
-// needed, and, as a problem, a secret that opens with neither key or a
-// previous key equal to the current one. Nothing reported carries a key or
-// a value.
+// setKeyCheck stores the key check sealed with a key written in hex, as a
+// start would.
+func setKeyCheck(t *testing.T, st *store.SQLite, keyHex string) {
+	t.Helper()
+	if err := st.RotateSealed(context.Background(), time.Now(), sealedWith(t, keyHex, "vps-auth key check v1"), nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// -check-config opens the key check and the stored secrets with the at-rest
+// keys, read-only, and reports what a start would do: a rotation under way,
+// a previous key no longer needed, an orphan as a warning, and, as a
+// problem, a key check that opens with neither key, a database without one
+// whose secrets no key opens, or a previous key equal to the current one.
+// Nothing reported carries a key or a value.
 func TestCheckConfigReportsTheKeyRotation(t *testing.T) {
 	dir := checkEnv(t)
-	st, err := store.OpenSQLite(filepath.Join(dir, "auth.db"))
+	db := filepath.Join(dir, "auth.db")
+	st, err := store.OpenSQLite(db)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,62 +71,75 @@ func TestCheckConfigReportsTheKeyRotation(t *testing.T) {
 	if err := st.SetTOTPSecret(ctx, "second@example.com", sealedWith(t, checkDataKey, "JBSWY3DPEHPK3PXP")); err != nil {
 		t.Fatal(err)
 	}
+	setKeyCheck(t, st, checkOldKey)
 	st.Close()
 	before := dirState(t, dir)
 
 	t.Setenv("DATA_ENCRYPTION_KEY_PREVIOUS", checkOldKey)
 	code, out, errOut := runCheck(t)
-	if code != 0 || !strings.Contains(out, "1 stored secrets open with DATA_ENCRYPTION_KEY. 1 (1 in totp_secrets.secret) open only with DATA_ENCRYPTION_KEY_PREVIOUS, and the next start seals them again with DATA_ENCRYPTION_KEY.") {
+	if code != 0 || !strings.Contains(out, "The key check opens with DATA_ENCRYPTION_KEY_PREVIOUS, so a rotation is under way. 1 stored secrets open with DATA_ENCRYPTION_KEY. 1 (1 in totp_secrets.secret) open only with DATA_ENCRYPTION_KEY_PREVIOUS, and the next start seals them again with DATA_ENCRYPTION_KEY.") {
 		t.Errorf("mid-rotation: code %d, stdout %q, stderr %q", code, out, errOut)
 	}
-
-	// Without the previous key, the one value it sealed opens with no key:
-	// a warning, not a problem, since the other value opens.
-	t.Setenv("DATA_ENCRYPTION_KEY_PREVIOUS", "")
-	code, out, errOut = runCheck(t)
-	if code != 0 || !strings.Contains(errOut, "warning: 1 sealed values (1 in totp_secrets.secret) do not open with DATA_ENCRYPTION_KEY; they were left as they are") {
-		t.Errorf("one orphan: code %d, stdout %q, stderr %q", code, out, errOut)
-	}
-	// A key that opens neither value is a problem.
-	t.Setenv("DATA_ENCRYPTION_KEY", strings.Repeat("ab", 32))
-	code, out, errOut = runCheck(t)
-	if code != 1 || !strings.Contains(errOut, "problem: stored secrets: none of the 2 sealed values (2 in totp_secrets.secret) opens with DATA_ENCRYPTION_KEY, so the key is wrong") {
-		t.Errorf("a wrong key: code %d, stdout %q, stderr %q", code, out, errOut)
-	}
-	// So is a previous key that opens nothing while a value opens with
-	// neither key.
-	t.Setenv("DATA_ENCRYPTION_KEY", checkDataKey)
-	t.Setenv("DATA_ENCRYPTION_KEY_PREVIOUS", strings.Repeat("cd", 32))
-	code, out, errOut = runCheck(t)
-	if code != 1 || !strings.Contains(errOut, "problem: stored secrets: DATA_ENCRYPTION_KEY_PREVIOUS opens none of the stored secrets, and 1 (1 in totp_secrets.secret) open with neither key") {
-		t.Errorf("a wrong previous key: code %d, stdout %q, stderr %q", code, out, errOut)
-	}
-	for _, s := range []string{checkOldKey, checkDataKey, "JBSWY3DP", "v1:"} {
-		if strings.Contains(out+errOut, s) {
-			t.Errorf("the check printed key material or a secret: %q %q", out, errOut)
+	for name, c := range map[string]struct{ previous, want string }{
+		"without the previous key": {"", "problem: stored secrets: the key check does not open with DATA_ENCRYPTION_KEY"},
+		"a wrong previous key":     {strings.Repeat("cd", 32), "problem: stored secrets: the key check opens with neither DATA_ENCRYPTION_KEY nor DATA_ENCRYPTION_KEY_PREVIOUS"},
+		"the same key twice":       {checkDataKey, "DATA_ENCRYPTION_KEY_PREVIOUS is the same as DATA_ENCRYPTION_KEY"},
+	} {
+		t.Setenv("DATA_ENCRYPTION_KEY_PREVIOUS", c.previous)
+		code, out, errOut := runCheck(t)
+		if code != 1 || !strings.Contains(errOut, c.want) {
+			t.Errorf("%s: code %d, stdout %q, stderr %q", name, code, out, errOut)
 		}
-	}
-
-	t.Setenv("DATA_ENCRYPTION_KEY_PREVIOUS", checkDataKey)
-	if code, _, errOut := runCheck(t); code != 1 || !strings.Contains(errOut, "DATA_ENCRYPTION_KEY_PREVIOUS is the same as DATA_ENCRYPTION_KEY") {
-		t.Errorf("the same key twice: code %d, stderr %q", code, errOut)
+		for _, s := range []string{checkOldKey, checkDataKey, "JBSWY3DP", "v1:"} {
+			if strings.Contains(out+errOut, s) {
+				t.Errorf("%s: the check printed key material or a secret: %q %q", name, out, errOut)
+			}
+		}
 	}
 	if after := dirState(t, dir); after != before {
 		t.Fatalf("the check changed the directory:\nbefore:\n%s\nafter:\n%s", before, after)
 	}
 
-	// Once the database holds only the current key's values.
-	st, err = store.OpenSQLite(filepath.Join(dir, "auth.db"))
+	// After the rotation: the key check and both secrets under the current
+	// key, and one orphan.
+	st, err = store.OpenSQLite(db)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := st.SetTOTPSecret(ctx, "admin@example.com", sealedWith(t, checkDataKey, "JBSWY3DPEHPK3PXP")); err != nil {
 		t.Fatal(err)
 	}
+	if err := st.SetTOTPSecret(ctx, "orphan@example.com", sealedWith(t, strings.Repeat("ef", 32), "JBSWY3DPEHPK3PXP")); err != nil {
+		t.Fatal(err)
+	}
+	setKeyCheck(t, st, checkDataKey)
 	st.Close()
 	t.Setenv("DATA_ENCRYPTION_KEY_PREVIOUS", checkOldKey)
-	if code, out, errOut := runCheck(t); code != 0 || !strings.Contains(out, "2 stored secrets open with DATA_ENCRYPTION_KEY. No stored secret needs DATA_ENCRYPTION_KEY_PREVIOUS, so it can be removed.") {
+	if code, out, errOut := runCheck(t); code != 0 || !strings.Contains(out, "The key check opens with DATA_ENCRYPTION_KEY. 2 stored secrets open with DATA_ENCRYPTION_KEY. No stored secret needs DATA_ENCRYPTION_KEY_PREVIOUS, so it can be removed.") ||
+		!strings.Contains(errOut, "warning: 1 sealed values (1 in totp_secrets.secret) open with neither DATA_ENCRYPTION_KEY nor DATA_ENCRYPTION_KEY_PREVIOUS; they were left as they are") {
 		t.Errorf("after the rotation: code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+}
+
+// A database without a key check, from before the release that adds it:
+// the check says the next start makes one, unless secrets are stored and
+// not one opens with the keys, which a start refuses.
+func TestCheckConfigKeyCheckBootstrap(t *testing.T) {
+	dir := checkEnv(t)
+	st, err := store.OpenSQLite(filepath.Join(dir, "auth.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SetTOTPSecret(context.Background(), "admin@example.com", sealedWith(t, checkDataKey, "JBSWY3DPEHPK3PXP")); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	if code, out, errOut := runCheck(t); code != 0 || !strings.Contains(out, "There is no key check yet; the next start makes one with DATA_ENCRYPTION_KEY. 1 stored secrets open with DATA_ENCRYPTION_KEY.") {
+		t.Errorf("the right key: code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+	t.Setenv("DATA_ENCRYPTION_KEY", strings.Repeat("ab", 32))
+	if code, out, errOut := runCheck(t); code != 1 || !strings.Contains(errOut, "problem: stored secrets: there is no key check yet, and none of the 1 sealed values (1 in totp_secrets.secret) opens with DATA_ENCRYPTION_KEY, so the key is wrong") {
+		t.Errorf("the wrong key: code %d, stdout %q, stderr %q", code, out, errOut)
 	}
 }
 
