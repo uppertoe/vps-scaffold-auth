@@ -23,8 +23,13 @@ import (
 const renderSlotCount = 2
 
 // renderWait is how long a drawing waits for a slot before the request is
-// answered 503.
+// answered 503 (Server.renderWait, which tests shorten).
 const renderWait = 20 * time.Second
+
+// readingWait is how long the design editor waits for a slot to read its
+// logos' colours. Without one, the editor is shown without that check, so
+// only drawings wait.
+const readingWait = time.Second
 
 // renderSlots is the process's one limiter; every Server uses it.
 var renderSlots = newRenderLimiter(renderSlotCount)
@@ -65,33 +70,65 @@ func (l *renderLimiter) releaser() func() {
 	return func() { once.Do(func() { <-l.slots }) }
 }
 
-// renderSlot waits up to renderWait for a drawing slot. ok is false when no
-// slot came free, or the client went away first; the caller then answers
-// with renderBusy or renderBusyText and draws nothing.
-func (s *Server) renderSlot(ctx context.Context) (release func(), ok bool) {
-	ctx, cancel := context.WithTimeout(ctx, renderWait)
+// renderDraw waits up to s.renderWait for a drawing slot and runs draw
+// holding it. ok is false when no slot came free, or the client went away
+// first: draw has not run, the occurrence is logged, and the caller answers
+// with renderBusy or renderBusyText.
+func (s *Server) renderDraw(ctx context.Context, draw func()) (ok bool) {
+	if !s.drawWithin(ctx, s.renderWait, draw) {
+		log.Printf("render: no drawing slot came free within %s; answered 503", s.renderWait)
+		return false
+	}
+	return true
+}
+
+// drawWithin runs draw holding a slot, waiting up to wait for one. The slot
+// is released by a defer, so a draw that panics still gives it back.
+func (s *Server) drawWithin(ctx context.Context, wait time.Duration, draw func()) bool {
+	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	release, err := s.renders.acquire(ctx)
 	if err != nil {
-		log.Printf("render: no drawing slot came free (%v); answered 503", err)
-		return nil, false
+		return false
 	}
-	return release, true
+	defer release()
+	draw()
+	return true
 }
+
+// tryDraw runs draw holding a slot only if one is free now, releasing it by
+// a defer as drawWithin does.
+func (s *Server) tryDraw(draw func()) bool {
+	release, ok := s.renders.tryAcquire()
+	if !ok {
+		return false
+	}
+	defer release()
+	draw()
+	return true
+}
+
+// The wording when no slot came free.
+const (
+	msgRenderBusyTitle   = "We are preparing other cards"
+	msgRenderBusyDrawing = "We have not been able to prepare this card yet. Please try again in a minute."
+	msgRenderBusyUpload  = "We have not saved this image yet. Please try again in a minute."
+)
 
 // renderBusyText answers a request for a drawing (a PDF, PNG or SVG) when
 // no slot came free.
 func renderBusyText(w http.ResponseWriter) {
 	w.Header().Set("Retry-After", "30")
-	http.Error(w, "The gateway is busy drawing other cards. Please try again in a minute.", http.StatusServiceUnavailable)
+	http.Error(w, msgRenderBusyDrawing, http.StatusServiceUnavailable)
 }
 
-// renderBusy answers an admin page that draws when no slot came free.
+// renderBusy answers an admin page that reads an upload when no slot came
+// free.
 func (s *Server) renderBusy(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Retry-After", "30")
 	s.renderAdmin(w, r, http.StatusServiceUnavailable, "admin_message", adminData{
-		Title:   "The gateway is busy",
-		Message: "The gateway is busy drawing other cards. Please try again in a minute.",
+		Title:   msgRenderBusyTitle,
+		Message: msgRenderBusyUpload,
 	})
 }
 
@@ -108,12 +145,10 @@ var (
 
 // drawSVG serves a card's SVG drawing, once a slot is free.
 func (s *Server) drawSVG(w http.ResponseWriter, r *http.Request, card breakglass.Card) {
-	release, ok := s.renderSlot(r.Context())
-	if !ok {
+	var svg []byte
+	if !s.renderDraw(r.Context(), func() { svg = drawCardSVG(card) }) {
 		renderBusyText(w)
 		return
 	}
-	svg := drawCardSVG(card)
-	release()
 	writeSVG(w, svg)
 }

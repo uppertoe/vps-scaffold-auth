@@ -56,6 +56,7 @@ type Server struct {
 	mailSlots    chan struct{}  // emails being sent (see sendMail)
 	noticeSlots  chan struct{}  // security notices being sent (see sendNotice)
 	renders      *renderLimiter // drawing slots, renderSlots outside tests (render_slots.go)
+	renderWait   time.Duration  // how long a drawing waits for a slot (renderWait)
 	groupRecheck *groupRecheck  // refusal-path group re-reads (group_recheck.go)
 	feeds        *feedSyncer    // groups filled from endpoints (group_feeds.go)
 	csp          string         // precomputed Content-Security-Policy (see cspPolicy)
@@ -119,6 +120,7 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 		mailSlots:     make(chan struct{}, maxMailSends),
 		noticeSlots:   make(chan struct{}, maxMailSends),
 		renders:       renderSlots,
+		renderWait:    renderWait,
 		feeds:         newFeedSyncer(cfg.GroupFeeds),
 		csp:           cspPolicy(cfg.Domain, cfg.AllowApexRedirect),
 		origin:        p.origin,

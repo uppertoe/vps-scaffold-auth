@@ -153,37 +153,44 @@ func (s *Server) readUploadedImage(r *http.Request, field string) (data []byte, 
 	// The stored type follows what the bytes are, not what the browser said,
 	// so /logo.img always serves the right Content-Type.
 	mime = map[string]string{"png": "image/png", "jpeg": "image/jpeg", "svg": "image/svg+xml"}[kind]
-	// Checking and re-encoding decode the image, so they wait for a drawing
-	// slot (render_slots.go).
-	release, ok := s.renderSlot(r.Context())
-	if !ok {
+	// Checking and re-encoding decode the image, so they hold a drawing slot
+	// (render_slots.go).
+	var verr error
+	if !s.renderDraw(r.Context(), func() { data, verr = vetUpload(kind, data) }) {
 		return nil, "", false, errRenderBusy
 	}
-	defer release()
-	// Raster images are checked for dimensions and bit depth before they are
-	// stored (see breakglass.CheckRaster).
+	if verr != nil {
+		return nil, "", false, verr
+	}
+	return data, mime, true, nil
+}
+
+// vetUpload checks an uploaded image of kind ("png", "jpeg" or "svg") and
+// returns the bytes to store. Raster images are checked for dimensions and
+// bit depth (see breakglass.CheckRaster). A PNG is stored as Go re-encoded
+// it, so the stored bytes never carry chunks that the PDF library would read
+// differently (see breakglass.CanonicalPNG). It is a variable so tests can
+// make it panic.
+var vetUpload = func(kind string, data []byte) ([]byte, error) {
 	if kind == "svg" {
 		if err := breakglass.CheckSVG(data); err != nil {
-			return nil, "", false, errUnsupportedImage
+			return nil, errUnsupportedImage
 		}
-	} else {
-		if err := breakglass.CheckRaster(data); errors.Is(err, breakglass.ErrImageTooLarge) {
-			return nil, "", false, errImageTooLarge
-		} else if err != nil {
-			return nil, "", false, errUnsupportedImage
-		}
+		return data, nil
 	}
-	// A PNG is stored as Go re-encoded it, so the stored bytes never carry
-	// chunks that the PDF library would read differently (see
-	// breakglass.CanonicalPNG).
+	if err := breakglass.CheckRaster(data); errors.Is(err, breakglass.ErrImageTooLarge) {
+		return nil, errImageTooLarge
+	} else if err != nil {
+		return nil, errUnsupportedImage
+	}
 	if kind == "png" {
 		canon, err := breakglass.CanonicalPNG(data)
 		if err != nil {
-			return nil, "", false, errUnsupportedImage
+			return nil, errUnsupportedImage
 		}
-		data, mime = canon, "image/png"
+		return canon, nil
 	}
-	return data, mime, true, nil
+	return data, nil
 }
 
 var (

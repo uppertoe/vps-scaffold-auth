@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -84,8 +85,9 @@ type cardLogoEntry struct {
 }
 
 type cardLogoCache struct {
-	mu sync.Mutex
-	m  map[int64]cardLogoEntry
+	mu   sync.Mutex
+	m    map[int64]cardLogoEntry
+	busy bool // a busy drawing slot has been logged (cardLogo)
 }
 
 // cardLogo returns a design's drawn logo, from memory when the copy is
@@ -101,10 +103,19 @@ func (s *Server) cardLogo(ctx context.Context, id int64) cardLogoEntry {
 		return e
 	}
 	e, err := s.loadCardLogo(ctx, id)
+	if errors.Is(err, errRenderBusy) {
+		// Logged once until a logo is drawn again, not on every scan.
+		if !c.busy {
+			log.Printf("card logo %d: no drawing slot was free; the previous copy is kept", id)
+			c.busy = true
+		}
+		return c.m[id]
+	}
 	if err != nil {
 		log.Printf("card logo %d: %v", id, err)
 		return c.m[id]
 	}
+	c.busy = false
 	e.at = now
 	if c.m == nil || len(c.m) >= cardLogoMax {
 		c.m = map[int64]cardLogoEntry{}
@@ -129,14 +140,14 @@ func (s *Server) loadCardLogo(ctx context.Context, id int64) (cardLogoEntry, err
 		return cardLogoEntry{}, err
 	}
 	dd := s.drawDesign(ctx, d)
-	// A scan is a sign-in, which never waits for a drawing slot: with none
-	// free, the previous copy is kept and the band shows the title meanwhile.
-	release, free := s.renders.tryAcquire()
-	if !free {
+	// A scan is a sign-in, which never waits for a drawing slot. With none
+	// free, cardLogo keeps the copy it has, if any; without one, the band
+	// shows the design's title until a later scan finds a slot free.
+	var png []byte
+	var ok bool
+	if !s.tryDraw(func() { png, ok = drawLogoPNG(dd.Logo, dd.LogoType, d.LogoMode) }) {
 		return cardLogoEntry{}, errRenderBusy
 	}
-	png, ok := drawLogoPNG(dd.Logo, dd.LogoType, d.LogoMode)
-	release()
 	if !ok {
 		return cardLogoEntry{}, nil
 	}

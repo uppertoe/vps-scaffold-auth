@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"html"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/breakglass"
+	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
 // drawCounter counts the card drawings running at once.
@@ -136,12 +138,18 @@ func serveAs(c *client, req *http.Request) *httptest.ResponseRecorder {
 // uploadLogo posts a small PNG as field to path, with the page's form token.
 func uploadLogo(t *testing.T, c *client, path, csrf, field string) *http.Request {
 	t.Helper()
+	return uploadFile(t, path, csrf, field, "logo.png", testPNG(t, 24, 24, false, 3))
+}
+
+// uploadFile posts data as field to path, with the page's form token.
+func uploadFile(t *testing.T, path, csrf, field, name string, data []byte) *http.Request {
+	t.Helper()
 	var buf bytes.Buffer
 	mw := multipart.NewWriter(&buf)
 	mw.WriteField("csrf", csrf)
 	mw.WriteField("name", "Busy test")
-	fw, _ := mw.CreateFormFile(field, "logo.png")
-	fw.Write(testPNG(t, 24, 24, false, 3))
+	fw, _ := mw.CreateFormFile(field, name)
+	fw.Write(data)
 	mw.Close()
 	req := httptest.NewRequest(http.MethodPost, path, &buf)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
@@ -212,8 +220,6 @@ func TestRenderSlotWaitEndsWith503(t *testing.T) {
 		asks = append(asks, ask{p, func() *http.Request { return httptest.NewRequest(http.MethodGet, p, nil) }, false})
 	}
 	asks = append(asks,
-		ask{"design editor", func() *http.Request { return httptest.NewRequest(http.MethodGet, "/admin/break/designs/"+did, nil) }, true},
-		ask{"new design", func() *http.Request { return httptest.NewRequest(http.MethodGet, "/admin/break/designs/new", nil) }, true},
 		ask{"site logo upload", func() *http.Request { return uploadLogo(t, c, "/admin/branding", settingsCSRF, "logo") }, true},
 		ask{"design logo upload", func() *http.Request {
 			return uploadLogo(t, c, "/admin/break/designs/"+did+"/save", designCSRF, "logo")
@@ -227,7 +233,11 @@ func TestRenderSlotWaitEndsWith503(t *testing.T) {
 		rec := serveAs(c, a.req().WithContext(ctx))
 		cancel()
 		body := rec.Body.String()
-		if rec.Code != http.StatusServiceUnavailable || !strings.Contains(body, "The gateway is busy drawing other cards.") {
+		want := msgRenderBusyDrawing
+		if a.page {
+			want = html.EscapeString(msgRenderBusyUpload)
+		}
+		if rec.Code != http.StatusServiceUnavailable || !strings.Contains(body, want) {
 			t.Errorf("%s with every slot taken = %d: %.200s", a.name, rec.Code, body)
 		}
 		if a.page != strings.Contains(body, "<html") {
@@ -235,6 +245,18 @@ func TestRenderSlotWaitEndsWith503(t *testing.T) {
 		}
 		if time.Since(start) < 40*time.Millisecond {
 			t.Errorf("%s did not wait for a slot", a.name)
+		}
+	}
+	// The design editor does not wait for a drawing: it is shown without
+	// the logo colours once readingWait has passed.
+	for _, p := range []string{"/admin/break/designs/" + did, "/admin/break/designs/new"} {
+		start := time.Now()
+		rec := c.get(p, nil)
+		if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), `data-ink-site="#`) {
+			t.Errorf("%s with every slot taken = %d", p, rec.Code)
+		}
+		if el := time.Since(start); el < readingWait/2 || el > 3*readingWait {
+			t.Errorf("%s took %s, want about %s", p, el, readingWait)
 		}
 	}
 	if _, total := d.counts(); total != 0 {
@@ -315,4 +337,156 @@ func TestSignInNeverWaitsForARenderSlot(t *testing.T) {
 	if rec := anon.get("/card-logo/"+did, nil); rec.Code != http.StatusOK {
 		t.Errorf("card logo once a slot is free = %d", rec.Code)
 	}
+}
+
+// slotsFree fails unless every drawing slot has been given back.
+func slotsFree(t *testing.T, srv *Server) {
+	t.Helper()
+	if n := len(srv.renders.slots); n != 0 {
+		t.Errorf("%d drawing slots are still held", n)
+	}
+}
+
+// A drawing that cannot get a slot within renderWait is answered 503, even
+// when its client waits on.
+func TestRenderWaitEndsAWait(t *testing.T) {
+	srv, _, c := cardsAdmin(t)
+	pdf := renderPaths(t, srv, c)[0]
+	d := countDraws(t, srv, 0)
+	srv.renderWait = 100 * time.Millisecond
+	holdSlots(t, srv)
+	start := time.Now()
+	got := make(chan int, 1)
+	go func() { got <- serveAs(c, httptest.NewRequest(http.MethodGet, pdf, nil)).Code }()
+	select {
+	case code := <-got:
+		if code != http.StatusServiceUnavailable {
+			t.Errorf("PDF after renderWait = %d, want 503", code)
+		}
+		if el := time.Since(start); el < srv.renderWait {
+			t.Errorf("answered after %s, before renderWait", el)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the request waited past renderWait")
+	}
+	if _, total := d.counts(); total != 0 {
+		t.Errorf("%d drawings ran", total)
+	}
+}
+
+// Reading an upload gives its slot back, whether the upload is kept or
+// refused.
+func TestUploadReleasesItsSlot(t *testing.T) {
+	srv, _, c := cardsAdmin(t)
+	srv.renders = newRenderLimiter(renderSlotCount)
+	csrf := csrfOf(t, c, "/admin/settings")
+	for name, up := range map[string]struct {
+		file string
+		data []byte
+		code int
+	}{
+		"a PNG":             {"logo.png", testPNG(t, 24, 24, false, 3), http.StatusFound},
+		"an SVG":            {"logo.svg", []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>`), http.StatusFound},
+		"a refused SVG":     {"logo.svg", []byte(`<svg xmlns="http://www.w3.org/2000/svg"><use href="#a"/></svg>`), http.StatusBadRequest},
+		"a refused PNG":     {"logo.png", testPNG(t, breakglass.MaxRasterSide+1, 1, false, 9), http.StatusBadRequest},
+		"an undrawable SVG": {"logo.svg", []byte(undrawableSVG), http.StatusBadRequest},
+	} {
+		if rec := serveAs(c, uploadFile(t, "/admin/branding", csrf, "logo", up.file, up.data)); rec.Code != up.code {
+			t.Errorf("%s = %d, want %d", name, rec.Code, up.code)
+		}
+		slotsFree(t, srv)
+	}
+}
+
+// undrawableSVG passes every other check, but its viewBox made the scale
+// infinite and the drawing panic.
+const undrawableSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1e-320 1e-320"><rect width="5" height="5"/></svg>`
+
+// serveRecovering serves req and reports whether it panicked.
+func serveRecovering(c *client, req *http.Request) (panicked bool) {
+	defer func() { panicked = recover() != nil }()
+	serveAs(c, req)
+	return false
+}
+
+// A drawing that panics gives its slot back.
+func TestPanickingDrawReturnsItsSlot(t *testing.T) {
+	srv, _, c := cardsAdmin(t)
+	if rec := serveAs(c, uploadLogo(t, c, "/admin/branding", csrfOf(t, c, "/admin/settings"), "logo")); rec.Code != http.StatusFound {
+		t.Fatalf("site logo upload = %d", rec.Code)
+	}
+	paths := renderPaths(t, srv, c)
+	did := strconv.FormatInt(firstDesign(t, srv).ID, 10)
+	csrf := csrfOf(t, c, "/admin/settings")
+	countDraws(t, srv, 0)
+	srv.renderWait = 200 * time.Millisecond // a leaked slot fails fast
+	boom := func() { panic("test: the drawing panicked") }
+	pdf, svg, qr, logo, solid, ink, vet := drawCardPDF, drawCardSVG, drawQRPNG, drawLogoPNG, logoSolid, logoInk, vetUpload
+	t.Cleanup(func() {
+		drawCardPDF, drawCardSVG, drawQRPNG, drawLogoPNG, logoSolid, logoInk, vetUpload = pdf, svg, qr, logo, solid, ink, vet
+	})
+	drawCardPDF = func(breakglass.Card) ([]byte, error) { boom(); return nil, nil }
+	drawCardSVG = func(breakglass.Card) []byte { boom(); return nil }
+	drawQRPNG = func(string, int) ([]byte, error) { boom(); return nil, nil }
+	drawLogoPNG = func([]byte, string, string) ([]byte, bool) { boom(); return nil, false }
+	logoSolid = func([]byte, string) (bool, bool) { boom(); return false, false }
+	logoInk = func([]byte, string) (string, bool) { boom(); return "", false }
+	vetUpload = func(string, []byte) ([]byte, error) { boom(); return nil, nil }
+
+	reqs := map[string]func() *http.Request{}
+	for _, p := range paths {
+		reqs[p] = func() *http.Request { return httptest.NewRequest(http.MethodGet, p, nil) }
+	}
+	reqs["design editor"] = func() *http.Request { return httptest.NewRequest(http.MethodGet, "/admin/break/designs/"+did, nil) }
+	reqs["new design"] = func() *http.Request { return httptest.NewRequest(http.MethodGet, "/admin/break/designs/new", nil) }
+	reqs["card logo"] = func() *http.Request { return httptest.NewRequest(http.MethodGet, "/card-logo/"+did, nil) }
+	reqs["upload"] = func() *http.Request { return uploadLogo(t, c, "/admin/branding", csrf, "logo") }
+	for name, req := range reqs {
+		// More panics than slots: a leaked slot would leave none.
+		for range renderSlotCount + 1 {
+			if !serveRecovering(c, req()) {
+				t.Errorf("%s did not draw", name)
+			}
+		}
+		slotsFree(t, srv)
+	}
+}
+
+// A stored SVG logo that cannot be drawn is refused at upload; one already
+// stored makes every card draw without it, with no panic.
+func TestUndrawableStoredSVG(t *testing.T) {
+	srv, _, c := cardsAdmin(t)
+	ctx := context.Background()
+	if rec := serveAs(c, uploadFile(t, "/admin/branding", csrfOf(t, c, "/admin/settings"), "logo", "logo.svg", []byte(undrawableSVG))); rec.Code != http.StatusBadRequest {
+		t.Errorf("undrawable SVG upload = %d, want 400", rec.Code)
+	}
+	if b, ok, _ := srv.store.GetBranding(ctx); ok && len(b.Logo) > 0 {
+		t.Fatal("the undrawable SVG was stored")
+	}
+	paths := renderPaths(t, srv, c)
+	_, token := newCard(t, srv, c, "Assembly Lab 2", "/")
+	did := strconv.FormatInt(firstDesign(t, srv).ID, 10)
+	if err := srv.store.SetBrandingImage(ctx, store.BrandingLogo, []byte(undrawableSVG), "image/svg+xml"); err != nil {
+		t.Fatal(err)
+	}
+	srv.forgetBranding()
+	srv.renders = newRenderLimiter(renderSlotCount)
+	for _, p := range paths {
+		if serveRecovering(c, httptest.NewRequest(http.MethodGet, p, nil)) {
+			t.Errorf("%s panicked", p)
+		} else if rec := c.get(p, nil); rec.Code != http.StatusOK {
+			t.Errorf("%s = %d", p, rec.Code)
+		}
+	}
+	anon := newClient(t, srv.Handler())
+	if rec := anon.get("/break/"+token, nil); rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "/card-logo/") {
+		t.Errorf("scan page = %d", rec.Code)
+	}
+	if rec := anon.get("/card-logo/"+did, nil); rec.Code != http.StatusNotFound {
+		t.Errorf("card logo = %d, want 404", rec.Code)
+	}
+	if rec := c.get("/admin/break/designs/"+did, nil); rec.Code != http.StatusOK {
+		t.Errorf("design editor = %d", rec.Code)
+	}
+	slotsFree(t, srv)
 }

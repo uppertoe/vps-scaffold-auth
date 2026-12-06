@@ -11,6 +11,7 @@ import (
 	"image/png"
 	"io"
 	"math"
+	"strconv"
 	"strings"
 
 	"github.com/srwiley/oksvg"
@@ -106,7 +107,55 @@ const (
 	maxSVGDepth    = 32
 	maxSVGElements = 4000
 	maxSVGStops    = 256
+	// A viewBox, width or height outside these sides is refused: the SVG
+	// library scales by size divided by the side, so a side of 1e-320 made
+	// the scale infinite and the image to draw into impossibly large, which
+	// panicked.
+	minSVGSide = 1e-6
+	maxSVGSide = 1e9
 )
+
+// ErrSVGSize reports an SVG refused by CheckSVG or rasterizeSVG for its
+// viewBox, width or height.
+var ErrSVGSize = errors.New("breakglass: svg size out of range")
+
+// svgSideOK is whether one side of a viewBox, width or height can be drawn.
+// Zero and negative sides are allowed: the SVG library then falls back to
+// the width and height, and rasterizeSVG to a square.
+func svgSideOK(v float64) bool {
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return false
+	}
+	return v <= 0 || (v >= minSVGSide && v <= maxSVGSide)
+}
+
+// checkSVGSizes refuses an <svg> element whose viewBox, width or height is
+// not finite or outside the sides svgSideOK allows. A value that does not
+// parse is left to the SVG library, which refuses it.
+func checkSVGSizes(t xml.StartElement) error {
+	for _, a := range t.Attr {
+		var vals []string
+		switch a.Name.Local {
+		case "viewBox":
+			vals = strings.FieldsFunc(a.Value, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' || r == '\n' || r == '\r' })
+			if len(vals) == 4 {
+				vals = vals[2:] // the origin may be anywhere; only the sides scale
+			}
+		case "width", "height":
+			vals = []string{strings.TrimRight(strings.TrimSpace(a.Value), "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ%")}
+		}
+		for _, v := range vals {
+			f, err := strconv.ParseFloat(v, 64)
+			if err != nil && !errors.Is(err, strconv.ErrRange) {
+				continue
+			}
+			if !svgSideOK(f) {
+				return ErrSVGSize
+			}
+		}
+	}
+	return nil
+}
 
 // ErrSVGTooComplex reports an SVG refused by CheckSVG.
 var ErrSVGTooComplex = errors.New("breakglass: svg too complex")
@@ -114,8 +163,10 @@ var ErrSVGTooComplex = errors.New("breakglass: svg too complex")
 // CheckSVG reads an SVG's XML tokens without building anything and refuses
 // <use> elements, DOCTYPE declarations (entities), nesting deeper than
 // maxSVGDepth, more than maxSVGElements elements or more than maxSVGStops
-// gradient stops. It is applied at upload and again before rasterising, so
-// SVGs stored before the limits existed are covered too.
+// gradient stops, and an <svg> element whose viewBox, width or height is
+// not finite, or is too small or too large to draw (checkSVGSizes). It is
+// applied at upload and again before rasterising, so SVGs stored before the
+// limits existed are covered too.
 func CheckSVG(data []byte) error {
 	dec := xml.NewDecoder(bytes.NewReader(data))
 	depth, elements, stops := 0, 0, 0
@@ -138,6 +189,10 @@ func CheckSVG(data []byte) error {
 				return ErrSVGTooComplex
 			case "stop":
 				stops++
+			case "svg":
+				if err := checkSVGSizes(t); err != nil {
+					return err
+				}
 			}
 			if depth > maxSVGDepth || elements > maxSVGElements || stops > maxSVGStops {
 				return ErrSVGTooComplex
@@ -198,14 +253,16 @@ func rasterizeSVG(data []byte, size int) ([]byte, error) {
 	if w <= 0 || h <= 0 {
 		w, h = float64(size), float64(size)
 	}
+	// Whatever the SVG says, the image drawn into is at most size a side. A
+	// side that is not a number in that range (an infinite or NaN scale
+	// gives one) is refused, never handed to image.NewRGBA, which panics on
+	// it.
 	scale := float64(size) / math.Max(w, h)
-	ow, oh := int(w*scale+0.5), int(h*scale+0.5)
-	if ow < 1 {
-		ow = 1
+	fw, fh := w*scale+0.5, h*scale+0.5
+	if !(fw >= 0 && fw <= float64(size)+1) || !(fh >= 0 && fh <= float64(size)+1) {
+		return nil, ErrSVGSize
 	}
-	if oh < 1 {
-		oh = 1
-	}
+	ow, oh := max(1, int(fw)), max(1, int(fh))
 	icon.SetTarget(0, 0, float64(ow), float64(oh))
 	rgba := image.NewRGBA(image.Rect(0, 0, ow, oh))
 	scanner := rasterx.NewScannerGV(ow, oh, rgba, rgba.Bounds())

@@ -355,13 +355,11 @@ func (s *Server) handleAdminBreakPDF(w http.ResponseWriter, r *http.Request) {
 		s.adminError(w, r)
 		return
 	}
-	release, ok := s.renderSlot(r.Context())
-	if !ok {
+	var pdf []byte
+	if !s.renderDraw(r.Context(), func() { pdf, err = drawCardPDF(card) }) {
 		renderBusyText(w)
 		return
 	}
-	pdf, err := drawCardPDF(card)
-	release()
 	if err != nil {
 		s.adminError(w, r)
 		return

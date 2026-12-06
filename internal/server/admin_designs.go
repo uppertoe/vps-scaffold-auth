@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -205,22 +206,14 @@ func (s *Server) handleAdminDesignNew(w http.ResponseWriter, r *http.Request) {
 	d := defaultDesign()
 	d.ID, d.Name = 0, ""
 	// A site logo on a solid tile starts on a white panel.
-	if logo, mime, _, err := s.siteLogo(r.Context()); err == nil && len(logo) > 0 {
-		release, ok := s.renderSlot(r.Context())
-		if !ok {
-			s.renderBusy(w, r)
-			return
-		}
-		solid, _ := logoSolid(logo, mime)
-		release()
-		if solid {
-			d.LogoMode = store.DesignLogoPanel
-		}
+	logos := s.readLogos(r.Context(), 0)
+	if logos.SolidSite {
+		d.LogoMode = store.DesignLogoPanel
 	}
 	if r.URL.Query().Get("draft") != "" {
 		d, _ = designFromForm(r.URL.Query().Get, d)
 	}
-	s.renderDesign(w, r, http.StatusOK, d, "")
+	s.renderDesignWith(w, r, http.StatusOK, d, "", &logos)
 }
 
 func (s *Server) handleAdminDesign(w http.ResponseWriter, r *http.Request) {
@@ -349,8 +342,51 @@ func (s *Server) handleAdminDesignPreview(w http.ResponseWriter, r *http.Request
 	s.drawSVG(w, r, breakglass.Card{Design: s.drawDesign(r.Context(), d), Location: label, App: clampLabel(trimField(q.Get("app")))})
 }
 
+// logoReadings are the logos' own colours, for the editor's readability
+// check of each source.
+type logoReadings struct {
+	HasOwnLogo          bool
+	InkSite, InkOwn     string
+	SolidSite, SolidOwn bool
+}
+
+// readLogos reads the site logo's colours and those of design id's own
+// logo. Reading decodes the logos, so it holds a drawing slot; when none
+// comes free within readingWait, the colours are left unread and the editor
+// is shown without the check, so only drawings wait.
+func (s *Server) readLogos(ctx context.Context, id int64) logoReadings {
+	var l logoReadings
+	siteLogo, siteMime, _, err := s.siteLogo(ctx)
+	hasSite := err == nil && len(siteLogo) > 0
+	stored, found, _ := s.store.GetCardDesign(ctx, id)
+	l.HasOwnLogo = found && len(stored.Logo) > 0
+	if !hasSite && !l.HasOwnLogo {
+		return l
+	}
+	read := s.drawWithin(ctx, min(readingWait, s.renderWait), func() {
+		if hasSite {
+			l.InkSite, _ = logoInk(siteLogo, siteMime)
+			l.SolidSite, _ = logoSolid(siteLogo, siteMime)
+		}
+		if l.HasOwnLogo {
+			l.InkOwn, _ = logoInk(stored.Logo, stored.LogoType)
+			l.SolidOwn, _ = logoSolid(stored.Logo, stored.LogoType)
+		}
+	})
+	if !read {
+		log.Printf("render: no drawing slot came free for the design editor's logo colours; shown without the check")
+	}
+	return l
+}
+
 // renderDesign draws the editor for d (unsaved when d.ID is 0).
 func (s *Server) renderDesign(w http.ResponseWriter, r *http.Request, status int, d store.CardDesign, warning string) {
+	s.renderDesignWith(w, r, status, d, warning, nil)
+}
+
+// renderDesignWith draws the editor with the logos already read, or reads
+// them when logos is nil.
+func (s *Server) renderDesignWith(w http.ResponseWriter, r *http.Request, status int, d store.CardDesign, warning string, logos *logoReadings) {
 	ctx := r.Context()
 	designs, err := s.store.ListCardDesigns(ctx)
 	if err != nil {
@@ -390,28 +426,11 @@ func (s *Server) renderDesign(w http.ResponseWriter, r *http.Request, status int
 		}
 	}
 	// The logo's own colour, for the readability check of each source.
-	// Reading it decodes the logo, so it waits for a drawing slot.
-	siteLogo, siteMime, _, err := s.siteLogo(ctx)
-	hasSite := err == nil && len(siteLogo) > 0
-	stored, found, _ := s.store.GetCardDesign(ctx, d.ID)
-	hasOwn := found && len(stored.Logo) > 0
-	if hasSite || hasOwn {
-		release, ok := s.renderSlot(ctx)
-		if !ok {
-			s.renderBusy(w, r)
-			return
-		}
-		if hasSite {
-			v.InkSite, _ = logoInk(siteLogo, siteMime)
-			v.SolidSite, _ = logoSolid(siteLogo, siteMime)
-		}
-		if hasOwn {
-			v.HasOwnLogo = true
-			v.InkOwn, _ = logoInk(stored.Logo, stored.LogoType)
-			v.SolidOwn, _ = logoSolid(stored.Logo, stored.LogoType)
-		}
-		release()
+	if logos == nil {
+		l := s.readLogos(ctx, d.ID)
+		logos = &l
 	}
+	v.HasOwnLogo, v.InkSite, v.InkOwn, v.SolidSite, v.SolidOwn = logos.HasOwnLogo, logos.InkSite, logos.InkOwn, logos.SolidSite, logos.SolidOwn
 	ink, hasLogo, solid := v.InkSite, v.InkSite != "", v.SolidSite
 	if d.LogoSource == store.DesignLogoOwn {
 		ink, hasLogo, solid = v.InkOwn, v.HasOwnLogo, v.SolidOwn
