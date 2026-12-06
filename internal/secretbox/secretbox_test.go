@@ -7,9 +7,9 @@ import (
 
 func newTestBox(t *testing.T) *Box {
 	t.Helper()
-	b, err := NewFromConfig([]byte("this-is-a-test-session-secret-32b!!"), nil)
+	b, err := New(DeriveKey([]byte("this-is-a-test-session-secret-32b!!")))
 	if err != nil {
-		t.Fatalf("NewFromConfig: %v", err)
+		t.Fatalf("New: %v", err)
 	}
 	return b
 }
@@ -78,7 +78,7 @@ func TestOpenRefusesUnsealedValue(t *testing.T) {
 func TestWrongKeyFails(t *testing.T) {
 	b := newTestBox(t)
 	sealed, _ := b.Seal("secret")
-	other, err := NewFromConfig([]byte("a-completely-different-secret-32by!"), nil)
+	other, err := New(DeriveKey([]byte("a-completely-different-secret-32by!")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,8 +87,10 @@ func TestWrongKeyFails(t *testing.T) {
 	}
 }
 
-func TestExplicitKeyRequires32Bytes(t *testing.T) {
-	if _, err := NewFromConfig(nil, []byte("too-short")); err == nil {
-		t.Error("expected error for short explicit key")
+func TestKeyRequires32Bytes(t *testing.T) {
+	for _, key := range [][]byte{nil, []byte("too-short")} {
+		if _, err := New(key); err == nil {
+			t.Errorf("New accepted a key of %d bytes", len(key))
+		}
 	}
 }

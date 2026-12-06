@@ -75,6 +75,16 @@ else
   echo "e2e: the catalogue's auth_gate_role names its gateway directly; skipping the no-gateway cases"
 fi
 
+# The reference catalogue's auth host answers 404 for /verify and /healthz,
+# which only the guards and the health check use, over the internal network.
+# A server's copy without that block runs the case as skipped.
+if sed -n '/^auth\.[^ ]* {/,/^}/p' "$catalogue" | grep -q '^[[:space:]]*@internal path /verify /healthz$'; then
+  export E2E_INTERNAL_404=1
+else
+  export E2E_INTERNAL_404=
+  echo "e2e: the catalogue's auth host does not answer 404 for /verify and /healthz; skipping that case"
+fi
+
 # Two passes, each on a fresh stack. The main pass runs TestChain with no
 # network ranges. The network pass sets NETWORK_RANGES to every IPv4 address,
 # so each test client is inside the network, and runs TestNetworkGates.
@@ -87,12 +97,12 @@ run_pass() {
   # then copy the root out so the test can verify TLS rather than skip it.
   # Caddy issues each certificate on first use and, when a save collides, retries
   # a minute later (seen in a server's CI: "failed to rename ... .key"), so wait
-  # until the auth host answers its health check over TLS, for up to two minutes,
+  # until the auth host answers its sign-in page over TLS, for up to two minutes,
   # and stop with a clear message rather than run the tests against a host that
   # cannot yet shake hands.
   ready=
   for _ in $(seq 1 120); do
-    if curl -skf -o /dev/null --resolve "auth.e2e.test:$E2E_PORT:127.0.0.1" "https://auth.e2e.test:$E2E_PORT/healthz"; then
+    if curl -skf -o /dev/null --resolve "auth.e2e.test:$E2E_PORT:127.0.0.1" "https://auth.e2e.test:$E2E_PORT/login"; then
       ready=1
       break
     fi

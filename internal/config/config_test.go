@@ -15,87 +15,63 @@ func setValid(t *testing.T) {
 	t.Setenv("ADMIN_EMAILS", "admin@example.com")
 	t.Setenv("APP_ROLES_FILE", "/etc/vps-auth/app-roles.tsv")
 	t.Setenv("SESSION_SECRET", "0123456789abcdef0123456789abcdef") // 32 bytes
+	t.Setenv("DATA_ENCRYPTION_KEY", "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff")
 	t.Setenv("EMAIL_BACKEND", "log")
 	// The log backend is dev-only (it writes OTP codes to the process log) and
 	// is gated behind the insecure-cookie dev flag; a minimal *valid* config
 	// using it must therefore also be in dev mode.
 	t.Setenv("COOKIE_INSECURE", "true")
-	// These tests are not about the admin second step, which is off by
-	// default; TestAdminsWithoutTOTPAreRefused is.
-	t.Setenv("ALLOW_ADMIN_WITHOUT_TOTP", "true")
+	// Administrators need the admin second step; TestAdminsWithoutTOTPAreRefused
+	// is about that.
+	t.Setenv("TOTP_ENABLED", "true")
 }
 
 // Administrators with TOTP off would open the admin pages with an emailed
-// code alone, so the gateway refuses to start that way unless the operator
-// opts in by name, and the refusal says why.
+// code alone, so the gateway always refuses to start that way, and the
+// refusal says why. The retired opt-out changes nothing.
 func TestAdminsWithoutTOTPAreRefused(t *testing.T) {
 	setValid(t)
-	t.Setenv("ALLOW_ADMIN_WITHOUT_TOTP", "")
-	_, err := Load()
-	if err == nil || !strings.Contains(err.Error(), "emailed code alone would open the admin pages") || !strings.Contains(err.Error(), "ALLOW_ADMIN_WITHOUT_TOTP=true") {
-		t.Fatalf("Load with administrators and TOTP off: %v, want a refusal that says why", err)
+	t.Setenv("TOTP_ENABLED", "false")
+	for _, optOut := range []string{"", "true"} {
+		t.Setenv("ALLOW_ADMIN_WITHOUT_TOTP", optOut)
+		_, err := Load()
+		if err == nil || !strings.Contains(err.Error(), "emailed code alone would open the admin pages") || !strings.Contains(err.Error(), "set TOTP_ENABLED=true") {
+			t.Fatalf("Load with administrators and TOTP off (ALLOW_ADMIN_WITHOUT_TOTP=%q): %v, want a refusal that says why", optOut, err)
+		}
 	}
 	t.Setenv("TOTP_ENABLED", "true")
+	c, err := Load()
+	if err != nil {
+		t.Fatalf("Load with TOTP on: %v", err)
+	}
+	if len(c.RetiredSet) != 1 || c.RetiredSet[0] != "ALLOW_ADMIN_WITHOUT_TOTP" {
+		t.Errorf("RetiredSet = %v, want the opt-out named for the start warning", c.RetiredSet)
+	}
+}
+
+// The daily caps, the proof of work's difficulty and the resend cooldown are
+// fixed. OTP_MAX_ATTEMPTS must leave room under the daily cap, and OTP_TTL
+// must outlast the cooldown.
+func TestBudgetsAreFixed(t *testing.T) {
+	setValid(t)
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.OTPMaxDailyWrong != 20 || c.OTPMaxDailyWrongSite != 200 || c.OTPPoWBits != DefaultOTPPoWBits || c.OTPResendCooldown != time.Minute || c.AuditRetention != 365*24*time.Hour {
+		t.Errorf("budgets = %d, %d, %d, %s, %s", c.OTPMaxDailyWrong, c.OTPMaxDailyWrongSite, c.OTPPoWBits, c.OTPResendCooldown, c.AuditRetention)
+	}
+	t.Setenv("OTP_MAX_ATTEMPTS", "21")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "OTP_MAX_ATTEMPTS must be at most 20") {
+		t.Errorf("OTP_MAX_ATTEMPTS=21: %v, want a refusal", err)
+	}
+	t.Setenv("OTP_MAX_ATTEMPTS", "20")
 	if _, err := Load(); err != nil {
-		t.Errorf("Load with TOTP on: %v", err)
+		t.Errorf("OTP_MAX_ATTEMPTS=20: %v", err)
 	}
-	t.Setenv("TOTP_ENABLED", "false")
-	t.Setenv("ALLOW_ADMIN_WITHOUT_TOTP", "true")
-	c, err := Load()
-	if err != nil || !c.AllowAdminWithoutTOTP {
-		t.Errorf("Load with the opt-out: %v", err)
-	}
-	t.Setenv("ALLOW_ADMIN_WITHOUT_TOTP", "yes")
-	if _, err := Load(); err == nil {
-		t.Error("ALLOW_ADMIN_WITHOUT_TOTP=yes was accepted; a malformed opt-out must not be read as either value")
-	}
-}
-
-// OTP_MAX_DAILY_WRONG_SITE defaults to 200 and must hold at least one
-// address's whole day.
-func TestSiteWrongCodeSetting(t *testing.T) {
-	setValid(t)
-	c, err := Load()
-	if err != nil || c.OTPMaxDailyWrongSite != 200 {
-		t.Fatalf("default OTP_MAX_DAILY_WRONG_SITE = %d, %v; want 200", c.OTPMaxDailyWrongSite, err)
-	}
-	for v, ok := range map[string]bool{"20": true, "1000": true, "19": false, "0": false, "x": false} {
-		t.Setenv("OTP_MAX_DAILY_WRONG_SITE", v)
-		if _, err := Load(); (err == nil) != ok {
-			t.Errorf("OTP_MAX_DAILY_WRONG_SITE=%s: err=%v, want ok=%v", v, err, ok)
-		}
-	}
-}
-
-// OTP_POW_BITS defaults to DefaultOTPPoWBits, may be 0 to turn the proof
-// of work off, and fits the challenge's one byte and the solver's 32 bits.
-func TestPoWBitsSetting(t *testing.T) {
-	setValid(t)
-	c, err := Load()
-	if err != nil || c.OTPPoWBits != DefaultOTPPoWBits {
-		t.Fatalf("default OTP_POW_BITS = %d, %v; want %d", c.OTPPoWBits, err, DefaultOTPPoWBits)
-	}
-	for v, ok := range map[string]bool{"0": true, "1": true, "20": true, "32": true, "33": false, "-1": false, "x": false} {
-		t.Setenv("OTP_POW_BITS", v)
-		if _, err := Load(); (err == nil) != ok {
-			t.Errorf("OTP_POW_BITS=%s: err=%v, want ok=%v", v, err, ok)
-		}
-	}
-}
-
-// OTP_MAX_DAILY_WRONG defaults to 20 and must leave room for one network's
-// whole budget at a code.
-func TestDailyWrongCodeSetting(t *testing.T) {
-	setValid(t)
-	c, err := Load()
-	if err != nil || c.OTPMaxDailyWrong != 20 {
-		t.Fatalf("default OTP_MAX_DAILY_WRONG = %d, %v; want 20", c.OTPMaxDailyWrong, err)
-	}
-	for v, ok := range map[string]bool{"5": true, "100": true, "4": false, "0": false, "-1": false, "x": false} {
-		t.Setenv("OTP_MAX_DAILY_WRONG", v)
-		if _, err := Load(); (err == nil) != ok {
-			t.Errorf("OTP_MAX_DAILY_WRONG=%s: err=%v, want ok=%v", v, err, ok)
-		}
+	t.Setenv("OTP_TTL", "1m")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "OTP_TTL must be longer than 1m0s") {
+		t.Errorf("OTP_TTL=1m: %v, want a refusal", err)
 	}
 }
 
@@ -231,23 +207,6 @@ func TestResendCooldownDefault(t *testing.T) {
 	}
 }
 
-func TestResendCooldownMustBeBelowTTL(t *testing.T) {
-	setValid(t)
-	t.Setenv("OTP_TTL", "5m")
-	t.Setenv("OTP_RESEND_COOLDOWN", "5m") // >= TTL: the code expires before the resend unlocks
-	if _, err := Load(); err == nil {
-		t.Error("expected error when OTP_RESEND_COOLDOWN >= OTP_TTL")
-	}
-}
-
-func TestResendCooldownMustBePositive(t *testing.T) {
-	setValid(t)
-	t.Setenv("OTP_RESEND_COOLDOWN", "0s") // disabling the guard is not allowed
-	if _, err := Load(); err == nil {
-		t.Error("expected error when OTP_RESEND_COOLDOWN <= 0")
-	}
-}
-
 func TestRateLimitParsing(t *testing.T) {
 	setValid(t)
 	t.Setenv("RATELIMIT_PER_EMAIL", "3/10m")
@@ -260,7 +219,7 @@ func TestRateLimitParsing(t *testing.T) {
 	}
 }
 
-func TestBreakGlassRateLimitDefaultAndOverride(t *testing.T) {
+func TestBreakGlassRateLimitDefault(t *testing.T) {
 	setValid(t)
 	c, err := Load()
 	if err != nil {
@@ -269,14 +228,6 @@ func TestBreakGlassRateLimitDefaultAndOverride(t *testing.T) {
 	// Default: its own generous rule, distinct from the login per-IP limit.
 	if c.RateLimitBreakGlassPerIP.Count != 60 || c.RateLimitBreakGlassPerIP.Window != 5*time.Minute {
 		t.Errorf("default RateLimitBreakGlassPerIP = %+v", c.RateLimitBreakGlassPerIP)
-	}
-	t.Setenv("RATELIMIT_BREAKGLASS_PER_IP", "120/10m")
-	c, err = Load()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if c.RateLimitBreakGlassPerIP.Count != 120 || c.RateLimitBreakGlassPerIP.Window != 10*time.Minute {
-		t.Errorf("override RateLimitBreakGlassPerIP = %+v", c.RateLimitBreakGlassPerIP)
 	}
 }
 
@@ -493,5 +444,37 @@ func TestRateLimitDefaultsWrittenOnce(t *testing.T) {
 	}
 	if loaded.RateLimitPerEmail != (RateLimit{5, 15 * time.Minute}) || loaded.RateLimitBreakGlassPerIP != (RateLimit{60, 5 * time.Minute}) {
 		t.Errorf("defaults = %v, %v", loaded.RateLimitPerEmail, loaded.RateLimitBreakGlassPerIP)
+	}
+}
+
+// TOTP_ISSUER is refused when it holds a character that would change the
+// otpauth:// link (a second secret through & and =, or a split label through
+// :). The default, DOMAIN, passes, and so does an ordinary name.
+func TestTOTPIssuerRefusesLinkCharacters(t *testing.T) {
+	setValid(t)
+	t.Setenv("TOTP_ENABLED", "true")
+	c, err := Load()
+	if err != nil || c.TOTPIssuer != "example.com" {
+		t.Fatalf("default issuer = %q, %v", c.TOTPIssuer, err)
+	}
+	t.Setenv("TOTP_ISSUER", "Royal Children's Hospital Anaesthesia")
+	if _, err := Load(); err != nil {
+		t.Errorf("an ordinary issuer: %v", err)
+	}
+	for _, bad := range []string{"a&secret=EVIL", "a=b", "a?b", "a#b", "Hospital:admin", "100%"} {
+		t.Setenv("TOTP_ISSUER", bad)
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "TOTP_ISSUER must not contain") {
+			t.Errorf("TOTP_ISSUER=%q: %v, want a refusal", bad, err)
+		}
+	}
+}
+
+// The gateway does not start without DATA_ENCRYPTION_KEY, and the refusal
+// says how to make one.
+func TestDataEncryptionKeyRequired(t *testing.T) {
+	setValid(t)
+	t.Setenv("DATA_ENCRYPTION_KEY", "")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "DATA_ENCRYPTION_KEY is required") || !strings.Contains(err.Error(), "openssl rand -hex 32") {
+		t.Fatalf("Load without DATA_ENCRYPTION_KEY = %v, want the refusal", err)
 	}
 }

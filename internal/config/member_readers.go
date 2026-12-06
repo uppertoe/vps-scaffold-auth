@@ -18,19 +18,12 @@ import (
 type MemberReader struct {
 	App    string   // the app's name, used in the audit
 	Token  string   // bearer token the app sends
-	Groups []string // the groups the app may read
-	// FromFile is true for an app from MEMBER_READERS_FILE: each of its
-	// groups is served only once an administrator has approved the pair on
-	// the App feeds page. An app in MEMBER_READERS is operator-reviewed and
-	// needs no approval.
-	FromFile bool
+	Groups []string // the groups the app may read, each once approved
 }
 
 // UnusableMemberReader is a read the gateway refuses that the App feeds page
 // lists: an app without a usable token, whose every read is refused as an
-// unknown token, or (Problem ProblemEnvWins) an app in MEMBER_READERS whose
-// readers-file rows name groups MEMBER_READERS does not, which it may not
-// read.
+// unknown token.
 type UnusableMemberReader struct {
 	App      string
 	Groups   []string
@@ -45,54 +38,9 @@ func MemberReaderTokenEnv(app string) string {
 }
 
 // DefaultMembersListenAddr is where the members endpoint listens when
-// MEMBER_READERS is set and MEMBERS_LISTEN_ADDR is not. Caddy proxies only
-// LISTEN_ADDR, so this port is reachable only from the Docker network.
+// MEMBER_READERS_FILE is set. Caddy proxies only LISTEN_ADDR, so this port is
+// reachable only from the Docker network.
 const DefaultMembersListenAddr = "auth-members:8081"
-
-// parseMemberReaders reads MEMBER_READERS: whitespace-separated
-// "app=group,group" entries. Each app needs its token in
-// MemberReaderTokenEnv(app), 32 or more characters, and no two apps may share
-// a token. The base roles can never be read.
-func parseMemberReaders(raw string) ([]MemberReader, error) {
-	var out []MemberReader
-	seenApp := map[string]bool{}
-	seenToken := map[string]string{}
-	for _, entry := range strings.Fields(raw) {
-		app, groups, ok := strings.Cut(entry, "=")
-		app = strings.ToLower(strings.TrimSpace(app))
-		if !ok || app == "" || groups == "" {
-			return nil, fmt.Errorf("MEMBER_READERS entry %q: want app=group,group", entry)
-		}
-		if !feedGroupName.MatchString(app) {
-			return nil, fmt.Errorf("MEMBER_READERS: %q is not a usable app name", app)
-		}
-		if seenApp[app] {
-			return nil, fmt.Errorf("MEMBER_READERS: app %q listed twice", app)
-		}
-		r := MemberReader{App: app}
-		seenGroup := map[string]bool{}
-		for _, g := range strings.Split(groups, ",") {
-			g = strings.ToLower(strings.TrimSpace(g))
-			if !authz.ValidGroupName(g) || authz.IsReservedGroup(g) {
-				return nil, fmt.Errorf("MEMBER_READERS: %q may not read %q", app, g)
-			}
-			if !seenGroup[g] {
-				seenGroup[g] = true
-				r.Groups = append(r.Groups, g)
-			}
-		}
-		r.Token = strings.TrimSpace(os.Getenv(MemberReaderTokenEnv(app)))
-		if len(r.Token) < 32 {
-			return nil, fmt.Errorf("MEMBER_READERS: %q needs %s (32+ characters)", app, MemberReaderTokenEnv(app))
-		}
-		if other, dup := seenToken[r.Token]; dup {
-			return nil, fmt.Errorf("MEMBER_READERS: %q and %q share a token; give each app its own", other, app)
-		}
-		seenApp[app], seenToken[r.Token] = true, app
-		out = append(out, r)
-	}
-	return out, nil
-}
 
 // sameListener reports whether two listen addresses would share a port, so
 // the members endpoint can never be served where Caddy proxies.
@@ -179,7 +127,6 @@ const (
 	ProblemShortToken   = "The token is shorter than 32 characters."
 	ProblemSimpleToken  = "The token is too simple; use 32 or more random characters, such as the output of openssl rand -hex 32."
 	ProblemSecretToken  = "The token is the same as another of the gateway's secrets; each app needs its own."
-	ProblemEnvWins      = "This app is also listed in MEMBER_READERS, which decides its groups; the rows in the readers file were ignored."
 	problemSharedFormat = "The token is the same as the token for %s; each app needs its own."
 )
 
@@ -207,61 +154,19 @@ func tokenProblem(token string, secrets []string) string {
 	return ""
 }
 
-// mergeMemberReaders combines the readers from MEMBER_READERS (env) with the
-// apps from MEMBER_READERS_FILE.
-//
-// An app in MEMBER_READERS keeps exactly the groups listed there: that entry
-// is the reviewed scope, so the file's rows for the app are ignored, logged,
-// and listed on the App feeds page. An app only in the file needs its token as
-// an app in MEMBER_READERS does. Every token, from either source, must also
-// pass tokenProblem; an app whose token does not is left without access,
-// logged once and listed on the App feeds page, and is never fatal, so the
-// other apps and sign-in carry on. (MEMBER_READERS's own checks, a token of
-// 32 or more characters that no other app in it shares, stay fatal in
-// parseMemberReaders.)
-func mergeMemberReaders(env []MemberReader, fileGroups map[string][]string, order []string, secrets []string, logf func(string, ...any)) ([]MemberReader, []UnusableMemberReader) {
-	var out []MemberReader
+// fileMemberReaders makes the readers from the apps in MEMBER_READERS_FILE.
+// Each app needs its token in MemberReaderTokenEnv(app), which must pass
+// tokenProblem and which no other app may share. An app whose token does not
+// is left without access, logged once and listed on the App feeds page, and
+// is never fatal, so the other apps and sign-in carry on.
+func fileMemberReaders(fileGroups map[string][]string, order []string, secrets []string, logf func(string, ...any)) ([]MemberReader, []UnusableMemberReader) {
 	var unusable []UnusableMemberReader
 	refuse := func(r MemberReader, problem string) {
 		unusable = append(unusable, UnusableMemberReader{App: r.App, Groups: r.Groups, TokenEnv: MemberReaderTokenEnv(r.App), Problem: problem})
 	}
-	inEnv := map[string]bool{}
-	tokenOwner := map[string]string{}
-	for _, r := range env {
-		inEnv[r.App] = true
-		tokenOwner[r.Token] = r.App
-		if p := tokenProblem(r.Token, secrets); p != "" {
-			refuse(r, p)
-			continue
-		}
-		out = append(out, r)
-	}
-	var notes []UnusableMemberReader // apps in both: informational rows
 	var added []MemberReader
 	for _, app := range order {
-		if inEnv[app] {
-			var envGroups []string
-			for _, r := range env {
-				if r.App == app {
-					envGroups = r.Groups
-				}
-			}
-			var extra []string
-			for _, g := range fileGroups[app] {
-				if !containsString(envGroups, g) {
-					extra = append(extra, g)
-				}
-			}
-			if len(extra) == 0 {
-				logf("ERROR member readers: %q is listed in both MEMBER_READERS and MEMBER_READERS_FILE; MEMBER_READERS decides its groups, and the file's rows for it were ignored", app)
-				continue
-			}
-			logf("ERROR member readers: %q is listed in both MEMBER_READERS and MEMBER_READERS_FILE; MEMBER_READERS decides its groups, so the gateway refuses its reads of %s, which only the file lists",
-				app, strings.Join(extra, ", "))
-			notes = append(notes, UnusableMemberReader{App: app, Groups: extra, TokenEnv: MemberReaderTokenEnv(app), Problem: ProblemEnvWins})
-			continue
-		}
-		r := MemberReader{App: app, Groups: fileGroups[app], FromFile: true}
+		r := MemberReader{App: app, Groups: fileGroups[app]}
 		r.Token = strings.TrimSpace(os.Getenv(MemberReaderTokenEnv(app)))
 		if p := tokenProblem(r.Token, secrets); p != "" {
 			refuse(r, p)
@@ -269,27 +174,23 @@ func mergeMemberReaders(env []MemberReader, fileGroups map[string][]string, orde
 		}
 		added = append(added, r)
 	}
-	// No two apps may share a token. An app from the file whose token another
-	// app also has is left out, as is the other app when it too comes only
-	// from the file; an app in MEMBER_READERS keeps its access.
+	// No two apps may share a token: every app whose token another app also
+	// has is left out.
 	count := map[string]int{}
 	for _, r := range added {
 		count[r.Token]++
 	}
+	var out []MemberReader
 	for _, r := range added {
-		other, envOwner := tokenOwner[r.Token]
-		if envOwner || count[r.Token] > 1 {
-			if !envOwner {
-				var names []string
-				for _, o := range added {
-					if o.Token == r.Token && o.App != r.App {
-						names = append(names, o.App)
-					}
+		if count[r.Token] > 1 {
+			var names []string
+			for _, o := range added {
+				if o.Token == r.Token && o.App != r.App {
+					names = append(names, o.App)
 				}
-				sort.Strings(names)
-				other = strings.Join(names, ", ")
 			}
-			refuse(r, fmt.Sprintf(problemSharedFormat, other))
+			sort.Strings(names)
+			refuse(r, fmt.Sprintf(problemSharedFormat, strings.Join(names, ", ")))
 			continue
 		}
 		out = append(out, r)
@@ -299,7 +200,7 @@ func mergeMemberReaders(env []MemberReader, fileGroups map[string][]string, orde
 		logf("ERROR member readers: the gateway refuses reads from %q. %s Set %s to 32 or more random characters that no other app or setting uses, such as the output of openssl rand -hex 32, then recreate the gateway.",
 			u.App, u.Problem, u.TokenEnv)
 	}
-	return out, append(unusable, notes...)
+	return out, unusable
 }
 
 func containsString(list []string, s string) bool {

@@ -127,7 +127,7 @@ func (s *Server) groupViews(r *http.Request) ([]groupView, error) {
 
 // referencedGroups are the groups named by a setting or manifest rather than
 // by the role assignments: a feed fills it (GROUP_FEEDS), or an app reads its
-// members (the member-readers manifest or MEMBER_READERS). Such a group is in
+// members (the member-readers manifest). Such a group is in
 // use, so it is never offered for deletion as unused.
 func (s *Server) referencedGroups() map[string]bool {
 	out := map[string]bool{}

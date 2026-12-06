@@ -386,23 +386,19 @@ for the annotated list. Key ones:
 | `ADMIN_EMAILS` | CSV of explicit admin addresses. Required |
 | `APP_ROLES_FILE` | The scaffold-rendered app-roles manifest. Required; see [Who is staff](#who-is-staff) |
 | `SESSION_SECRET` | 32+ random bytes (`openssl rand -hex 32`) |
+| `DATA_ENCRYPTION_KEY` | Required. The key that seals the secrets kept at rest, 32 bytes in hex (`openssl rand -hex 32`). A gateway that ran without it seals its stored secrets again with it at the first start that has it |
 | `COOKIE_DOMAIN` | Leading-dot domain for the shared session cookie |
 | `EMAIL_BACKEND` | `smtp` \| `resend` \| `log` (`log` is dev-only; refused unless `COOKIE_INSECURE=true`) |
-| `TOTP_ENABLED` | Admin TOTP at the admin door (off by default, but required unless `ALLOW_ADMIN_WITHOUT_TOTP=true`) |
-| `ALLOW_ADMIN_WITHOUT_TOTP` | Set `true` to start with `TOTP_ENABLED` off, when an emailed code alone opens the admin pages; without it the gateway refuses to start that way |
-| `OTP_MAX_DAILY_WRONG` | Wrong email codes one address may have in a day, across every code and network, before codes stop for it until the next day (default 20, at least `OTP_MAX_ATTEMPTS`); kept in the database |
-| `OTP_MAX_DAILY_WRONG_SITE` | Wrong email codes all addresses together may have in a day before codes are sent and checked only on a network in `NETWORK_RANGES`, on a device that has signed in with the address in the past 30 days, or with a proof of work (default 200, at least `OTP_MAX_DAILY_WRONG`); kept in the database |
-| `OTP_POW_BITS` | The proof of work's difficulty once the site's budget is spent: the leading zero bits a solution's SHA-256 must have (default 17, about a second or two on a mid-range phone; 0 to 32). Each extra bit doubles the average time. 0 turns the proof of work off, so that new devices are refused outright while the site is paused |
+| `TOTP_ENABLED` | Admin TOTP at the admin door; required, because `ADMIN_EMAILS` always names an administrator |
 | `TOTP_SETUP_CODE` | One-time code for the first administrator's authenticator (32+ characters, `openssl rand -hex 16`); accepted only while no administrator has one; see [Admin two-factor](#admin-two-factor) |
 | `PASSKEYS_ENABLED` | Offer passkey sign-in on phones (off by default); see [Passkeys](#passkeys-optional) |
 | `DISPLAY_TIMEZONE` | IANA name for admin-UI timestamps (e.g. `Australia/Melbourne`); empty = UTC |
 | `MEMBER_READERS_FILE` | The scaffold-rendered list of the groups each app may read (`.generated/caddy/member-readers.tsv`, mounted read-only at `/etc/vps-auth/member-readers.tsv`); see [Group members for apps](#group-members-for-apps) |
-| `MEMBER_READERS` | The same list written as `app=group,group` entries, for a deployment without the renderer; used together with the file |
 | `MEMBER_READER_TOKEN_<APP>` | Each reading app's own bearer token, from `openssl rand -hex 32` |
 | `DOMAIN` | The server domain (provided by the server `.env`) |
 
 The gateway refuses to start without `ADMIN_EMAILS` or `APP_ROLES_FILE`, with
-`TOTP_ENABLED` off unless `ALLOW_ADMIN_WITHOUT_TOTP=true`, and
+`TOTP_ENABLED` off, and
 when the manifest cannot be read, declares no app, or gives an app the auth
 host. The manifest is read only at start.
 The gateway no longer reads `ALLOWED_EMAIL_DOMAINS` or
@@ -440,9 +436,9 @@ reads the database read-only, and only when the file exists. It never
 listens, never takes the database lock, never writes the database and never
 sends mail, so it is safe to run beside the gateway that is serving.
 
-The check does not resolve `MEMBERS_LISTEN_ADDR`'s host, because that name
-exists only on the gateway's own members networks, and a start that cannot
-resolve it logs the problem and carries on unless `MEMBER_READERS` is set.
+The check does not resolve `auth-members`, because that name exists only on
+the gateway's own members networks, and a start that cannot resolve it logs
+the problem and carries on.
 `config.Load` stops at its first problem, so a second bad setting is reported
 once the first is fixed; the manifest is still checked alongside it.
 
@@ -548,9 +544,7 @@ fxamacker/cbor, which decodes the credential's COSE key.
 
 Magic codes inherit the security of the user's inbox, so the admin tier needs
 TOTP: set `TOTP_ENABLED=true`. With it off, an emailed code alone would open
-the admin pages, and the gateway refuses to start unless you also set
-`ALLOW_ADMIN_WITHOUT_TOTP=true` to say that this is what you want (a local
-trial, for example). Signing in never asks
+the admin pages, so the gateway refuses to start. Signing in never asks
 for it: an admin signs in like anyone else and holds ordinary `user` groups. The
 admin door (`/totp`) asks for a 6-digit authenticator code, or an admin passkey,
 when an admin opens `/admin` or a route whose `groups=` names `admin`; only then
@@ -705,8 +699,7 @@ in six sections with Settings at the foot of the sidebar:
 - **Activity**: the **access log** (`/admin/access`; sign-in attempts and which
   apps each person reached, one row per person, app and hour) and the **admin
   audit** (`/admin/audit`; every change made on the admin pages, who made it,
-  their address and when). Both are pruned after `AUDIT_RETENTION` (default one
-  year; `0` keeps them forever).
+  their address and when). Both are pruned after a year.
 - **Settings (`/admin/settings`)**: the break-glass session length, the
   card-use emails and webhook, and the **site logo**. Its tabs hold **Admin
   2FA** (`/admin/totp`, with `TOTP_ENABLED=true`; see
@@ -803,8 +796,7 @@ MEMBER_READER_TOKEN_TEACHING_CASES=<openssl rand -hex 32>
 The file proposes which groups each app reads, and an administrator approves
 each app and group on the App feeds page before the gateway serves it. The
 page calls each app and group a feed, and an approval starting the feed. It
-appears in the admin menu whenever `MEMBER_READERS` or `MEMBER_READERS_FILE`
-is set, and the menu item and the Overview show the feeds waiting to start.
+appears in the admin menu whenever `MEMBER_READERS_FILE` is set, and the menu item and the Overview show the feeds waiting to start.
 The page lists one row per app and group, waiting feeds first: each is
 waiting to start, with a Start the feed button; feeding, with a Stop the feed
 button; or not usable, with the reason. Each button asks for confirmation in
@@ -819,20 +811,14 @@ deploy recreates the gateway, because a mounted file has changed, and the
 gateway stops serving the row from then on. At start-up the gateway clears the
 approval of every row that a fully read file no longer lists, records each in
 the admin log, and emails the other administrators, so a row that is added
-again needs approval again. The gateway also clears the approvals of an app in
-`MEMBER_READERS`, which decides that app's groups. It keeps the approvals when
+again needs approval again. It keeps the approvals when
 the file cannot be read, and while an app the file still lists has an
 unusable token. The file can therefore narrow an app's access on its
 own, but never widen it.
 
 The file holds one `app<TAB>group` row per line, and the gateway skips blank
-lines and lines starting with `#`. The gateway also accepts `MEMBER_READERS`
-(whitespace-separated `app=group,group` entries), for a deployment without
-the renderer. When both are set, the gateway uses every app from either. For
-an app named in both, `MEMBER_READERS` decides its groups, because the
-operator reviewed that entry, and the gateway ignores the file's rows for that
-app. An app in `MEMBER_READERS` needs no approval, and the page lists its feeds as started in the
-gateway's settings. A group name in either place is a gateway group name: lower-case letters,
+lines and lines starting with `#`. A group name in the file is a gateway group
+name: lower-case letters,
 digits, `-` and `_` (`^[a-z0-9_-]+$` once lower-cased), with no dots.
 
 Each app has its own token in `MEMBER_READER_TOKEN_<APP>`, with the app name
@@ -847,14 +833,13 @@ answering with nobody. The gateway checks a group's kind at every read,
 because group kinds are kept in the gateway's database rather than its
 settings, and lists an app named for a domain group on the App feeds page.
 
-The gateway refuses to start when `MEMBER_READERS` itself is wrong, as it
-does for any other setting. A problem with the file never stops the gateway,
+A problem with the file never stops the gateway,
 because a gateway that will not start takes sign-in away from every app on the
 server. The gateway reads the file once at start-up and treats problems with
 it as follows:
 
 - If the file is missing or cannot be read, the gateway logs an error and
-  serves only the apps in `MEMBER_READERS`.
+  serves no app.
 - If a row is malformed, names a base role, or uses a name the gateway does
   not accept, the gateway logs an error and skips that row.
 - If an app in the file has no token, a token shorter than 32 characters, or
@@ -862,30 +847,25 @@ it as follows:
   the variable its token belongs in. The gateway refuses that app's reads as
   an unknown token, and the App feeds page lists the app as not usable
   until the token is set and the gateway has been recreated.
-- If an app's token, from the file or from `MEMBER_READERS`, has eight or
+- If an app's token has eight or
   fewer different characters or is the same as another of the gateway's
   secrets, the gateway treats the app in the same way. This check never stops
   the gateway, so an existing deployment with a weak token keeps running.
-- If an app is listed in both places and the file names groups that
-  `MEMBER_READERS` does not, the gateway logs an error naming those groups,
-  refuses reads of them, and lists the app on the App feeds page.
-- If the readers come only from the file and `MEMBERS_LISTEN_ADDR` is
-  malformed, or its name resolves to none of the gateway's own addresses, the
-  gateway logs an error and runs without the members listener. When
-  `MEMBER_READERS` lists an app, the same problems stop the gateway, as they
-  always have.
-- If an app in the file or in `MEMBER_READERS` is listed for a domain group,
+- If `auth-members` resolves to none of the gateway's own addresses, or
+  `LISTEN_ADDR` uses port 8081, the gateway logs an error and runs without the
+  members listener.
+- If an app in the file is listed for a domain group,
   the gateway logs an error at start-up, refuses each read of that group with
   a 409, and lists the app and group on the App feeds page.
 
-The endpoint is served on its own port, `MEMBERS_LISTEN_ADDR` (default
-`auth-members:8081`), which Caddy never proxies. An app reaches it at
+The endpoint is served on its own port, `auth-members:8081`, which Caddy never
+proxies. An app reaches it at
 `http://auth-members:8081` over its own `<app>_members` network: an internal
 network that only the gateway and that app join, generated by the scaffold's
 route renderer for an app whose Caddy snippet carries a
 `# scaffold-members: <groups>` marker. On every members network the gateway
-carries the alias `auth-members`. At start-up it resolves the host in
-`MEMBERS_LISTEN_ADDR`, keeps the answers that are its own addresses, binds the
+carries the alias `auth-members`. At start-up it resolves that name, keeps
+the answers that are its own addresses, binds the
 members listener to those alone, and has the public listener (`LISTEN_ADDR`)
 close any connection that arrives on one of them. An app on its members
 network therefore reaches the members endpoint and nothing else of the
@@ -894,14 +874,13 @@ At every start the gateway resolves that name, whatever its settings, and the
 public listener refuses connections on any of the gateway's own addresses
 under it, so an app on a members network never reaches the public listener,
 even before the readers are configured. If the name resolves to every one of
-the gateway's addresses, it is also the name Caddy uses (a leftover
-`MEMBERS_LISTEN_ADDR=auth:8081`, say), so the gateway logs an error and does
-neither, rather than refuse Caddy; give the gateway a name of its own on the
-members networks, such as `auth-members`. The members listener answers an
+the gateway's addresses, it is also the name Caddy uses, so the gateway logs
+an error and does neither, rather than refuse Caddy; give the gateway the
+name `auth-members` on the members networks alone. The members listener answers an
 unknown token with 401.
 Never reach the endpoint over `auth_proxy`, which the gateway shares with
-Caddy, and never publish the port (no `ports:` entry in compose). The gateway refuses to start if that port is the one in
-`LISTEN_ADDR`, answers only callers on a loopback or private address (every
+Caddy, and never publish the port (no `ports:` entry in compose). The gateway runs without the members listener if that port is the one in
+`LISTEN_ADDR`, and the listener answers only callers on a loopback or private address (every
 Docker network is one, and a published port keeps the caller's public
 address), and refuses any request that carries forwarding headers.
 
@@ -949,22 +928,22 @@ as a second address.
   distinct users who type their codes correctly:
   - code sends are limited per (address, client IP) (`RATELIMIT_PER_EMAIL`), per
     address across all IPs in an hour (`RATELIMIT_PER_EMAIL_CEILING`) and in a
-    day (`RATELIMIT_PER_EMAIL_DAILY`), and per client IP across all addresses
+    day (20), and per client IP across all addresses
     (`RATELIMIT_SENDS_PER_IP`); an address that signed in from the same IP
     within 30 days passes the last three;
   - code requests are limited per client IP (`RATELIMIT_PER_IP`, generous);
-  - wrong email or authenticator codes are limited per client IP
-    (`RATELIMIT_WRONG_CODES_PER_IP`), refunded on a correct code;
+  - wrong email or authenticator codes are limited per client IP (60 in 15
+    minutes), refunded on a correct code;
   - the per-code attempt caps (`OTP_MAX_ATTEMPTS`, `OTP_MAX_TOTAL_ATTEMPTS`) bound
     guessing against any one code, and reset with every new code;
-  - the daily cap (`OTP_MAX_DAILY_WRONG`, default 20) bounds the wrong codes
+  - the daily cap (20 wrong codes) bounds the wrong codes
     for one address in a day, across every code and every network. It is kept
     in the database, so neither a new code nor a restart resets it. Once it is
     reached, no code is sent to the address or checked for it until the next
     day (in `DISPLAY_TIMEZONE`), and the code page says that the person can
     sign in with a passkey or try again tomorrow. An address that may not sign
     in reaches the cap and is answered in exactly the same way;
-  - the site's daily budget (`OTP_MAX_DAILY_WRONG_SITE`, default 200) bounds
+  - the site's daily budget (200 wrong codes) bounds
     the wrong codes for all addresses together, so a campaign spread over many
     addresses is bounded too. Once it is spent, until the day ends, codes are
     sent and checked only for a request from a network in `NETWORK_RANGES` or
@@ -978,7 +957,8 @@ as a second address.
     organisation's network. Passkeys, authenticator codes and break-glass cards are
     unaffected, and the administrators are emailed once that day;
   - while the site is paused, a new device still signs in with a proof of
-    work (`OTP_POW_BITS`, default 17). The code page carries a signed,
+    work (17 leading zero bits, about a second or two on a mid-range phone).
+    The code page carries a signed,
     single-use challenge bound to the address, and the page's script solves
     it in a worker (`/pow-worker.js`) while the person waits for the email:
     the held code is sent once the first challenge is solved, and the code is
@@ -987,8 +967,7 @@ as a second address.
     JavaScript the page says that codes are paused, as before. SHA-256 is
     what GPUs and ASICs compute fastest, so the proof raises the cost of
     mass guessing rather than stopping a funded attacker, against whom the
-    per-address cap remains the bound; `OTP_POW_BITS=0` restores the hard
-    pause. With the proof of work off, from outside the exempt sources, a
+    per-address cap remains the bound. Without the proof of work, from outside the exempt sources, a
     six-digit code with these two limits gives a campaign against every
     address at most 200 guesses a day in a million, about 2 in 10,000, of
     succeeding once; one address gets at most 20 in a million a day. Guesses from an exempt source count towards the budget but
@@ -997,20 +976,19 @@ as a second address.
     per-network limits apply. An attacker can trigger both the per-address
     lockout and the site pause again each day; neither touches passkeys,
     authenticator codes or cards. Break-glass scans use a separate,
-  more permissive per-IP limit (`RATELIMIT_BREAKGLASS_PER_IP`) since the 128-bit
+  more permissive per-IP limit (60 scans in 5 minutes), since the 128-bit
   token — not the IP throttle — is the real boundary there.
 - Six digits is the supported production default. Each code accepts at most
   `OTP_MAX_TOTAL_ATTEMPTS` wrong guesses from all networks together, after
   which the gateway deletes it. The count is stored with the code, so a restart
   does not reset it. Codes sent to one address from unfamiliar networks are
-  limited per hour (`RATELIMIT_PER_EMAIL_CEILING`) and per day
-  (`RATELIMIT_PER_EMAIL_DAILY`). The administrators are emailed when an address
+  limited per hour (`RATELIMIT_PER_EMAIL_CEILING`) and per day (20). The administrators are emailed when an address
   reaches the daily limit or a code is destroyed, so that a slow attempt is
   noticed. Every code a guesser triggers is also emailed to the person. The
   send limits are held in memory and reset when the gateway restarts, which
   only the server's operator can do; the daily cap on wrong codes is kept in
   the database, so a guesser who asks for fresh codes from many networks gets
-  at most `OTP_MAX_DAILY_WRONG` guesses a day at one address, restart or not.
+  at most 20 guesses a day at one address, restart or not.
   The administrators are emailed once a day when an address reaches it.
 - A guard's path cannot hide a dot segment. `/verify` refuses a request whose
   path has a segment that is `.` or `..`, or begins with `..;` or `.;`, as
@@ -1053,10 +1031,10 @@ CGO_ENABLED=0 go build -o auth .    # static binary
 docker build -t vps-scaffold-auth . # image
 
 # Run standalone with the log email backend (codes printed to stdout):
-SESSION_SECRET=$(openssl rand -hex 32) \
+SESSION_SECRET=$(openssl rand -hex 32) DATA_ENCRYPTION_KEY=$(openssl rand -hex 32) \
 AUTH_PUBLIC_URL=https://localhost DOMAIN=localhost \
 ADMIN_EMAILS=you@example.com APP_ROLES_FILE=deploy/app-roles.sample.tsv EMAIL_BACKEND=log \
-COOKIE_INSECURE=true ALLOW_ADMIN_WITHOUT_TOTP=true SQLITE_PATH=./auth.db \
+COOKIE_INSECURE=true TOTP_ENABLED=true TOTP_SETUP_CODE=$(openssl rand -hex 16) SQLITE_PATH=./auth.db \
 ./auth
 ```
 
@@ -1075,7 +1053,7 @@ internal/otp            one-time code generation + hashing
 internal/store          Store interface + CGO-free SQLite implementation
 internal/authz          domain/whitelist roles, group set, redirect validation
 internal/email          smtp | resend | log backends
-internal/totp           optional admin TOTP (pquerna/otp)
+internal/totp           optional admin TOTP (RFC 6238, standard library)
 internal/secretbox      AES-256-GCM at-rest encryption for stored secrets
 internal/breakglass     token gen, QR (boombuler), branded PDF (go-pdf/fpdf
                         + oksvg), async notifier

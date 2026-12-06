@@ -54,13 +54,12 @@ func publicListener(t *testing.T) net.Listener {
 
 // splitMembers wraps the public listener whenever the members alias names one
 // of the gateway's own addresses, whatever the state of the readers (the
-// wrapper's refusals are proven in internal/netsplit). Only MEMBER_READERS
-// makes a failure fatal.
+// wrapper's refusals are proven in internal/netsplit). A failure is never
+// fatal.
 func TestSplitMembers(t *testing.T) {
 	for name, tc := range map[string]struct {
 		cfg        config.Config
 		resolve    func(context.Context, string) ([]netip.Addr, error)
-		wantErr    bool
 		wantRefuse bool
 		wantBound  []string
 		wantLog    string
@@ -73,10 +72,6 @@ func TestSplitMembers(t *testing.T) {
 		},
 		"file only, alias names every address": {
 			cfg:     config.Config{MembersAlias: "auth", MembersListenAddr: "auth:8081", MembersReadersSet: true},
-			resolve: resolveTo(membersAddr, netip.MustParseAddr("172.18.0.3")), wantLog: "names every one of the gateway's addresses",
-		},
-		"env, alias names every address": {
-			cfg:     config.Config{MembersAlias: "auth", MembersListenAddr: "auth:8081", MembersReadersSet: true, MembersRequired: true},
 			resolve: resolveTo(membersAddr, netip.MustParseAddr("172.18.0.3")), wantLog: "names every one of the gateway's addresses",
 		},
 		"off": {
@@ -109,14 +104,6 @@ func TestSplitMembers(t *testing.T) {
 			cfg:     config.Config{MembersAlias: "auth-members", MembersListenAddr: "auth-members:8081", MembersReadersSet: true},
 			resolve: resolveTo(),
 		},
-		"env, alias names another container": {
-			cfg:     config.Config{MembersAlias: "auth-members", MembersListenAddr: "auth-members:8081", MembersRequired: true, MembersReadersSet: true},
-			resolve: resolveTo(netip.MustParseAddr("10.9.0.9")), wantErr: true,
-		},
-		"env, alias resolves": {
-			cfg:     config.Config{MembersAlias: "auth-members", MembersListenAddr: "auth-members:8081", MembersRequired: true, MembersReadersSet: true},
-			resolve: resolveTo(membersAddr), wantRefuse: true, wantBound: []string{"10.9.0.5:8081"},
-		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var logs bytes.Buffer
@@ -124,10 +111,7 @@ func TestSplitMembers(t *testing.T) {
 			defer log.SetOutput(os.Stderr)
 			pub := publicListener(t)
 			var bound []string
-			got, lns, err := splitMembers(context.Background(), &tc.cfg, pub, tc.resolve, ownLocal, fakeListen(t, &bound))
-			if (err != nil) != tc.wantErr {
-				t.Fatalf("err = %v", err)
-			}
+			got, lns := splitMembers(context.Background(), &tc.cfg, pub, tc.resolve, ownLocal, fakeListen(t, &bound))
 			if (got != pub) != tc.wantRefuse {
 				t.Errorf("public listener wrapped = %v, want %v", got != pub, tc.wantRefuse)
 			}

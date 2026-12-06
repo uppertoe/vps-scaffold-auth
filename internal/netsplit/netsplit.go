@@ -8,8 +8,7 @@
 // policy header itself, and its requests would never reach Caddy's log.
 //
 // The members networks are told apart by a name the scaffold gives the
-// gateway on each of them (an alias such as auth-members), which is the host
-// in MEMBERS_LISTEN_ADDR. At start-up the gateway resolves that name and keeps
+// gateway on each of them (the alias auth-members). At start-up the gateway resolves that name and keeps
 // the addresses that are its own. The members listener binds to those
 // addresses alone, and the public listener refuses any connection that
 // arrives on one of them.

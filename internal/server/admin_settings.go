@@ -30,8 +30,9 @@ const maxBrandingUpload = 2 << 20 // 2 MiB
 const maxBreakGlassTTL = 12 * time.Hour
 
 // effectiveSettings resolves the break-glass session TTL, notification email
-// recipients, and webhook URL from the admin-saved settings, falling back to the
-// environment defaults when nothing has been saved. The resolved TTL is clamped
+// recipients, and webhook URL from the admin-saved settings. Until settings are
+// saved, the TTL is BREAKGLASS_SESSION_TTL, the recipients are the
+// administrators and there is no webhook. The resolved TTL is clamped
 // to maxBreakGlassTTL on every path (env or DB), so no configuration can mint a
 // longer-lived emergency session than the model allows.
 func (s *Server) effectiveSettings(ctx context.Context) (ttl time.Duration, notifyEmails []string, webhookURL string) {
@@ -41,8 +42,7 @@ func (s *Server) effectiveSettings(ctx context.Context) (ttl time.Duration, noti
 		}
 	}()
 	ttl = s.cfg.BreakGlassSessionTTL
-	notifyEmails = s.cfg.BreakGlassNotifyEmails
-	webhookURL = s.cfg.BreakGlassWebhookURL
+	notifyEmails = s.cfg.AdminEmails
 
 	as, err := s.store.GetAppSettings(ctx)
 	if err != nil {

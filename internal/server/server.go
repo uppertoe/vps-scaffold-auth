@@ -82,6 +82,11 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 		return nil, err
 	}
 	logCardRoles(p.appRoles, logPrintf)
+	// Before anything is served, so that no request reads a secret the
+	// re-seal is about to rewrite.
+	if err := resealDerived(context.Background(), st, cfg.SessionSecret, cfg.DataEncryptionKey, logPrintf); err != nil {
+		return nil, err
+	}
 	live, err := loadSessions(context.Background(), st, time.Now())
 	if err != nil {
 		return nil, fmt.Errorf("sessions: %w", err)

@@ -14,7 +14,7 @@ import (
 )
 
 // The App feeds page lists every app and group pair the gateway knows of
-// from MEMBER_READERS_FILE and MEMBER_READERS: one row per pair, waiting
+// from MEMBER_READERS_FILE: one row per pair, waiting
 // feeds first, with Start the feed and Stop the feed confirmed in place
 // (?confirm=approve|withdraw&app=&group=). The approval itself, and its
 // checks, are in member_reader_approvals.go; this file only presents them.
@@ -39,8 +39,6 @@ const (
 	msgFeedStateFeeding  = "Feeding"
 	msgFeedStateNoGroup  = "Group does not exist yet"
 	msgFeedStateUnusable = "Not usable"
-	msgFeedStateEnv      = "Started in the gateway's settings"
-	msgFeedEnvTitle      = "This feed is set in the gateway's settings, so it needs no approval here."
 	msgFeedsNone         = "No app has asked for a feed."
 	msgFeedStopAsk       = "Once the feed stops, %s no longer receives the people in %s."
 	msgFeedStartButton   = "Start the feed"
@@ -304,28 +302,6 @@ func (s *Server) readerRows(ctx context.Context) (rows []readerRow, unusable boo
 		}
 	}
 	domainReads := s.domainGroupReads(ctx)
-	// An app in MEMBER_READERS needs no approval; its pairs are listed so
-	// that the page shows every app that reads group members.
-	for _, m := range s.members.readers {
-		if m.fromFile {
-			continue
-		}
-		for _, g := range m.groups {
-			if slices.Contains(domainReads[m.app], g) || seen[m.app+"\x00"+g] {
-				continue
-			}
-			seen[m.app+"\x00"+g] = true
-			t, err := groupToken(g)
-			if err != nil {
-				return nil, false, err
-			}
-			row := readerRow{App: m.app, Group: t, rank: 1, State: tokenView{Icon: "k-lock", Label: msgFeedStateEnv, Title: msgFeedEnvTitle}}
-			if _, ok := byName[g]; !ok {
-				row.rank, row.State = 2, tokenView{Icon: "k-none", Tone: "card", Label: msgFeedStateNoGroup, Title: msgReaderNoGroup}
-			}
-			rows = append(rows, row)
-		}
-	}
 	for _, m := range s.members.readers {
 		for _, g := range domainReads[m.app] {
 			if seen[m.app+"\x00"+g] {

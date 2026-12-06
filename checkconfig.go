@@ -49,9 +49,6 @@ func runCheckConfig(stdout, stderr io.Writer) int {
 			}
 		}
 	} else {
-		if len(cfg.DataEncryptionKey) == 0 {
-			warn("DATA_ENCRYPTION_KEY is not set, so the at-rest key is derived from SESSION_SECRET; set a dedicated key with openssl rand -hex 32")
-		}
 		if _, err := email.New(email.Config{Backend: cfg.EmailBackend}); err != nil {
 			problem("email: %v", err)
 		}
