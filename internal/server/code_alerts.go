@@ -135,10 +135,9 @@ func (s *Server) alertSitePaused(now time.Time) {
 
 // sitePausedEmail is the alert that the site's budget is spent.
 func (s *Server) sitePausedEmail(to string, now time.Time) email.Message {
-	when := now.In(s.loc)
-	stamp := strings.ToLower(when.Format("3:04 pm")) + " on " + when.Format("2 January 2006")
+	stamp := s.noticeStamp(now)
 	return s.adminAlert(to, "Sign-in codes are paused for new devices today", []string{
-		fmt.Sprintf("At %s, the wrong sign-in codes for all addresses together reached the daily limit of %d. Until the end of the day, the gateway will send and check codes only for people on the organisation's network or on a device they have signed in from in the past 30 days. Passkeys still work.", stamp, s.maxSiteDailyWrong()),
+		fmt.Sprintf("On %s, the wrong sign-in codes for all addresses together reached the daily limit of %d. Until the end of the day, the gateway will send and check codes only for people on the organisation's network or on a device they have signed in from in the past 30 days. Passkeys still work.", stamp, s.maxSiteDailyWrong()),
 		"This may be a scripted attempt to guess codes for many addresses.",
 	}, s.cfg.PublicURL+"/admin/access", "", now)
 }
@@ -190,19 +189,18 @@ func (k codeAlert) String() string {
 
 // codeAlertEmail is the alert to one administrator.
 func (s *Server) codeAlertEmail(to, addr string, kind codeAlert, now time.Time) email.Message {
-	when := now.In(s.loc)
-	stamp := strings.ToLower(when.Format("3:04 pm")) + " on " + when.Format("2 January 2006")
+	stamp := s.noticeStamp(now)
 	var subject, first string
 	switch kind {
 	case codeAlertDailyWrong:
 		subject = "Sign-in codes for " + addr + " have reached the daily limit on wrong codes"
-		first = fmt.Sprintf("At %s, %s reached the daily limit of %d wrong sign-in codes. The gateway will send and check no more codes for this address today. The person can still sign in with a passkey.", stamp, addr, s.maxDailyWrong())
+		first = fmt.Sprintf("On %s, %s reached the daily limit of %d wrong sign-in codes. The gateway will send and check no more codes for this address today. The person can still sign in with a passkey.", stamp, addr, s.maxDailyWrong())
 	case codeAlertBurned:
 		subject = "A sign-in code for " + addr + " has been destroyed"
-		first = fmt.Sprintf("At %s, a sign-in code sent to %s received %d wrong guesses, so the gateway destroyed it. Nobody signed in with it.", stamp, addr, s.cfg.OTPMaxTotalAttempts)
+		first = fmt.Sprintf("On %s, a sign-in code sent to %s received %d wrong guesses, so the gateway destroyed it. Nobody signed in with it.", stamp, addr, s.cfg.OTPMaxTotalAttempts)
 	default:
 		subject = "Sign-in codes for " + addr + " have reached the daily limit"
-		first = fmt.Sprintf("At %s, %s reached the daily limit on sign-in codes. The gateway will send no more codes to this address today, except to a network it has recently signed in from.", stamp, addr)
+		first = fmt.Sprintf("On %s, %s reached the daily limit on sign-in codes. The gateway will send no more codes to this address today, except to a network it has recently signed in from.", stamp, addr)
 	}
 	link := s.cfg.PublicURL + "/admin/access?email=" + url.QueryEscape(addr)
 	return s.adminAlert(to, subject, []string{first,

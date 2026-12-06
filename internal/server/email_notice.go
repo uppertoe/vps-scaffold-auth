@@ -7,12 +7,14 @@ package server
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"html"
 	"log"
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/breakglass"
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
+	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
 // The kinds of block a notice is made of (templates/email_notice.html).
@@ -140,15 +142,53 @@ func (s *Server) personalNotice(to, subject, first, ok, notYou, linkLabel, link 
 	return email.Message{To: to, Subject: subject, Text: text, HTML: s.renderNoticeHTML(subject, first, blocks, now)}
 }
 
-// breakGlassUseHTML lays out the administrators' email about a card's use:
-// its first sentence, then the facts in a grid. origin is read on the
-// request goroutine; the function runs on the email's own.
-func (s *Server) breakGlassUseHTML(origin string) func(subject, first string, facts []breakglass.Fact, at time.Time) string {
-	return func(subject, first string, facts []breakglass.Fact, at time.Time) string {
-		grid := emailBlock{Kind: blockFacts}
-		for _, f := range facts {
-			grid.Facts = append(grid.Facts, emailFact{Label: f.Label, Value: f.Value})
+// The owner's approved wording for the administrators' email about a card's
+// use.
+const (
+	msgCardUsedSubject  = "The break-glass card for %s was used"
+	msgCardUsedFirst    = "The break-glass card for %s was scanned on %s."
+	msgCardUsedGranted  = "Access granted"
+	msgCardUsedRefused  = "Access refused"
+	msgCardUsedNoDevice = "Unknown device"
+)
+
+// cardUseOutcome words a scan's outcome for the email. Only a grant is
+// emailed today (handleBreakGlassGrant); every other outcome grants
+// nothing, so it reads as a refusal.
+func cardUseOutcome(outcome string) string {
+	if outcome == store.OutcomeGranted {
+		return msgCardUsedGranted
+	}
+	return msgCardUsedRefused
+}
+
+// breakGlassUseEmail writes the administrators' email about a card's use:
+// the opening sentence, then a fixed grid of the card, the outcome, the
+// device, the address and the time, in the display time zone. The plain text
+// carries the same facts as lines. The device is deviceSummary's short form,
+// never the raw User-Agent, which only the webhook carries. origin is read
+// on the request goroutine; the function runs on the email's own, and reads
+// only configuration.
+func (s *Server) breakGlassUseEmail(origin string) func(ev breakglass.UseEvent) (subject, text, html string) {
+	return func(ev breakglass.UseEvent) (string, string, string) {
+		subject := fmt.Sprintf(msgCardUsedSubject, ev.Label)
+		stamp := s.noticeStamp(ev.Time)
+		first := fmt.Sprintf(msgCardUsedFirst, ev.Label, stamp)
+		device := deviceSummary(ev.UserAgent)
+		if device == "" {
+			device = msgCardUsedNoDevice
 		}
-		return s.renderNoticeHTMLAt(origin, subject, first, []emailBlock{para(first), grid}, at)
+		grid := emailBlock{Kind: blockFacts, Facts: []emailFact{
+			{"Card", ev.Label},
+			{"Outcome", cardUseOutcome(ev.Outcome)},
+			{"Device", device},
+			{"Address", ev.ClientIP},
+			{"Time", stamp},
+		}}
+		text := first + "\n\n"
+		for _, f := range grid.Facts {
+			text += f.Label + ": " + f.Value + "\n"
+		}
+		return subject, text, s.renderNoticeHTMLAt(origin, subject, first, []emailBlock{para(first), grid}, ev.Time)
 	}
 }

@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"html"
 	"os"
 	"path/filepath"
@@ -35,6 +36,7 @@ func emailSamples(t *testing.T) []emailSample {
 	srv, _ := testServerNoStaff(t, func(c *config.Config) {
 		c.AppRolesFile = path
 		c.BrandName = "Example Anaesthesia"
+		c.OTPMaxTotalAttempts = 10
 		c.AdminEmails = []string{"admin@example.com", "boss@example.com"}
 	})
 	now := time.Date(2026, 12, 7, 15, 4, 0, 0, srv.loc)
@@ -60,7 +62,7 @@ func emailSamples(t *testing.T) []emailSample {
 	add("alert-daily-wrong", srv.codeAlertEmail(admin, who, codeAlertDailyWrong, now))
 	add("alert-overflow", srv.codeAlertOverflowEmail(admin, now))
 	add("alert-site-paused", srv.sitePausedEmail(admin, now))
-	add("access-changed", srv.accessChangedEmail("boss@example.com", admin, "Access to Fellowship enquiries has changed.", []string{
+	add("access-changed", srv.accessChangedEmail("boss@example.com", admin, fmt.Sprintf(msgChangeSubject, "Fellowship enquiries"), []string{
 		"Administrator · Give · jo.citizen@example.com, until 31 January 2027",
 		"User · Take away · Staff list",
 	}, now))
@@ -73,14 +75,12 @@ func emailSamples(t *testing.T) []emailSample {
 		Until:   time.Date(2027, 2, 1, 0, 0, 0, 0, srv.loc), ExpiresAt: now.Add(7 * 24 * time.Hour),
 	}, "sampletoken"))
 
-	// The card's use is emailed from the breakglass package; its text is
-	// tested there, and its HTML comes from the function the server gives it.
+	// The card's use is emailed from the breakglass package, with the email
+	// the server writes for it.
 	ev := breakglass.UseEvent{Label: "Theatre 4 trolley", Outcome: store.OutcomeGranted, ClientIP: "10.20.30.40",
 		UserAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1", Time: now}
-	facts := []breakglass.Fact{{Label: "Location", Value: ev.Label}, {Label: "Outcome", Value: ev.Outcome}, {Label: "Client IP", Value: ev.ClientIP},
-		{Label: "User agent", Value: ev.UserAgent}, {Label: "Time", Value: ev.Time.UTC().Format(time.RFC3339)}}
-	subject := "Break-glass used: " + ev.Label
-	add("break-glass-used", email.Message{To: admin, Subject: subject, HTML: srv.breakGlassUseHTML(srv.publicOrigin())(subject, "A break-glass code was used.", facts, now)})
+	subject, text, body := srv.breakGlassUseEmail(srv.publicOrigin())(ev)
+	add("break-glass-used", email.Message{To: admin, Subject: subject, Text: text, HTML: body})
 
 	rePre := regexp.MustCompile(`<div style="display:none;[^"]*">([^<]*?)(?:&#8203;)+</div>`)
 	for i := range out {
@@ -125,21 +125,26 @@ func TestEveryEmailSharesTheDesign(t *testing.T) {
 			t.Errorf("%s: no preheader", s.Name)
 		}
 		if s.Msg.Text == "" {
-			if s.Name != "break-glass-used" {
-				t.Errorf("%s: no plain text", s.Name)
-			}
+			t.Errorf("%s: no plain text", s.Name)
 			continue
 		}
 		// Each line of the plain text, its address aside, is in the HTML,
 		// in order.
 		seen, rest := visibleText(h), 0
-		for _, line := range strings.Split(s.Msg.Text, "\n") {
+		// The invitation's plain text has a link below; its HTML, a button.
+		text := strings.ReplaceAll(s.Msg.Text, msgInviteHow, msgInviteHowButton)
+		for _, line := range strings.Split(text, "\n") {
 			line = strings.TrimSpace(strings.TrimPrefix(reURL.ReplaceAllString(line, ""), "- "))
 			line = strings.TrimSuffix(line, ":")
 			if line == "" || line == "482913" {
 				continue
 			}
 			i := strings.Index(seen[rest:], line)
+			if i < 0 {
+				// A fact's line, "Label: value", is two cells of a grid.
+				line = strings.Replace(line, ": ", " ", 1)
+				i = strings.Index(seen[rest:], line)
+			}
 			if i < 0 {
 				t.Errorf("%s: the HTML lacks, or misplaces, %q", s.Name, line)
 				continue

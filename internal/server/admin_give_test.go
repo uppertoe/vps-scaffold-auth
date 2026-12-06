@@ -192,7 +192,7 @@ func TestGivePersonEndToEnd(t *testing.T) {
 		t.Errorf("events = %+v", es)
 	}
 	mail := noticesAfter(sender, 1)
-	if len(mail) != 1 || mail[0].To != "boss@example.com" || mail[0].Subject != "Access to Planka has changed." ||
+	if len(mail) != 1 || mail[0].To != "boss@example.com" || mail[0].Subject != "Access to Planka has changed" ||
 		!strings.Contains(mail[0].Text, "Owner · Give to · new@partner.org, until "+last) {
 		t.Errorf("emails = %+v", mail)
 	}

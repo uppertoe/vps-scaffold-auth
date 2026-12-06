@@ -33,6 +33,7 @@ const (
 	msgInviteBody       = "%s has invited you %s."
 	msgInviteLasts      = "Your access lasts until %s."
 	msgInviteHow        = "To accept, open the link below. We will then send a code to this address to confirm it."
+	msgInviteHowButton  = "To accept, use the button below. We will then send a code to this address to confirm it."
 	msgInviteButton     = "Accept the invitation"
 	msgInviteFooter     = "The link works only for %s and expires on %s."
 	msgInviteOpenTitle  = "Accept your invitation"
@@ -147,7 +148,7 @@ func (s *Server) invitationEmail(v store.Invitation, token string) email.Message
 	if v.Message != "" {
 		blocks = append(blocks, emailBlock{Kind: blockNote, Text: v.Message})
 	}
-	blocks = append(blocks, para(msgInviteHow), button("", msgInviteButton, link), muted(footer))
+	blocks = append(blocks, para(msgInviteHowButton), button("", msgInviteButton, link), muted(footer))
 	var text strings.Builder
 	text.WriteString(body + "\n\n")
 	if v.Message != "" {

@@ -2,6 +2,7 @@ package breakglass
 
 import (
 	"context"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -163,32 +164,46 @@ func (r *recordingSender) Send(_ context.Context, m email.Message) error {
 	return nil
 }
 
-// The email about a use keeps its plain text exactly, and carries the HTML
-// that WithHTML lays out from the same sentence and facts.
-func TestUseEmailTextAndHTML(t *testing.T) {
-	rs := &recordingSender{}
+// The email about a use is the one WithEmail writes; without it, it is the
+// plain text below. Either way the webhook's JSON keeps the raw User-Agent
+// and the time in UTC as RFC 3339.
+func TestUseEmailAndWebhook(t *testing.T) {
 	at := time.Date(2026, 12, 7, 3, 4, 5, 0, time.UTC)
-	var seen []Fact
-	n := NewNotifier(rs, []string{"oncall@example.com"}, "", time.Second).WithHTML(func(subject, first string, facts []Fact, when time.Time) string {
-		seen = facts
-		return "<p>" + subject + "|" + first + "|" + when.Format(time.RFC3339) + "</p>"
-	})
-	n.sendEmails(context.Background(), UseEvent{Label: "Lab 1", Outcome: "granted", ClientIP: "10.0.0.9", UserAgent: "UA", Time: at})
-	if len(rs.got) != 1 {
-		t.Fatalf("sent %d", len(rs.got))
+	ev := UseEvent{Label: "Lab 1", Outcome: "granted", ClientIP: "10.0.0.9", UserAgent: "Mozilla/5.0 (iPhone) Safari/604.1", Time: at}
+
+	rs := &recordingSender{}
+	var got UseEvent
+	NewNotifier(rs, []string{"oncall@example.com"}, "", time.Second).WithEmail(func(e UseEvent) (string, string, string) {
+		got = e
+		return "S", "T", "<p>H</p>"
+	}).sendEmails(context.Background(), ev)
+	if len(rs.got) != 1 || rs.got[0].Subject != "S" || rs.got[0].Text != "T" || rs.got[0].HTML != "<p>H</p>" || got != ev {
+		t.Fatalf("with WithEmail: %+v, event %+v", rs.got, got)
 	}
-	m := rs.got[0]
-	want := "A break-glass code was used.\n\nLocation: Lab 1\nOutcome: granted\nClient IP: 10.0.0.9\nUser agent: UA\nTime: 2026-12-07T03:04:05Z\n"
-	if m.Subject != "Break-glass used: Lab 1" || m.Text != want {
-		t.Fatalf("subject %q, text %q", m.Subject, m.Text)
+
+	rs = &recordingSender{}
+	NewNotifier(rs, []string{"oncall@example.com"}, "", time.Second).sendEmails(context.Background(), ev)
+	want := "A break-glass code was used.\n\nLocation: Lab 1\nOutcome: granted\nClient IP: 10.0.0.9\nUser agent: Mozilla/5.0 (iPhone) Safari/604.1\nTime: 2026-12-07T03:04:05Z\n"
+	if len(rs.got) != 1 || rs.got[0].Subject != "Break-glass used: Lab 1" || rs.got[0].Text != want || rs.got[0].HTML != "" {
+		t.Fatalf("without WithEmail: %+v", rs.got)
 	}
-	if m.HTML != "<p>Break-glass used: Lab 1|A break-glass code was used.|2026-12-07T03:04:05Z</p>" || len(seen) != 5 || seen[3] != (Fact{"User agent", "UA"}) {
-		t.Fatalf("html %q, facts %+v", m.HTML, seen)
-	}
-	// Without WithHTML, the email is plain text alone.
-	rs.got = nil
-	NewNotifier(rs, []string{"oncall@example.com"}, "", time.Second).sendEmails(context.Background(), UseEvent{Label: "Lab 1", Time: at})
-	if len(rs.got) != 1 || rs.got[0].HTML != "" {
-		t.Fatalf("got %+v", rs.got)
+
+	body := make(chan string, 1)
+	hook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		body <- string(b)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer hook.Close()
+	n := NewNotifier(nil, nil, hook.URL, time.Second).WithEmail(func(UseEvent) (string, string, string) { return "", "", "" })
+	n.blocked = func(net.IP) bool { return false }
+	n.sendWebhook(context.Background(), ev)
+	select {
+	case b := <-body:
+		if !strings.Contains(b, `"user_agent":"Mozilla/5.0 (iPhone) Safari/604.1"`) || !strings.Contains(b, `"time":"2026-12-07T03:04:05Z"`) {
+			t.Fatalf("webhook body = %s", b)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no webhook")
 	}
 }

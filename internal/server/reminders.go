@@ -25,9 +25,9 @@ const (
 
 // The reminders' strings, approved on 13 November 2026.
 const (
-	msgEndsPersonSubject = "Your access to %s ends on %s."
+	msgEndsPersonSubject = "Your access to %s ends on %s"
 	msgEndsPersonBody    = "Your access to %s as %s ends on %s. If you still need it after that date, you can ask %s to extend it.\n"
-	msgEndsAdminSubject  = "Access for %s ends on %s."
+	msgEndsAdminSubject  = "Access for %s ends on %s"
 	msgEndsAdminBody     = "%s holds %s in %s until %s. You can extend it on the app's page.\n\n%s\n"
 	msgEndsNoAdmin       = "an administrator"
 )
