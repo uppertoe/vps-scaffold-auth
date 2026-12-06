@@ -3,7 +3,9 @@ package server
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"sync"
@@ -407,5 +409,152 @@ func TestCardUseEmail(t *testing.T) {
 	}
 	if strings.Contains(body, "<b>Lab") || !strings.Contains(body, "&lt;b&gt;Lab&lt;/b&gt; &amp; &#34;1&#34;") {
 		t.Fatalf("label not escaped:\n%s", body)
+	}
+}
+
+// signedOutLater is c after the session and the 30-day known-device entry
+// have lapsed, as they have when a person comes back after weeks away: only
+// the 400-day seen-browser cookie is left.
+func signedOutLater(srv *Server, c *client) *client {
+	delete(c.cookies, session.SessionCookie)
+	delete(c.cookies, srv.knownDeviceName())
+	return c
+}
+
+// A person's own browser is remembered far longer than the session cap and
+// the known-device throttle: signing in again on it after 31, 90 and 365
+// days, with the session renewed in between, sends no notice. A new browser
+// still gets one.
+func TestNewBrowserNoticeRemembersTheBrowserForMonths(t *testing.T) {
+	srv, sender := testServerWith(t, func(c *config.Config) { c.SessionRememberTTL = 30 * 24 * time.Hour })
+	at := time.Date(2026, 1, 5, 9, 0, 0, 0, srv.loc)
+	onClock(srv, &at)
+	const addr = "user@example.com"
+	guard := anyGuard(t, srv)
+	mine := newClient(t, srv.Handler())
+	signIn := func() {
+		t.Helper()
+		sender.reset()
+		mine.postForm("/request", url.Values{"email": {addr}, "remember": {"1"}})
+		if rec := mine.postForm("/verify-code", url.Values{"code": {sender.code()}}); rec.Code != http.StatusFound {
+			t.Fatalf("sign-in = %d", rec.Code)
+		}
+	}
+	signIn()
+	for _, gap := range []int{31, 90, 365} {
+		// The session is renewed weekly while it lasts, then lapses.
+		elapsed := 0
+		for elapsed+7 < 28 && elapsed+7 < gap {
+			elapsed += 7
+			at = at.Add(7 * 24 * time.Hour)
+			if rec := mine.get("/verify", guard); rec.Code != http.StatusOK {
+				t.Fatalf("renewal on day %d = %d", elapsed, rec.Code)
+			}
+		}
+		at = at.Add(time.Duration(gap-elapsed) * 24 * time.Hour)
+		signedOutLater(srv, mine)
+		signIn()
+		if n := newBrowserNotices(t, srv, sender, addr); len(n) != 0 {
+			t.Fatalf("after %d days on the same browser: %d notices, want 0", gap, len(n))
+		}
+	}
+	at = at.Add(time.Hour)
+	codeSignIn(t, newClient(t, srv.Handler()), sender, addr, nil)
+	if n := newBrowserNotices(t, srv, sender, addr); len(n) != 1 {
+		t.Fatalf("a new browser: %d notices, want 1", len(n))
+	}
+}
+
+// A shared computer that ten people sign in on is remembered for each of
+// them: after the first time, none is told the browser is new.
+func TestNewBrowserNoticeSharedBrowser(t *testing.T) {
+	srv, sender := testServer(t)
+	at := time.Date(2026, 12, 7, 8, 0, 0, 0, srv.loc)
+	onClock(srv, &at)
+	var people []string
+	for i := 0; i < 10; i++ {
+		addr := fmt.Sprintf("person%d@example.com", i)
+		people = append(people, addr)
+		codeSignIn(t, newClient(t, srv.Handler()), sender, addr, nil) // their own phone, first
+	}
+	ward := newClient(t, srv.Handler())
+	for day := 1; day <= 3; day++ {
+		at = time.Date(2026, 12, 7+day, 8, 0, 0, 0, srv.loc)
+		for _, addr := range people {
+			at = at.Add(time.Minute)
+			codeSignIn(t, signedOutLater(srv, ward), sender, addr, nil)
+		}
+	}
+	for _, addr := range people {
+		if n := newBrowserNotices(t, srv, sender, addr); len(n) != 1 {
+			t.Errorf("%s: %d notices, want only the first time on the ward computer", addr, len(n))
+		}
+	}
+}
+
+// A forged or tampered seen-browser cookie vouches for nothing: an entry for
+// another address, one changed by a character, one made with another key,
+// and one that is not an entry at all each leave the notice to be sent.
+func TestNewBrowserNoticeIgnoresForgedCookies(t *testing.T) {
+	srv, sender := testServer(t)
+	at := time.Date(2026, 12, 7, 8, 0, 0, 0, srv.loc)
+	onClock(srv, &at)
+	other, _ := testServerWith(t, func(c *config.Config) { c.SessionSecret = []byte("another secret, another key, 32b") })
+	cases := map[string]func(addr string) string{
+		"another address": func(string) string { return srv.seenBrowserEntry("someone.else@example.com") },
+		"tampered": func(addr string) string {
+			e := []byte(srv.seenBrowserEntry(addr))
+			if e[0] == 'A' {
+				e[0] = 'B'
+			} else {
+				e[0] = 'A'
+			}
+			return string(e)
+		},
+		"another key":  func(addr string) string { return other.seenBrowserEntry(addr) },
+		"not an entry": func(addr string) string { return addr },
+	}
+	i := 0
+	for name, value := range cases {
+		addr := fmt.Sprintf("forged%d@example.com", i)
+		i++
+		codeSignIn(t, newClient(t, srv.Handler()), sender, addr, nil)
+		at = at.Add(time.Minute)
+		c := newClient(t, srv.Handler())
+		c.cookies[srv.seenBrowserName()] = &http.Cookie{Name: srv.seenBrowserName(), Value: value(addr)}
+		codeSignIn(t, c, sender, addr, nil)
+		if n := newBrowserNotices(t, srv, sender, addr); len(n) != 1 {
+			t.Errorf("%s: %d notices, want 1", name, len(n))
+		}
+	}
+}
+
+// The cookie keeps the newest 20 addresses, the address signing in first.
+func TestSeenBrowserKeepsTheNewest(t *testing.T) {
+	srv, _ := testServer(t)
+	c := newClient(t, srv.Handler())
+	for i := 0; i < 25; i++ {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		for _, ck := range c.cookies {
+			req.AddCookie(ck)
+		}
+		srv.rememberSeenBrowser(rec, req, fmt.Sprintf("p%d@example.com", i))
+		for _, ck := range rec.Result().Cookies() {
+			c.cookies[ck.Name] = ck
+			if ck.MaxAge != 400*24*60*60 || !ck.HttpOnly {
+				t.Fatalf("cookie = %+v", ck)
+			}
+		}
+	}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.AddCookie(c.cookies[srv.seenBrowserName()])
+	if got := len(srv.seenBrowserEntries(req)); got != 20 {
+		t.Fatalf("entries = %d, want 20", got)
+	}
+	for i := 0; i < 25; i++ {
+		if want := i >= 5; srv.seenBrowser(req, fmt.Sprintf("p%d@example.com", i)) != want {
+			t.Errorf("p%d: seen = %v, want %v", i, !want, want)
+		}
 	}
 }

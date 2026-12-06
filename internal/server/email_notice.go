@@ -167,8 +167,10 @@ func cardUseOutcome(outcome string) string {
 // device, the address and the time, in the display time zone. The plain text
 // carries the same facts as lines. The device is deviceSummary's short form,
 // never the raw User-Agent, which only the webhook carries. origin is read
-// on the request goroutine; the function runs on the email's own, and reads
-// only configuration.
+// on the request goroutine. The function runs on the email's own and reads
+// no clock: besides configuration, it reads the branding through
+// publicBrandingAt's cache, which reads s.store on a miss, as the code
+// email does.
 func (s *Server) breakGlassUseEmail(origin string) func(ev breakglass.UseEvent) (subject, text, html string) {
 	return func(ev breakglass.UseEvent) (string, string, string) {
 		subject := fmt.Sprintf(msgCardUsedSubject, ev.Label)

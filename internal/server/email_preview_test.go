@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"html"
 	"os"
 	"path/filepath"
@@ -26,7 +29,9 @@ type emailSample struct {
 }
 
 // emailSamples builds every email the gateway sends, with sample data, on a
-// server whose brand and apps look like a real deployment's.
+// server whose brand and apps look like a real deployment's. The list is kept
+// by hand; TestEveryEmailIsSampled fails when a function that builds an
+// email, or a subject for the other administrators, is not in it.
 func emailSamples(t *testing.T) []emailSample {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "app-roles.tsv")
@@ -66,6 +71,27 @@ func emailSamples(t *testing.T) []emailSample {
 		"Administrator · Give · jo.citizen@example.com, until 31 January 2027",
 		"User · Take away · Staff list",
 	}, now))
+	// Every subject the other administrators are emailed under
+	// (emailOtherAdmins), each with a line of the kind its caller writes.
+	// TestEveryEmailIsSampled fails when a caller uses a subject not listed.
+	change := func(name, subject string, lines ...string) {
+		add("admin-change-"+name, srv.accessChangedEmail("boss@example.com", admin, subject, lines, now))
+	}
+	change("card-created", fmt.Sprintf(msgCardCreatedSubj, "Fellowship enquiries"), "Theatre 4 trolley · opens Fellowship enquiries · User · enquiries.example.com/")
+	change("card-withdrawn", fmt.Sprintf(msgCardWithdrawSub, "Theatre 4 trolley"), "Theatre 4 trolley · withdrawn")
+	change("card-replaced", fmt.Sprintf(msgCardReplaceSubj, "Theatre 4 trolley"), "Theatre 4 trolley · replaced, and the printed card no longer works")
+	change("domains", fmt.Sprintf(msgDomainSubject, "Metro staff"), fmt.Sprintf(msgDomainAdded, "metro.example"), fmt.Sprintf(msgDomainGroupGone, "@metro.example"))
+	change("design", fmt.Sprintf(msgDesignSubject, "Standard"), "Standard · a new design, which no card uses yet")
+	change("address-form", fmt.Sprintf(msgAddressFormSubject, "Metro staff"), fmt.Sprintf(msgAddressFormLine, addressFormLabel("first.last")))
+	change("session-one", fmt.Sprintf(msgSessSubjectOne, who), fmt.Sprintf(msgSessLineOne, who, "Safari on iPhone"))
+	change("session-person", fmt.Sprintf(msgSessSubjectPerson, who), fmt.Sprintf(msgSessLinePerson, who))
+	change("session-all", msgSessSubjectAll, fmt.Sprintf(msgSessLineAll, 12))
+	change("totp-code", fmt.Sprintf(msgTOTPCodeSubject, "boss@example.com"), fmt.Sprintf(msgTOTPCodeLine, "boss@example.com", "8 December 2026 at 3:04 pm"))
+	change("totp-enrol", fmt.Sprintf(msgTOTPEnrolSubject, "boss@example.com"), fmt.Sprintf(msgTOTPEnrolLineOwn, "boss@example.com"))
+	change("totp-replace", fmt.Sprintf(msgTOTPReplaceSubject, "boss@example.com"), fmt.Sprintf(msgTOTPReplaceLine, "boss@example.com"))
+	change("totp-remove", fmt.Sprintf(msgTOTPRemoveSubject, "boss@example.com"), fmt.Sprintf(msgTOTPRemoveLine, "boss@example.com"))
+	change("reader", fmt.Sprintf(msgReaderSubject, "Coordinators"), fmt.Sprintf(msgReaderApproveLine, "enquiries", "coordinators"))
+	change("reader-clear", msgReaderClearSubject, fmt.Sprintf(msgReaderClearLine, "enquiries", "coordinators"))
 	for i, m := range srv.reminderEmails(store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignPerson, Ref: who, Until: now.Add(5 * 24 * time.Hour), CreatedBy: admin}) {
 		add([]string{"reminder-person", "reminder-admin"}[i], m)
 	}
@@ -112,7 +138,7 @@ func TestEveryEmailSharesTheDesign(t *testing.T) {
 		h := s.Msg.HTML
 		for _, want := range []string{
 			`<meta name="color-scheme" content="light dark">`, "@media (prefers-color-scheme:dark)",
-			"max-width:480px", `class="em"`, ">EA</td>", ">Example Anaesthesia</td>", `<div style="display:none;`,
+			"max-width:480px", `<td class="em" width="30" height="30"`, ">EA</td>", ">Example Anaesthesia</td>", `<div style="display:none;`,
 		} {
 			if !strings.Contains(h, want) {
 				t.Errorf("%s: the HTML lacks %q", s.Name, want)
@@ -123,6 +149,16 @@ func TestEveryEmailSharesTheDesign(t *testing.T) {
 		}
 		if s.Preheader == "" {
 			t.Errorf("%s: no preheader", s.Name)
+		}
+		// A button is the anchor the template draws for one (the brand mark
+		// is a cell of the same class, not an anchor): one for each address
+		// in the plain text, and none in the account-deleted notice.
+		buttons := strings.Count(h, `<a class="em" href="`)
+		if want := len(reURL.FindAllString(s.Msg.Text, -1)); buttons != want {
+			t.Errorf("%s: %d buttons, want %d", s.Name, buttons, want)
+		}
+		if s.Name == "account-deleted" && buttons != 0 {
+			t.Errorf("account-deleted: %d buttons, want none", buttons)
 		}
 		if s.Msg.Text == "" {
 			t.Errorf("%s: no plain text", s.Name)
@@ -196,5 +232,122 @@ func TestWriteEmailPreviews(t *testing.T) {
 	}
 	if err := os.WriteFile(filepath.Join(dir, "index.json"), b, 0o644); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// sampledBuilders are the functions that return an email, each sampled in
+// emailSamples directly or through the builder named.
+var sampledBuilders = map[string]string{
+	"buildCodeEmailAt": "code", "passkeyAddedEmail": "passkey-added", "passkeyRemovedEmail": "passkey-removed",
+	"passkeyNotice": "passkey-added", "passkeysRemovedByAdminEmail": "passkeys-removed-by-admin",
+	"newBrowserEmail": "new-browser-code", "ownSessionsEndedEmail": "session-ended", "accountDeletedEmail": "account-deleted",
+	"authenticatorSetUpEmail": "authenticator-set-up", "personalNotice": "passkey-added",
+	"codeAlertEmail": "alert-daily-ceiling", "codeAlertOverflowEmail": "alert-overflow", "sitePausedEmail": "alert-site-paused",
+	"adminAlert": "alert-overflow", "accessChangedEmail": "access-changed", "reminderEmails": "reminder-person",
+	"invitationEmail": "invitation", "breakGlassUseEmail": "break-glass-used",
+}
+
+// sampledChangeSubjects are the subjects emailOtherAdmins is called with,
+// each sampled in emailSamples.
+var sampledChangeSubjects = map[string]bool{
+	"msgChangeSubject": true, "msgCardCreatedSubj": true, "msgCardWithdrawSub": true, "msgCardReplaceSubj": true,
+	"msgDomainSubject": true, "msgDesignSubject": true, "msgAddressFormSubject": true, "msgSessSubjectOne": true,
+	"msgSessSubjectPerson": true, "msgSessSubjectAll": true, "msgTOTPCodeSubject": true, "msgTOTPEnrolSubject": true,
+	"msgTOTPReplaceSubject": true, "msgTOTPRemoveSubject": true, "msgReaderSubject": true, "msgReaderClearSubject": true,
+}
+
+// Every function in the package that builds an email, and every subject the
+// other administrators are emailed under, is in emailSamples, so the design
+// test and the previews see it.
+func TestEveryEmailIsSampled(t *testing.T) {
+	fset := token.NewFileSet()
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	isMessage := func(e ast.Expr) bool {
+		if a, ok := e.(*ast.ArrayType); ok {
+			e = a.Elt
+		}
+		if f, ok := e.(*ast.FuncType); ok && f.Results != nil {
+			for _, r := range f.Results.List {
+				if id, ok := r.Type.(*ast.Ident); ok && id.Name == "string" && len(f.Results.List) == 1 && len(r.Names) == 3 {
+					return true // breakGlassUseEmail's (subject, text, html string)
+				}
+			}
+		}
+		sel, ok := e.(*ast.SelectorExpr)
+		return ok && sel.Sel.Name == "Message" && fmt.Sprint(sel.X) == "email"
+	}
+	names := map[string]bool{}
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(fset, f, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ast.Inspect(file, func(n ast.Node) bool {
+			switch n := n.(type) {
+			case *ast.FuncDecl:
+				if n.Type.Results != nil {
+					for _, r := range n.Type.Results.List {
+						if isMessage(r.Type) {
+							names[n.Name.Name] = true
+						}
+					}
+				}
+			case *ast.CallExpr:
+				if sel, ok := n.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "emailOtherAdmins" && len(n.Args) == 3 {
+					subject := ""
+					ast.Inspect(n.Args[1], func(m ast.Node) bool {
+						if id, ok := m.(*ast.Ident); ok && subject == "" && strings.HasPrefix(id.Name, "msg") {
+							subject = id.Name
+						}
+						return subject == ""
+					})
+					if !sampledChangeSubjects[subject] {
+						t.Errorf("%s: emailOtherAdmins with subject %q is not in emailSamples", fset.Position(n.Pos()), subject)
+					}
+				}
+			}
+			return true
+		})
+	}
+	for n := range names {
+		if _, ok := sampledBuilders[n]; !ok {
+			t.Errorf("%s builds an email but is not in emailSamples (sampledBuilders)", n)
+		}
+	}
+	for n := range sampledBuilders {
+		if !names[n] {
+			t.Errorf("sampledBuilders lists %s, which no longer builds an email", n)
+		}
+	}
+}
+
+// renderNoticeHTML escapes every value it is given: a list row, a fact, a
+// note, a button's label and address, the heading and the preheader.
+func TestNoticeHTMLEscapesEveryValue(t *testing.T) {
+	srv, _ := testServer(t)
+	const bad = `<i>"&`
+	h := srv.renderNoticeHTML(bad, bad, []emailBlock{
+		para(bad), muted(bad), {Kind: blockNote, Text: bad},
+		{Kind: blockList, Items: []string{"row " + bad}},
+		{Kind: blockFacts, Facts: []emailFact{{Label: "label " + bad, Value: "value " + bad}}},
+		button(bad, "label "+bad, `https://auth.example.com/x?a=<b>&c="d"`),
+	}, time.Now())
+	if strings.Contains(h, "<i>") || strings.Contains(h, "a=<b>") || strings.Contains(h, `c="d"`) {
+		t.Fatalf("an unescaped value in the HTML:\n%s", h)
+	}
+	for _, want := range []string{
+		">row &lt;i&gt;&#34;&amp;</td>", ">label &lt;i&gt;&#34;&amp;</td>", ">value &lt;i&gt;&#34;&amp;</td>",
+		`href="https://auth.example.com/x?a=&lt;b&gt;&amp;c=&#34;d&#34;"`, ">label &lt;i&gt;&#34;&amp;</a>",
+		"<title>&lt;i&gt;&#34;&amp;</title>",
+	} {
+		if !strings.Contains(h, want) {
+			t.Errorf("the HTML lacks %q", want)
+		}
 	}
 }

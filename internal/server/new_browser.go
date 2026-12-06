@@ -23,9 +23,9 @@ const (
 	msgNewBrowserNotYou    = "If you did not sign in, open Your sessions, sign out on every other device, then contact an administrator for assistance."
 )
 
-// notifyNewBrowser emails a person that a browser without a known-device
-// entry for their address (knownDevice) has just signed in with it. The
-// caller decides that on the request, before rememberKnownDevice, and passes
+// notifyNewBrowser emails a person that a browser without a seen-browser
+// entry for their address (seenBrowser) has just signed in with it. The
+// caller decides that on the request, before rememberSeenBrowser, and passes
 // only the bounded device summary of the User-Agent. Everything else happens
 // on the notice's own goroutine, through the notice slots, so the sign-in
 // never waits for it and is never failed by it:
@@ -43,8 +43,10 @@ const (
 // and that sign-in is itself the day's notice.
 func (s *Server) notifyNewBrowser(addr, device string, passkey bool, now time.Time) {
 	day := s.codeDay(now)
-	// The store and the sender are read here, on the request, like the clock:
-	// the goroutine reads no field that a test (or a reload) may replace.
+	// The store and the sender for the notice's own reads, writes and send
+	// are taken here, on the request, as the clock is. Building the email
+	// reads the branding as the code email does (publicBrandingAt), through
+	// its cache, which reads s.store on a miss.
 	st, sender := s.store, s.sender
 	s.sendNotice("new browser notice to "+addr, func(ctx context.Context) error {
 		earlier, err := st.HasLoginBefore(ctx, addr, now)
@@ -67,7 +69,8 @@ func (s *Server) notifyNewBrowser(addr, device string, passkey bool, now time.Ti
 
 // newBrowserEmail is the notice. Its first line reads "A new browser signed
 // in to your account at <host> on <date> at <time>[, on <device>], with a
-// code sent to this address." or "…, with a passkey.". It reads no clock.
+// code sent to this address." or "…, with a passkey.". It reads no clock;
+// the branding comes through publicBrandingAt's cache.
 func (s *Server) newBrowserEmail(to, device string, passkey bool, now time.Time) email.Message {
 	first := fmt.Sprintf(msgNewBrowserFirst, s.relyingParty().ID, s.noticeStamp(now))
 	if device != "" {
