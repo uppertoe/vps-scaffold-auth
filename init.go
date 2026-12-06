@@ -127,7 +127,7 @@ var removeFile = os.Remove
 // remains.
 func (o initOptions) removeEnv() {
 	if err := removeFile(o.path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		fmt.Fprintf(o.stderr, "The gateway could not remove %s, so the file remains: %v. Remove it before you run -init again.\n", o.path, err)
+		fmt.Fprintf(o.stderr, "The gateway has not been able to remove %s, so the file is still there: %v. Remove it before you run -init again.\n", o.path, err)
 	}
 }
 
@@ -206,7 +206,7 @@ func emptySettings(env string) []string {
 func appendKeyLine(path, line string) (err error) {
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_APPEND|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0o644)
 	if errors.Is(err, syscall.ELOOP) {
-		return errors.New("the file is a symbolic link, which the gateway does not follow")
+		return errors.New("the file is a symbolic link, and the gateway does not follow symbolic links")
 	}
 	if err != nil {
 		return err
@@ -232,7 +232,7 @@ func appendKeyLine(path, line string) (err error) {
 	}
 	if _, err := writeKeyLine(f, []byte(line+"\n")); err != nil {
 		if terr := f.Truncate(int64(len(old))); terr != nil {
-			return fmt.Errorf("%v, and the gateway could not remove the partial line: %v", err, terr)
+			return fmt.Errorf("%v, and the gateway has not been able to remove the partial line: %v", err, terr)
 		}
 		return err
 	}

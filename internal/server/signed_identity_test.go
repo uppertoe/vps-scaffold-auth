@@ -236,7 +236,7 @@ func TestSigningKeyAtStartUp(t *testing.T) {
 		{"a key, no file", testSeed(t), "", nil},
 		{"a key the file lists", testSeed(t), write("ours.pub", "# rotation: old then new\n"+otherLine+"\n"+ourLine+"\n"), nil},
 		{"no key, a file", nil, write("other.pub", otherLine+"\n"),
-			[]string{"AUTH_SIGNING_KEYS_FILE is set, but AUTH_SIGNING_KEY is empty", filepath.Join(dir, "other.pub")}},
+			[]string{"AUTH_SIGNING_KEYS_FILE is set but AUTH_SIGNING_KEY is empty", filepath.Join(dir, "other.pub")}},
 		{"a key the file does not list", testSeed(t), write("other2.pub", otherLine+"\n"),
 			[]string{"does not list the public half of AUTH_SIGNING_KEY", ourLine}},
 		{"an empty file", testSeed(t), write("empty.pub", ""), []string{"does not list"}},

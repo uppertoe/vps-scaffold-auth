@@ -553,7 +553,7 @@ func TestInitCleansUpAFailedAppend(t *testing.T) {
 			t.Errorf("remove fails %v: the key set does not read: %v", removeFails, err)
 		}
 		_, statErr := os.Lstat(path)
-		remains := strings.Contains(errOut, "could not remove "+path+", so the file remains")
+		remains := strings.Contains(errOut, "has not been able to remove "+path+", so the file is still there")
 		if removeFails != (statErr == nil) || removeFails != remains {
 			t.Errorf("remove fails %v: the .env exists %v, stderr %q", removeFails, statErr == nil, errOut)
 		}

@@ -37,8 +37,8 @@ func loadSigner(cfg *config.Config, origin string) (*assertion.Signer, error) {
 		return signer, nil
 	}
 	if signer == nil {
-		return nil, fmt.Errorf("AUTH_SIGNING_KEYS_FILE is set, but AUTH_SIGNING_KEY is empty, so the gateway would sign no assertion. "+
-			"Set AUTH_SIGNING_KEY to a key that %s lists, or remove AUTH_SIGNING_KEYS_FILE", cfg.SigningKeysFile)
+		return nil, fmt.Errorf("AUTH_SIGNING_KEYS_FILE is set but AUTH_SIGNING_KEY is empty, so the gateway would sign nothing. "+
+			"Set AUTH_SIGNING_KEY to a key that %s lists, or remove AUTH_SIGNING_KEYS_FILE.", cfg.SigningKeysFile)
 	}
 	set, err := assertion.ReadKeySet(cfg.SigningKeysFile)
 	if err != nil {
