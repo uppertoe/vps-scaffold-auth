@@ -167,3 +167,58 @@ func TestParseKeySet(t *testing.T) {
 		}
 	}
 }
+
+// A published key of small order, or a non-canonical one, is refused: Go's
+// ed25519.Verify accepts a forged signature under such a key. The identity
+// point's line is the one the kit's review used.
+func TestParseKeySetRefusesWeakKeys(t *testing.T) {
+	identity := make([]byte, 32)
+	identity[0] = 1
+	if got := Thumbprint(ed25519.PublicKey(identity)); got != "eV9frzBXPTP92MWWMpoFOh0WI_kJLvGlhcNs15APU_s" {
+		t.Fatalf("the identity point's kid = %s", got)
+	}
+	for i, b := range smallOrder {
+		for _, sign := range []byte{0, 0x80} {
+			k := b
+			k[31] |= sign
+			pub := ed25519.PublicKey(k[:])
+			line := Thumbprint(pub) + " " + base64.RawURLEncoding.EncodeToString(pub) + "\n"
+			if _, err := ParseKeySet(strings.NewReader(line)); err == nil || !strings.Contains(err.Error(), "small-order or non-canonical") {
+				t.Errorf("blocklist %d sign %#x: err = %v, want the weak-key refusal", i, sign, err)
+			}
+		}
+	}
+	// A non-canonical encoding that is not of small order: y = p + 2.
+	nc := [32]byte{0xef}
+	for i := 1; i < 31; i++ {
+		nc[i] = 0xff
+	}
+	nc[31] = 0x7f
+	pub := ed25519.PublicKey(nc[:])
+	if _, err := ParseKeySet(strings.NewReader(Thumbprint(pub) + " " + base64.RawURLEncoding.EncodeToString(pub) + "\n")); err == nil {
+		t.Error("a non-canonical key was accepted")
+	}
+	// A real key is still accepted.
+	real, _, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if weakKey(real) {
+		t.Error("a generated key was taken as weak")
+	}
+	if _, err := ParseKeySet(strings.NewReader(Thumbprint(real) + " " + base64.RawURLEncoding.EncodeToString(real) + "\n")); err != nil {
+		t.Errorf("a real key was refused: %v", err)
+	}
+}
+
+// The reason for the refusal: under the identity key, Go's ed25519.Verify
+// accepts the signature R = identity, s = 0 for any message.
+func TestSmallOrderKeyAcceptsAForgery(t *testing.T) {
+	identity := make([]byte, 32)
+	identity[0] = 1
+	sig := make([]byte, 64)
+	sig[0] = 1 // R = the identity point; s = 0
+	if !ed25519.Verify(ed25519.PublicKey(identity), []byte("any message at all"), sig) {
+		t.Skip("this Go's ed25519.Verify refuses small-order keys; the refusal is still kept")
+	}
+}
