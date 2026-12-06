@@ -141,5 +141,18 @@ run_pass() {
 
 export E2E_NETWORK_RANGES=
 run_pass --build
+
+# The TLS-cookie step, on the main pass's stack: the gateway is started again
+# with Secure cookies, as in production, keeping its database, so the roles
+# the main pass gave still hold. Secure cookies refuse the log mail backend,
+# so the step names a mail relay that is never asked: it sends no code, and
+# signs in with cookies the release before would have set. It proves that a
+# cookie under the old session name keeps its session through the guards
+# under test and is moved to the __Secure- name, which the guards copy and
+# strip.
+echo "e2e: TLS-cookie step"
+E2E_COOKIE_INSECURE=false E2E_EMAIL_BACKEND=smtp E2E_SMTP_HOST=smtp.invalid \
+  $E2E_COMPOSE up -d --wait auth
+E2E_TLS_COOKIES=1 go test -tags e2e -count=1 -v -run '^TestSessionCookieNamesUnderTLS$' ./e2e/
 export E2E_NETWORK_RANGES="org=0.0.0.0/1,128.0.0.0/1"
 run_pass ""

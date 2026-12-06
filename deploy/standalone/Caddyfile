@@ -41,6 +41,7 @@
 		@renewed {
 			status 2xx
 			header Set-Cookie vps_auth_session=*
+			header Set-Cookie __Secure-vps_auth_session=*
 		}
 		handle_response @renewed {
 			request_header Remote-User {http.reverse_proxy.header.Remote-User}
@@ -89,10 +90,12 @@
 # per-session revocation to stop it). Apps must take identity ONLY from the
 # Remote-* headers -- which forward_auth sets and Caddy strips from client input
 # -- never from the cookie. The guards above import this automatically; it is
-# also exposed for a hand-rolled reverse_proxy. It removes only vps_auth_session,
-# leaving the app's own cookies intact.
+# also exposed for a hand-rolled reverse_proxy. It removes only the session
+# cookie, under its name under TLS, __Secure-vps_auth_session, and its plain
+# name, which development uses and the release before the prefix set, leaving
+# the app's own cookies intact.
 (strip_auth_cookie) {
-	header_up Cookie "(^|;\s*)vps_auth_session=[^;]*" ""
+	header_up Cookie "(^|;\s*)(__Secure-)?vps_auth_session=[^;]*" ""
 }
 
 # For a PUBLIC route: import inside its reverse_proxy, in place of
@@ -103,7 +106,7 @@
 # header and X-Reader. Never use it inside a guard: there the Remote-* headers are the
 # gateway's own and must reach the app. Proven by e2e/chain_test.go.
 (strip_public) {
-	header_up Cookie "(^|;\s*)vps_auth_session=[^;]*" ""
+	header_up Cookie "(^|;\s*)(__Secure-)?vps_auth_session=[^;]*" ""
 	header_up -Remote-User
 	header_up -Remote-Email
 	header_up -Remote-Groups

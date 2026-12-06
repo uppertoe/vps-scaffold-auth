@@ -27,7 +27,8 @@ func serverCookieShapes(write func(http.ResponseWriter)) string {
 }
 
 // Every host-only cookie the server writes itself keeps exactly its name and
-// attributes, under TLS and without it. The session package's cookies are
+// attributes, under TLS and without it. With the session package's table,
+// this is every cookie the gateway sets. The session package's cookies are
 // in TestEveryCookieKeepsItsNameAndAttributes there.
 func TestEveryServerCookieKeepsItsNameAndAttributes(t *testing.T) {
 	srv, _ := testServer(t)
@@ -56,6 +57,9 @@ func TestEveryServerCookieKeepsItsNameAndAttributes(t *testing.T) {
 			{"known device", func(w http.ResponseWriter) {
 				srv.rememberKnownDevice(w, httptest.NewRequest("GET", "/", nil), "a@example.com", now)
 			}},
+			{"seen browser", func(w http.ResponseWriter) {
+				srv.rememberSeenBrowser(w, httptest.NewRequest("GET", "/", nil), "a@example.com")
+			}},
 		}
 		for _, c := range cases {
 			got := serverCookieShapes(c.write)
@@ -75,6 +79,7 @@ var wantServerCookieShapes = map[bool]map[string]string{
 		"passkey forget":        "__Host-vps_auth_pk_forget=V; Path=/; Max-Age=300; HttpOnly; Secure; SameSite=Lax",
 		"passkey forget taken":  "__Host-vps_auth_pk_forget=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax",
 		"known device":          "__Host-vps_auth_device=V; Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax",
+		"seen browser":          "__Host-vps_auth_seen=V; Path=/; Max-Age=34560000; HttpOnly; Secure; SameSite=Lax",
 	},
 	false: {
 		"admin notice":          "admin_notice=V; Path=/; Max-Age=30; HttpOnly; SameSite=Strict",
@@ -84,5 +89,6 @@ var wantServerCookieShapes = map[bool]map[string]string{
 		"passkey forget":        "vps_auth_pk_forget=V; Path=/; Max-Age=300; HttpOnly; SameSite=Lax",
 		"passkey forget taken":  "vps_auth_pk_forget=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax",
 		"known device":          "vps_auth_device=V; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax",
+		"seen browser":          "vps_auth_seen=V; Path=/; Max-Age=34560000; HttpOnly; SameSite=Lax",
 	},
 }

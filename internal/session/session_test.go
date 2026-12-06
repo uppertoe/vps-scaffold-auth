@@ -62,7 +62,7 @@ func TestSessionIssueAndRead(t *testing.T) {
 	if err := m.IssueSession(rec, "user@example.com", "user", now); err != nil {
 		t.Fatal(err)
 	}
-	req := roundTripCookie(t, rec, SessionCookie)
+	req := roundTripCookie(t, rec, m.SessionName())
 	id, ok := m.ReadSession(req, now)
 	if !ok {
 		t.Fatal("ReadSession returned not-ok")
@@ -77,7 +77,7 @@ func TestSessionExpiry(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	rec := httptest.NewRecorder()
 	_ = m.IssueSession(rec, "a@example.com", "user", now)
-	req := roundTripCookie(t, rec, SessionCookie)
+	req := roundTripCookie(t, rec, m.SessionName())
 
 	if _, ok := m.ReadSession(req, now.Add(2*time.Minute)); ok {
 		t.Error("expected expired session to be rejected")

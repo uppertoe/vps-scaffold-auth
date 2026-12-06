@@ -56,6 +56,10 @@ func TestEveryCookieKeepsItsNameAndAttributes(t *testing.T) {
 			}},
 			{"passkey register challenge cleared", func(w http.ResponseWriter) { m.ClearPasskeyChallenge(w, true) }},
 			{"session", func(w http.ResponseWriter) { m.SetSession(w, "token", now.Add(time.Hour), now) }},
+			{"session for a guard", func(w http.ResponseWriter) {
+				m.SetSession(w, "token", now.Add(time.Hour), now)
+				m.OneSessionCookie(w)
+			}},
 			{"session cleared", m.ClearSession},
 			{"signed out", func(w http.ResponseWriter) { m.MarkSignedOut(w, now) }},
 		}
@@ -80,9 +84,13 @@ var wantCookieShapes = map[bool]map[string]string{
 		"passkey sign-in challenge cleared":  "__Host-vps_auth_pk_login=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax",
 		"passkey register challenge":         "__Host-vps_auth_pk_reg=V; Path=/; Max-Age=300; HttpOnly; Secure; SameSite=Lax",
 		"passkey register challenge cleared": "__Host-vps_auth_pk_reg=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax",
-		"session":                            "vps_auth_session=V; Path=/; Domain=example.com; Max-Age=3600; HttpOnly; Secure; SameSite=Lax",
-		"session cleared":                    "vps_auth_session=; Path=/; Domain=example.com; Max-Age=0; HttpOnly; Secure; SameSite=Lax",
-		"signed out":                         "vps_signed_out=V; Path=/; Domain=example.com; Max-Age=2592000; Secure; SameSite=Lax",
+		// Until 30 June 2027 the old session name is expired beside the
+		// new one, except in a 2xx answer to a guard, and the sign-out mark
+		// is also set under its old name.
+		"session":             "__Secure-vps_auth_session=V; Path=/; Domain=example.com; Max-Age=3600; HttpOnly; Secure; SameSite=Lax | vps_auth_session=; Path=/; Domain=example.com; Max-Age=0; HttpOnly; Secure; SameSite=Lax",
+		"session for a guard": "__Secure-vps_auth_session=V; Path=/; Domain=example.com; Max-Age=3600; HttpOnly; Secure; SameSite=Lax",
+		"session cleared":     "__Secure-vps_auth_session=; Path=/; Domain=example.com; Max-Age=0; HttpOnly; Secure; SameSite=Lax | vps_auth_session=; Path=/; Domain=example.com; Max-Age=0; HttpOnly; Secure; SameSite=Lax",
+		"signed out":          "__Secure-vps_signed_out=V; Path=/; Domain=example.com; Max-Age=2592000; Secure; SameSite=Lax | vps_signed_out=V; Path=/; Domain=example.com; Max-Age=2592000; Secure; SameSite=Lax",
 	},
 	false: {
 		"state":                              "vps_auth_state=V; Path=/; Max-Age=600; HttpOnly; SameSite=Lax",
@@ -95,6 +103,7 @@ var wantCookieShapes = map[bool]map[string]string{
 		"passkey register challenge":         "vps_auth_pk_reg=V; Path=/; Max-Age=300; HttpOnly; SameSite=Lax",
 		"passkey register challenge cleared": "vps_auth_pk_reg=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax",
 		"session":                            "vps_auth_session=V; Path=/; Domain=example.com; Max-Age=3600; HttpOnly; SameSite=Lax",
+		"session for a guard":                "vps_auth_session=V; Path=/; Domain=example.com; Max-Age=3600; HttpOnly; SameSite=Lax",
 		"session cleared":                    "vps_auth_session=; Path=/; Domain=example.com; Max-Age=0; HttpOnly; SameSite=Lax",
 		"signed out":                         "vps_signed_out=V; Path=/; Domain=example.com; Max-Age=2592000; SameSite=Lax",
 	},

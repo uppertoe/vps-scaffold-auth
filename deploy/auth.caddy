@@ -86,9 +86,12 @@ auth.{$DOMAIN} {
 # response the browser receives. forward_auth's copy_headers only copies into
 # the upstream request, so a sliding renewal issued at /verify would never reach
 # the browser and every session would simply run out at its original expiry.
-# Only the gateway's own cookie is forwarded (matched by name), and it is ADDED,
-# so an app's own Set-Cookie survives. The renewed branch is listed first
-# because the first matching handle_response wins.
+# Only the gateway's own cookie is forwarded (matched by name: under TLS
+# __Secure-vps_auth_session, without TLS vps_auth_session), and it is ADDED,
+# so an app's own Set-Cookie survives. The placeholder joins several
+# Set-Cookie headers into one, so the gateway sends exactly one on a 2xx. The
+# renewed branch is listed first because the first matching handle_response
+# wins.
 
 # The gate for a role guard: it names the app and the role in X-Auth-App and
 # X-Auth-Role, and copies Remote-Roles, the roles the person holds in the app,
@@ -108,6 +111,7 @@ auth.{$DOMAIN} {
 		@renewed {
 			status 2xx
 			header Set-Cookie vps_auth_session=*
+			header Set-Cookie __Secure-vps_auth_session=*
 		}
 		handle_response @renewed {
 			request_header Remote-User {http.reverse_proxy.header.Remote-User}
@@ -167,6 +171,7 @@ auth.{$DOMAIN} {
 		@renewed_known {
 			status 2xx
 			header Set-Cookie vps_auth_session=*
+			header Set-Cookie __Secure-vps_auth_session=*
 			header Remote-Reader person
 			header Remote-Reader network
 			header Remote-Reader card
@@ -182,6 +187,7 @@ auth.{$DOMAIN} {
 		@renewed {
 			status 2xx
 			header Set-Cookie vps_auth_session=*
+			header Set-Cookie __Secure-vps_auth_session=*
 		}
 		handle_response @renewed {
 			request_header Remote-User {http.reverse_proxy.header.Remote-User}
@@ -231,6 +237,7 @@ auth.{$DOMAIN} {
 		@renewed {
 			status 2xx
 			header Set-Cookie vps_auth_session=*
+			header Set-Cookie __Secure-vps_auth_session=*
 			header Remote-Reader person
 		}
 		handle_response @renewed {
@@ -341,10 +348,12 @@ auth.{$DOMAIN} {
 # per-session revocation to stop it). Apps must take identity ONLY from the
 # Remote-* headers -- which forward_auth sets and Caddy strips from client input
 # -- never from the cookie. The guards above import this automatically; it is
-# also exposed for a hand-rolled reverse_proxy. It removes only vps_auth_session,
-# leaving the app's own cookies intact.
+# also exposed for a hand-rolled reverse_proxy. It removes only the session
+# cookie, under its name under TLS, __Secure-vps_auth_session, and its plain
+# name, which development uses and the release before the prefix set, leaving
+# the app's own cookies intact.
 (strip_auth_cookie) {
-	header_up Cookie "(^|;\s*)vps_auth_session=[^;]*" ""
+	header_up Cookie "(^|;\s*)(__Secure-)?vps_auth_session=[^;]*" ""
 }
 
 # For a PUBLIC route: import inside its reverse_proxy, in place of
@@ -355,7 +364,7 @@ auth.{$DOMAIN} {
 # header and X-Reader. Never use it inside a guard: there the Remote-* headers are the
 # gateway's own and must reach the app. Proven by e2e/chain_test.go.
 (strip_public) {
-	header_up Cookie "(^|;\s*)vps_auth_session=[^;]*" ""
+	header_up Cookie "(^|;\s*)(__Secure-)?vps_auth_session=[^;]*" ""
 	header_up -Remote-User
 	header_up -Remote-Email
 	header_up -Remote-Groups

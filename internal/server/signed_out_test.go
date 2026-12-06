@@ -12,11 +12,13 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 )
 
+// signedOutCookie returns the sign-out mark a response sets: under its
+// __Secure- name under TLS, and under its plain name without TLS.
 func signedOutCookie(rec interface {
 	Result() *http.Response
 }) *http.Cookie {
 	for _, ck := range rec.Result().Cookies() {
-		if ck.Name == "vps_signed_out" {
+		if (ck.Name == "vps_signed_out" && !ck.Secure) || ck.Name == "__Secure-vps_signed_out" {
 			return ck
 		}
 	}
@@ -30,8 +32,10 @@ func TestSignOutMarksTheMomentForTheSites(t *testing.T) {
 	srv, sender := testServerWith(t, func(c *config.Config) { c.CookieInsecure = false })
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
-	if ck, ok := c.cookies["vps_signed_out"]; ok {
-		t.Fatalf("signing in set the sign-out mark: %+v", ck)
+	for _, name := range []string{"vps_signed_out", "__Secure-vps_signed_out"} {
+		if ck, ok := c.cookies[name]; ok {
+			t.Fatalf("signing in set the sign-out mark: %+v", ck)
+		}
 	}
 	before := time.Now().Add(-time.Second).Unix()
 	rec := c.postForm("/logout", url.Values{})
@@ -39,8 +43,19 @@ func TestSignOutMarksTheMomentForTheSites(t *testing.T) {
 	if ck == nil {
 		t.Fatalf("sign-out set no mark: %q", rec.Header().Values("Set-Cookie"))
 	}
-	if ck.HttpOnly || !ck.Secure || ck.Path != "/" || ck.Domain != "example.com" || ck.SameSite != http.SameSiteLaxMode || ck.MaxAge != 2592000 {
-		t.Errorf("mark = %+v, want readable by script, Secure, Path /, the cookie domain, Lax, 30 days", ck)
+	if ck.Name != "__Secure-vps_signed_out" || ck.HttpOnly || !ck.Secure || ck.Path != "/" || ck.Domain != "example.com" || ck.SameSite != http.SameSiteLaxMode || ck.MaxAge != 2592000 {
+		t.Errorf("mark = %+v, want __Secure-, readable by script, Secure, Path /, the cookie domain, Lax, 30 days", ck)
+	}
+	// Until 30 June 2027 the mark is also set under its old name, for the
+	// sites that read only that name.
+	var plain *http.Cookie
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == "vps_signed_out" {
+			plain = c
+		}
+	}
+	if plain == nil || plain.Value != ck.Value || plain.Domain != ck.Domain || plain.MaxAge != ck.MaxAge || plain.HttpOnly || !plain.Secure {
+		t.Errorf("the mark under its old name = %+v, want the same mark", plain)
 	}
 	at, err := strconv.ParseInt(ck.Value, 10, 64)
 	if err != nil || at < before || at > time.Now().Unix()+1 {

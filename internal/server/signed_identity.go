@@ -82,5 +82,8 @@ func (s *Server) admit(w http.ResponseWriter, app, user, roles, reader string, n
 		// Empty rather than absent, so that a guard's copy is empty too.
 		blankIdentity(w, headerAssertion)
 	}
+	// The guard copies a renewed session cookie to the browser as one
+	// header, so the answer carries one (session.OneSessionCookie).
+	s.sessions.OneSessionCookie(w)
 	w.WriteHeader(http.StatusOK)
 }

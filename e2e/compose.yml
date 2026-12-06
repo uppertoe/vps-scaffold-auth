@@ -4,9 +4,11 @@
 #
 # The gateway uses the log mail backend so the test can read each code from
 # its log, which the gateway allows only in its insecure-cookie mode. That mode
-# drops the cookie's Secure attribute and the HSTS header and changes nothing
-# else; both are covered by unit tests (TestHSTSHeaderOnlyUnderTLS and the
-# session package's cookie tests).
+# drops the cookie's Secure attribute, the cookies' __Host- and __Secure-
+# prefixes and the HSTS header, and changes nothing else; each is covered by
+# unit tests (TestHSTSHeaderOnlyUnderTLS and the session package's cookie
+# tests), and the cookie names under TLS by the TLS-cookie step in
+# scripts/e2e.sh.
 services:
   caddy:
     # The digest the department server's scaffold pins (vps-base-template
@@ -56,9 +58,13 @@ services:
       # The signing key for Remote-Assertion, and the key set that must list it.
       - AUTH_SIGNING_KEY=${E2E_SIGNING_KEY:?set by scripts/e2e.sh}
       - AUTH_SIGNING_KEYS_FILE=/etc/vps-auth/signing-keys.pub
-      - EMAIL_BACKEND=log
+      # The log mail backend and insecure cookies, except in the TLS-cookie
+      # step (scripts/e2e.sh), which starts the gateway again with Secure
+      # cookies and a mail relay that is never asked, since no code is sent.
+      - EMAIL_BACKEND=${E2E_EMAIL_BACKEND:-log}
+      - SMTP_HOST=${E2E_SMTP_HOST:-}
       - EMAIL_FROM=Sign-in <auth@e2e.test>
-      - COOKIE_INSECURE=true
+      - COOKIE_INSECURE=${E2E_COOKIE_INSECURE:-true}
       - TOTP_ENABLED=true
       - PASSKEYS_ENABLED=true
       - OTP_LENGTH=8

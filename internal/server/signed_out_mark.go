@@ -6,7 +6,6 @@ import (
 	"context"
 	"log"
 	"net/http"
-	"strconv"
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
@@ -82,15 +81,10 @@ func (s *Server) markIfEnded(w http.ResponseWriter, r *http.Request, now time.Ti
 	if !ok {
 		return
 	}
-	for _, c := range r.Cookies() {
-		if c.Name != session.SignedOutCookie {
-			continue
-		}
-		// A site takes the latest mark it sees, so one as recent as the
-		// ending already asks it to delete everything saved before then.
-		if v, err := strconv.ParseInt(c.Value, 10, 64); err == nil && v >= at.Unix() {
-			return
-		}
+	// A site takes the latest mark it sees, so one as recent as the ending
+	// already asks it to delete everything saved before then.
+	if s.sessions.LatestSignedOut(r) >= at.Unix() {
+		return
 	}
 	s.sessions.MarkSignedOut(w, at)
 }

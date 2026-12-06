@@ -19,8 +19,12 @@ import (
 	"time"
 )
 
-// Cookie names.
+// Cookie names. These are the base names: under TLS each is set under a
+// prefixed name (HostCookie, SharedCookie).
 const (
+	// SessionCookie is the session cookie's base name. Under TLS it is set
+	// as __Secure-vps_auth_session (SessionName); the deploy catalogue's
+	// guards match and strip both names.
 	SessionCookie = "vps_auth_session"
 	StateCookie   = "vps_auth_state"
 	OfferCookie   = "vps_auth_bg_offer"
@@ -288,6 +292,22 @@ func HostCookie(secure bool, base string) string {
 	return base
 }
 
+// SharedCookie is the name a cookie shared with the apps' hosts is set
+// under: the session cookie and the sign-out mark, which carry the cookie
+// domain and so cannot take __Host-. Under TLS it carries the __Secure-
+// prefix, which a browser accepts only on a Secure cookie set from an HTTPS
+// page, so a page served without TLS anywhere on the cookie domain, or a
+// network attacker who answers for one, can neither plant nor overwrite it.
+// A sibling app served over TLS still can: the prefix does not stop it. Without
+// TLS (development) the prefix would make the browser refuse the cookie, so
+// it is left off.
+func SharedCookie(secure bool, base string) string {
+	if secure {
+		return "__Secure-" + base
+	}
+	return base
+}
+
 // SetHostCookie writes a host-only cookie: Path=/, no Domain, HttpOnly, and
 // Secure under TLS, with the name from HostCookie. A maxAge below zero
 // deletes it. Every host-only cookie the gateway writes goes through here.
@@ -313,11 +333,11 @@ func (m *Manager) clearHostCookie(w http.ResponseWriter, name string) {
 	SetHostCookie(w, m.secure, name, "", -1, http.SameSiteLaxMode)
 }
 
-// writeSessionCookie writes the session cookie, which is set for the cookie
+// writeSessionCookie writes a session cookie under name, for the cookie
 // domain; a maxAge below zero deletes it.
-func (m *Manager) writeSessionCookie(w http.ResponseWriter, value string, maxAge int) {
+func (m *Manager) writeSessionCookie(w http.ResponseWriter, name, value string, maxAge int) {
 	http.SetCookie(w, &http.Cookie{
-		Name:     SessionCookie,
+		Name:     name,
 		Value:    value,
 		Path:     "/",
 		Domain:   m.cookieDomain,
@@ -367,49 +387,136 @@ func (m *Manager) MigratedToken(legacy string) string {
 	return b64.EncodeToString(h.Sum(nil))
 }
 
+// SessionName is the name the session cookie is set under: SessionCookie
+// with the __Secure- prefix under TLS (SharedCookie).
+func (m *Manager) SessionName() string {
+	return SharedCookie(m.secure, SessionCookie)
+}
+
 // SessionToken returns the request's session cookie value.
 //
 // The session cookie is scoped to the shared cookie domain so one login serves
 // every app, which also means any host on that domain can set a cookie of the
 // same name (host-only, or on a narrower path) that the browser sends alongside
 // the real one. r.Cookie would silently return whichever came first. More than
-// one cookie by this name is therefore treated as no session at all: the
+// one cookie by the name read is therefore treated as no session at all: the
 // request fails closed and the person signs in again, rather than the gateway
 // guessing which identity to honour. A sibling that overwrites the shared
 // cookie outright is indistinguishable from a fresh login and cannot be
 // detected here; every app on the cookie domain must be trusted equally (see
 // the README's security notes).
 func (m *Manager) SessionToken(r *http.Request) (string, bool) {
-	var c *http.Cookie
-	for _, ck := range r.Cookies() {
-		if ck.Name != SessionCookie {
-			continue
-		}
-		if c != nil {
-			return "", false // ambiguous: two cookies by this name
-		}
-		c = ck
-	}
-	if c == nil || c.Value == "" {
+	c, ok := m.sessionCookie(r)
+	if !ok || c.Value == "" {
 		return "", false
 	}
 	return c.Value, true
 }
 
-// SetSession writes the session cookie, to last until expires. A session
-// cookie already written to this response is replaced, so a response never
-// carries two: the gate in auth.caddy copies the session's Set-Cookie to the
-// browser as one header.
-func (m *Manager) SetSession(w http.ResponseWriter, token string, expires, now time.Time) {
-	dropSessionCookie(w)
-	m.writeSessionCookie(w, token, int(expires.Sub(now).Seconds()))
+// HasOneSessionCookie reports whether the request carries exactly one
+// session cookie by the name SessionToken reads, whatever its value.
+func (m *Manager) HasOneSessionCookie(r *http.Request) bool {
+	_, ok := m.sessionCookie(r)
+	return ok
 }
 
-func dropSessionCookie(w http.ResponseWriter) {
+// sessionCookie returns the session cookie SessionToken reads, and whether
+// it is the only one by its name.
+//
+// Transitional, to be removed after 30 June 2027 (at least the last server's
+// pin of this release, plus SESSION_MAX_AGE, plus 30 days; checked again at
+// each pin): under TLS a request that carries no cookie
+// at all under the __Secure- name is read by the old name, so a person
+// signed in before the release stays signed in, and is moved to the new name
+// at the next renewal (SetSession). The new name always wins: a cookie under
+// the old name beside one under the new name is ignored, whatever either
+// holds, so a cookie planted under the old name cannot shadow a session, and a
+// planted one beside a real one no longer makes the request ambiguous. A
+// browser that holds no cookie under the new name can still be handed one
+// under the old name by any host on the cookie domain, as before the
+// release; that ends when this fallback goes. The reverse holds too: a
+// sibling app served over TLS can plant a __Secure- cookie that outranks a
+// browser's real cookie under the old name, either fixing the browser to a
+// session of its choosing or, with an expired value, signing the person
+// out. That is accepted under G73's limit, since such a sibling could
+// already overwrite the Domain cookie outright. Remove the fallback,
+// expireOldSessionName and OneSessionCookie after that date, and the old
+// name in cmd/benchload/main.go (lines 184 and 259).
+func (m *Manager) sessionCookie(r *http.Request) (*http.Cookie, bool) {
+	c, n := onlyCookie(r, m.SessionName())
+	if n == 0 && m.secure {
+		c, n = onlyCookie(r, SessionCookie)
+	}
+	return c, n == 1
+}
+
+// onlyCookie returns the first cookie by name and how many the request
+// carries.
+func onlyCookie(r *http.Request, name string) (*http.Cookie, int) {
+	var c *http.Cookie
+	n := 0
+	for _, ck := range r.Cookies() {
+		if ck.Name != name {
+			continue
+		}
+		if c == nil {
+			c = ck
+		}
+		n++
+	}
+	return c, n
+}
+
+// SetSession writes the session cookie, to last until expires. A session
+// cookie already written to this response is replaced, so a response never
+// carries two under one name. While the old name is read (sessionCookie), the
+// cookie under the old name is expired beside it; a 2xx answer to a guard
+// takes that expiry out again (OneSessionCookie).
+func (m *Manager) SetSession(w http.ResponseWriter, token string, expires, now time.Time) {
+	dropSessionCookies(w)
+	m.writeSessionCookie(w, m.SessionName(), token, int(expires.Sub(now).Seconds()))
+	m.expireOldSessionName(w)
+}
+
+// expireOldSessionName expires the session cookie under its old name, with
+// the cookie domain and Path=/ it was set with, so that the expiry takes.
+// Transitional, with the fallback in sessionCookie: remove after 5 April
+// 2027.
+func (m *Manager) expireOldSessionName(w http.ResponseWriter) {
+	if m.secure {
+		m.writeSessionCookie(w, SessionCookie, "", -1)
+	}
+}
+
+// OneSessionCookie takes the old name's expiry (expireOldSessionName) out of
+// a response, leaving the session cookie under its current name. A guard in
+// auth.caddy copies the gateway's Set-Cookie to the browser through one
+// placeholder, which joins several headers with commas; the browser would
+// read the join as one cookie, and the last Max-Age, the expiry's zero, would
+// delete the renewed session. Every 2xx answer to a guard (admit) calls this.
+// The browser keeps its cookie under the old name, which the new name
+// outranks, until it expires or an answer from the sign-in host expires it.
+func (m *Manager) OneSessionCookie(w http.ResponseWriter) {
+	if !m.secure {
+		return
+	}
+	dropCookies(w, func(v string) bool { return strings.HasPrefix(v, SessionCookie+"=") })
+}
+
+// dropSessionCookies takes every session cookie, under either name, out of
+// the response.
+func dropSessionCookies(w http.ResponseWriter) {
+	dropCookies(w, func(v string) bool {
+		return strings.HasPrefix(v, SessionCookie+"=") || strings.HasPrefix(v, SharedCookie(true, SessionCookie)+"=")
+	})
+}
+
+// dropCookies takes out of the response every Set-Cookie line drop reports.
+func dropCookies(w http.ResponseWriter, drop func(string) bool) {
 	h := w.Header()
 	kept := h.Values("Set-Cookie")[:0:0]
 	for _, v := range h.Values("Set-Cookie") {
-		if !strings.HasPrefix(v, SessionCookie+"=") {
+		if !drop(v) {
 			kept = append(kept, v)
 		}
 	}
@@ -462,7 +569,8 @@ func (m *Manager) DefaultTTL() time.Duration { return m.ttl }
 // SignedOutCookie marks, for the sites on the cookie domain, the moment this
 // browser signed out. A static site reads it from document.cookie and deletes
 // what it saved for a reader before that moment: staff pages kept for offline
-// use and the list of pages recently viewed. It carries only the time.
+// use and the list of pages recently viewed. It carries only the time. Under
+// TLS it is set as __Secure-vps_signed_out (SharedCookie).
 const SignedOutCookie = "vps_signed_out"
 
 // SignedOutTTL is how long the mark lasts: as long as a site keeps a saved
@@ -473,9 +581,21 @@ const SignedOutTTL = 30 * 24 * time.Hour
 // sets, it is not HttpOnly, because the page's own script must read it; it
 // names nobody, so a script that reads it learns only when this browser last
 // signed out.
+//
+// Transitional, to be removed after 30 June 2027: under TLS the mark is also
+// set under its old name, with the same value, because the sites read only
+// that name until they are rebuilt to read both. Remove the old name once
+// every site reads the new one, and not before that date.
 func (m *Manager) MarkSignedOut(w http.ResponseWriter, now time.Time) {
+	m.writeMark(w, SharedCookie(m.secure, SignedOutCookie), now)
+	if m.secure {
+		m.writeMark(w, SignedOutCookie, now)
+	}
+}
+
+func (m *Manager) writeMark(w http.ResponseWriter, name string, now time.Time) {
 	http.SetCookie(w, &http.Cookie{
-		Name:     SignedOutCookie,
+		Name:     name,
 		Value:    strconv.FormatInt(now.Unix(), 10),
 		Path:     "/",
 		Domain:   m.cookieDomain,
@@ -486,9 +606,28 @@ func (m *Manager) MarkSignedOut(w http.ResponseWriter, now time.Time) {
 	})
 }
 
-// ClearSession expires the session cookie, in place of any session cookie
-// already written to this response.
+// LatestSignedOut returns the latest sign-out mark the request carries, under
+// either name, as Unix seconds, or zero when it carries none that parses.
+// Any host on the cookie domain can set one, so the latest wins, as at the
+// sites.
+func (m *Manager) LatestSignedOut(r *http.Request) int64 {
+	var latest int64
+	for _, c := range r.Cookies() {
+		if c.Name != SignedOutCookie && c.Name != SharedCookie(m.secure, SignedOutCookie) {
+			continue
+		}
+		if v, err := strconv.ParseInt(c.Value, 10, 64); err == nil && v > latest {
+			latest = v
+		}
+	}
+	return latest
+}
+
+// ClearSession expires the session cookie, under both names while the old
+// one is read, in place of any session cookie already written to this
+// response.
 func (m *Manager) ClearSession(w http.ResponseWriter) {
-	dropSessionCookie(w)
-	m.writeSessionCookie(w, "", -1)
+	dropSessionCookies(w)
+	m.writeSessionCookie(w, m.SessionName(), "", -1)
+	m.expireOldSessionName(w)
 }
