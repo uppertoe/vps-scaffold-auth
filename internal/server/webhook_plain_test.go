@@ -2,12 +2,12 @@ package server
 
 import (
 	"context"
-	"log"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"testing"
+
+	"github.com/uppertoe/vps-scaffold-auth/internal/proclog/proclogtest"
 )
 
 // A card-use webhook saved with an http address is still called, so a live
@@ -16,9 +16,7 @@ import (
 // start-up if it is already saved, else at the first card use after it is.
 // The URL, which may carry a token, is never logged.
 func TestPlainWebhookWarnedOncePerStart(t *testing.T) {
-	var logged lockedBuffer
-	log.SetOutput(&logged)
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	logged := proclogtest.Capture(t)
 	ctx := context.Background()
 	srv, _ := testServer(t)
 	warnings := func() int { return strings.Count(logged.String(), msgPlainWebhook) }

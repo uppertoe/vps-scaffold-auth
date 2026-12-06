@@ -17,7 +17,7 @@ package netsplit
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"net"
 	"net/netip"
 	"sync"
@@ -125,6 +125,6 @@ func (r *refusing) note(from net.Addr) {
 	if time.Since(r.logged) < time.Minute {
 		return
 	}
-	log.Printf("refused %d connection(s) to the public listener from a members network (last from %s)", r.count, from)
+	slog.Warn("refused connections to the public listener from a members network", "count", r.count, "last_from", from.String())
 	r.logged, r.count = time.Now(), 0
 }

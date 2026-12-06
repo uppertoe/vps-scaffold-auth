@@ -3,7 +3,7 @@ package server
 import (
 	"fmt"
 	"html/template"
-	"log"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -265,7 +265,7 @@ func (s *Server) handleAdminEndAllSessions(w http.ResponseWriter, r *http.Reques
 	// ended and the administrator is told.
 	ended, mineLive, err := s.endOthersAndRotate(w, r, id, now, func(*store.Session) bool { return true })
 	if err != nil {
-		log.Printf("sign out everyone: %v", logErr(err))
+		slog.Error("sign out everyone", "err", logErr(err))
 		s.adminError(w, r)
 		return
 	}

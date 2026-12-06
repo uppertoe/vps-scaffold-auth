@@ -15,13 +15,15 @@ settings keys; the gateway never writes them to its database or its log.
 
 `SESSION_SECRET` keys the HMACs on the gateway's short-lived cookies, the
 keyed hash of each emailed code, the known-device entries, the seen-browser
-entries and the proof-of-work challenges. Sessions do not depend on it,
+entries, the proof-of-work challenges and the decision log's subject hashes
+(G76). Sessions do not depend on it,
 because a session is a random token whose hash is stored (G36). Changing it
 therefore signs nobody out, but it voids every sign-in under way, every live
 emailed code, every form token, every known-device entry and every
 seen-browser entry, so it is best done in a quiet hour. After a change, a
 person's next sign-in from a browser they already use may send a new-browser
-notice (G70).
+notice (G70). The decision log's subject hashes also change, so one
+person's decisions before and after the change carry different hashes.
 
 `DATA_ENCRYPTION_KEY` seals the two secrets the gateway must read back: the
 authenticator secrets and the cards' codes. A stored secret opens with this

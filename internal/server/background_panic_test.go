@@ -2,24 +2,20 @@ package server
 
 import (
 	"context"
-	"log"
 	"net/http"
-	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/proclog/proclogtest"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
-// logsTo sends the standard logger to a buffer for the test.
-func logsTo(t *testing.T) *lockedBuffer {
+// logsTo sends the process log to a buffer for the test.
+func logsTo(t *testing.T) *proclogtest.Buffer {
 	t.Helper()
-	b := &lockedBuffer{}
-	log.SetOutput(b)
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
-	return b
+	return proclogtest.Capture(t)
 }
 
 // A mail sender that panics is logged with its stack, the gateway carries

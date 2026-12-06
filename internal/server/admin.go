@@ -230,7 +230,7 @@ func (s *Server) checkCSRF(w http.ResponseWriter, r *http.Request) bool {
 		if !sameOrigin {
 			s.logCrossOrigin(refusedAdminOrigin, r)
 		} else {
-			s.logRefusal(refusedAdminFormToken, r, "%s: the form token is missing, expired or not this session's", route(r))
+			s.logRefusal(refusedAdminFormToken, r, "the form token is missing, expired or not this session's", "route", route(r))
 		}
 		s.renderAdmin(w, r, http.StatusForbidden, "admin_message", adminData{
 			Title: "Request rejected", Message: "Invalid or expired form token. Please try again.",

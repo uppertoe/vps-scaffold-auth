@@ -473,6 +473,7 @@ for the annotated list. Key ones:
 | `MEMBER_READER_TOKEN_<APP>` | Each reading app's own bearer token, from `openssl rand -hex 32` |
 | `AUTH_SIGNING_KEY` | Optional. The Ed25519 seed, 32 bytes in hex, that signs `Remote-Assertion`; make one with `-gen-signing-key`. See [Signed identity for apps](#signed-identity-for-apps) |
 | `AUTH_SIGNING_KEYS_FILE` | Optional. The published public-key set (`signing-keys.pub`). When it is set, the gateway refuses to start unless `AUTH_SIGNING_KEY` is set and the file lists its key |
+| `LOG_DECISIONS` | Optional. `all` writes one line to the process log for every `/verify` decision; unset, the log records refusals within an allowance and the access log records admissions by the hour. See [The process log](#the-process-log) |
 | `DOMAIN` | The server domain (provided by the server `.env`) |
 
 The gateway refuses to start without `ADMIN_EMAILS` or `APP_ROLES_FILE`, with
@@ -481,6 +482,21 @@ when the manifest cannot be read, declares no app, or gives an app the auth
 host. The manifest is read only at start.
 The gateway no longer reads `ALLOWED_EMAIL_DOMAINS` or
 `OPEN_REGISTRATION_HOSTS`, and ignores either setting if it is still present.
+
+#### The process log
+
+The gateway writes its log to standard error as JSON, one record a line, with
+`time` (RFC 3339 in UTC), `level`, `msg` and the record's own attributes. A
+recovered panic's `msg` begins `panic in <task>, recovered: `, and a refused
+request's begins `refused (<kind>): `.
+
+With `LOG_DECISIONS=all`, every `/verify` decision is logged as a record whose
+`msg` is `decision`, with `decision` (`allow` or `deny`), `app`, `role`,
+`reader` (`person`, `member`, `guest`, `card` or `anonymous`), `subject` (a
+keyed hash of the address or card, a pseudonym that other records can link
+to the address), `reason` and `client`.
+At full load a server makes tens of thousands of decisions a second, about
+200 bytes each, so turn it on only where the journal can take that volume.
 
 #### Checking the configuration before a deploy
 

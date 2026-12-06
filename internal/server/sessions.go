@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -188,7 +188,7 @@ func (s *Server) resolveSession(r *http.Request, now time.Time) (x *store.Sessio
 		// next interval, and a write to a row deleted meanwhile changes
 		// nothing.
 		if err := s.store.TouchSession(r.Context(), cp.ID, now); err != nil {
-			log.Printf("session last seen: %v", logErr(err))
+			slog.Error("session last seen", "err", logErr(err))
 		}
 	}
 	return &cp, token, legacy, nil
@@ -247,7 +247,7 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, id session
 		// The replaced session is only one the browser can no longer name;
 		// if deleting it fails, it expires on its own.
 		if err := s.store.DeleteSessions(r.Context(), replaced); err != nil {
-			log.Printf("replace session: %v", logErr(err))
+			slog.Error("replace session", "err", logErr(err))
 		} else {
 			l.drop(replaced)
 		}
@@ -361,7 +361,7 @@ func (s *Server) endOthersAndRotate(w http.ResponseWriter, r *http.Request, id *
 			slices.Sort(ids[1:])
 			if err = s.store.DeleteSessions(r.Context(), ids); err != nil {
 				if derr := s.store.DeleteSessions(r.Context(), []int64{x.ID}); derr != nil {
-					log.Printf("delete an unused new session: %v", logErr(derr))
+					slog.Error("delete an unused new session", "err", logErr(derr))
 				}
 			}
 		}

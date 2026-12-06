@@ -3,7 +3,6 @@ package server
 import (
 	"bytes"
 	"fmt"
-	"log"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
+	"github.com/uppertoe/vps-scaffold-auth/internal/proclog/proclogtest"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 )
 
@@ -196,9 +196,7 @@ var signInForms = map[string]bool{"/request": true, "/verify-code": true, "/totp
 // cookie value or card token appears in it. Addresses may appear; secrets
 // may not.
 func TestSecretsNeverReachTheLog(t *testing.T) {
-	var buf bytes.Buffer
-	log.SetOutput(&buf)
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	buf := proclogtest.Capture(t)
 
 	srv, sender := testServer(t)
 	token := mintCode(t, srv, "Lab 1", "reports")

@@ -110,6 +110,46 @@ larger.
 RSS counts the binary's mapped pages, which the kernel can reclaim, so a
 reading a little above 128 MiB is possible before the kill.
 
+## The process log and the decision log
+
+Measured on 6 December 2026, on `feat/structured-logs`, with the container
+benchmark's gateway limited to one CPU (`docker run --cpus 1`, as on the
+production servers) and every other setting as above. The machine was busy
+with other work throughout (a load average between 8 and 45), so a single
+run's rate moved by up to half between runs of the same build; only pairs
+run one after the other are compared below.
+
+At one CPU, `main` before the change answered 50,147 requests a second at a
+p99 of 52 ms in a quiet moment, and between 23,320 and 23,852 in busier ones.
+The branch with the decision log off answered between 15,777 and 51,270, and
+in the two quiet pairs 45,237 and 51,270: the move to `log/slog` costs
+nothing measurable on `/verify`, which writes no process log on its way.
+
+| Pair | Off: req/s, p99 | `LOG_DECISIONS=all`: req/s, p99 | Change in rate |
+|---|---|---|---|
+| Quietest pair | 45,237, 53.7 ms | 43,881, 53.1 ms | −3% |
+| Earlier pair | 23,247, 58.8 ms | 19,800, 68.1 ms | −15% |
+| Later pair | 51,270, 51.8 ms | 35,590, 56.2 ms | −31% |
+
+In process, with `-cpu 1` so that the writer's work counts against
+`/verify`, a person's `/verify` took 5.7 µs with the decision log off and
+6.9 µs with it on (`BenchmarkVerifyPerson` and
+`BenchmarkVerifyPersonDecisionLog`, medians of three), with 4 more
+allocations. The extra 1.2 µs is formatting the record, hashing the subject
+and handing it to the writer, about a fifth of the request's own CPU time.
+
+Each decision record is about 196 bytes. At the quiet pair's rate the log
+grows by 8.6 MB a second, or about 31 GB an hour, and Docker's `local` log
+driver on the test machine kept only the last 80 MB, about 9 seconds of
+load. No decision was left out by a full buffer in any run: the writer kept
+up at every rate measured. On a production server the journal and Docker
+share the gateway's single CPU, so their cost of writing the records adds to
+the figures above, which this machine, with eight CPUs, does not show.
+
+The cost is above the 10% the change allowed for, and the volume is more
+than a small server's journal should take, so the decision log is a setting,
+`LOG_DECISIONS=all`, off by default.
+
 ## How to reproduce
 
 ```sh
@@ -118,7 +158,14 @@ go test ./internal/server/ ./internal/breakglass/ -run '^$' -bench . -benchmem -
 
 # In the container (needs Docker and Go; takes about five minutes)
 scripts/bench-container.sh
+
+# The decision log's cost, at one CPU
+go test ./internal/server/ -run '^$' -bench 'BenchmarkVerifyPerson' -benchmem -count 3 -cpu 1
 ```
+
+The one-CPU container runs used a local copy of the script with
+`--cpus 1` added to `docker run`, and `LOG_DECISIONS=all` added to the
+gateway's settings for the runs with the decision log on.
 
 The script builds the image and a load generator (`cmd/benchload`) for the
 image's architecture. It starts the gateway as `deploy/docker-compose.yml`

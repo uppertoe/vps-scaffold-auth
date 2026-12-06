@@ -5,7 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/mail"
@@ -176,7 +176,7 @@ func (s *Server) refuseCrossOrigin(w http.ResponseWriter, r *http.Request) {
 // logCrossOrigin logs, as kind, a post refused for its origin: the route,
 // and the Origin and Sec-Fetch-Site the browser sent.
 func (s *Server) logCrossOrigin(kind string, r *http.Request) {
-	s.logRefusal(kind, r, "%s from origin %q, Sec-Fetch-Site %q", route(r), r.Header.Get("Origin"), r.Header.Get("Sec-Fetch-Site"))
+	s.logRefusal(kind, r, "a post from another origin", "route", route(r), "origin", r.Header.Get("Origin"), "sec_fetch_site", r.Header.Get("Sec-Fetch-Site"))
 }
 
 // servedTarget validates rawURL as a post-login destination the gateway can
@@ -237,7 +237,7 @@ func hostOf(raw string) string {
 func (s *Server) computeGroups(ctx context.Context, emailAddr, role string) string {
 	dbGroups, err := s.store.GroupsForEmail(ctx, emailAddr)
 	if err != nil {
-		log.Printf("groups for %s: %v", logValue(emailAddr), logErr(err))
+		slog.Error("groups", "email", logValue(emailAddr), "err", logErr(err))
 	}
 	return authz.BuildGroups(role, s.withoutStaffOnlyListsForOutsider(ctx, emailAddr, role, dbGroups))
 }
@@ -310,7 +310,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	id, ok := s.readSession(r, now)
 	if ok && r.PostFormValue("everywhere") == "1" && id.Kind != session.KindBreakGlass {
 		if err := s.endSessions(r.Context(), id.Email, now); err != nil {
-			log.Printf("sign out everywhere for %s: %v", logValue(id.Email), logErr(err))
+			slog.Error("sign out everywhere", "email", logValue(id.Email), "err", logErr(err))
 			s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong"})
 			return
 		}
@@ -322,7 +322,7 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	// out while the session goes on.
 	if ok {
 		if err := s.endOwnSession(r, id); err != nil {
-			log.Printf("sign out for %s: %v", logValue(id.Email), logErr(err))
+			slog.Error("sign out", "email", logValue(id.Email), "err", logErr(err))
 			s.render(w, http.StatusServiceUnavailable, "message", pageData{
 				Title: msgSignOutFailedTitle, Message: msgSignOutFailed, Redirect: rd, SignOutAgain: true,
 			})
@@ -452,10 +452,16 @@ func (s *Server) reconstructOriginalURL(r *http.Request) string {
 // with the true peer as defense-in-depth (see deploy/auth.caddy); if another
 // proxy is ever placed in front of Caddy, configure trusted_proxies there.
 func clientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		candidate := xff
-		if i := strings.LastIndexByte(xff, ','); i >= 0 {
-			candidate = xff[i+1:]
+	return clientIPFrom(r.Header.Get("X-Forwarded-For"), r.RemoteAddr)
+}
+
+// clientIPFrom is clientIP from the request's X-Forwarded-For and
+// RemoteAddr, so the decision log's writer can work it out off /verify.
+func clientIPFrom(forwardedFor, remoteAddr string) string {
+	if forwardedFor != "" {
+		candidate := forwardedFor
+		if i := strings.LastIndexByte(forwardedFor, ','); i >= 0 {
+			candidate = forwardedFor[i+1:]
 		}
 		// Honor the forwarded value only when it is a well-formed IP. Caddy always
 		// writes a bare peer address here; a malformed value means the trusted-proxy
@@ -466,9 +472,9 @@ func clientIP(r *http.Request) string {
 			return ip.String()
 		}
 	}
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	host, _, err := net.SplitHostPort(remoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		return remoteAddr
 	}
 	return host
 }

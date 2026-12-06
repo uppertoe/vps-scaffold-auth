@@ -298,6 +298,11 @@ type Config struct {
 	// kept before opportunistic pruning. Zero disables pruning (keep forever).
 	AuditRetention time.Duration
 
+	// LogDecisions writes one line to the process log for every /verify
+	// decision (LOG_DECISIONS=all). It is off by default: at full load a
+	// small server makes tens of thousands of decisions a second.
+	LogDecisions bool
+
 	SQLitePath string
 	ListenAddr string
 }
@@ -427,6 +432,13 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 		}
 	}
 	c.AuditRetention = AuditRetention
+	switch v := strings.TrimSpace(getenv("LOG_DECISIONS", "")); v {
+	case "", "off":
+	case "all":
+		c.LogDecisions = true
+	default:
+		return nil, fmt.Errorf("LOG_DECISIONS is %q: set it to all, to log every /verify decision, or leave it unset", v)
+	}
 
 	// Default the cookie domain to the server domain (host-shared across
 	// subdomains). Operators should override COOKIE_DOMAIN when DOMAIN is

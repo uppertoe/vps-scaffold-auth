@@ -82,6 +82,9 @@ services:
       # Empty in the main pass. The network pass (scripts/e2e.sh) sets it to
       # every IPv4 address, so that each test client is inside the network.
       - NETWORK_RANGES=${E2E_NETWORK_RANGES:-}
+      # Every /verify decision is logged, so the suite runs the decision log
+      # through the real gateway; TestChain checks one person's records.
+      - LOG_DECISIONS=all
     networks:
       default:
       reader_members:

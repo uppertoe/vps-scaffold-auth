@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -374,7 +374,7 @@ func (s *Server) readLogos(ctx context.Context, id int64) logoReadings {
 		}
 	})
 	if !read {
-		log.Printf("render: no drawing slot came free for the design editor's logo colours; shown without the check")
+		slog.Warn("render: no drawing slot came free for the design editor's logo colours; shown without the check")
 	}
 	return l
 }

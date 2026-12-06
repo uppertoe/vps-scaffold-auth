@@ -1,18 +1,16 @@
 package server
 
 import (
-	"bytes"
 	"context"
 	"html"
-	"log"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/proclog/proclogtest"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
@@ -57,8 +55,7 @@ const signOutRD = "https://app.example.com/"
 func TestSignOutFailureKeepsThePersonSignedIn(t *testing.T) {
 	srv, sender := testServer(t)
 	guard := anyGuard(t, srv)
-	log.SetOutput(&bytes.Buffer{})
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	proclogtest.Capture(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
 	other := mintSession(t, srv, session.Identity{Email: "user@example.com", Groups: "user"}, time.Hour)
@@ -139,8 +136,7 @@ func TestSignOutFailureKeepsThePersonSignedIn(t *testing.T) {
 func TestRefusalStillClearsTheCookieWhenTheDeleteFails(t *testing.T) {
 	srv, _ := testServer(t)
 	guard := anyGuard(t, srv)
-	log.SetOutput(&bytes.Buffer{})
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	proclogtest.Capture(t)
 	c := mintSession(t, srv, session.Identity{Email: "user@example.com", Groups: "user", Kind: "future-kind"}, time.Hour)
 	fs := &deleteFailStore{Store: srv.store}
 	srv.store = fs

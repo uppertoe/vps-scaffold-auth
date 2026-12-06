@@ -1,11 +1,9 @@
 package server
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -19,6 +17,7 @@ import (
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
+	"github.com/uppertoe/vps-scaffold-auth/internal/proclog/proclogtest"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
@@ -525,10 +524,8 @@ func TestRoleDataNeverLoaded(t *testing.T) {
 	if got := members(t, srv); !reflect.DeepEqual(got, []string{"amy@example.com"}) {
 		t.Errorf("feed members = %v, want them kept", got)
 	}
-	var buf bytes.Buffer
-	log.SetOutput(&buf)
+	buf := proclogtest.Capture(t)
 	srv.logWhoSignsIn(ctx)
-	log.SetOutput(os.Stderr)
 	if !strings.Contains(buf.String(), "could not be read") || strings.Contains(buf.String(), "no domain group") {
 		t.Errorf("start log = %q", buf.String())
 	}

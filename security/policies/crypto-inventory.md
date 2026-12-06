@@ -8,7 +8,7 @@ themselves and verify the signature with `crypto/ecdsa`. The keys are in
 | Algorithm | Go package | Used for | Where |
 |---|---|---|---|
 | AES-256-GCM | `crypto/aes`, `crypto/cipher` | Sealing authenticator secrets and card codes | `internal/secretbox` |
-| HMAC-SHA256 | `crypto/hmac`, `crypto/sha256` | Signed cookies, keyed code hashes, known-device and seen-browser entries, proof-of-work tokens, deriving the old sealing key | `internal/session`, `internal/otp`, `internal/server`, `internal/secretbox` |
+| HMAC-SHA256 | `crypto/hmac`, `crypto/sha256` | Signed cookies, keyed code hashes, known-device and seen-browser entries, proof-of-work tokens, the decision log's subject hashes, deriving the old sealing key | `internal/session`, `internal/otp`, `internal/server`, `internal/secretbox` |
 | SHA-256 | `crypto/sha256` | Hashes of session, card, invitation and setup tokens; member-reader token comparison; the proof of work; script hashes in the Content-Security-Policy | `internal/session`, `internal/otp`, `internal/server` |
 | SHA-384 | `crypto/sha512` | The Subresource Integrity hash of `search.js` | `internal/server` |
 | HMAC-SHA1 | `crypto/hmac`, `crypto/sha1` | TOTP codes, as RFC 6238 and authenticator apps expect | `internal/totp` |

@@ -5,7 +5,7 @@ package server
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -138,7 +138,7 @@ func (s *Server) handlePasskeyRemove(w http.ResponseWriter, r *http.Request) {
 			return err
 		})
 		if err != nil {
-			log.Printf("remove passkey %d: %v", pid, logErr(err))
+			slog.Error("remove passkey", "id", pid, "err", logErr(err))
 			s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Please try again", Message: msgPkRemoveFailed})
 			return
 		}

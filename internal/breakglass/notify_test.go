@@ -1,22 +1,20 @@
 package breakglass
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"io"
-	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
+	"github.com/uppertoe/vps-scaffold-auth/internal/proclog/proclogtest"
 )
 
 // stalledSender blocks until its context ends, like a relay that never answers.
@@ -224,14 +222,7 @@ func (refusingSender) Send(context.Context, email.Message) error {
 // recipient (ASVS V16.4.1), and never the webhook's address, which may carry
 // a token, even when the request to it fails.
 func TestNotifierLogLines(t *testing.T) {
-	var mu sync.Mutex
-	var buf bytes.Buffer
-	log.SetOutput(writerFunc(func(p []byte) (int, error) {
-		mu.Lock()
-		defer mu.Unlock()
-		return buf.Write(p)
-	}))
-	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	buf := proclogtest.Capture(t)
 
 	n := NewNotifier(refusingSender{}, []string{"on\ncall@example.com"}, "http://127.0.0.1:1/hook/t0ken", time.Second)
 	n.sendEmails(context.Background(), UseEvent{Label: "Lab 1", Time: time.Now()})
@@ -239,12 +230,10 @@ func TestNotifierLogLines(t *testing.T) {
 	bad := NewNotifier(nil, nil, "http://exa mple.com/t0ken", time.Second)
 	bad.sendWebhook(context.Background(), UseEvent{Label: "Lab 1", Time: time.Now()})
 
-	mu.Lock()
 	got := buf.String()
-	mu.Unlock()
-	for _, line := range strings.Split(strings.TrimSuffix(got, "\n"), "\n") {
-		if !strings.Contains(line, "breakglass notify: ") {
-			t.Errorf("a log line was written by a value: %q", line)
+	for _, r := range buf.Records(t) {
+		if msg, _ := r["msg"].(string); !strings.HasPrefix(msg, "breakglass notify: ") {
+			t.Errorf("a log line was written by a value: %v", r)
 		}
 	}
 	if strings.ContainsAny(got, "\u2028\u202e") {
@@ -257,7 +246,3 @@ func TestNotifierLogLines(t *testing.T) {
 		t.Errorf("log carries the webhook's address: %q", got)
 	}
 }
-
-type writerFunc func([]byte) (int, error)
-
-func (f writerFunc) Write(p []byte) (int, error) { return f(p) }

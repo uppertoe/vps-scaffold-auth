@@ -6,7 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
@@ -46,7 +46,7 @@ func (s *Server) effectiveSettings(ctx context.Context) (ttl time.Duration, noti
 
 	as, err := s.store.GetAppSettings(ctx)
 	if err != nil {
-		log.Printf("load app settings: %v", logErr(err))
+		slog.Error("load app settings", "err", logErr(err))
 		return
 	}
 	if !as.Exists {
@@ -65,7 +65,7 @@ func (s *Server) effectiveSettings(ctx context.Context) (ttl time.Duration, noti
 // with an http address. The webhook is still called, so a live server keeps
 // its notifications, but each card use is then sent unencrypted (ASVS
 // V12.3.1). The URL is never logged: it may carry a token.
-const msgPlainWebhook = "WARNING the card-use webhook is an http:// address, so each card-use notification is sent to it unencrypted. Change it to an https:// address on Admin, Settings."
+const msgPlainWebhook = "the card-use webhook is an http:// address, so each card-use notification is sent to it unencrypted. Change it to an https:// address on Admin, Settings."
 
 // warnPlainWebhookAtStart logs msgPlainWebhook at start-up if the saved
 // webhook is an http address.
@@ -83,7 +83,7 @@ func (s *Server) warnPlainWebhook(webhookURL string) {
 		return
 	}
 	if s.plainWebhookWarned.CompareAndSwap(false, true) {
-		log.Print(msgPlainWebhook)
+		slog.Warn(msgPlainWebhook)
 	}
 }
 

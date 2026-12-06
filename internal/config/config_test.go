@@ -543,3 +543,22 @@ func TestSigningKey(t *testing.T) {
 		}
 	}
 }
+
+// LOG_DECISIONS is off unless it is all; any other value refuses the start
+// rather than leave the operator thinking decisions are logged.
+func TestLogDecisionsSetting(t *testing.T) {
+	setValid(t)
+	for v, want := range map[string]bool{"": false, "off": false, "all": true, " all ": true} {
+		t.Setenv("LOG_DECISIONS", v)
+		c, err := Load()
+		if err != nil || c.LogDecisions != want {
+			t.Errorf("LOG_DECISIONS=%q: %v, %v, want %v", v, c != nil && c.LogDecisions, err, want)
+		}
+	}
+	for _, v := range []string{"true", "ALL", "deny"} {
+		t.Setenv("LOG_DECISIONS", v)
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "LOG_DECISIONS") {
+			t.Errorf("LOG_DECISIONS=%q: %v, want a refusal", v, err)
+		}
+	}
+}

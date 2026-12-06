@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/netip"
@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
+	"github.com/uppertoe/vps-scaffold-auth/internal/proclog"
 	"github.com/uppertoe/vps-scaffold-auth/internal/roles"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
@@ -123,12 +124,12 @@ func loadAppRoles(path, domain string, skipped func(string, ...any)) (roles.Mani
 func (s *Server) warnCardRoleAssignments(ctx context.Context, logf func(string, ...any)) {
 	as, err := s.store.ListRoleAssignments(ctx, "")
 	if err != nil {
-		logf("app roles: reading assignments for the card-role check: %v", logErr(err))
+		slog.Error("app roles: reading assignments for the card-role check", "err", logErr(err))
 		return
 	}
 	invites, err := s.store.ListInvitations(ctx)
 	if err != nil {
-		logf("app roles: reading invitations for the card-role check: %v", logErr(err))
+		slog.Error("app roles: reading invitations for the card-role check", "err", logErr(err))
 		return
 	}
 	n := map[string]int{}
@@ -199,17 +200,17 @@ func (s *Server) roleDataAt(ctx context.Context, now time.Time) roleState {
 	}
 	as, err := s.store.ListRoleAssignments(ctx, "")
 	if err != nil {
-		log.Printf("app roles: reading assignments: %v", logErr(err))
+		slog.Error("app roles: reading assignments", "err", logErr(err))
 		return s.roleCache.state
 	}
 	domains, err := s.store.ListGroupDomains(ctx)
 	if err != nil {
-		log.Printf("app roles: reading domain rules: %v", logErr(err))
+		slog.Error("app roles: reading domain rules", "err", logErr(err))
 		return s.roleCache.state
 	}
 	codes, err := s.store.ListBreakGlassCodes(ctx)
 	if err != nil {
-		log.Printf("app roles: reading cards: %v", logErr(err))
+		slog.Error("app roles: reading cards", "err", logErr(err))
 		return s.roleCache.state
 	}
 	cards := make(map[int64]store.BreakGlassCode, len(codes))
@@ -218,12 +219,12 @@ func (s *Server) roleDataAt(ctx context.Context, now time.Time) roleState {
 	}
 	invites, err := s.store.ListInvitations(ctx)
 	if err != nil {
-		log.Printf("app roles: reading invitations: %v", logErr(err))
+		slog.Error("app roles: reading invitations", "err", logErr(err))
 		return s.roleCache.state
 	}
 	groups, err := s.store.ListGroups(ctx)
 	if err != nil {
-		log.Printf("app roles: reading groups: %v", logErr(err))
+		slog.Error("app roles: reading groups", "err", logErr(err))
 		return s.roleCache.state
 	}
 	invited, invitedRoles := map[string]bool{}, map[string]bool{}
@@ -244,7 +245,7 @@ func (s *Server) roleDataAt(ctx context.Context, now time.Time) roleState {
 	s.roleCache.have = true
 	if s.roleCache.stale {
 		s.roleCache.stale = false
-		log.Printf("app roles: the database can be read again; the gateway decides from it as before")
+		slog.Info("app roles: the database can be read again; the gateway decides from it as before")
 	}
 	return s.roleCache.state
 }
@@ -278,7 +279,7 @@ func (s *Server) copyUnreliable() bool {
 	}
 	if !s.roleCache.stale {
 		s.roleCache.stale = true
-		log.Printf("WARNING: app roles: the database has not been read since %s: /verify, renewal, sign-in, the members endpoint and feed syncs are refused until it can be read", s.roleCache.at.UTC().Format(time.RFC3339))
+		slog.Warn("app roles: the database has not been read since the time given: /verify, renewal, sign-in, the members endpoint and feed syncs are refused until it can be read", "since", s.roleCache.at.UTC().Format(time.RFC3339))
 	}
 	return true
 }
@@ -363,17 +364,18 @@ func wantsRoles(r *http.Request) bool {
 // roleRequest reads and checks the app and role a guard asks for. It logs and
 // returns ok=false for a guard that names an app or role the manifest does not declare, or that guards a host the
 // manifest does not give the app (see roleRequestProblem).
-func (s *Server) roleRequest(r *http.Request) (app, role string, ok bool) {
+func (s *Server) roleRequest(w http.ResponseWriter, r *http.Request) (app, role string, ok bool) {
 	app, role, problem := s.roleRequestProblem(r)
 	if problem != "" {
 		// Bounded, since every request through a guard can reach it: a
 		// flood of dot segments must not fill the disk. The path itself is
 		// never logged; it may carry an app's token.
-		kind := refusedGuard
+		kind, reason := refusedGuard, reasonGuard
 		if problem == problemDotSegment {
-			kind = refusedDots
+			kind, reason = refusedDots, reasonDotSegment
 		}
-		s.logRefusal(kind, r, "a guard for app %q role %q on %q: %s", app, role, r.Header.Get("X-Forwarded-Host"), problem)
+		noteReason(w, reason)
+		s.logRefusal(kind, r, "a guard the app roles manifest does not allow", "app", app, "role", role, "host", r.Header.Get("X-Forwarded-Host"), "problem", problem)
 		return "", "", false
 	}
 	return app, role, true
@@ -500,7 +502,7 @@ func sessionLists(id *session.Identity) map[string]bool {
 // refusal re-reads the person's groups once, in case an administrator has
 // just added them to a list.
 func (s *Server) verifyByRole(w http.ResponseWriter, r *http.Request, id *session.Identity, now time.Time, renewed bool) {
-	app, role, ok := s.roleRequest(r)
+	app, role, ok := s.roleRequest(w, r)
 	if !ok {
 		s.redirectToDenied(w, r)
 		return
@@ -551,7 +553,8 @@ func (s *Server) verifyByRole(w http.ResponseWriter, r *http.Request, id *sessio
 // refuseRole sends a signed-in reader whose roles do not admit them to the
 // denial page, and logs the refusal (ASVS V16.3.2).
 func (s *Server) refuseRole(w http.ResponseWriter, r *http.Request, id *session.Identity, app, role string) {
-	s.logRefusal(refusedRole, r, "%s %q holds no role in %q that admits %q on %q", readerKind(id), id.Email, app, role, r.Header.Get("X-Forwarded-Host"))
+	noteReason(w, reasonNoRole)
+	s.logRefusal(refusedRole, r, "the reader holds no role in the app that admits them", "reader", readerKind(id), "email", id.Email, "app", app, "role", role, "host", r.Header.Get("X-Forwarded-Host"))
 	s.redirectToDenied(w, r)
 }
 
@@ -585,7 +588,7 @@ func blankIdentity(w http.ResponseWriter, names ...string) {
 // other (see roleLoginHint), so a visitor with no session cannot tell
 // declared names from undeclared ones; once signed in, it is refused.
 func (s *Server) verifyByNetwork(w http.ResponseWriter, r *http.Request) bool {
-	app, role, ok := s.roleRequest(r)
+	app, role, ok := s.roleRequest(w, r)
 	if !ok {
 		return false
 	}
@@ -600,5 +603,7 @@ func (s *Server) verifyByNetwork(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-// logPrintf is log.Printf, for the start checks that take a logger.
-func logPrintf(format string, args ...any) { log.Printf(format, args...) }
+// logPrintf is proclog.Printf, for the start checks that take a
+// printf-style logger: each sentence is one record, its level taken from
+// its first word.
+func logPrintf(format string, args ...any) { proclog.Printf(format, args...) }

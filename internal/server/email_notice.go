@@ -9,7 +9,7 @@ import (
 	"context"
 	"fmt"
 	"html"
-	"log"
+	"log/slog"
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/breakglass"
@@ -95,7 +95,7 @@ func (s *Server) renderNoticeHTMLAt(origin, heading, preheader string, blocks []
 	if err == nil {
 		return buf.String()
 	}
-	log.Printf("render notice email: %v", logErr(err))
+	slog.Error("render notice email", "err", logErr(err))
 	return noticeFallbackHTML(heading, blocks)
 }
 

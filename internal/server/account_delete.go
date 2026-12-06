@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -74,7 +74,7 @@ func (s *Server) onlyAGuest(ctx context.Context, email string) bool {
 	}
 	lists, err := s.store.GroupsForEmail(ctx, email)
 	if err != nil {
-		log.Printf("delete account: reading the groups of %s: %v", logValue(email), logErr(err))
+		slog.Error("delete account: reading the groups", "email", logValue(email), "err", logErr(err))
 		return false
 	}
 	set := make(map[string]bool, len(lists))
@@ -136,7 +136,7 @@ func (s *Server) handleAccountDelete(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, ownSessionsPath, http.StatusFound)
 		return
 	case err != nil:
-		log.Printf("delete the guest account of %s: %v; the passkeys, the live code and the memberships of lists kept by hand were to be removed in one transaction, and none was removed", logValue(id.Email), logErr(err))
+		slog.Error("delete the guest account: the passkeys, the live code and the memberships of lists kept by hand were to be removed in one transaction, and none was removed", "email", logValue(id.Email), "err", logErr(err))
 		s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong"})
 		return
 	case !mineLive:
@@ -150,7 +150,7 @@ func (s *Server) handleAccountDelete(w http.ResponseWriter, r *http.Request) {
 		s.markGroupsChanged(now)
 	}
 	s.recordAuth(r, id.Email, store.AuthEventAccountDelete, store.AuthOutcomeOK)
-	log.Printf("guest account deleted: %s, %d passkeys removed, lists left: %v", logValue(id.Email), len(gone.Passkeys), logList(gone.Lists))
+	slog.Info("guest account deleted", "email", logValue(id.Email), "passkeys_removed", len(gone.Passkeys), "lists_left", logList(gone.Lists))
 	msg := s.accountDeletedEmail(id.Email, now)
 	s.sendNotice("account deleted notice to "+id.Email, func(ctx context.Context) error { return s.sender.Send(ctx, msg) })
 	s.sessions.ClearSession(w)

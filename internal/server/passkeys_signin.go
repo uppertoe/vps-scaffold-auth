@@ -4,7 +4,7 @@ package server
 
 import (
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -58,7 +58,7 @@ func (s *Server) handlePasskeyLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !found {
-		log.Printf("passkey sign-in with an unknown credential from %s", logValue(ip))
+		slog.Warn("passkey sign-in with an unknown credential", "client", logValue(ip))
 		unknown = b64(credID)
 		s.forgetPasskeyHere(w, r, credID)
 		failed("This passkey can no longer be used to sign in. Please sign in with an email code.")
@@ -77,13 +77,13 @@ func (s *Server) handlePasskeyLogin(w http.ResponseWriter, r *http.Request) {
 		if err == passkey.ErrCounter {
 			outcome = store.AuthOutcomePasskeyCounter
 		}
-		log.Printf("passkey sign-in for %s refused: %v", logValue(pk.Email), logErr(err))
+		slog.Warn("passkey sign-in refused", "email", logValue(pk.Email), "err", logErr(err))
 		s.recordAuth(r, pk.Email, store.AuthEventPasskey, outcome)
 		failed("")
 		return
 	}
 	if err := s.store.TouchPasskey(r.Context(), pk.ID, count, now); err != nil {
-		log.Printf("touch passkey %d: %v", pk.ID, logErr(err))
+		slog.Error("touch passkey", "id", pk.ID, "err", logErr(err))
 	}
 	// The role comes from the current policy, exactly as for an email code
 	// to the same destination (loginRole). A passkey is never a way in for an
@@ -226,7 +226,7 @@ func (s *Server) prunePasskeysHere(w http.ResponseWriter, r *http.Request, excep
 		id, _ := unb64(c)
 		_, found, err := s.store.PasskeyByCredentialID(r.Context(), id)
 		if err != nil {
-			log.Printf("passkey here check: %v", logErr(err))
+			slog.Error("passkey here check", "err", logErr(err))
 		}
 		if found || err != nil {
 			live = append(live, c)
@@ -287,7 +287,7 @@ func (s *Server) adminPasskeysHere(r *http.Request, email string) string {
 	}
 	list, err := s.store.ListPasskeys(r.Context(), email)
 	if err != nil {
-		log.Printf("passkeys for %s: %v", logValue(email), logErr(err))
+		slog.Error("passkeys for an address", "email", logValue(email), "err", logErr(err))
 		return ""
 	}
 	var out []string

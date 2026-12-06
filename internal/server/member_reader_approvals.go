@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -83,7 +83,7 @@ func (s *Server) clearStaleReaderApprovals(ctx context.Context) {
 	}
 	approvals, err := s.store.ListMemberReaderApprovals(ctx)
 	if err != nil {
-		log.Printf("ERROR member readers: reading approvals: %v", logErr(err))
+		slog.Error("member readers: reading approvals", "err", logErr(err))
 		return
 	}
 	var lines []string
@@ -94,17 +94,17 @@ func (s *Server) clearStaleReaderApprovals(ctx context.Context) {
 		line := msgReaderClearLine
 		removed, err := s.store.WithdrawMemberReader(ctx, a.App, a.Group)
 		if err != nil {
-			log.Printf("ERROR member readers: clearing the approval for %q to read %q: %v", logValue(a.App), logValue(a.Group), logErr(err))
+			slog.Error("member readers: clearing the approval", "app", logValue(a.App), "group", logValue(a.Group), "err", logErr(err))
 			continue
 		}
 		if !removed {
 			continue
 		}
-		log.Printf("member readers: %s", fmt.Sprintf(line, logValue(a.App), logValue(a.Group)))
+		slog.Info("member readers: cleared the approval, which the readers file no longer lists", "app", logValue(a.App), "group", logValue(a.Group))
 		if err := s.store.RecordAdminEvent(ctx, store.AdminEvent{
 			Actor: readersFileActor, Action: store.AdminActionMemberReaderClear, Target: a.App, Detail: a.Group, CreatedAt: s.now(),
 		}); err != nil {
-			log.Printf("record admin event %s (%s reading %s): %v", store.AdminActionMemberReaderClear, logValue(a.App), logValue(a.Group), logErr(err))
+			slog.Error("record admin event", "action", store.AdminActionMemberReaderClear, "app", logValue(a.App), "group", logValue(a.Group), "err", logErr(err))
 		}
 		lines = append(lines, fmt.Sprintf(line, a.App, a.Group))
 	}
