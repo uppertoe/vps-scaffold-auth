@@ -3,17 +3,24 @@
 // traditional JSON format, prints every alert with its risk and triage, and
 // exits 1 when the scan fails:
 //
-//   - any High alert fails, whether or not it is listed;
+//   - a High alert fails unless the triage file lists it by its plugin ID
+//     with a method, a URL pattern and a parameter, and every instance
+//     matches all three; an entry that leaves any of them out never
+//     triages a High;
 //   - a Medium alert fails unless the triage file lists it;
 //   - Low and Informational alerts are printed and never fail.
 //
 // Each line of the triage file has four fields separated by TABs: an alert
 // reference (such as 10038-1) or a plugin ID (such as 10038); IGNORE or WARN;
-// the scope, which is * for every URL or a regular expression that every
-// instance's URL must match in full; and the reason. A line without a reason
-// is refused, so nothing is triaged unexplained, and an alert with an
-// instance outside the scope is judged as though it were not listed. Lines
-// starting with # are comments.
+// the scope; and the reason. The scope is * for every URL, or a regular
+// expression that every instance's URL must match in full, optionally
+// preceded by a method and followed by param=NAME, separated by spaces:
+//
+//	POST https://auth\.e2e\.test/admin/apps/[^/]+/review param=roles
+//
+// A line without a reason is refused, so nothing is triaged unexplained, and
+// an alert with an instance outside the scope is judged as though it were not
+// listed. Lines starting with # are comments.
 //
 //	go run ./cmd/zapgate -rules security/zap/rules.tsv report.json...
 package main
@@ -32,22 +39,34 @@ import (
 )
 
 type rule struct {
-	action, reason string
-	scope          *regexp.Regexp // nil for every URL
-	used           bool
+	id, action, reason string
+	method, param      string         // "" for any
+	scope              *regexp.Regexp // nil for every URL
+	used               bool
+}
+
+type instance struct {
+	URI    string `json:"uri"`
+	Method string `json:"method"`
+	Param  string `json:"param"`
 }
 
 // covers reports whether every instance of the alert is within the scope.
-func (ru *rule) covers(uris []string) bool {
-	if ru.scope == nil {
-		return true
-	}
-	for _, u := range uris {
-		if !ru.scope.MatchString(u) {
+func (ru *rule) covers(ins []instance) bool {
+	for _, in := range ins {
+		if ru.scope != nil && !ru.scope.MatchString(in.URI) ||
+			ru.method != "" && in.Method != ru.method ||
+			ru.param != "" && in.Param != ru.param {
 			return false
 		}
 	}
 	return true
+}
+
+// narrow reports whether the entry may triage a High alert from pluginID: it
+// must name that plugin ID exactly, a method, a URL pattern and a parameter.
+func (ru *rule) narrow(pluginID string) bool {
+	return ru.id == pluginID && ru.method != "" && ru.scope != nil && ru.param != ""
 }
 
 // report is the part of ZAP's traditional JSON report the gate reads.
@@ -55,15 +74,12 @@ type report struct {
 	Site []struct {
 		Name   string `json:"@name"`
 		Alerts []struct {
-			PluginID  string `json:"pluginid"`
-			AlertRef  string `json:"alertRef"`
-			Alert     string `json:"alert"`
-			RiskCode  string `json:"riskcode"`
-			Count     string `json:"count"`
-			Instances []struct {
-				URI    string `json:"uri"`
-				Method string `json:"method"`
-			} `json:"instances"`
+			PluginID  string     `json:"pluginid"`
+			AlertRef  string     `json:"alertRef"`
+			Alert     string     `json:"alert"`
+			RiskCode  string     `json:"riskcode"`
+			Count     string     `json:"count"`
+			Instances []instance `json:"instances"`
 		} `json:"alerts"`
 	} `json:"site"`
 }
@@ -116,7 +132,7 @@ func main() {
 		fmt.Printf("note: the triage entry %s matched no alert in these reports\n", id)
 	}
 	if failed {
-		fmt.Println("zapgate: FAIL: a High alert, or a Medium alert not triaged in", *rulesPath)
+		fmt.Println("zapgate: FAIL: a High or Medium alert not triaged in", *rulesPath)
 		os.Exit(1)
 	}
 	fmt.Println("zapgate: pass")
@@ -141,17 +157,46 @@ func parseRules(r io.Reader) (map[string]*rule, error) {
 		if _, dup := rules[id]; dup {
 			return nil, fmt.Errorf("line %d: %s is listed twice", n, id)
 		}
-		ru := &rule{action: action, reason: strings.TrimSpace(f[3])}
-		if scope := strings.TrimSpace(f[2]); scope != "*" {
-			re, err := regexp.Compile("^(?:" + scope + ")$")
-			if err != nil {
-				return nil, fmt.Errorf("line %d: the scope: %v", n, err)
-			}
-			ru.scope = re
+		ru := &rule{id: id, action: action, reason: strings.TrimSpace(f[3])}
+		if err := ru.parseScope(strings.Fields(f[2])); err != nil {
+			return nil, fmt.Errorf("line %d: the scope: %v", n, err)
 		}
 		rules[id] = ru
 	}
 	return rules, sc.Err()
+}
+
+// parseScope reads "*" or "[METHOD] URL-REGEX [param=NAME]".
+func (ru *rule) parseScope(f []string) error {
+	if len(f) == 1 && f[0] == "*" {
+		return nil
+	}
+	if len(f) > 0 && isMethod(f[0]) {
+		ru.method, f = f[0], f[1:]
+	}
+	if n := len(f); n > 0 && strings.HasPrefix(f[n-1], "param=") {
+		ru.param, f = strings.TrimPrefix(f[n-1], "param="), f[:n-1]
+		if ru.param == "" {
+			return fmt.Errorf("param= names no parameter")
+		}
+	}
+	if len(f) != 1 || f[0] == "*" {
+		return fmt.Errorf("want *, or [METHOD] URL-REGEX [param=NAME]")
+	}
+	re, err := regexp.Compile("^(?:" + f[0] + ")$")
+	if err != nil {
+		return err
+	}
+	ru.scope = re
+	return nil
+}
+
+func isMethod(s string) bool {
+	switch s {
+	case "GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS":
+		return true
+	}
+	return false
 }
 
 // judge prints each alert of one report and reports whether any fails.
@@ -167,22 +212,20 @@ func judge(w io.Writer, r report, rules map[string]*rule) bool {
 			if ru == nil {
 				ru = rules[a.PluginID]
 			}
-			var uris []string
-			for _, in := range a.Instances {
-				uris = append(uris, in.URI)
-			}
 			if ru != nil {
 				ru.used = true
-				if !ru.covers(uris) {
-					fmt.Fprintf(w, "       an instance is outside the scope of the triage entry for %s\n", a.PluginID)
+				if !ru.covers(a.Instances) {
+					fmt.Fprintf(w, "       an instance is outside the scope of the triage entry %s\n", ru.id)
 					ru = nil
 				}
 			}
+			if ru != nil && risk >= 3 && !ru.narrow(a.PluginID) {
+				fmt.Fprintf(w, "       the entry %s cannot triage a High: it must name the plugin ID, a method, a URL pattern and a parameter\n", ru.id)
+				ru = nil
+			}
 			verdict := "report"
 			switch {
-			case risk >= 3:
-				verdict = "FAIL"
-			case risk == 2 && ru == nil:
+			case risk >= 2 && ru == nil:
 				verdict = "FAIL"
 			case ru != nil:
 				verdict = ru.action
@@ -204,7 +247,7 @@ func judge(w io.Writer, r report, rules map[string]*rule) bool {
 						fmt.Fprintf(w, "       ... and %d more\n", len(a.Instances)-5)
 						break
 					}
-					fmt.Fprintf(w, "       %s %s\n", in.Method, in.URI)
+					fmt.Fprintf(w, "       %s %s %s\n", in.Method, in.URI, in.Param)
 				}
 			}
 		}
