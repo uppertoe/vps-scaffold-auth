@@ -85,24 +85,53 @@ type cardLogoEntry struct {
 }
 
 type cardLogoCache struct {
-	mu   sync.Mutex
-	m    map[int64]cardLogoEntry
-	busy bool // a busy drawing slot has been logged (cardLogo)
+	mu      sync.Mutex
+	m       map[int64]cardLogoEntry
+	loading map[int64]bool // designs whose logo is being read or drawn
+	busy    bool           // a busy drawing slot has been logged (cardLogo)
 }
 
 // cardLogo returns a design's drawn logo, from memory when the copy is
 // recent, so a flood of logo requests reads the store at most once a
-// design per cardLogoTTL. The lock is held across the read, so a flood
-// causes one read, not many. A failed read keeps the previous copy.
+// design per cardLogoTTL. One request at a time reads and draws a design's
+// logo, outside the lock; the others meanwhile are given the copy already
+// held, if any, so neither a slow logo nor a flood holds up any scan page.
+// A failed read keeps the previous copy.
 func (s *Server) cardLogo(ctx context.Context, id int64) cardLogoEntry {
 	now := s.now()
 	c := &s.cardLogos
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	if e, ok := c.m[id]; ok && now.Sub(e.at) < cardLogoTTL && !now.Before(e.at) {
+		c.mu.Unlock()
 		return e
 	}
+	if c.loading[id] {
+		e := c.m[id]
+		c.mu.Unlock()
+		return e
+	}
+	if c.loading == nil {
+		c.loading = map[int64]bool{}
+	}
+	c.loading[id] = true
+	c.mu.Unlock()
+
+	// The mark is cleared even if the drawing panics, so the design can be
+	// read again.
+	cleared := false
+	defer func() {
+		if !cleared {
+			c.mu.Lock()
+			delete(c.loading, id)
+			c.mu.Unlock()
+		}
+	}()
 	e, err := s.loadCardLogo(ctx, id)
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.loading, id)
+	cleared = true
 	if errors.Is(err, errRenderBusy) {
 		// Logged once until a logo is drawn again, not on every scan.
 		if !c.busy {

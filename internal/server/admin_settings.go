@@ -173,7 +173,7 @@ func (s *Server) readUploadedImage(r *http.Request, field string) (data []byte, 
 // make it panic.
 var vetUpload = func(kind string, data []byte) ([]byte, error) {
 	if kind == "svg" {
-		if err := breakglass.CheckSVG(data); err != nil {
+		if err := breakglass.CheckSVGDraws(data); err != nil {
 			return nil, errUnsupportedImage
 		}
 		return data, nil

@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/breakglass"
@@ -34,8 +35,12 @@ const readingWait = time.Second
 // renderSlots is the process's one limiter; every Server uses it.
 var renderSlots = newRenderLimiter(renderSlotCount)
 
-// renderLimiter holds the drawing slots.
-type renderLimiter struct{ slots chan struct{} }
+// renderLimiter holds the drawing slots. waits counts the acquisitions
+// that found no slot free and had to wait.
+type renderLimiter struct {
+	slots chan struct{}
+	waits atomic.Int64
+}
 
 func newRenderLimiter(n int) *renderLimiter {
 	return &renderLimiter{slots: make(chan struct{}, n)}
@@ -47,6 +52,12 @@ func (l *renderLimiter) acquire(ctx context.Context) (release func(), err error)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
+	select {
+	case l.slots <- struct{}{}:
+		return l.releaser(), nil
+	default:
+	}
+	l.waits.Add(1)
 	select {
 	case l.slots <- struct{}{}:
 		return l.releaser(), nil
