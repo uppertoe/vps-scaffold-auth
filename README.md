@@ -449,7 +449,7 @@ for the annotated list. Key ones:
 | `COOKIE_DOMAIN` | Leading-dot domain for the shared session cookie |
 | `EMAIL_BACKEND` | `smtp` \| `resend` \| `log` (`log` is dev-only; refused unless `COOKIE_INSECURE=true`) |
 | `TOTP_ENABLED` | Admin TOTP at the admin door; required, because `ADMIN_EMAILS` always names an administrator |
-| `TOTP_SETUP_CODE` | One-time code for the first administrator's authenticator (32+ characters, `openssl rand -hex 16`); accepted only while no administrator has one; see [Admin two-factor](#admin-two-factor) |
+| `TOTP_SETUP_CODE` | One-time code for the first administrator's authenticator (at least 128 bits: 32 or more hex characters, `openssl rand -hex 16`); accepted only while no administrator has one; see [Admin two-factor](#admin-two-factor) |
 | `PASSKEYS_ENABLED` | Offer passkey sign-in on phones (off by default); see [Passkeys](#passkeys-optional) |
 | `DISPLAY_TIMEZONE` | IANA name for admin-UI timestamps (e.g. `Australia/Melbourne`); empty = UTC |
 | `MEMBER_READERS_FILE` | The scaffold-rendered list of the groups each app may read (`.generated/caddy/member-readers.tsv`, mounted read-only at `/etc/vps-auth/member-readers.tsv`); see [Group members for apps](#group-members-for-apps) |
@@ -637,8 +637,8 @@ another's secret:
   sign in by email as usual; at the admin door they enter the code and are
   shown their own QR code and setup key.
 - **The first administrator.** Set `TOTP_SETUP_CODE` in the gateway's sops
-  env (`openssl rand -hex 16`; at least 32 characters, checked like
-  `SESSION_SECRET`). The door accepts it from any address in `ADMIN_EMAILS`,
+  env (`openssl rand -hex 16`; at least 128 bits, so 32 or more hex
+  characters, or 39 decimal digits, with at least 10 distinct characters). The door accepts it from any address in `ADMIN_EMAILS`,
   after an email sign-in, only while no address in `ADMIN_EMAILS` has an
   authenticator, and only once: its hash is recorded as spent as soon as any
   administrator has an authenticator (at start-up, and whenever one is

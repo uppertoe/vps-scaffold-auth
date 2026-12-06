@@ -71,7 +71,7 @@ func (s *Server) requireSameOrigin(w http.ResponseWriter, r *http.Request) bool 
 	if s.sameOrigin(r) {
 		return true
 	}
-	s.refuseCrossOrigin(w)
+	s.refuseCrossOrigin(w, r)
 	return false
 }
 
@@ -115,7 +115,7 @@ func (s *Server) requireSignInOrigin(w http.ResponseWriter, r *http.Request, onw
 		http.Redirect(w, r, onward(id), http.StatusSeeOther)
 		return false
 	}
-	s.refuseCrossOrigin(w)
+	s.refuseCrossOrigin(w, r)
 	return false
 }
 
@@ -165,11 +165,18 @@ func originOf(public string) string {
 	return strings.ToLower(u.Scheme + "://" + host)
 }
 
-func (s *Server) refuseCrossOrigin(w http.ResponseWriter) {
+func (s *Server) refuseCrossOrigin(w http.ResponseWriter, r *http.Request) {
+	s.logCrossOrigin(r)
 	s.render(w, http.StatusForbidden, "message", pageData{
 		Title:   "Please start from the sign-in page",
 		Message: "This request did not come from the sign-in page, so it has not been acted on. Open the sign-in page and try again.",
 	})
+}
+
+// logCrossOrigin logs a post refused for its origin: the route, and the
+// Origin and Sec-Fetch-Site the browser sent.
+func (s *Server) logCrossOrigin(r *http.Request) {
+	s.logRefusal(refusedOrigin, r, "%s from origin %q, Sec-Fetch-Site %q", route(r), r.Header.Get("Origin"), r.Header.Get("Sec-Fetch-Site"))
 }
 
 // servedTarget validates rawURL as a post-login destination the gateway can
@@ -397,7 +404,7 @@ func setImageHeaders(w http.ResponseWriter, mime string) {
 	}
 	w.Header().Set("Content-Type", mime)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox; "+noFraming)
 	w.Header().Set("Content-Disposition", "inline")
 }
 

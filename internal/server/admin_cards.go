@@ -289,7 +289,7 @@ var sizeWords = map[string]string{
 func writeSVG(w http.ResponseWriter, svg []byte) {
 	w.Header().Set("Content-Type", "image/svg+xml")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src data:; sandbox")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src data:; sandbox; "+noFraming)
 	w.Header().Set("Content-Disposition", "inline")
 	w.Write(svg)
 }

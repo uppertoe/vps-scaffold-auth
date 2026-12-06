@@ -4,6 +4,8 @@ import (
 	"context"
 	"sync"
 	"time"
+
+	"github.com/uppertoe/vps-scaffold-auth/internal/breakglass"
 )
 
 // brandingCacheTTL bounds how often the public sign-in pages, /logo.img and
@@ -63,7 +65,7 @@ func (s *Server) publicBrandingAt(ctx context.Context, now time.Time) (brandingS
 	if ds, err := s.store.ListCardDesigns(ctx); err == nil && len(ds) > 0 {
 		snap.headerColor, snap.accentColor = ds[0].Header, ds[0].Accent
 	}
-	if ok && len(b.Logo) > 0 {
+	if ok && len(b.Logo) > 0 && servableLogo(b.Logo, b.LogoType) {
 		snap.logo, snap.logoType, snap.logoVersion = b.Logo, b.LogoType, logoVersion(b.Logo)
 	}
 	c.snap, c.loaded, c.at = snap, true, now
@@ -80,6 +82,14 @@ func (s *Server) siteLogo(ctx context.Context) (logo []byte, mime, version strin
 		return nil, "", "", err
 	}
 	return snap.logo, snap.logoType, snap.logoVersion, nil
+}
+
+// servableLogo reports whether a stored logo may be served or drawn. An SVG
+// stored before CheckSVG refused script and external references is treated
+// as no logo: the sign-in pages show none and /logo.img answers 404, as the
+// cards draw without one (breakglass.pdfImage).
+func servableLogo(data []byte, mime string) bool {
+	return breakglass.ImageKind(data, mime) != "svg" || breakglass.CheckSVG(data) == nil
 }
 
 // forgetBranding drops the cached snapshot, so the next request reads the

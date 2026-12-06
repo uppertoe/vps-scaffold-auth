@@ -451,7 +451,7 @@ func TestPoWOnAnInvitation(t *testing.T) {
 func TestPowWorkerHasItsOwnPolicy(t *testing.T) {
 	srv, _ := testServer(t)
 	rec := newClient(t, srv.Handler()).get("/pow-worker.js", nil)
-	if rec.Header().Get("Content-Security-Policy") != "default-src 'none'" || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
+	if rec.Header().Get("Content-Security-Policy") != "default-src 'none'; frame-ancestors 'none'" || rec.Header().Get("X-Content-Type-Options") != "nosniff" {
 		t.Errorf("worker headers: CSP %q, nosniff %q", rec.Header().Get("Content-Security-Policy"), rec.Header().Get("X-Content-Type-Options"))
 	}
 }

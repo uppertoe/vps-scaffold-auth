@@ -71,7 +71,7 @@ func (s *Server) handlePowWorker(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	// A worker runs under its own response's policy: this one may load and
 	// run nothing else.
-	w.Header().Set("Content-Security-Policy", "default-src 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; "+noFraming)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Write(powWorkerScript)
 }

@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/safego"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
@@ -92,7 +93,8 @@ func (a *accessAudit) kickPruneLocked(now time.Time) {
 	}
 	a.pruning = true
 	cutoff := now.Add(-a.retention)
-	go func() {
+	safego.Go("prune audit log", func() {
+		// Cleared however the prune ends, a panic included.
 		defer func() {
 			a.mu.Lock()
 			a.pruning = false
@@ -103,5 +105,5 @@ func (a *accessAudit) kickPruneLocked(now time.Time) {
 		if err := a.store.PruneAuditBefore(ctx, cutoff); err != nil {
 			log.Printf("prune audit log: %v", err)
 		}
-	}()
+	})
 }

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
+	"github.com/uppertoe/vps-scaffold-auth/internal/safego"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
@@ -154,7 +155,7 @@ func (s *Server) StartFeeds(ctx context.Context) {
 	if len(s.feeds.feeds) == 0 {
 		return
 	}
-	go func() {
+	safego.Go("group feeds", func() {
 		t := time.NewTimer(feedFirstDelay)
 		defer t.Stop()
 		for {
@@ -169,11 +170,13 @@ func (s *Server) StartFeeds(ctx context.Context) {
 			}
 			sort.Strings(groups)
 			for _, g := range groups {
-				s.scheduledSync(ctx, g)
+				// A group whose sync panics is logged, and the others,
+				// and the next round, run as usual.
+				safego.Run("group feed "+g, func() { s.scheduledSync(ctx, g) })
 			}
 			t.Reset(s.cfg.FeedInterval)
 		}
-	}()
+	})
 }
 
 // scheduledSync is one group's turn in the hourly round. A fetch that may
@@ -189,7 +192,7 @@ func (s *Server) scheduledSync(ctx context.Context, group string) {
 	if errors.As(err, &tr) {
 		log.Printf("group feed %s: attempt 1 of %d failed, retrying: %s", group, 1+feedRetries, tr.detail)
 		seq := s.feeds.startRetry(group, feedRetry{At: s.now(), Next: s.now().Add(s.feeds.retryDelay), Reason: tr.detail, Attempt: 1})
-		go s.retryFeed(ctx, group, seq)
+		safego.Go("group feed "+group+" retry", func() { s.retryFeed(ctx, group, seq) })
 		return
 	}
 	s.logScheduled(group, err)
@@ -203,6 +206,10 @@ func (s *Server) scheduledSync(ctx context.Context, group string) {
 // Accept) clears the entry, and a sequence that no longer owns its entry
 // stops, so a later round cannot leave two sequences running for one group.
 func (s *Server) retryFeed(ctx context.Context, group string, seq uint64) {
+	// However the sequence ends, a panic included, it gives up its entry,
+	// so the group is not skipped by every later round. A sequence that no
+	// longer owns its entry leaves it alone.
+	defer s.feeds.endRetry(group, seq)
 	t := time.NewTimer(s.feeds.retryDelay)
 	defer t.Stop()
 	for attempt := 2; attempt <= 1+feedRetries; attempt++ {
@@ -321,7 +328,7 @@ func (s *Server) postFeedAlert(title, msg string) {
 		return
 	}
 	token := s.cfg.FeedAlertToken
-	go func() {
+	safego.Go("group feed alert", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), strings.NewReader(msg))
@@ -341,5 +348,5 @@ func (s *Server) postFeedAlert(title, msg string) {
 		if resp.StatusCode >= 300 {
 			log.Printf("group feed alert: refused with HTTP %d", resp.StatusCode)
 		}
-	}()
+	})
 }

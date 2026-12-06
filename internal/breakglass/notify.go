@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
+	"github.com/uppertoe/vps-scaffold-auth/internal/safego"
 )
 
 // UseEvent describes a single break-glass use for notification purposes.
@@ -123,16 +124,16 @@ func (n *Notifier) Notify(ev UseEvent) {
 	// webhook is the channel that pages someone, and it must not wait behind
 	// email. Contexts are detached from the request, which has already been
 	// answered.
-	go func() {
+	safego.Go("break-glass notice email", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), emailTimeout)
 		defer cancel()
 		n.sendEmails(ctx, ev)
-	}()
-	go func() {
+	})
+	safego.Go("break-glass webhook", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), n.webhookTimeout+2*time.Second)
 		defer cancel()
 		n.sendWebhook(ctx, ev)
-	}()
+	})
 }
 
 // emailTimeout bounds the whole email fan-out for one event.

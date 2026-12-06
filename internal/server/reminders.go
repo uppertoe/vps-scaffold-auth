@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
+	"github.com/uppertoe/vps-scaffold-auth/internal/safego"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
@@ -35,7 +36,7 @@ const (
 // StartReminders checks for roles about to end shortly after start and then
 // every reminderEvery, until ctx ends.
 func (s *Server) StartReminders(ctx context.Context) {
-	go func() {
+	safego.Go("reminders", func() {
 		t := time.NewTimer(time.Minute)
 		defer t.Stop()
 		for {
@@ -44,10 +45,11 @@ func (s *Server) StartReminders(ctx context.Context) {
 				return
 			case <-t.C:
 			}
-			s.sendReminders(ctx)
+			// A round that panics is logged, and the next runs as usual.
+			safego.Run("reminders", func() { s.sendReminders(ctx) })
 			t.Reset(reminderEvery)
 		}
-	}()
+	})
 }
 
 // sendReminders emails the reminder for every person assignment that ends

@@ -161,18 +161,27 @@ func checkSVGSizes(t xml.StartElement) error {
 // ErrSVGTooComplex reports an SVG refused by CheckSVG.
 var ErrSVGTooComplex = errors.New("breakglass: svg too complex")
 
+// ErrSVGActive reports an SVG refused by CheckSVG because it holds script,
+// active content or a reference to anything outside itself.
+var ErrSVGActive = errors.New("breakglass: svg holds script or an external reference")
+
 // CheckSVG reads an SVG's XML tokens without building anything and refuses
 // <use> elements, DOCTYPE declarations (entities), nesting deeper than
 // maxSVGDepth, more than maxSVGElements elements or more than maxSVGStops
 // gradient stops, any dash (see dashed), and an <svg> element whose
 // viewBox, width or height is not finite, or is too small or too large to
-// draw (checkSVGSizes). It is applied at upload and again before
-// rasterising (pdfImage), so SVGs stored before the limits existed are
-// refused rather than drawn. The cost of drawing what passes is bounded by
-// budgetScanner.
+// draw (checkSVGSizes). It also refuses anything that could run or fetch
+// when the file is opened as a document (activeSVG, ASVS V1.3.4 and
+// V5.4.3). It is applied at upload and again before rasterising
+// (pdfImage) and before the site logo is served (servableLogo in the
+// server), so SVGs stored before the limits existed are refused rather
+// than drawn. The cost of drawing what passes is bounded by budgetScanner.
 func CheckSVG(data []byte) error {
 	dec := xml.NewDecoder(bytes.NewReader(data))
 	depth, elements, stops, inStyle := 0, 0, 0, 0
+	// A <style> sheet is read whole: CDATA sections and comments split it
+	// into several tokens, which a browser joins.
+	var sheet strings.Builder
 	for {
 		tok, err := dec.Token()
 		if err == io.EOF {
@@ -187,7 +196,11 @@ func CheckSVG(data []byte) error {
 		case xml.StartElement:
 			depth++
 			elements++
-			switch strings.ToLower(t.Name.Local) {
+			name := strings.ToLower(t.Name.Local)
+			if activeElements[name] {
+				return ErrSVGActive
+			}
+			switch name {
 			case "use":
 				return ErrSVGTooComplex
 			case "stop":
@@ -197,10 +210,16 @@ func CheckSVG(data []byte) error {
 					return err
 				}
 			case "style":
+				if inStyle == 0 {
+					sheet.Reset()
+				}
 				inStyle++
 			}
 			if dashed(t.Attr) {
 				return ErrSVGTooComplex
+			}
+			if activeAttrs(t.Attr) {
+				return ErrSVGActive
 			}
 			if depth > maxSVGDepth || elements > maxSVGElements || stops > maxSVGStops {
 				return ErrSVGTooComplex
@@ -209,12 +228,95 @@ func CheckSVG(data []byte) error {
 			depth--
 			if strings.EqualFold(t.Name.Local, "style") {
 				inStyle--
+				if inStyle == 0 {
+					// A sheet can set a dash through a class.
+					if strings.Contains(strings.ToLower(sheet.String()), "dash") {
+						return ErrSVGTooComplex
+					}
+					if !cssLocal(sheet.String()) {
+						return ErrSVGActive
+					}
+				}
 			}
 		case xml.CharData:
-			// A <style> sheet can set a dash through a class.
-			if inStyle > 0 && strings.Contains(strings.ToLower(string(t)), "dash") {
-				return ErrSVGTooComplex
+			if inStyle > 0 {
+				sheet.Write(t)
 			}
+		}
+	}
+}
+
+// activeElements are the elements that run script or hold another
+// document: refused in any case and any namespace, since the decoder gives
+// the name without its prefix.
+var activeElements = map[string]bool{
+	"script":        true,
+	"foreignobject": true,
+	"iframe":        true,
+	"embed":         true,
+	"object":        true,
+}
+
+// activeSchemes are the URL schemes refused anywhere in an attribute.
+var activeSchemes = []string{"javascript:", "data:", "vbscript:"}
+
+// activeAttrs reports whether attrs hold an event handler (any attribute
+// named on…), a script or data URL in any attribute (an <animate> or <set>
+// can write one into an href), an href that is not a fragment of this
+// document (#id), or a CSS reference outside it (cssLocal). The decoder
+// has already decoded entities and character references in the values.
+func activeAttrs(attrs []xml.Attr) bool {
+	for _, a := range attrs {
+		name := strings.ToLower(a.Name.Local)
+		if strings.HasPrefix(name, "on") {
+			return true
+		}
+		bare := urlBare(a.Value)
+		for _, scheme := range activeSchemes {
+			if strings.Contains(bare, scheme) {
+				return true
+			}
+		}
+		if name == "href" && !strings.HasPrefix(strings.TrimSpace(a.Value), "#") {
+			return true
+		}
+		if !cssLocal(a.Value) {
+			return true
+		}
+	}
+	return false
+}
+
+// urlBare is v as a browser reads it as a URL, lower-cased: it ignores
+// tabs and line breaks anywhere in a URL, and spaces and control
+// characters around it, so all of these are removed.
+func urlBare(v string) string {
+	return strings.ToLower(strings.Map(func(r rune) rune {
+		if r <= ' ' || r == 0x7f {
+			return -1
+		}
+		return r
+	}, v))
+}
+
+// cssLocal reports whether CSS text css refers to nothing outside its own
+// document: no @import, no image-set(), and every url() a fragment
+// (url(#id)). A CSS escape could spell either, so a backslash is refused
+// too; a logo's sheet needs none.
+func cssLocal(css string) bool {
+	lower := strings.ToLower(css)
+	if strings.ContainsRune(lower, '\\') || strings.Contains(lower, "@import") || strings.Contains(lower, "image-set(") {
+		return false
+	}
+	for rest := lower; ; {
+		i := strings.Index(rest, "url(")
+		if i < 0 {
+			return true
+		}
+		rest = rest[i+len("url("):]
+		arg := strings.TrimLeft(rest, " \t\n\r\f'\"")
+		if !strings.HasPrefix(arg, "#") {
+			return false
 		}
 	}
 }

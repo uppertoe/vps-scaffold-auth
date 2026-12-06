@@ -18,6 +18,7 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/otp"
+	"github.com/uppertoe/vps-scaffold-auth/internal/safego"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
@@ -392,7 +393,8 @@ func (s *Server) sendMailVia(slots chan struct{}, what string, send func(ctx con
 		log.Printf("send %s: not sent, %d emails of this kind are already being sent", what, cap(slots))
 		return
 	}
-	go func() {
+	safego.Go("send "+what, func() {
+		// Released however the send ends, a panic included.
 		defer func() { <-slots }()
 		// Detached context: the originating request is already answered.
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -400,7 +402,7 @@ func (s *Server) sendMailVia(slots chan struct{}, what string, send func(ctx con
 		if err := send(ctx); err != nil {
 			log.Printf("send %s: %v", what, err)
 		}
-	}()
+	})
 }
 
 // storeDecoyCode persists an unguessable, never-emailed code for an address we
