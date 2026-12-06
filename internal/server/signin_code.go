@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -677,7 +678,14 @@ func (s *Server) completeLogin(w http.ResponseWriter, r *http.Request, emailAddr
 		ttl = s.cfg.SessionRememberTTL
 	}
 	next.Kind = kind
-	if err := s.startSession(w, r, next, ttl, now); err != nil {
+	if err := s.startSession(w, r, next, ttl, now); errors.Is(err, errGrantGone) {
+		// The address's sessions were ended, or the passkey removed, while
+		// this sign-in was under way. The code is spent, so the person
+		// starts again at the sign-in page, as the admin step does.
+		s.sessions.ClearState(w)
+		http.Redirect(w, r, s.loginURL(rd), http.StatusSeeOther)
+		return
+	} else if err != nil {
 		s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong", Redirect: rd})
 		return
 	}

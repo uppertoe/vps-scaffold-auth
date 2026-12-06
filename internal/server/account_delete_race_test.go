@@ -32,6 +32,18 @@ type deleteHookStore struct {
 	afterConsume func()
 	// atGroupsFor runs at each read of an address's groups.
 	atGroupsFor func(email string) error
+	// failRoles makes every read of the role assignments fail.
+	failRoles bool
+}
+
+func (h *deleteHookStore) ListRoleAssignments(ctx context.Context, app string) ([]store.RoleAssignment, error) {
+	h.mu.Lock()
+	fail := h.failRoles
+	h.mu.Unlock()
+	if fail {
+		return nil, errors.New("disk full")
+	}
+	return h.Store.ListRoleAssignments(ctx, app)
 }
 
 func (h *deleteHookStore) take(f *func()) func() {
@@ -192,8 +204,12 @@ func TestCodeSignInRacingDeletion(t *testing.T) {
 	if !ran {
 		t.Fatal("the deletion did not run during the sign-in")
 	}
-	if rec.Code == http.StatusFound || b.cookies[session.SessionCookie] != nil {
+	if b.cookies[session.SessionCookie] != nil {
 		t.Errorf("the sign-in under way started a session after the deletion: %d", rec.Code)
+	}
+	// The code is spent, so the person is sent to sign in again.
+	if loc := rec.Header().Get("Location"); rec.Code != http.StatusSeeOther || !strings.Contains(loc, "/login") {
+		t.Errorf("the refused sign-in = %d to %q, want 303 to the sign-in page", rec.Code, loc)
 	}
 	if n := liveCount(srv, deleteGuest); n != 0 {
 		t.Errorf("%d sessions live after the deletion", n)
@@ -449,5 +465,113 @@ func TestAccountDeleteForgetsThePasskeysHere(t *testing.T) {
 	}
 	if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "/passkey.js") {
 		t.Errorf("the page's policy does not allow passkey.js: %s", csp)
+	}
+}
+
+// A guest whose address has an open invitation is refused: accepting it
+// would make them a member.
+func TestAccountDeleteRefusesAGuestWithAnInvitation(t *testing.T) {
+	srv, _, tab, _ := guestAccount(t)
+	id := readSession(t, srv, tab)
+	testGuardApp(t, srv, "closed")
+	now := time.Now()
+	if _, err := srv.store.CreateInvitations(context.Background(), []store.Invitation{{
+		Email: deleteGuest, App: "closed", Role: "user", TokenHash: "h", CreatedBy: "admin@example.com",
+		CreatedAt: now, SentAt: now, ExpiresAt: now.Add(inviteTTL),
+	}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	srv.forgetRoles()
+	if _, _, err := srv.deleteGuestAccount(context.Background(), id, srv.now()); !errors.Is(err, errNotAGuest) {
+		t.Errorf("err = %v, want errNotAGuest", err)
+	}
+	if pks, _, _ := accountData(t, srv, deleteGuest); pks != 1 || liveCount(srv, deleteGuest) != 2 {
+		t.Error("something was deleted")
+	}
+}
+
+// Role data older than the cache allows, because the reads keep failing,
+// refuses: the gateway cannot show the address is only a guest's.
+func TestAccountDeleteRefusesOnStaleRoleData(t *testing.T) {
+	srv, _, tab, _ := guestAccount(t)
+	id := readSession(t, srv, tab)
+	srv.roleData(context.Background())
+	hs := &deleteHookStore{Store: srv.store, failRoles: true}
+	srv.store = hs
+	srv.roleCache.mu.Lock()
+	srv.roleCache.at = srv.now().Add(-roleCacheTTL - time.Second)
+	srv.roleCache.mu.Unlock()
+	if _, _, err := srv.deleteGuestAccount(context.Background(), id, srv.now()); !errors.Is(err, errNotAGuest) {
+		t.Errorf("err = %v, want errNotAGuest", err)
+	}
+	if pks, _, _ := accountData(t, srv, deleteGuest); pks != 1 || liveCount(srv, deleteGuest) != 2 {
+		t.Error("something was deleted")
+	}
+}
+
+// A copy just read is fresh, judged at the moment it was read.
+func TestRoleDataFreshJustRead(t *testing.T) {
+	srv, _ := testServer(t)
+	srv.forgetRoles()
+	if _, fresh := srv.roleDataFresh(context.Background()); !fresh {
+		t.Error("role data just read is not fresh")
+	}
+}
+
+// A cutoff stored while the clock ran ahead is brought back to now at
+// start, refuses no sign-in begun now, and is brought back to now when
+// another is written.
+func TestFutureCutoffRefusesNothing(t *testing.T) {
+	srv, sender := testServer(t)
+	ctx := context.Background()
+	now := time.Now()
+	ahead := now.Add(time.Hour)
+	if err := srv.store.EndSessionsBefore(ctx, "amy@example.com", ahead); err != nil {
+		t.Fatal(err)
+	}
+	l, err := loadSessions(ctx, srv.store, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l.cutoffs["amy@example.com"] != now.Unix() {
+		t.Errorf("the stored cutoff loaded as %d, want now (%d)", l.cutoffs["amy@example.com"], now.Unix())
+	}
+
+	srv.live.mu.Lock()
+	srv.live.cutoffs["amy@example.com"] = ahead.Unix()
+	srv.live.cutoffAt["amy@example.com"] = ahead
+	srv.live.cutoffs[everyoneKey] = ahead.Unix()
+	srv.live.mu.Unlock()
+	if srv.signInEnded(session.Identity{Email: "amy@example.com"}, srv.now()) {
+		t.Error("a cutoff in the future refused a sign-in begun now")
+	}
+	c := newClient(t, srv.Handler())
+	loginAs(t, c, sender, "amy@example.com", nil)
+	if verifyAny(t, srv, c).Code != http.StatusOK {
+		t.Error("a sign-in was refused by a cutoff in the future")
+	}
+
+	if err := srv.writeCutoff(ctx, "amy@example.com", now); err != nil {
+		t.Fatal(err)
+	}
+	srv.live.mu.RLock()
+	gotSec, gotAt := srv.live.cutoffs["amy@example.com"], srv.live.cutoffAt["amy@example.com"]
+	srv.live.mu.RUnlock()
+	if gotSec != now.Unix() || !gotAt.Equal(now) {
+		t.Errorf("writing a cutoff left %d and %v, want now", gotSec, gotAt)
+	}
+}
+
+// The cutoff is the moment the lock is held, not the moment the press began,
+// so a sign-in begun in between is refused too.
+func TestCutoffTakenUnderTheLock(t *testing.T) {
+	srv, _ := testServer(t)
+	pressed := srv.now().Add(-time.Second)
+	began := srv.now()
+	if err := srv.endSessions(context.Background(), "amy@example.com", pressed); err != nil {
+		t.Fatal(err)
+	}
+	if !srv.signInEnded(session.Identity{Email: "amy@example.com"}, began) {
+		t.Error("a sign-in begun after the press but before the lock was not refused")
 	}
 }

@@ -85,6 +85,14 @@ func loadSessions(ctx context.Context, st store.Store, now time.Time) (*liveSess
 	if err != nil {
 		return nil, err
 	}
+	// A cutoff stored while the clock ran ahead is brought back to now, so
+	// it cannot refuse sign-ins, or make every session renew, until the
+	// clock catches up.
+	for k, at := range cut {
+		if at > now.Unix() {
+			cut[k] = now.Unix()
+		}
+	}
 	l := &liveSessions{byHash: map[string]*store.Session{}, byID: map[int64]*store.Session{}, groupsChangedAt: cut[groupsKey], cutoffs: cut, cutoffAt: map[string]time.Time{}, refused: map[string]time.Time{}, ended: ended}
 	for i := range rows {
 		x := rows[i]
@@ -263,19 +271,22 @@ func (s *Server) startSession(w http.ResponseWriter, r *http.Request, id session
 // (id.SID) is checked by that session's being live instead, since a
 // revocation may spare the session making it. A cutoff from before the gateway
 // started is known only to the second, so only a sign-in that began in an
-// earlier second is refused by it.
+// earlier second is refused by it. A cutoff later than now cannot have been
+// written after the sign-in began; it is left over from a clock that ran
+// ahead, and refuses nothing.
 func (s *Server) signInEnded(id session.Identity, began time.Time) bool {
 	if id.Kind == session.KindBreakGlass {
 		return false
 	}
+	now := s.now()
 	l := s.live
 	l.mu.RLock()
 	defer l.mu.RUnlock()
 	for _, key := range []string{id.Email, everyoneKey} {
-		if at, ok := l.cutoffAt[key]; ok && !began.After(at) {
+		if at, ok := l.cutoffAt[key]; ok && !began.After(at) && !at.After(now) {
 			return true
 		}
-		if began.Unix() < l.cutoffs[key] {
+		if c := l.cutoffs[key]; began.Unix() < c && c <= now.Unix() {
 			return true
 		}
 	}
