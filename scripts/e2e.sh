@@ -93,12 +93,12 @@ else
   echo "e2e: the catalogue's auth host does not answer 404 for /verify and /healthz; skipping that case"
 fi
 
-# The reference catalogue's guards copy the gateway's Remote-Assertion to the
-# app and delete a client's copy. A server's copy without those lines runs the
-# assertion cases as skipped, until it takes them from deploy/auth.caddy.
-if sed -n '/^(auth_gate_role) {/,/^}/p' "$catalogue" | grep -qF 'request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}' &&
-  sed -n '/^(strip_client_identity) {/,/^}/p' "$catalogue" | grep -q '^[[:space:]]*request_header -Remote-Assertion$' &&
-  sed -n '/^(strip_public) {/,/^}/p' "$catalogue" | grep -q '^[[:space:]]*header_up -Remote-Assertion$'; then
+# The guards copy the gateway's Remote-Assertion to the app and delete a
+# client's copy. The reference catalogue is always held to that. A server's
+# copy that does not mention Remote-Assertion at all, because it predates the
+# assertion, runs those cases as skipped until it takes the lines from
+# deploy/auth.caddy; a copy that carries some of the lines is held to all.
+if [ -z "${E2E_AUTH_CADDY:-}" ] || grep -q 'Remote-Assertion' "$catalogue"; then
   export E2E_ASSERTION=1
 else
   export E2E_ASSERTION=

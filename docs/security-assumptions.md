@@ -57,6 +57,9 @@ out of the attacker's reach, write it down here.
 C1 and C8 are each held by two layers. Removing one layer leaves the other
 holding, so the end-to-end suite passes with either layer alone. Each layer
 has its own test, named in the table.
+C16 is the same on a guarded route: the guard's copy replaces a client's
+`Remote-Assertion`, so the end-to-end suite passes without the client strips,
+and `TestCaddyCataloguesCarryTheAssertion` holds them.
 
 ## The gateway
 
