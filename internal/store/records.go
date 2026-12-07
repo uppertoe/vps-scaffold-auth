@@ -121,6 +121,10 @@ const (
 	AuthOutcomeUnknownPasskey = "unknown_passkey"
 	AuthOutcomeBadPasskey     = "bad_passkey"
 	AuthOutcomePasskeyCounter = "passkey_counter"
+	// AuthOutcomePasskeyAlgorithm is a passkey refused because the algorithm
+	// policy no longer lists its algorithm. It is written to the operator
+	// log alone; the auth event records AuthOutcomeBadPasskey.
+	AuthOutcomePasskeyAlgorithm = "passkey_algorithm"
 )
 
 // Administrative action types, recorded in admin_events. Every privileged

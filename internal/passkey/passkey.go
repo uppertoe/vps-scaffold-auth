@@ -86,6 +86,16 @@ func Allowed(alg int) bool {
 	return slices.Contains(allowedAlgs, alg)
 }
 
+// SetPolicy replaces the algorithm policy with algs until restore is called,
+// as a later release that withdraws an algorithm would. It is for tests, in
+// this package and the server's, and is not safe beside concurrent sign-ins;
+// no code of the gateway calls it, which TestOnlyTestsSetThePolicy holds.
+func SetPolicy(algs ...int) (restore func()) {
+	saved := allowedAlgs
+	allowedAlgs = algs
+	return func() { allowedAlgs = saved }
+}
+
 // Authenticator-data flag bits (WebAuthn §6.1).
 const (
 	flagUP = 1 << 0 // user present
@@ -108,6 +118,10 @@ var (
 	ErrKey         = errors.New("passkey: unsupported or mismatched public key")
 	ErrSignature   = errors.New("passkey: signature does not verify")
 	ErrCounter     = errors.New("passkey: signature counter went backwards")
+	// ErrAlgorithm is a refusal by the algorithm policy (allowedAlgs). It is
+	// an ErrKey, so a caller that shows one message needs no change, and a
+	// caller can tell it apart for its own log.
+	ErrAlgorithm = fmt.Errorf("%w: the algorithm is outside the policy", ErrKey)
 )
 
 // RelyingParty is the sign-in host as WebAuthn sees it. ID is the host name
@@ -208,17 +222,19 @@ func (rp RelyingParty) VerifyRegistration(reg Registration, challenge []byte) (C
 		return Credential{}, ErrAuthData
 	}
 	if !Allowed(reg.PublicKeyAlg) {
-		return Credential{}, ErrKey
+		return Credential{}, ErrAlgorithm
 	}
-	// The key must be the canonical encoding of the reported key. Anything
-	// after it is allowed only when the extensions flag says so.
-	after, err := matchKey(reg.PublicKeyAlg, coseKey, reg.PublicKey)
-	if err != nil || (ad.flags&flagED == 0 && len(after) != 0) {
+	// The key must be the canonical encoding of the reported key, and its
+	// own algorithm (COSE label 3) the reported algorithm, so the algorithm
+	// stored is the one the key was checked under. Anything after the key is
+	// allowed only when the extensions flag says so.
+	alg, after, err := matchKey(reg.PublicKeyAlg, coseKey, reg.PublicKey)
+	if err != nil || alg != reg.PublicKeyAlg || (ad.flags&flagED == 0 && len(after) != 0) {
 		return Credential{}, ErrKey
 	}
 	return Credential{
 		ID:        append([]byte(nil), credID...),
-		Alg:       reg.PublicKeyAlg,
+		Alg:       alg,
 		PublicKey: append([]byte(nil), reg.PublicKey...),
 		SignCount: ad.signCount,
 		AAGUID:    aaguid,
@@ -229,13 +245,14 @@ func (rp RelyingParty) VerifyRegistration(reg Registration, challenge []byte) (C
 // VerifyAssertion checks a sign-in against the challenge this server issued
 // and the stored public key with its stored COSE algorithm, and returns the
 // authenticator's new signature counter. A passkey whose algorithm the policy
-// no longer allows (allowedAlgs) is refused with ErrKey before anything else
+// no longer allows (allowedAlgs) is refused with ErrAlgorithm, an ErrKey,
+// before anything else
 // is read. storedCount is the counter saved at the last use. Synced passkeys
 // always report zero; a counter that is non-zero and has not increased means
 // the key may have been copied, and is refused.
 func (rp RelyingParty) VerifyAssertion(a Assertion, challenge []byte, alg int, publicKey []byte, storedCount uint32) (uint32, error) {
 	if !Allowed(alg) {
-		return 0, ErrKey
+		return 0, ErrAlgorithm
 	}
 	if err := rp.checkClientData(a.ClientDataJSON, "webauthn.get", challenge); err != nil {
 		return 0, err
@@ -330,18 +347,19 @@ func (rp RelyingParty) parseAuthData(b []byte) (authData, error) {
 }
 
 // matchKey checks a registration's key for the algorithm alg: the COSE key at
-// the start of coseKey must be the key the browser reports (spki). It returns
-// what follows the COSE key. An algorithm with no check here is refused.
-func matchKey(alg int, coseKey, spki []byte) (rest []byte, err error) {
+// the start of coseKey must be the key the browser reports (spki), and must
+// name alg as its own algorithm. It returns the COSE key's algorithm and what
+// follows the key. An algorithm with no check here is refused.
+func matchKey(alg int, coseKey, spki []byte) (coseAlg int, rest []byte, err error) {
 	switch alg {
 	case AlgES256:
 		pub, err := parseP256(spki)
 		if err != nil {
-			return nil, err
+			return 0, nil, err
 		}
-		return matchCOSEKey(coseKey, pub)
+		return matchCOSEKey(coseKey, alg, pub)
 	}
-	return nil, ErrKey
+	return 0, nil, ErrKey
 }
 
 // verifySignature checks sig over signed (authenticatorData followed by the
@@ -410,34 +428,35 @@ var (
 )
 
 // matchCOSEKey decodes the COSE key at the start of b (fxamacker/cbor), and
-// returns what follows it. The key must be an ES256 key on P-256, written in
+// returns its algorithm and what follows it. The key must be an EC2 key on
+// P-256 whose own algorithm (COSE label 3) is alg, written in
 // CTAP2's canonical encoding, as Apple's and Google's passkeys write it, and
 // must be pub: the key the browser reports as SubjectPublicKeyInfo. That
 // binds the reported key to the key the authenticator wrote. With
 // attestation "none" nothing signs either, so this is a consistency check on
 // the person's own browser, not proof of which device holds the key.
-func matchCOSEKey(b []byte, pub *ecdsa.PublicKey) (rest []byte, err error) {
+func matchCOSEKey(b []byte, alg int, pub *ecdsa.PublicKey) (coseAlg int, rest []byte, err error) {
 	var k coseEC2
 	rest, err = coseDecode.UnmarshalFirst(b, &k)
 	if err != nil {
-		return nil, ErrKey
+		return 0, nil, ErrKey
 	}
-	if k.Kty != coseKtyEC2 || k.Alg != AlgES256 || k.Crv != coseCrvP256 {
-		return nil, ErrKey
+	if k.Kty != coseKtyEC2 || k.Alg != int64(alg) || k.Crv != coseCrvP256 {
+		return 0, nil, ErrKey
 	}
 	canonical, err := coseEncode.Marshal(k)
 	if err != nil || !bytes.Equal(canonical, b[:len(b)-len(rest)]) {
-		return nil, ErrKey
+		return 0, nil, ErrKey
 	}
 	ecdh, err := pub.ECDH()
 	if err != nil {
-		return nil, ErrKey
+		return 0, nil, ErrKey
 	}
 	raw := ecdh.Bytes() // 0x04 || x || y
 	if len(raw) != 65 || !bytes.Equal(k.X, raw[1:33]) || !bytes.Equal(k.Y, raw[33:65]) {
-		return nil, ErrKey
+		return 0, nil, ErrKey
 	}
-	return rest, nil
+	return int(k.Alg), rest, nil
 }
 
 func mustDecMode(o cbor.DecOptions) cbor.DecMode {

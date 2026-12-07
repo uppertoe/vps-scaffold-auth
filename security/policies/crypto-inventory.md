@@ -49,7 +49,12 @@ to the server platform's register.
 
 `TestCryptoInventoryNamesEveryPackage`, in `security/asvs`, finds every
 cryptographic package that the gateway's Go code imports and fails unless a
-row of the table above names it in the Go package column. It also fails when
+row of the table above names it in the Go package column. It counts as
+cryptographic any import path that contains `crypto`, the CBOR decoder, and
+anything from `filippo.io` or `github.com/cloudflare/circl`, so that a
+post-quantum library cannot arrive unlisted;
+`TestCryptoInventoryDiscoversNewLibraries` shows each of these found in a
+fixture. It also fails when
 the table's columns change, when a row leaves a cell empty, or when a row's
 post-quantum status is not one of the three values. A new use of cryptography
 therefore cannot be merged without a complete row here.

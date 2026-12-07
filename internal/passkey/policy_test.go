@@ -1,7 +1,12 @@
 package passkey_test
 
 import (
+	"bytes"
 	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/passkey"
@@ -23,14 +28,15 @@ func TestAlgorithmPolicy(t *testing.T) {
 }
 
 // A passkey whose stored algorithm has left the policy is refused at sign-in
-// with ErrKey, even with a ceremony that would otherwise verify, so removing
-// an algorithm from the policy refuses every passkey stored with it.
+// with ErrAlgorithm (an ErrKey), even with a ceremony that would otherwise
+// verify, so removing an algorithm from the policy refuses every passkey
+// stored with it.
 func TestSignInRefusesAnAlgorithmOutsideThePolicy(t *testing.T) {
 	a, cred := registered(t)
 	for _, alg := range []int{0, -8, -35, -257, -50} {
 		ch := challenge()
-		if _, err := rp.VerifyAssertion(a.SignIn(rp.ID, rp.Origin, ch), ch, alg, cred.PublicKey, 0); !errors.Is(err, passkey.ErrKey) {
-			t.Errorf("stored algorithm %d: %v, want ErrKey", alg, err)
+		if _, err := rp.VerifyAssertion(a.SignIn(rp.ID, rp.Origin, ch), ch, alg, cred.PublicKey, 0); !errors.Is(err, passkey.ErrAlgorithm) || !errors.Is(err, passkey.ErrKey) {
+			t.Errorf("stored algorithm %d: %v, want ErrAlgorithm, an ErrKey", alg, err)
 		}
 	}
 	// The same ceremony with the stored ES256 verifies.
@@ -54,6 +60,33 @@ func TestRegistrationRefusesAnAlgorithmOutsideThePolicy(t *testing.T) {
 	}
 }
 
+// A browser that reports ES256 for a COSE key that names another algorithm
+// is refused with ErrKey: the algorithm stored is the key's own. The COSE key
+// is not signed at registration, so the test rewrites its algorithm in place.
+func TestRegistrationRefusesAKeyOfAnotherAlgorithm(t *testing.T) {
+	a := passkeytest.New()
+	es256 := []byte{0xa5, 0x01, 0x02, 0x03, 0x26}  // map(5), kty: EC2, alg: -7
+	for _, alg := range []byte{0x27, 0x38, 0x22} { // -8, -25, -3
+		ch := challenge()
+		reg := a.Register(rp.ID, rp.Origin, ch, []byte("handle"))
+		i := bytes.Index(reg.AuthenticatorData, es256)
+		if i < 0 {
+			t.Fatal("the COSE key was not found in authenticatorData")
+		}
+		reg.AuthenticatorData = append([]byte(nil), reg.AuthenticatorData...)
+		reg.AuthenticatorData[i+4] = alg
+		if _, err := rp.VerifyRegistration(reg, ch); !errors.Is(err, passkey.ErrKey) {
+			t.Errorf("COSE algorithm byte %#x reported as ES256: %v, want ErrKey", alg, err)
+		}
+	}
+	// The same registration, unaltered, is accepted with ES256 stored.
+	ch := challenge()
+	cred, err := rp.VerifyRegistration(a.Register(rp.ID, rp.Origin, ch, []byte("handle")), ch)
+	if err != nil || cred.Alg != passkey.AlgES256 {
+		t.Fatalf("ES256 registration: %+v, %v", cred, err)
+	}
+}
+
 // Withdrawing ES256 from the policy, the one-line change a later release
 // would make, refuses every passkey stored with it at sign-in and refuses
 // new ES256 registrations, with nothing else changed.
@@ -62,8 +95,8 @@ func TestWithdrawingAnAlgorithmRefusesItsPasskeys(t *testing.T) {
 	restore := passkey.SetPolicy()
 	t.Cleanup(restore)
 	ch := challenge()
-	if _, err := rp.VerifyAssertion(a.SignIn(rp.ID, rp.Origin, ch), ch, cred.Alg, cred.PublicKey, 0); !errors.Is(err, passkey.ErrKey) {
-		t.Errorf("sign-in after ES256 was withdrawn: %v, want ErrKey", err)
+	if _, err := rp.VerifyAssertion(a.SignIn(rp.ID, rp.Origin, ch), ch, cred.Alg, cred.PublicKey, 0); !errors.Is(err, passkey.ErrAlgorithm) || !errors.Is(err, passkey.ErrKey) {
+		t.Errorf("sign-in after ES256 was withdrawn: %v, want ErrAlgorithm, an ErrKey", err)
 	}
 	ch = challenge()
 	if _, err := rp.VerifyRegistration(passkeytest.New().Register(rp.ID, rp.Origin, ch, []byte("handle")), ch); !errors.Is(err, passkey.ErrKey) {
@@ -73,5 +106,46 @@ func TestWithdrawingAnAlgorithmRefusesItsPasskeys(t *testing.T) {
 	ch = challenge()
 	if _, err := rp.VerifyAssertion(a.SignIn(rp.ID, rp.Origin, ch), ch, cred.Alg, cred.PublicKey, 0); err != nil {
 		t.Errorf("sign-in with ES256 restored: %v", err)
+	}
+}
+
+// SetPolicy is exported so that the server's tests can withdraw an algorithm,
+// but only tests may call it: no other Go file in the module names it, apart
+// from its definition.
+func TestOnlyTestsSetThePolicy(t *testing.T) {
+	root := filepath.Join("..", "..")
+	definition := filepath.Join(root, "internal", "passkey", "passkey.go")
+	seen := false
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if name := d.Name(); path != root && (strings.HasPrefix(name, ".") || name == "testdata") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
+			return nil
+		}
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if path == definition {
+			seen = bytes.Contains(b, []byte("func SetPolicy("))
+			return nil
+		}
+		if bytes.Contains(b, []byte("SetPolicy(")) {
+			t.Errorf("%s calls SetPolicy outside a test", path)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !seen {
+		t.Fatal("the walk did not find SetPolicy's definition, so it searched nothing")
 	}
 }

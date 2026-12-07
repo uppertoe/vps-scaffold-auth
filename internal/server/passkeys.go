@@ -312,7 +312,11 @@ func (s *Server) passkeyRegisterOptionsFor(w http.ResponseWriter, r *http.Reques
 		if handle == nil {
 			handle = p.UserHandle
 		}
-		exclude = append(exclude, b64(p.CredentialID))
+		// A passkey whose algorithm the policy has withdrawn cannot sign in,
+		// so the device holding it may replace it.
+		if passkey.Allowed(p.Alg) {
+			exclude = append(exclude, b64(p.CredentialID))
+		}
 	}
 	if handle == nil {
 		if handle, err = newChallenge(); err != nil {

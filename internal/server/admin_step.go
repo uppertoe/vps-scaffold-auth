@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
+	"github.com/uppertoe/vps-scaffold-auth/internal/passkey"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 )
 
@@ -107,7 +108,8 @@ func (s *Server) renderStepUp(w http.ResponseWriter, r *http.Request, id *sessio
 }
 
 // hasAdminPasskey reports whether email holds a passkey that stands in for
-// the admin second step.
+// the admin second step. A passkey whose algorithm the policy has withdrawn
+// cannot sign in, so it does not count, and the door offers a new one.
 func (s *Server) hasAdminPasskey(r *http.Request, email string) bool {
 	list, err := s.store.ListPasskeys(r.Context(), email)
 	if err != nil {
@@ -115,7 +117,7 @@ func (s *Server) hasAdminPasskey(r *http.Request, email string) bool {
 		return false
 	}
 	for _, p := range list {
-		if p.AdminGrade {
+		if p.AdminGrade && passkey.Allowed(p.Alg) {
 			return true
 		}
 	}

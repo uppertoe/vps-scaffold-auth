@@ -224,14 +224,42 @@ func TestCryptoInventoryNamesEveryPackage(t *testing.T) {
 			listed[m[1]] = true
 		}
 	}
+	found := cryptoImports(t, root)
+	if len(found) == 0 {
+		t.Fatal("found no cryptographic imports, so the walk is broken")
+	}
+	for p, file := range found {
+		if !listed[p] {
+			t.Errorf("%s imports %s, which no row of crypto-inventory.md names in its Go package column", file, p)
+		}
+	}
+}
+
+// isCryptoImport reports whether an import path is one the inventory must
+// name: the standard library's crypto packages, golang.org/x/crypto, the CBOR
+// decoder that reads passkeys' keys, and, so that a post-quantum library
+// cannot go unlisted, anything from filippo.io or Cloudflare's CIRCL and any
+// path that contains "crypto".
+func isCryptoImport(p string) bool {
+	return strings.Contains(p, "crypto") ||
+		strings.HasPrefix(p, "github.com/fxamacker/cbor") ||
+		strings.HasPrefix(p, "filippo.io/") ||
+		p == "github.com/cloudflare/circl" || strings.HasPrefix(p, "github.com/cloudflare/circl/")
+}
+
+// cryptoImports walks the Go files under dir, leaving out tests, testdata and
+// hidden directories, and returns each cryptographic import with a file that
+// imports it.
+func cryptoImports(t *testing.T, dir string) map[string]string {
+	t.Helper()
 	found := map[string]string{}
 	fset := token.NewFileSet()
-	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
 		if d.IsDir() {
-			if path != root && (strings.HasPrefix(d.Name(), ".") || d.Name() == "testdata") {
+			if path != dir && (strings.HasPrefix(d.Name(), ".") || d.Name() == "testdata") {
 				return filepath.SkipDir
 			}
 			return nil
@@ -244,8 +272,7 @@ func TestCryptoInventoryNamesEveryPackage(t *testing.T) {
 			return err
 		}
 		for _, imp := range f.Imports {
-			p := strings.Trim(imp.Path.Value, `"`)
-			if strings.HasPrefix(p, "crypto/") || strings.HasPrefix(p, "golang.org/x/crypto") || strings.HasPrefix(p, "github.com/fxamacker/cbor") {
+			if p := strings.Trim(imp.Path.Value, `"`); isCryptoImport(p) {
 				found[p] = path
 			}
 		}
@@ -254,13 +281,30 @@ func TestCryptoInventoryNamesEveryPackage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(found) == 0 {
-		t.Fatal("found no cryptographic imports, so the walk is broken")
-	}
-	for p, file := range found {
-		if !listed[p] {
-			t.Errorf("%s imports %s, which no row of crypto-inventory.md names in its Go package column", file, p)
+	return found
+}
+
+// The discovery finds a post-quantum library however it arrives: from
+// filippo.io, from CIRCL, or under any path that contains "crypto". The
+// fixture (testdata/cryptoimports) imports one of each and one ordinary
+// package; it is testdata, so neither the build nor the real walk reads it.
+func TestCryptoInventoryDiscoversNewLibraries(t *testing.T) {
+	found := cryptoImports(t, filepath.Join("testdata", "cryptoimports"))
+	for _, want := range []string{
+		"filippo.io/mlkem768",
+		"github.com/cloudflare/circl/sign/mldsa/mldsa87",
+		"example.com/pqcrypto/slhdsa",
+		"crypto/mlkem",
+	} {
+		if _, ok := found[want]; !ok {
+			t.Errorf("the discovery missed %s", want)
 		}
+	}
+	if _, ok := found["example.com/ordinary"]; ok {
+		t.Error("the discovery took example.com/ordinary as cryptographic")
+	}
+	if len(found) != 4 {
+		t.Errorf("the discovery found %d imports, want 4: %v", len(found), found)
 	}
 }
 

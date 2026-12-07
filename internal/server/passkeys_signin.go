@@ -3,6 +3,7 @@
 package server
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -77,7 +78,14 @@ func (s *Server) handlePasskeyLogin(w http.ResponseWriter, r *http.Request) {
 		if err == passkey.ErrCounter {
 			outcome = store.AuthOutcomePasskeyCounter
 		}
-		slog.Warn("passkey sign-in refused", "email", logValue(pk.Email), "err", logErr(err))
+		// A passkey whose algorithm the policy has withdrawn is told apart
+		// from a bad signature in the operator log; the auth event, which
+		// the admin pages show, records it as a refused passkey.
+		logged := outcome
+		if errors.Is(err, passkey.ErrAlgorithm) {
+			logged = store.AuthOutcomePasskeyAlgorithm
+		}
+		slog.Warn("passkey sign-in refused", "email", logValue(pk.Email), "outcome", logged, "alg", pk.Alg, "err", logErr(err))
 		s.recordAuth(r, pk.Email, store.AuthEventPasskey, outcome)
 		failed("")
 		return
@@ -276,7 +284,8 @@ func (s *Server) takePasskeyForget(w http.ResponseWriter, r *http.Request) strin
 
 // adminPasskeysHere lists, comma-separated, the passkeys of email's that this
 // computer holds (passkeyHereCookie) and that stand in for the admin second
-// step: the passkeys the admin door may ask a computer for.
+// step: the passkeys the admin door may ask a computer for. A passkey whose
+// algorithm the policy has withdrawn is left out.
 func (s *Server) adminPasskeysHere(r *http.Request, email string) string {
 	here := map[string]bool{}
 	for _, c := range s.passkeysHere(r) {
@@ -292,7 +301,7 @@ func (s *Server) adminPasskeysHere(r *http.Request, email string) string {
 	}
 	var out []string
 	for _, p := range list {
-		if c := b64(p.CredentialID); p.AdminGrade && here[c] {
+		if c := b64(p.CredentialID); p.AdminGrade && passkey.Allowed(p.Alg) && here[c] {
 			out = append(out, c)
 		}
 	}
