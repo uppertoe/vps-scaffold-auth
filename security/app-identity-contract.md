@@ -198,80 +198,170 @@ the assertion per app as described here.
 
 ## Seeding a test or lab deployment
 
-A lab can set up administrators, people, roles and a passkey without a
-person at a keyboard, exactly as the end-to-end suite does
+A lab can set up its groups, roles, administrators' authenticators and a
+passkey without a person at a keyboard. The gateway's `-seed` flag writes the
+groups, roles and authenticator secrets, and the software authenticator in
+`passkey/softauthn`, with its command `cmd/softpasskey`, adds a passkey and
+signs in with it over HTTP. The end-to-end suite
 ([`scripts/e2e.sh`](../scripts/e2e.sh), [`e2e/compose.yml`](../e2e/compose.yml),
-[`e2e/chain_test.go`](../e2e/chain_test.go)). Each step goes through the
-gateway's own pages, so the lab exercises the same checks production does.
+[`e2e/chain_test.go`](../e2e/chain_test.go)) does the same through the
+gateway's own pages, which the last part of this section describes.
 
 **Settings.** Give the gateway fresh secrets for every run:
 
 - `SESSION_SECRET` and `DATA_ENCRYPTION_KEY` from `openssl rand -hex 32`.
 - `AUTH_SIGNING_KEY` and the line for `signing-keys.pub` from the gateway's
   `-gen-signing-key`, with `AUTH_SIGNING_KEYS_FILE` pointing at the file.
-- `ADMIN_EMAILS` naming the lab's administrators, `TOTP_ENABLED=true`, and
-  `TOTP_SETUP_CODE` from `openssl rand -hex 16`.
+- `ADMIN_EMAILS` naming the lab's administrators and `TOTP_ENABLED=true`.
 - `EMAIL_BACKEND=log` with `COOKIE_INSECURE=true`. The gateway then writes
   each email to its process log as JSON instead of sending it, and a sign-in
   code can be read from the record whose `to` is the address and whose
   `subject` is `<code> is your sign-in code`. The gateway refuses the log
   backend without the insecure-cookie mode, so a lab set up this way cannot
-  be mistaken for production.
-- `PASSKEYS_ENABLED=true` to seed a passkey, and `APP_ROLES_FILE` pointing at
+  be mistaken for production. A lab that sends real mail over TLS needs
+  neither setting.
+- `PASSKEYS_ENABLED=true` to add a passkey, and `APP_ROLES_FILE` pointing at
   the lab's manifest ([`e2e/app-roles.tsv`](../e2e/app-roles.tsv) is an
   example with ordinary roles, a card role and card pages).
 
-**Signing in by code.** Request a guarded page without a session, follow the
-redirect to `/login`, and post the page's hidden fields with `email` to
-`/request`. Read the code from the log, then post the code page's hidden
-fields with `code` to `/verify-code`.
+**Seeding.** Stop the gateway, then run it once with `-seed` and the same
+environment, with `SEED_ALLOW=lab` added:
 
-**The first administrator.** After signing in by code, `GET /admin/`
-redirects to the admin door, `/totp`. Post `code` set to `TOTP_SETUP_CODE`
-to `/totp/setup`. The door then shows the setup key in
-`<p class="setup-key">`. Generate a code from that key (RFC 6238, SHA-1, six
-digits, 30 seconds) and post it to `/totp/setup/confirm`. The session then
-holds the admin tier. Keep the setup key to pass the admin step again later.
+```bash
+docker compose stop auth
+docker compose run --rm -e SEED_ALLOW=lab -v ./seed.json:/seed.json:ro auth -seed /seed.json
+docker compose start auth
+```
 
-**Further administrators.** As an administrator holding the tier, post to
-`/admin/totp/code` for another address in `ADMIN_EMAILS`. The page shows a
-setup code in `<p class="totp-code">`, which that administrator uses at
-`/totp/setup` in place of `TOTP_SETUP_CODE`.
+The seed refuses unless `SEED_ALLOW` is exactly `lab` (G80). Nothing else
+reads that setting, and no example `.env` or `-init` profile writes it, so a
+production server's environment never carries it. The seed also takes the
+gateway's database lock, so it refuses while a gateway serves from the same
+database.
 
-**Roles.** Every admin post carries the `csrf` value from any admin page's
-hidden fields, with `Origin` set to the gateway's origin and
-`Sec-Fetch-Site: same-origin`:
+The file is JSON with any of five sections:
 
-- A domain group: `POST /admin/groups` with `from=new`, `kind=domain`,
-  `label` and `domains` (separated by spaces).
-- A list: `POST /admin/groups` with `from=new`, `kind=list` and `label`, and
-  a member: `POST /admin/groups/<list>/members` with `email`.
-- A role: `POST /admin/apps/<app>/save` with `c` set to
+```json
+{
+  "domain_groups": [
+    {"label": "Lab staff", "domains": ["lab.example.org"]}
+  ],
+  "lists": [
+    {"name": "editors", "label": "Editors", "members": ["amy@lab.example.org"]}
+  ],
+  "people": [
+    {"email": "bob@lab.example.org", "lists": ["editors"],
+     "roles": [{"app": "wiki", "role": "editor", "until": "2027-06-30"}]}
+  ],
+  "grants": [
+    {"app": "wiki", "role": "user", "kind": "domain", "ref": "lab-staff"},
+    {"app": "wiki", "role": "editor", "kind": "list", "ref": "editors"},
+    {"app": "wiki", "role": "user", "kind": "guests"},
+    {"app": "wiki", "role": "user", "kind": "network", "ref": "ward"},
+    {"app": "wiki", "role": "user", "kind": "person", "ref": "carol@partner.example.net"}
+  ],
+  "admin_totp": [
+    {"email": "admin@lab.example.org", "secret": "<FRESH BASE32 SECRET>"}
+  ]
+}
+```
+
+- A group's `name` is made from its `label`, as the New group page makes it,
+  when the file gives none. A domain group needs at least one domain.
+- A person in `people` is a shorthand: their `lists` add them to lists named
+  in the file, and their `roles` are grants of kind `person`.
+- A grant's `kind` is `person`, `list`, `domain`, `guests` or `network`. Its
+  `ref` is the address, the group's name, or the network's name in
+  `NETWORK_RANGES`, and is empty for guests. Only a person's grant takes
+  `until`, the last day the role is held, in `DISPLAY_TIMEZONE`.
+- `admin_totp` gives an administrator in `ADMIN_EMAILS` an authenticator
+  secret in base32, sealed with `DATA_ENCRYPTION_KEY` as `-totp-enroll` seals
+  it. Generate a fresh secret for every lab, for example with
+  `head -c 20 /dev/urandom | base32`. The seed refuses a secret shorter than
+  160 bits, the length `-totp-enroll` generates and RFC 4226 recommends, and
+  an administrator named twice. Codes generated from the secret (RFC 6238, SHA-1, six digits, 30
+  seconds) pass the admin step at `/totp`, so the lab needs no
+  `TOTP_SETUP_CODE`.
+
+Every entry passes the checks the admin pages make: the app and role must be
+declared in the manifest and not kept for cards (G49), a network or guests
+holds only `user` (G31), a domain group refuses a public email provider, and
+a list that holds a role other than User takes only staff (G34). The seed
+checks the whole file before it writes anything, and a fault there changes
+nothing. A staff-only refusal is found as the change is made, so the seed
+stops there and keeps what it made before; a corrected file can then be run
+again. The seed adds what is missing and changes what differs, and never
+removes anything the file does not name, so a second run changes nothing.
+It logs each change without secrets, records each in the admin log under
+`seed command`, and sends no email.
+
+**A passkey.** `passkey/softauthn` is a software authenticator that any Go
+module can import. `Authenticator` makes the registration and the sign-in a
+phone or a computer would make, and `Form` gives each as the fields the
+gateway's pages post. `Gateway` drives both ceremonies over HTTP as the
+gateway's own script does. The command wraps it:
+
+```bash
+go run ./cmd/softpasskey register -origin https://auth.lab.example.org \
+  -cookie '__Secure-vps_auth_session=…' -credential amy.json
+go run ./cmd/softpasskey login -origin https://auth.lab.example.org \
+  -credential amy.json -rd https://wiki.lab.example.org/
+```
+
+`-cookie` puts the session on the command line, where `ps` shows it and the
+shell keeps it in its history, so use it on a lab machine only. An `http://`
+origin is for a lab on the same machine only.
+
+`register` needs the session cookie of a sign-in made in the last 15
+minutes, from a browser or from a sign-in by code. An administrator whose
+sign-in is older passes `/passkeys/confirm` first. `-computer` adds a
+computer's passkey, as Windows Hello does, in place of a phone's. `login`
+prints the cookies the gateway set, one `name=value` a line, the session
+among them, and keeps a counting authenticator's counter in the file.
+`register` creates the credential file before it adds the passkey, and
+refuses a path that is already taken; `login` refuses a sign-in page whose
+relying party differs from the one the credential was registered with. `-ca`
+names a PEM file of root certificates for a lab with its own certificate
+authority. The relying-party ID is the host of `AUTH_PUBLIC_URL`, and a
+ceremony for any other host is refused. The credential file holds the
+private key in the clear, so it belongs to the lab alone. A browser's own
+virtual authenticator, such as the WebAuthn virtual authenticator in
+Chrome's developer tools, works the same way through a real browser.
+
+**Through the pages.** The end-to-end suite seeds through the gateway's own
+pages instead.
+
+- *Signing in by code.* Request a guarded page without a session, follow the
+  redirect to `/login`, and post the page's hidden fields with `email` to
+  `/request`. Read the code from the log, then post the code page's hidden
+  fields with `code` to `/verify-code`.
+- *The first administrator.* After signing in by code, `GET /admin/`
+  redirects to the admin door, `/totp`. Post `code` set to `TOTP_SETUP_CODE`
+  to `/totp/setup`. The door then shows the setup key in
+  `<p class="setup-key">`. Generate a code from that key and post it to
+  `/totp/setup/confirm`. The session then holds the admin tier.
+- *Further administrators.* As an administrator holding the tier, post to
+  `/admin/totp/code` for another address in `ADMIN_EMAILS`. The page shows a
+  setup code in `<p class="totp-code">`, which that administrator uses at
+  `/totp/setup` in place of `TOTP_SETUP_CODE`.
+- *Roles.* Every admin post carries the `csrf` value from any admin page's
+  hidden fields, with `Origin` set to the gateway's origin and
+  `Sec-Fetch-Site: same-origin`. A domain group is `POST /admin/groups` with
+  `from=new`, `kind=domain`, `label` and `domains` (separated by spaces). A
+  list is the same post with `kind=list`, and a member is
+  `POST /admin/groups/<list>/members` with `email`. A role is
+  `POST /admin/apps/<app>/save` with `c` set to
   `give|<role>|<kind>|<holder>|0`, where `<kind>` is `domain_group`, `list`,
   `person`, `network` or `guests`, `<holder>` is the group, address or
   network (empty for guests), and the last field is an expiry in seconds
-  since the epoch, or `0` for none. A network or guests holds only `user`
-  (G31).
-
-A person then signs in by code and holds the role at once.
-
-**A passkey.** Sign in by code with a phone's `User-Agent` and
-`Sec-Fetch-Site: same-origin`. The page that follows offers a passkey and
-carries `data-challenge` and `data-userid`. The software authenticator in
-`internal/passkey/passkeytest` makes the registration (`Register`) and later
-the sign-in (`SignIn`) that a phone would make. Post the registration to
-`/passkeys/register`, and a sign-in, made from the `data-challenge` of a
-fresh sign-in page, to `/passkey/login`. The relying-party ID is the host of
-`AUTH_PUBLIC_URL`, and a ceremony for any other host is refused. A browser's
-own virtual authenticator, such as the WebAuthn virtual authenticator in
-Chrome's developer tools, works the same way through a real browser.
+  since the epoch, or `0` for none.
+- *A passkey.* The suite signs in by code with a phone's `User-Agent`, and
+  the page that follows offers a passkey with `data-challenge` and
+  `data-userid`. The suite answers it with the module's own test wrapper of
+  `passkey/softauthn`, and posts the registration to `/passkeys/register`
+  and a sign-in, made from the `data-challenge` of a fresh sign-in page, to
+  `/passkey/login`.
 
 **Cards.** An administrator creates a card with `POST /admin/break`. The
 gateway shows a card's code only in its printed drawing, so the suite reads
 it from a copy of the database, opened with the run's `DATA_ENCRYPTION_KEY`.
-
-Two limits apply to a lab outside this repository. `passkeytest` is an
-internal package, so another Go module cannot import it and must copy it or
-drive a browser's virtual authenticator. There is no command that writes
-groups or roles directly, so every seed goes through the admin pages as
-described.

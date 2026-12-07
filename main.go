@@ -42,6 +42,7 @@ func main() {
 	genSigningKey := flag.Bool("gen-signing-key", false, "print a new AUTH_SIGNING_KEY (hex) on the first line and its signing-keys.pub line on the second, and exit")
 	initPath := flag.String("init", "", "write a new .env at `path` from an example, with new secrets, and the public signing key to signing-keys.pub beside it, and exit; - writes the .env to stdout, which must not be a terminal")
 	initProfile := flag.String("init-profile", "personal", "the example -init starts from: "+strings.Join(initProfiles, ", "))
+	seedPath := flag.String("seed", "", "seed a lab or test deployment from the JSON `file`, with the gateway stopped and SEED_ALLOW=lab set, and exit")
 	flag.Parse()
 	// The process log is JSON lines with times in UTC (internal/proclog).
 	proclog.Setup(os.Stderr)
@@ -64,6 +65,9 @@ func main() {
 	}
 	if *totpRemove != "" {
 		os.Exit(runTOTPRemove(*totpRemove))
+	}
+	if *seedPath != "" {
+		os.Exit(runSeed(*seedPath, os.Getenv, os.Stderr))
 	}
 	if err := run(); err != nil {
 		slog.Error("fatal", "err", err)

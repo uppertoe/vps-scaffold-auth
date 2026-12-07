@@ -10,7 +10,8 @@ import (
 // lockDatabase takes an exclusive lock on a file beside the database, so a
 // second gateway process on the same database refuses to start. The lock is
 // held by the open file and is released when the process exits, however it
-// exits. Commands that open the database briefly (enrolling an administrator's
+// exits. -seed takes it too, so it refuses while a gateway serves. Commands
+// that open the database briefly (enrolling an administrator's
 // authenticator, the health check) do not take it.
 func lockDatabase(dbPath string) (func(), error) {
 	path := dbPath + ".lock"
