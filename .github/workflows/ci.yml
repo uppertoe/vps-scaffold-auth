@@ -157,10 +157,26 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # The gateway is published under each of IMAGE_PATHS while the platform
+      # moves to backbar-dev, where the repository is named interlock. The
+      # push goes to the path under this repository's own owner, with its own
+      # token; a fork pushes to its own owner and repository name.
+      - id: image
+        name: Choose the image path
+        env:
+          IMAGE_PATHS: uppertoe/vps-scaffold-auth backbar-dev/interlock
+          OWNER: ${{ github.repository_owner }}
+          FALLBACK: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          primary=""
+          for p in $IMAGE_PATHS; do [[ "${p%%/*}" == "$OWNER" ]] && primary="$p"; done
+          echo "primary=${primary:-${FALLBACK,,}}" >> "$GITHUB_OUTPUT"
+          echo "paths=$IMAGE_PATHS" >> "$GITHUB_OUTPUT"
       - id: meta
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
-          images: ghcr.io/${{ github.repository_owner }}/vps-scaffold-auth
+          images: ghcr.io/${{ steps.image.outputs.primary }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha
@@ -207,19 +223,17 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      # The platform is moving from uppertoe to backbar-dev, so the image is
-      # published under both owners until every server names the new one.
-      # The push above uses this repository's own token, under its own owner.
-      # This step copies the same digest to the other owner with
-      # GHCR_MIRROR_TOKEN, a classic token with write:packages held by an
-      # account that can write to both, and checks that the copy's manifest
-      # has the same digest. Without the secret, the copy is skipped with a
-      # warning. A fork, whose owner is neither, copies nothing.
-      - name: Copy the image to the other owner
+      # The push above went to one path in IMAGE_PATHS, with this
+      # repository's own token. This step copies the same digest to the other
+      # paths with GHCR_MIRROR_TOKEN, a classic token with write:packages held
+      # by an account that can write to both owners, and checks that each
+      # copy's manifest has the same digest. Without the secret, the copy is
+      # skipped with a warning. A fork, which pushed to none of the paths,
+      # copies nothing.
+      - name: Copy the image to the other paths
         env:
-          IMAGE_NAME: vps-scaffold-auth
-          IMAGE_OWNERS: uppertoe backbar-dev
-          OWNER: ${{ github.repository_owner }}
+          PRIMARY: ${{ steps.image.outputs.primary }}
+          IMAGE_PATHS: ${{ steps.image.outputs.paths }}
           DIGEST: ${{ steps.push.outputs.digest }}
           TAGS: ${{ steps.meta.outputs.tags }}
           SRC_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -227,18 +241,18 @@ jobs:
           MIRROR_USER: ${{ vars.GHCR_MIRROR_USER || 'uppertoe' }}
         run: |
           set -euo pipefail
-          case " $IMAGE_OWNERS " in *" $OWNER "*) ;; *) echo "$OWNER is not a platform owner; nothing to copy"; exit 0 ;; esac
+          case " $IMAGE_PATHS " in *" $PRIMARY "*) ;; *) echo "$PRIMARY is not a platform path; nothing to copy"; exit 0 ;; esac
           if [[ -z "$MIRROR_TOKEN" ]]; then
-            echo "::warning::GHCR_MIRROR_TOKEN is not set, so $IMAGE_NAME was published under $OWNER only."
+            echo "::warning::GHCR_MIRROR_TOKEN is not set, so the gateway was published at ghcr.io/$PRIMARY only."
             exit 0
           fi
           [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::the push gave no digest ('$DIGEST')"; exit 1; }
           command -v skopeo >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq skopeo; }
-          src="docker://ghcr.io/$OWNER/$IMAGE_NAME@$DIGEST"
-          for o in $IMAGE_OWNERS; do
-            [[ "$o" == "$OWNER" ]] && continue
+          src="docker://ghcr.io/$PRIMARY@$DIGEST"
+          for p in $IMAGE_PATHS; do
+            [[ "$p" == "$PRIMARY" ]] && continue
             for ref in $TAGS; do
-              dst="docker://ghcr.io/$o/$IMAGE_NAME:${ref##*:}"
+              dst="docker://ghcr.io/$p:${ref##*:}"
               skopeo copy --all --preserve-digests --retry-times 3 \
                 --src-creds "$GITHUB_ACTOR:$SRC_TOKEN" --dest-creds "$MIRROR_USER:$MIRROR_TOKEN" "$src" "$dst"
               got="sha256:$(skopeo inspect --raw --creds "$MIRROR_USER:$MIRROR_TOKEN" "$dst" | sha256sum | cut -d' ' -f1)"
