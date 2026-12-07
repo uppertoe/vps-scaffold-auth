@@ -490,9 +490,9 @@
   tests:
     - TestAdminTierLapsesAfterTwelveHours
   find: |
-    	return at > 1 && s.now().Unix()-at <= int64(adminStepMaxAge.Seconds())
+    	return at > 1 && at <= now && now-at <= int64(adminStepMaxAge.Seconds())
   replace: |
-    	return at > 1
+    	return at > 1 && at <= now
 
 - id: SM34
   control: "An administrator without the second step holds only the user tier."
@@ -854,3 +854,16 @@
     	if len(v) > limit {
   replace: |
     	if false {
+
+- id: SM110
+  control: "An admin step dated later than now is not fresh."
+  row: G5
+  asvs: V7.5.3
+  file: internal/server/admin_step.go
+  package: ./internal/server
+  tests:
+    - TestAdminStepInTheFutureIsNotFresh
+  find: |
+    	return at > 1 && at <= now && now-at <= int64(adminStepMaxAge.Seconds())
+  replace: |
+    	return at > 1 && now-at <= int64(adminStepMaxAge.Seconds())
