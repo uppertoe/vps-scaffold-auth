@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"slices"
 	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/logsafe"
@@ -29,6 +30,7 @@ type Replayed struct {
 // not hold, changes nothing. A removal that fails is logged and counted, and
 // the rest carry on.
 func (g *Guard) Replay(ctx context.Context, entries []Entry) Replayed {
+	registryFrozen.Store(true)
 	out := Replayed{Entries: len(entries)}
 	for _, e := range entries {
 		if err := g.replayOne(ctx, e, &out); err != nil {
@@ -43,8 +45,51 @@ func (g *Guard) Replay(ctx context.Context, entries []Entry) Replayed {
 	return out
 }
 
+// extraKind is a removal a build adds to the ledger (RegisterReplay).
+type extraKind struct {
+	args int
+	fn   func(ctx context.Context, db DB, args []string) error
+}
+
+// extraKinds are the removals RegisterReplay added. It is written only
+// before the first guard is opened (registryFrozen), so it is read without
+// a lock.
+var extraKinds = map[string]extraKind{}
+
+// registryFrozen is set by Open and Replay: from then on RegisterReplay
+// panics, so the kinds a replay knows are fixed before any ledger is read.
+var registryFrozen atomic.Bool
+
+// RegisterReplay adds a kind of removal that Replay makes again with fn,
+// given entries of exactly args arguments. A demonstration build registers
+// its workspace revocation this way, from an init function, so the standard
+// build knows no such kind. Registering a kind twice, or one of the
+// built-in kinds, or registering one after a guard has been opened or a
+// replay made, panics. An entry of a kind nobody registered fails at
+// replay, logged and counted, never skipped.
+func RegisterReplay(kind string, args int, fn func(ctx context.Context, db DB, args []string) error) {
+	if registryFrozen.Load() {
+		panic("restoreguard: " + kind + " is registered after a guard was opened")
+	}
+	switch kind {
+	case KindPasskey, KindCard, KindCardReplaced, KindAuthenticator, KindMember, KindSync, KindGroup,
+		KindInclude, KindDomain, KindRole, KindRoleUntil, KindReader, KindGuest, KindCheckpoint, KindVoid, "":
+		panic("restoreguard: " + kind + " is a built-in kind")
+	}
+	if _, dup := extraKinds[kind]; dup {
+		panic("restoreguard: " + kind + " is registered twice")
+	}
+	extraKinds[kind] = extraKind{args, fn}
+}
+
 func (g *Guard) replayOne(ctx context.Context, e Entry, out *Replayed) error {
 	db := g.db
+	if x, ok := extraKinds[e.Kind]; ok {
+		if len(e.Args) != x.args {
+			return fmt.Errorf("an entry of kind %q with %d arguments", e.Kind, len(e.Args))
+		}
+		return x.fn(ctx, db, e.Args)
+	}
 	want := map[string]int{
 		KindPasskey: 1, KindCard: 1, KindCardReplaced: 1, KindAuthenticator: 2, KindMember: 2,
 		KindGroup: 1, KindInclude: 2, KindDomain: 2, KindRole: 4, KindRoleUntil: 5, KindReader: 2,

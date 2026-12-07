@@ -51,13 +51,14 @@ func TestStandardBuildHasNoDemoPackage(t *testing.T) {
 }
 
 // demoTagFiles are the only files outside internal/demo that may carry the
-// demo build tag, and stdTagFiles the only ones that may carry !demo: a
+// demo build tag (and, in internal/store and internal/server alone, a
+// _demo.go file of the demonstration's queries or handlers), and stdTagFiles the only ones that may carry !demo: a
 // build_standard file, or a test (a test of the standard build alone, so
 // that go test -tags demo ./... runs every other). Each build file is a
 // small file of one package's build-specific constants or checks; anything
 // else that only one build compiles must live in internal/demo.
 var (
-	demoTagFiles = regexp.MustCompile(`(^|/)(build_demo(_test)?\.go|[a-z_]+_demo_test\.go)$`)
+	demoTagFiles = regexp.MustCompile(`(^|/)(build_demo(_test)?\.go|[a-z0-9_]+_demo_test\.go)$|^internal/(store|server)/[a-z0-9_]+_demo\.go$`)
 	stdTagFiles  = regexp.MustCompile(`(^|/)(build_standard\.go|[a-z0-9_]+_test\.go)$`)
 	demoTag      = regexp.MustCompile(`(^|[^!\w])demo\b`)
 	notDemoTag   = regexp.MustCompile(`!demo\b`)

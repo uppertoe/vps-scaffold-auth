@@ -3,9 +3,11 @@
 package server
 
 import (
+	"context"
 	"testing"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
+	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 )
 
 // The standard build has no demonstration route on the public listener or
@@ -40,5 +42,20 @@ func TestStandardOnlyRunsInTheStandardBuild(t *testing.T) {
 	})
 	if !ran {
 		t.Fatal("standardOnly skipped a test in the standard build")
+	}
+}
+
+// The standard build's personaSignInAllowed allows every address, persona
+// form or not, so grantStillValid is as it was for every sign-in.
+func TestStandardBuildAllowsEverySignIn(t *testing.T) {
+	srv, _ := testServer(t)
+	ctx := context.Background()
+	for _, addr := range []string{"amy@example.com", "alex.morgan.k4q7za@demo.example.invalid", "x@demo.example.invalid", ""} {
+		if err := srv.personaSignInAllowed(ctx, addr); err != nil {
+			t.Errorf("%q refused: %v", addr, err)
+		}
+		if err := srv.grantStillValid(ctx, session.Identity{Email: addr}); err != nil {
+			t.Errorf("grantStillValid(%q): %v", addr, err)
+		}
 	}
 }

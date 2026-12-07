@@ -14,7 +14,7 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/assertion` | 3 | 646 | 436 |
 | `internal/authz` | 1 | 258 | 177 |
 | `internal/breakglass` | 9 | 1947 | 1464 |
-| `internal/config` | 7 | 1559 | 1048 |
+| `internal/config` | 7 | 1639 | 1109 |
 | `internal/netsplit` | 1 | 130 | 91 |
 | `internal/otp` | 1 | 56 | 36 |
 | `internal/passkey` | 1 | 553 | 355 |
@@ -24,8 +24,8 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/secretbox` | 1 | 184 | 113 |
 | `internal/session` | 3 | 871 | 508 |
 | `internal/totp` | 2 | 291 | 208 |
-| `internal/server` (39 of its 103 files, below) | 39 | 11527 | 7877 |
-| **Total** | **72** | **19685** | **13425** |
+| `internal/server` (39 of its 104 files, below) | 39 | 11534 | 7881 |
+| **Total** | **72** | **19772** | **13490** |
 
 The files of `internal/server` counted:
 
@@ -60,10 +60,10 @@ The files of `internal/server` counted:
 | `route_access.go` | 147 | 114 |
 | `sealed_reseal.go` | 68 | 47 |
 | `seen_browser.go` | 117 | 70 |
-| `server.go` | 405 | 286 |
+| `server.go` | 408 | 287 |
 | `session_legacy.go` | 239 | 131 |
 | `sessions.go` | 474 | 330 |
-| `sessions_end.go` | 327 | 243 |
+| `sessions_end.go` | 331 | 246 |
 | `signed_identity.go` | 181 | 123 |
 | `signed_out_mark.go` | 90 | 56 |
 | `signin_code.go` | 745 | 440 |
@@ -122,10 +122,14 @@ without a method answers every method.
 | public | 42 |
 | admin (behind requireAdmin) | 75 |
 | members listener | 2 |
-| **Total** | **119** |
+| **Total** | **123** |
 
 | Listener | Pattern | Handler |
 |---|---|---|
+| personas listener (demonstration build only) | `POST /v1/demo/workspaces` | `p.handleCreate` |
+| personas listener (demonstration build only) | `GET /v1/demo/workspaces/{id}` | `p.handleGet` |
+| personas listener (demonstration build only) | `POST /v1/demo/workspaces/{id}/revoke` | `p.handleRevoke` |
+| personas listener (demonstration build only) | `/` | `an inline function` |
 | public | `GET /verify` | `s.handleVerify` |
 | public | `GET /login` | `s.handleLogin` |
 | public | `POST /request` | `s.handleRequest` |
@@ -265,7 +269,7 @@ those two functions that calls either is a way in, and is listed here.
 The environment variables `internal/config` reads, found by its calls to `getenv`, `getbool`, `getint`,
 `getdur`, `gethexkey` and `getrate`, its rate-limit table, and `os.Getenv` and `os.LookupEnv`.
 
-62 settings are read by name, and 3 more are named after an app or a group.
+67 settings are read by name, and 3 more are named after an app or a group.
 
 | Setting |
 |---|
@@ -289,7 +293,12 @@ The environment variables `internal/config` reads, found by its calls to `getenv
 | `DEFAULT_REDIRECT` |
 | `DEMO_DOMAIN` |
 | `DEMO_FRAME_ORIGIN` |
+| `DEMO_MAX_WORKSPACES` |
 | `DEMO_MODE` |
+| `DEMO_PERSONAS_LISTEN` |
+| `DEMO_PERSONAS_SUBNET` |
+| `DEMO_PERSONA_ROLES_FILE` |
+| `DEMO_WORKSPACE_MAX_AGE` |
 | `DISPLAY_TIMEZONE` |
 | `DOMAIN` |
 | `EMAIL_BACKEND` |

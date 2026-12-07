@@ -17,7 +17,7 @@ if [ "$(printf '%s\n' "$syms" | wc -l)" -lt 1000 ]; then
 	echo "check-no-demo: the symbol table looks empty; the check proves nothing" >&2
 	exit 1
 fi
-if printf '%s\n' "$syms" | grep -E 'internal/demo|[Cc]apture(Sender|Transport)|demoMarker' | grep -vE 'store\.(hasDemoMarker|checkDemoMarker)' ; then
+if printf '%s\n' "$syms" | grep -E 'internal/demo|[Cc]apture(Sender|Transport)|demoMarker|DemoWorkspace|DemoPersona|DemoTombstone|server\.\(\*?Personas\)|NewPersonas|KindDemoWorkspace|demoPersonaSchema' | grep -vE 'store\.(hasDemoMarker|checkDemoMarker)' ; then
 	echo "check-no-demo: the standard binary holds demonstration code (above)" >&2
 	exit 1
 fi

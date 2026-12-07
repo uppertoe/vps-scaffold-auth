@@ -526,6 +526,7 @@ func SecretIDWith(open func(sealed string) (string, error)) func(string) string 
 // RESTORE_GUARD_DIR is not set). It never fails: a directory that cannot be
 // used is logged, and the guard then relies on the marker alone.
 func Open(dir string, db DB, now func() time.Time) *Guard {
+	registryFrozen.Store(true)
 	g := &Guard{dir: dir, db: db, now: now}
 	if dir == "" {
 		slog.Warn(LogOff)

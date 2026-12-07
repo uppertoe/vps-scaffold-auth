@@ -1,0 +1,15 @@
+# The demonstration personas API (G97)
+
+- id: SM257
+  control: "A persona is never given a card role."
+  row: G97
+  asvs: V8.2.1
+  file: internal/server/personas_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestPersonaRoleMapIsChecked
+  find: |
+    			if s.appRoles.CardRole(gr.App, gr.Role) {
+  replace: |
+    			if false && s.appRoles.CardRole(gr.App, gr.Role) {

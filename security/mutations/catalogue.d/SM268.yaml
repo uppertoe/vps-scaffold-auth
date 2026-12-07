@@ -1,0 +1,19 @@
+# The demonstration personas API (G97)
+
+- id: SM268
+  control: "Without a personas API, no address in the personas' domain can sign in."
+  row: G97
+  asvs: V8.2.1
+  file: internal/server/personas_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestPersonaSignInWithoutTheAPI
+  find: |
+    	if s.personas == nil {
+    		return errGrantGone
+    	}
+  replace: |
+    	if s.personas == nil {
+    		return nil
+    	}
