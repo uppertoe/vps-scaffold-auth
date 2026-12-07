@@ -176,3 +176,37 @@ gateway's network and process namespaces, so it reaches `/verify` on
 reaches the gateway without Caddy, so the latencies leave out Caddy's own
 work. `BENCH_CONCURRENCY`, `BENCH_DURATION`, `BENCH_CARD_LEVELS` and
 `BENCH_CARD_DURATION` change the load; the script's header lists them.
+
+## The ML-DSA-87 assertion
+
+Measured on 7 December 2026, on `feat/mldsa-signed-identity`, in process with
+`-cpu 1 -benchmem`, the median of five runs, on the machine above. The load
+average was 2.3 when the run began and 2.8 when it ended, against 8 cores.
+An earlier run at a load average above 100 gave times several times longer
+and the same ratios. The run preceded the single flight for concurrent misses, which
+changes only what a miss does; a hit takes the same one lock and lookup.
+
+| Benchmark | Time per operation | Memory per operation | Allocations |
+|---|---|---|---|
+| Mint an Ed25519 assertion (`BenchmarkMintEd25519`) | 20 µs | 2.5 KiB | 11 |
+| Mint an ML-DSA-87 assertion, hedged (`BenchmarkMintMLDSA87`) | 466 µs | 26 KiB | 13 |
+| A note from the cache (`BenchmarkMintMLDSA87Cached`) | 0.044 µs | 0 | 0 |
+| Verify an Ed25519 signature (`BenchmarkVerifyEd25519`) | 40 µs | 0 | 0 |
+| Verify an ML-DSA-87 signature (`BenchmarkVerifyMLDSA87`) | 173 µs | 0 | 0 |
+| `/verify` for a person, unsigned (`BenchmarkVerifyPerson`) | 5.0 µs | 4.1 KiB | 43 |
+| `/verify` for a person, Ed25519 (`BenchmarkVerifyPersonEd25519`) | 26 µs | 6.3 KiB | 54 |
+| `/verify` for a person, both keys, cached (`BenchmarkVerifyPersonBothKeys`) | 26 µs | 6.3 KiB | 54 |
+
+Signing with ML-DSA-87 costs about 23 times what Ed25519 does, and verifying
+about 4 times. Signed on every admission, the ML-DSA-87 note would make a
+signed `/verify` about 19 times dearer. From the note cache, which serves every
+admission but the first in each 45 seconds for one app, identity, role set
+and kind of reader, the second assertion adds nothing measurable: the two
+signed `/verify` benchmarks take the same time and allocate the same. A cache miss costs one ML-DSA-87 signature, about half a
+millisecond, and concurrent misses for the same claims share one signature.
+
+Today's production `/verify`, which signs Ed25519 on every admission, spends
+about four fifths of its time signing.
+
+The size of the answer grows by the note, about 6.5 KB per admission; Caddy
+copies it to the app on the internal network.

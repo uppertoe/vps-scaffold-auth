@@ -21,7 +21,8 @@ type prepared struct {
 	secrets    *secretbox.Keyring
 	origin     string
 	appRoles   roles.Manifest
-	signer     *assertion.Signer // nil without AUTH_SIGNING_KEY
+	signer     *assertion.Signer    // nil without AUTH_SIGNING_KEY
+	mldsa      *assertion.NoteCache // nil without AUTH_SIGNING_KEY_ML_DSA_87
 }
 
 // prepare makes every check New makes before it reads the store: the
@@ -59,6 +60,9 @@ func prepare(cfg *config.Config, skipped func(string, ...any)) (*prepared, error
 		return nil, err
 	}
 	if p.signer, err = loadSigner(cfg, p.origin); err != nil {
+		return nil, err
+	}
+	if p.mldsa, err = loadMLDSASigner(cfg, p.origin, p.appRoles.Contract); err != nil {
 		return nil, err
 	}
 	return p, nil

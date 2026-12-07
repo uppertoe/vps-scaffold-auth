@@ -1,7 +1,7 @@
 # The app roles the role guards in e2e/Caddyfile name. Fields are separated
 # by one TAB; see internal/roles/manifest.go. The @contract line is the guard
 # contract deploy/auth.caddy declares on its first line.
-@contract	1
+@contract	2
 
 e2e	user	User	roles.{$DOMAIN},editors.{$DOMAIN}
 e2e	manager	Manager	roles.{$DOMAIN},static.{$DOMAIN},go.{$DOMAIN},person.{$DOMAIN}

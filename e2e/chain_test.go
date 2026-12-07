@@ -420,14 +420,14 @@ func TestChain(t *testing.T) {
 	})
 
 	t.Run("forged identity and rule headers do not admit a visitor with no session", func(t *testing.T) {
-		forged := map[string]string{
+		forged := withUnderscores(map[string]string{
 			"Remote-User": "boss@admins.example", "Remote-Email": "boss@admins.example",
 			"Remote-Groups": "admin", "Remote-Roles": "admin", "X-Auth-App": "e2e-open",
 			"Remote-Reader": "person", "X-Reader": "person", "Remote-Name": "Boss",
-			"Remote-Assertion": forgedAssertion,
-			"X-Auth-Role":      "admin", "X-Auth-Require": "person",
+			"Remote-Assertion": forgedAssertion, "Remote-Assertion-ML-DSA-87": forgedMLDSAAssertion,
+			"X-Auth-Role": "admin", "X-Auth-Require": "person",
 			"Remote-Tenant": "other",
-		}
+		})
 		for _, host := range []string{"app", "reports", "roles"} {
 			r := newBrowser(t).get("https://"+host+"."+domain+"/", forged)
 			if r.status != http.StatusFound || !strings.Contains(r.location(), "/login?") {
@@ -566,10 +566,10 @@ func TestChain(t *testing.T) {
 			}
 		}
 		alice.setCookie("app."+domain, "app_own", "kept")
-		h := appSees(t, alice.get("https://app."+domain+"/after", map[string]string{
+		h := appSees(t, alice.get("https://app."+domain+"/after", withUnderscores(map[string]string{
 			"Remote-User": "boss@admins.example", "Remote-Groups": "admin", "X-Auth-App": "e2e-reports",
-			"Remote-Roles": "admin", "Remote-Name": "Forged Name", "Remote-Assertion": forgedAssertion,
-		}))
+			"Remote-Roles": "admin", "Remote-Name": "Forged Name", "Remote-Assertion": forgedAssertion, "Remote-Assertion-ML-DSA-87": forgedMLDSAAssertion,
+		})))
 		if got := h.Get("Remote-User"); got != "alice@example.org" {
 			t.Errorf("app saw Remote-User %q", h["Remote-User"])
 		}
@@ -903,11 +903,11 @@ func TestChain(t *testing.T) {
 	})
 
 	t.Run("a role guard names its app and role to the gateway and gives the app the roles", func(t *testing.T) {
-		forged := map[string]string{
+		forged := withUnderscores(map[string]string{
 			"X-Auth-App": "other", "X-Auth-Role": "user",
 			"Remote-User": "boss@admins.example", "Remote-Roles": "editor",
-			"Remote-Reader": "card", "X-Reader": "card", "Remote-Assertion": forgedAssertion,
-		}
+			"Remote-Reader": "card", "X-Reader": "card", "Remote-Assertion": forgedAssertion, "Remote-Assertion-ML-DSA-87": forgedMLDSAAssertion,
+		})
 		// No session: sent to sign in as from a role guard.
 		r := newBrowser(t).get("https://roles."+domain+"/", forged)
 		if r.status != http.StatusFound || !strings.HasPrefix(r.location(), authHost+"/login?") || !strings.Contains(r.location(), "rqr=1") {
@@ -1044,7 +1044,7 @@ func TestChain(t *testing.T) {
 
 		card := newBrowser(t)
 		card.scan(t, tokens["E2E loading bay"])
-		h := appSees(t, card.get("https://warehouse."+domain+"/emergency/start", map[string]string{"Remote-Assertion": forgedAssertion}))
+		h := appSees(t, card.get("https://warehouse."+domain+"/emergency/start", withUnderscores(map[string]string{"Remote-Assertion": forgedAssertion, "Remote-Assertion-ML-DSA-87": forgedMLDSAAssertion})))
 		if got := h["Remote-Roles"]; len(got) != 1 || got[0] != "emergency" {
 			t.Errorf("the app saw Remote-Roles %q for the card, want exactly [emergency]", got)
 		}

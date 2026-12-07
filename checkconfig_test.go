@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/assertion"
 	"github.com/uppertoe/vps-scaffold-auth/internal/secretbox"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
@@ -508,5 +509,77 @@ func TestCheckConfigWarnsAboutTheMembersPort(t *testing.T) {
 	code, out, errOut := runCheck(t)
 	if code != 0 || !strings.HasSuffix(out, "configuration OK\n") || !strings.Contains(errOut, "warning: ERROR members endpoint: LISTEN_ADDR uses the members endpoint's port") {
 		t.Fatalf("code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+}
+
+// -gen-signing-key-ml-dsa-87 prints a seed and the line of its public key,
+// which -check-config then accepts together and reports. The check refuses
+// the key without its published file, and the file without the key, as a
+// start would.
+func TestCheckConfigMLDSASigningKey(t *testing.T) {
+	var b, e bytes.Buffer
+	if code := runGenSigningKeyMLDSA87(&b, &e); code != 0 {
+		t.Fatalf("exit %d: %s", code, e.String())
+	}
+	lines := strings.Split(strings.TrimSuffix(b.String(), "\n"), "\n")
+	if len(lines) != 2 || len(lines[0]) != 64 || len(strings.Fields(lines[1])) != 2 || len(lines[1]) != 3500 {
+		t.Fatalf("output %q, want a 64-character seed and a 3,500-character key line", b.String())
+	}
+	dir := checkEnv(t)
+	pub := filepath.Join(dir, "signing-keys-ml-dsa-87.pub")
+	if err := os.WriteFile(pub, []byte(lines[1]+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// The checkEnv manifest declares guard contract 1, which the ML-DSA-87
+	// key refuses; the rest of the test runs with 2.
+	t.Setenv("AUTH_SIGNING_KEY_ML_DSA_87", lines[0])
+	t.Setenv("AUTH_SIGNING_KEYS_FILE_ML_DSA_87", pub)
+	if code, out, errOut := runCheck(t); code == 0 || !strings.Contains(errOut, "declares guard contract 1, and the ML-DSA-87 assertion needs 2") || strings.Contains(out, "also sends the apps the ML-DSA-87") {
+		t.Errorf("guard contract 1: code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+	v2 := filepath.Join(dir, "app-roles-v2.tsv")
+	if err := os.WriteFile(v2, []byte(strings.Replace(goodManifest, "@contract\t1", "@contract\t2", 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("APP_ROLES_FILE", v2)
+	t.Setenv("AUTH_SIGNING_KEYS_FILE_ML_DSA_87", "")
+
+	t.Setenv("AUTH_SIGNING_KEY_ML_DSA_87", lines[0])
+	code, out, errOut := runCheck(t)
+	if code == 0 || !strings.Contains(errOut, "AUTH_SIGNING_KEYS_FILE_ML_DSA_87 is not") || strings.Contains(errOut, lines[0]) {
+		t.Errorf("a key without its file: code %d, stderr %q", code, errOut)
+	}
+	if strings.Contains(out, "so the gateway also sends the apps the ML-DSA-87 assertion") {
+		t.Errorf("a key without its file: stdout says the gateway signs: %q", out)
+	}
+	other, _, err := assertion.GenerateMLDSA87()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("AUTH_SIGNING_KEYS_FILE_ML_DSA_87", pub)
+	t.Setenv("AUTH_SIGNING_KEY_ML_DSA_87", other)
+	code, out, errOut = runCheck(t)
+	if code == 0 || !strings.Contains(errOut, "does not list") || strings.Contains(out, "so the gateway also sends the apps the ML-DSA-87 assertion") {
+		t.Errorf("a key its file does not list: code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+
+	t.Setenv("AUTH_SIGNING_KEY_ML_DSA_87", lines[0])
+	code, out, errOut = runCheck(t)
+	if code != 0 || !strings.Contains(out, "AUTH_SIGNING_KEY_ML_DSA_87 is set, and "+pub+" lists its key") || errOut != "" {
+		t.Errorf("the generated pair: code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+
+	t.Setenv("AUTH_SIGNING_KEY_ML_DSA_87", "")
+	code, _, errOut = runCheck(t)
+	if code == 0 || !strings.Contains(errOut, "AUTH_SIGNING_KEYS_FILE_ML_DSA_87 is set but AUTH_SIGNING_KEY_ML_DSA_87 is empty") {
+		t.Errorf("a file without its key: code %d, stderr %q", code, errOut)
+	}
+
+	t.Setenv("AUTH_SIGNING_KEYS_FILE_ML_DSA_87", "")
+	t.Setenv("AUTH_SIGNING_KEY", testSigningSeed)
+	t.Setenv("AUTH_SIGNING_KEY_ML_DSA_87", testSigningSeed)
+	code, _, errOut = runCheck(t)
+	if code == 0 || !strings.Contains(errOut, "AUTH_SIGNING_KEY_ML_DSA_87 is the same as AUTH_SIGNING_KEY") {
+		t.Errorf("one seed for both: code %d, stderr %q", code, errOut)
 	}
 }

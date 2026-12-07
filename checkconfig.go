@@ -64,9 +64,10 @@ func runCheckConfig(stdout, stderr io.Writer) int {
 		if _, err := email.New(email.Config{Backend: cfg.EmailBackend}); err != nil {
 			problem("email: %v", err)
 		}
-		switch guard, err := server.CheckConfig(cfg, skipped); {
-		case err != nil:
-			problem("server: %v", err)
+		guard, serverErr := server.CheckConfig(cfg, skipped)
+		switch {
+		case serverErr != nil:
+			problem("server: %v", serverErr)
 		case guard != "":
 			warn("%s; under GUARD_CONTRACT=enforce this check fails", guard)
 		}
@@ -77,6 +78,11 @@ func runCheckConfig(stdout, stderr io.Writer) int {
 		}
 		if len(cfg.SigningKey) == 0 {
 			fmt.Fprintln(stdout, "AUTH_SIGNING_KEY is not set, so the gateway sends the apps no signed identity assertion (Remote-Assertion).")
+		}
+		// Said only when the key's checks passed: CheckConfig refuses an
+		// ML-DSA-87 key that its key file does not list.
+		if len(cfg.SigningKeyMLDSA87) > 0 && serverErr == nil {
+			fmt.Fprintf(stdout, "AUTH_SIGNING_KEY_ML_DSA_87 is set, and %s lists its key, so the gateway also sends the apps the ML-DSA-87 assertion (Remote-Assertion-ML-DSA-87).\n", cfg.SigningKeysFileMLDSA87)
 		}
 		switch err := store.CheckSchema(cfg.SQLitePath); {
 		case errors.Is(err, fs.ErrNotExist):

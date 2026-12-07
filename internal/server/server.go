@@ -77,7 +77,10 @@ type Server struct {
 	branding     brandingCache     // public branding snapshot (see logo_cache.go)
 	appRoles     roles.Manifest    // each app's roles (APP_ROLES_FILE, see app_roles.go)
 	signer       *assertion.Signer // signs Remote-Assertion; nil without AUTH_SIGNING_KEY (signed_identity.go)
-	roleCache    roleCache         // role assignments as /verify reads them
+	// mldsa signs Remote-Assertion-ML-DSA-87 through its note cache; nil
+	// without AUTH_SIGNING_KEY_ML_DSA_87 (signed_identity.go).
+	mldsa     *assertion.NoteCache
+	roleCache roleCache // role assignments as /verify reads them
 	// guestsReleasedAt is when the release that retired the allow-list first
 	// ran on this database (carriedOverAsGuest). Remove after 1 March 2027.
 	guestsReleasedAt time.Time
@@ -156,6 +159,7 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 		loc:           p.loc,
 		appRoles:      p.appRoles,
 		signer:        p.signer,
+		mldsa:         p.mldsa,
 	}
 	// Anti-replay reads the clock through s.now so tests sharing a fake clock stay
 	// consistent with the rest of the server.

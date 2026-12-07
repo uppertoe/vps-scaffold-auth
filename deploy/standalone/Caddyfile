@@ -1,4 +1,4 @@
-# guard-contract: 1
+# guard-contract: 2
 #
 # The guard contract of this catalogue; see the first line of
 # deploy/auth.caddy. It must stay the first line, and app-roles.tsv beside it
@@ -58,6 +58,7 @@
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
 			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
+			request_header Remote-Assertion-ML-DSA-87 {http.reverse_proxy.header.Remote-Assertion-Ml-Dsa-87}
 			header +Set-Cookie {http.reverse_proxy.header.Set-Cookie}
 		}
 		@allowed status 2xx
@@ -66,6 +67,7 @@
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
 			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
+			request_header Remote-Assertion-ML-DSA-87 {http.reverse_proxy.header.Remote-Assertion-Ml-Dsa-87}
 		}
 	}
 }
@@ -81,6 +83,8 @@
 		import strip_client_identity
 		request_header -Remote-Roles
 		request_header -Remote-Assertion
+		request_header -Remote-Assertion-ML-DSA-87
+		request_header -*_*
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
 		request_header -X-Auth-Require
@@ -123,6 +127,13 @@
 	header_up -Remote-Roles
 	header_up -Remote-Reader
 	header_up -Remote-Assertion
+	header_up -Remote-Assertion-ML-DSA-87
+	# Every header whose name holds an underscore, such as Remote_User. CGI,
+	# WSGI and similar servers give Remote_User and Remote-User the same
+	# variable, so an underscore spelling must never reach an app either.
+	# Caddy 2.11 drops these itself unless expected_underscore_headers lists
+	# one; this strip holds either way.
+	header_up -*_*
 	# The same as strip_client_identity: another sign-in service's name
 	# header, and the kind of reader a static gate tells the browser.
 	header_up -Remote-Name
@@ -169,6 +180,10 @@
 	request_header -Remote-Tenant
 	# The gateway's signed identity assertion; see deploy/auth.caddy.
 	request_header -Remote-Assertion
+	request_header -Remote-Assertion-ML-DSA-87
+	# Every header whose name holds an underscore: an app behind CGI or WSGI
+	# reads Remote_User as Remote-User (see strip_public).
+	request_header -*_*
 }
 
 # The login site. No auth in front of this — it IS the login. Overwrite

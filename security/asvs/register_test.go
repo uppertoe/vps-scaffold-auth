@@ -161,7 +161,7 @@ var inventoryColumns = []string{
 
 // pqStatuses are the values the post-quantum status column may take.
 var pqStatuses = map[string]bool{
-	"Quantum-vulnerable": true, "Symmetric, adequate": true, "Not applicable": true,
+	"Quantum-vulnerable": true, "Symmetric, adequate": true, "Post-quantum standard": true, "Not applicable": true,
 }
 
 // inventoryRows reads the inventory's table: the header must be
@@ -200,7 +200,7 @@ func inventoryRows(t *testing.T, inv string) [][]string {
 // ASVS V11.1.3: it finds every cryptographic package the gateway's Go code
 // imports and fails unless a row of security/policies/crypto-inventory.md
 // names it in the Go package column. Every row must fill every column, and
-// give one of the three post-quantum statuses (V11.1.4).
+// give one of the four post-quantum statuses (V11.1.4).
 func TestCryptoInventoryNamesEveryPackage(t *testing.T) {
 	inv, err := os.ReadFile(filepath.Join(root, "security", "policies", "crypto-inventory.md"))
 	if err != nil {
@@ -218,7 +218,7 @@ func TestCryptoInventoryNamesEveryPackage(t *testing.T) {
 			}
 		}
 		if st := row[6]; !pqStatuses[st] {
-			t.Errorf("the row %q gives the post-quantum status %q, which is not one of the three", row[0], st)
+			t.Errorf("the row %q gives the post-quantum status %q, which is not one of the four", row[0], st)
 		}
 		for _, m := range regexp.MustCompile("`([^`]+)`").FindAllStringSubmatch(row[2], -1) {
 			listed[m[1]] = true

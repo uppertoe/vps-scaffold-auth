@@ -43,6 +43,7 @@ func main() {
 	totpEnroll := flag.String("totp-enroll", "", "provision a TOTP secret for an admin `email`, print the otpauth URL, and exit")
 	totpRemove := flag.String("totp-remove", "", "remove the stored TOTP secret for an admin `email`, and exit")
 	genSigningKey := flag.Bool("gen-signing-key", false, "print a new AUTH_SIGNING_KEY (hex) on the first line and its signing-keys.pub line on the second, and exit")
+	genSigningKeyMLDSA87 := flag.Bool("gen-signing-key-ml-dsa-87", false, "print a new AUTH_SIGNING_KEY_ML_DSA_87 (hex) on the first line and its signing-keys-ml-dsa-87.pub line on the second, and exit")
 	initPath := flag.String("init", "", "write a new .env at `path` from an example, with new secrets, and the public signing key to signing-keys.pub beside it, and exit; - writes the .env to stdout, which must not be a terminal")
 	initProfile := flag.String("init-profile", "personal", "the example -init starts from: "+strings.Join(initProfiles, ", "))
 	seedPath := flag.String("seed", "", "seed a lab or test deployment from the JSON `file`, with the gateway stopped and SEED_ALLOW=lab set, and exit")
@@ -71,6 +72,9 @@ func main() {
 	}
 	if *checkGuards != "" {
 		os.Exit(runCheckGuards(*checkGuards, os.Stdout, os.Stderr))
+	}
+	if *genSigningKeyMLDSA87 {
+		os.Exit(runGenSigningKeyMLDSA87(os.Stdout, os.Stderr))
 	}
 	if *checkConfig {
 		os.Exit(runCheckConfig(os.Stdout, os.Stderr))
@@ -335,6 +339,22 @@ func runTOTPEnroll(rawEmail string) int {
 // The first line is a secret.
 func runGenSigningKey(w io.Writer) int {
 	seed, line := assertion.Generate()
+	fmt.Fprintln(w, seed)
+	fmt.Fprintln(w, line)
+	return 0
+}
+
+// runGenSigningKeyMLDSA87 is -gen-signing-key-ml-dsa-87: it prints a new
+// ML-DSA-87 seed in hex, for AUTH_SIGNING_KEY_ML_DSA_87 in the server's sops
+// secrets, and on the next line its public half as a line of the ML-DSA-87
+// key file (signing-keys-ml-dsa-87.pub), about 3,500 characters long. Like
+// -gen-signing-key, it reads no configuration. The first line is a secret.
+func runGenSigningKeyMLDSA87(w, stderr io.Writer) int {
+	seed, line, err := assertion.GenerateMLDSA87()
+	if err != nil {
+		fmt.Fprintln(stderr, "ML-DSA-87 key:", err)
+		return 1
+	}
 	fmt.Fprintln(w, seed)
 	fmt.Fprintln(w, line)
 	return 0

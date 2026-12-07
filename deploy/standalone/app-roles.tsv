@@ -2,7 +2,7 @@
 # are separated by one TAB; internal/roles/manifest.go describes the format.
 # The @contract line is the guard contract the Caddyfile beside it declares
 # on its first line.
-@contract	1
+@contract	2
 
 demo	user	User	app.{$DOMAIN}
 @label	demo	Demo app

@@ -581,9 +581,13 @@ A catalogue may not use backticks, heredocs, or environment placeholders
 would then read other lines than the check does. The guard contract is a separate number from the
 [app identity contract](security/app-identity-contract.md).
 
-Version 1's snippets are in
-[`internal/guardcontract/versions/1.caddy`](internal/guardcontract/versions/1.caddy),
-which the gateway embeds. A server's copy of each named snippet must be
+Each version's snippets are in `internal/guardcontract/versions/N.caddy`,
+which the gateway embeds. The catalogues here declare version 2
+([`versions/2.caddy`](internal/guardcontract/versions/2.caddy)): version 1
+([`versions/1.caddy`](internal/guardcontract/versions/1.caddy)) with every
+strip also deleting a client's `Remote-Assertion-ML-DSA-87` and every header
+whose name holds an underscore, and every gate copying the gateway's
+`Remote-Assertion-ML-DSA-87`. A server's copy of each named snippet must be
 identical to that text, apart from comments, blank lines and spacing, so that
 copying `deploy/auth.caddy` whole is the way to keep it. A server's own
 additions, such as a snippet that serves icons without sign-in, belong in
@@ -612,8 +616,8 @@ runs `-check-guards` with the new image, in the server's CI and in the check
 before each deploy. In this repository, `caddy_contract_test.go` runs the
 same check on every catalogue shipped here.
 
-The catalogue declares its version on its first line, `# guard-contract: 1`.
-The gateway reads the number from the manifest's `@contract<TAB>1` line, and
+The catalogue declares its version on its first line, `# guard-contract: 2`.
+The gateway reads the number from the manifest's `@contract<TAB>2` line, and
 `-check-config` compares it with the version the gateway needs. When the
 manifest declares none or an older one, the check prints:
 
@@ -668,6 +672,26 @@ request that added the pin, the catalogue and the manifest together.
 
 A later version of the guard contract follows the same order: every server's
 catalogue declares the new version before a gateway release requires it.
+
+**Version 2.** This release ships guard contract 2 and still needs only 1,
+so a server on version 1 deploys as before. Two things change for a server
+that has not yet copied version 2:
+
+- its e2e run with `E2E_AUTH_CADDY` fails until its catalogue takes version
+  2, because the suite now sends `Remote_User` and the other underscore
+  spellings, and the ML-DSA-87 header, on every route, and requires that no
+  app receives them;
+- the gateway refuses `AUTH_SIGNING_KEY_ML_DSA_87` unless the manifest
+  declares guard contract 2, since a version 1 catalogue would pass a
+  client's `Remote-Assertion-ML-DSA-87` to the apps.
+
+Version 2 deletes every request header whose name holds an underscore, on
+every guarded and public route. Caddy 2.11 already drops such headers, and
+headers whose names hold a dot, before any route runs, unless a server lists
+them in `expected_underscore_headers`; the strips in version 2 are a second
+layer that holds when a server does, or runs an older Caddy. An app that reads
+a client's header spelt with an underscore must be given a hyphenated name
+instead.
 
 #### Rotating the data key
 
@@ -1434,6 +1458,45 @@ Rotate the key in three reviewed commits, each deployed before the next:
 3. Remove the old public line, and deploy.
 
 Rotate in a quiet hour, because every gated app is recreated.
+
+#### The ML-DSA-87 assertion
+
+With `AUTH_SIGNING_KEY_ML_DSA_87` set, every admission also carries
+`Remote-Assertion-ML-DSA-87`: the same claims signed with ML-DSA-87 (RFC 9964),
+which the guards copy to the app beside `Remote-Assertion`. It is version 2 of
+the [app identity contract](security/app-identity-contract.md#version-2-the-ml-dsa-87-assertion),
+for apps that are to stop relying on Ed25519. The note is about 6.5 KB, so an
+app on a stack with a small header limit should be checked before it receives
+both. Without the key the header is sent empty, and everything else is as
+before.
+
+ML-DSA-87 signing costs about twenty times what Ed25519 does, so the gateway
+reuses a note for the same app, identity, roles and kind of reader while at
+least 15 of its 60 seconds are left, and signs afresh on any change. It holds
+at most 1,024 notes, about 7 MiB.
+
+The key needs guard contract 2: the gateway refuses it unless the manifest's
+`@contract` is 2 or later, because an older catalogue neither strips a
+client's copy of the header nor copies the gateway's. An ML-DSA-87 key is
+also published before it signs. Generate the pair with:
+
+```bash
+docker run --rm ghcr.io/uppertoe/vps-scaffold-auth:<tag> -gen-signing-key-ml-dsa-87
+```
+
+The first line is the seed: put it in the server's sops secrets as
+`AUTH_SIGNING_KEY_ML_DSA_87`. The second line, about 3,500 characters, goes in
+the server repo's `apps/auth/signing-keys-ml-dsa-87.pub`. Mount that file
+read-only and point `AUTH_SIGNING_KEYS_FILE_ML_DSA_87` at it. The gateway
+refuses to start with the key and no file, with the file and no key, or with
+a file that does not list the key, and `-check-config` makes the same checks.
+The file is separate from `signing-keys.pub` because a release that reads only
+Ed25519 keys refuses a whole file that holds any other line.
+
+An app moves to ML-DSA-87 by setting its own policy, `ASSERTION_ALG=ML-DSA-87`,
+in warn mode and then in enforce mode, while the gateway signs both. Once no
+app's policy is `EdDSA`, `AUTH_SIGNING_KEY` can be removed. The gateway must
+never stop signing an algorithm that an app's policy names.
 
 ## Security notes
 

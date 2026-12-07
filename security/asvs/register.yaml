@@ -323,6 +323,8 @@
     - row G62
     - mutation SM09
     - mutation SM10
+    - mutation SM86
+    - mutation SM88
   note: "Code requests, mail sends, guesses, uploads and drawings are limited per address, per network and in total. The mutation catalogue found that no test held the per-network limit on code requests (SM10); TestCodeRequestsLimitedPerAddress now holds it."
 - id: V2.4.2
   level: 3
@@ -1399,20 +1401,29 @@
     - test TestPoWRefusesBadProofs
     - test TestSiteBudgetKnownDeviceIsTheBrowserNotTheIP
     - code internal/session/session.go decode
-  note: "The gateway's signed cookies, proof-of-work tokens and known-device entries are each checked by HMAC-SHA256 before their content is read."
+    - row G90
+    - mutation SM80
+    - mutation SM85
+    - mutation SM87
+  note: "The gateway's signed cookies, proof-of-work tokens and known-device entries are each checked by HMAC-SHA256 before their content is read. The ML-DSA-87 assertion the gateway issues is reused only for byte-identical claims, so it never says other than the headers beside it (G90)."
 - id: V9.1.2
   level: 1
   status: reviewed
   evidence:
     - code internal/session/session.go decode
     - code internal/server/signed_identity.go admit
-  note: "Each token has one fixed algorithm and no algorithm header is read: HMAC-SHA256 for the gateway's own tokens, and Ed25519 for the assertion it issues."
+    - row G90
+  note: "Each token has one fixed algorithm and no algorithm header is read: HMAC-SHA256 for the gateway's own tokens, Ed25519 for the assertion it issues, and ML-DSA-87 for the second assertion, in its own header, which an app's policy chooses instead of Ed25519 and never beside it (contract version 2)."
 - id: V9.1.3
   level: 1
   status: reviewed
   evidence:
     - code internal/session/session.go NewManager
     - code internal/server/signed_identity.go loadSigner
+    - row G90
+    - mutation SM82
+    - mutation SM83
+    - mutation SM84
   note: "Keys come only from the server's settings; no token names its own key source."
 - id: V9.2.1
   level: 1
@@ -1422,7 +1433,8 @@
     - test TestPoWRefusesBadProofs
     - test TestOldCookieGainsNoTime
     - mutation SM43
-  note: "Every token's expiry is checked before it is used."
+    - mutation SM81
+  note: "Every token's expiry is checked before it is used, and a cached ML-DSA-87 assertion is sent only with at least 15 of its 60 seconds left (G90)."
 - id: V9.2.2
   level: 2
   status: automated
@@ -1654,7 +1666,8 @@
   status: reviewed
   evidence:
     - doc security/policies/crypto-inventory.md
-  note: "The inventory is held current by TestCryptoInventoryNamesEveryPackage, which also requires every row to give the key size, exposure, post-quantum status, rotation, replacement and migration blocker. It states the long-term targets of ASD's ISM and NIST (ML-DSA-87, ML-KEM-1024, AES-256, SHA-384 or SHA-512) and notes that the gateway makes no key exchange of its own. The plan has no dates."
+    - row G90
+  note: "The inventory is held current by TestCryptoInventoryNamesEveryPackage, which also requires every row to give the key size, exposure, post-quantum status, rotation, replacement and migration blocker. It states the long-term targets of ASD's ISM and NIST (ML-DSA-87, ML-KEM-1024, AES-256, SHA-384 or SHA-512) and notes that the gateway makes no key exchange of its own. The assertion's migration has begun: the gateway can sign it with ML-DSA-87 beside Ed25519 (G90), and the contract's version 2 sets out how each app moves and how Ed25519 is then dropped. The plan has no dates."
 - id: V11.2.1
   level: 2
   status: reviewed
@@ -1662,7 +1675,8 @@
     - code internal/secretbox/secretbox.go Seal
     - code internal/otp/otp.go HashKeyed
     - code internal/server/signed_identity.go loadSigner
-  note: "Every primitive comes from Go's standard crypto packages. Only the WebAuthn parsing is the gateway's own, and its signature checks use crypto/ecdsa."
+    - code internal/assertion/mldsa.go NewMLDSASigner
+  note: "Every primitive comes from Go's standard crypto packages, ML-DSA-87 included (crypto/mldsa, checked against RFC 9964's published example). Only the WebAuthn parsing is the gateway's own, and its signature checks use crypto/ecdsa."
 - id: V11.2.2
   level: 2
   status: automated
@@ -1677,8 +1691,11 @@
     - test TestCheckConfigReportsTheKeyRotation
     - test TestWithdrawingAnAlgorithmRefusesItsPasskeys
     - test TestOldDatabaseGainsThePasskeyAlgorithm
+    - test TestMLDSASigningKeyAtStartUp
+    - test TestRFC9964Vector
     - row G77
     - row G79
+    - row G90
     - doc security/policies/key-management.md
     - doc security/policies/crypto-inventory.md
     - mutation SM48
@@ -1701,6 +1718,7 @@
     - code internal/session/session.go Verify
     - code internal/totp/totp.go validateAt
     - code internal/server/members_api.go reader
+    - mutation SM89
   note: "Every comparison of a secret, MAC, hash or code uses subtle.ConstantTimeCompare or hmac.Equal, and the TOTP check compares every step in the window without stopping."
 - id: V11.2.5
   level: 3
