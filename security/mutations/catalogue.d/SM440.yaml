@@ -1,13 +1,13 @@
 # A replayed retirement of a workspace the restore lacks leaves its ID free (internal/store/workspaces.go)
 
 - id: SM440
-  control: "A restore from before a workspace was made and retired still never gives its ID to another workspace."
+  control: "A retirement replayed on a database that lacks the workspace inserts it retired, so its ID is never given to another workspace."
   row: G99
   asvs: V8.2.2
   file: internal/store/workspaces.go
   package: ./internal/restoreguard
   tests:
-    - TestRetiredIdNotReusableAfterRestore
+    - TestRetirementReplayReservesTheID
   find: |
     `INSERT INTO workspaces (app, id, name, created_at, retired_at) VALUES (?, ?, ?, ?, ?)
     		 ON CONFLICT(app, id) DO UPDATE SET retired_at = CASE WHEN retired_at = 0 THEN excluded.retired_at ELSE retired_at END`,

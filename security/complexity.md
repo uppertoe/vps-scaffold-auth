@@ -18,25 +18,25 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/netsplit` | 1 | 130 | 91 |
 | `internal/otp` | 1 | 56 | 36 |
 | `internal/passkey` | 1 | 553 | 355 |
-| `internal/policy` | 1 | 520 | 319 |
+| `internal/policy` | 1 | 519 | 319 |
 | `internal/ratelimit` | 1 | 398 | 254 |
 | `internal/roles` | 2 | 954 | 678 |
 | `internal/secretbox` | 1 | 184 | 113 |
 | `internal/session` | 3 | 871 | 508 |
 | `internal/totp` | 2 | 291 | 208 |
-| `internal/server` (39 of its 107 files, below) | 39 | 11582 | 7913 |
-| **Total** | **72** | **20029** | **13661** |
+| `internal/server` (39 of its 107 files, below) | 39 | 11593 | 7921 |
+| **Total** | **72** | **20039** | **13669** |
 
 The files of `internal/server` counted:
 
 | File | Lines | Code lines |
 |---|---:|---:|
-| `account_delete.go` | 232 | 167 |
+| `account_delete.go` | 231 | 167 |
 | `admin.go` | 368 | 279 |
 | `admin_step.go` | 286 | 187 |
 | `admin_totp.go` | 406 | 334 |
-| `admission.go` | 180 | 133 |
-| `app_roles.go` | 432 | 291 |
+| `admission.go` | 179 | 133 |
+| `app_roles.go` | 437 | 294 |
 | `app_roles_signin.go` | 395 | 254 |
 | `breakglass.go` | 280 | 174 |
 | `card_scan.go` | 581 | 447 |
@@ -48,7 +48,7 @@ The files of `internal/server` counted:
 | `invite_public.go` | 383 | 301 |
 | `key_rotation.go` | 318 | 226 |
 | `known_device.go` | 111 | 75 |
-| `members_api.go` | 325 | 241 |
+| `members_api.go` | 333 | 246 |
 | `new_browser.go` | 85 | 50 |
 | `own_sessions.go` | 387 | 311 |
 | `passkeys.go` | 473 | 254 |

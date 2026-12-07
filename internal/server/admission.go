@@ -147,7 +147,6 @@ func (s *Server) carryOut(w http.ResponseWriter, r *http.Request, id *session.Id
 	case policy.ChooseWorkspace:
 		s.redirectToChoice(w, r, d.App)
 	case policy.Unavailable:
-
 		s.renderUnavailable(w, s.reconstructOriginalURL(r))
 	case policy.DeniedPersonOnly:
 		s.redirectToDeniedPerson(w, r)

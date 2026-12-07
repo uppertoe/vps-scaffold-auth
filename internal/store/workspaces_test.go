@@ -115,6 +115,56 @@ func TestWorkspaceStoreIsolation(t *testing.T) {
 	}
 }
 
+// A session's choice of a workspace is forgotten when the workspace is
+// retired and when its member is removed from it, and only then; and a
+// role is never given in a retired workspace, even to a member whose row
+// is left over in it.
+func TestWorkspaceChoicesAreForgotten(t *testing.T) {
+	ctx := context.Background()
+	st := wsStore(t)
+	now := time.Now()
+	for _, id := range []string{"north", "south", "east"} {
+		if err := st.CreateWorkspace(ctx, Workspace{App: "ledger", ID: id, Name: id, CreatedAt: now}, ev()); err != nil {
+			t.Fatal(err)
+		}
+		if err := st.PutWorkspaceMember(ctx, WorkspaceMember{App: "ledger", Workspace: id, Email: "amy@example.com", CreatedAt: now}, ev()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	session := func(hash string) int64 {
+		sid, err := st.CreateSession(ctx, Session{Hash: []byte(hash), Email: "amy@example.com", SignedIn: now, Renewed: now, TTL: time.Hour, Expires: now.Add(time.Hour), LastSeen: now})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return sid
+	}
+	a, b, c := session("a"), session("b"), session("c")
+	for sid, ws := range map[int64]string{a: "north", b: "south", c: "east"} {
+		if err := st.SetWorkspaceChoice(ctx, sid, "ledger", ws); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := st.RetireWorkspace(ctx, "ledger", "north", now, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.RemoveWorkspaceMember(ctx, "ledger", "south", "amy@example.com", nil); err != nil {
+		t.Fatal(err)
+	}
+	for sid, want := range map[int64]string{a: "", b: "", c: "east"} {
+		if got, _ := st.WorkspaceChoice(ctx, sid, "ledger"); got != want {
+			t.Errorf("session %d's choice is %q, want %q", sid, got, want)
+		}
+	}
+	// A membership row left in a retired workspace (no path writes one,
+	// so it is made here by hand) is given no role.
+	if _, err := st.db.ExecContext(ctx, `UPDATE workspaces SET retired_at = ? WHERE app = 'ledger' AND id = 'east'`, now.Unix()); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.GiveWorkspaceRole(ctx, WorkspaceRole{App: "ledger", Workspace: "east", Email: "amy@example.com", Role: "user", CreatedAt: now}, ev()); err != ErrNotAMember {
+		t.Errorf("a role in a retired workspace: %v, want ErrNotAMember", err)
+	}
+}
+
 // The access review removes a workspace role only while it is exactly as
 // it was read.
 func TestRemoveUnusedWorkspaceRolesKeepsARegivenRole(t *testing.T) {

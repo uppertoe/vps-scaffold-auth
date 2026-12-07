@@ -586,6 +586,7 @@ func TestWorkspaceChangeIsAuditedAndEmailed(t *testing.T) {
 // unknown keyword naming a workspace is skipped, and a @tenant app's card
 // lines are skipped wherever they stand.
 func TestManifestCannotGrantMembership(t *testing.T) {
+	standardOnly(t)
 	path := filepath.Join(t.TempDir(), "app-roles.tsv")
 	m := wsAppRoles +
 		"@member\tledger\tnorth\tamy@example.com\n" +
@@ -812,7 +813,13 @@ func TestWorkspaceReviewClockPerWorkspace(t *testing.T) {
 		if err := srv.store.RecordWorkspaceUse(ctx, "ledger", "north", "amy@example.com", clk.Now()); err != nil {
 			t.Fatal(err)
 		}
+		// The role data is read just before the run, at the same moment, so
+		// only the run's own drop of the cache shows its removal at once.
+		srv.roleData(ctx)
 		srv.runAccessReview(ctx)
+	}
+	if got := srv.roleData(ctx).ws.WorkspaceHeld(srv.appRoles.Apps["ledger"], "amy@example.com", "south", clk.Now()); len(got) != 0 {
+		t.Errorf("the role data still holds south's removed role: %v", got)
 	}
 	ws, err := srv.loadWorkspaces(ctx)
 	if err != nil {

@@ -116,14 +116,17 @@ type WorkspaceNotice struct {
 	Basis, SentAt               time.Time
 }
 
-// WorkspaceStore is the workspaces' part of Store. Every removal in it
-// (RetireWorkspace, RemoveWorkspaceMember, NarrowWorkspaceMember,
-// TakeWorkspaceRole, RemoveUnusedWorkspaceRoles) is recorded in the restore
-// ledger by the restore guard's wrapper, so that it is made again after a
-// restore.
+// WorkspaceStore is the workspaces' part of Store. A creation
+// (CreateWorkspace) and every removal (RetireWorkspace,
+// RemoveWorkspaceMember, NarrowWorkspaceMember, TakeWorkspaceRole,
+// RemoveUnusedWorkspaceRoles) are recorded in the restore ledger by the
+// restore guard's wrapper, so that each is made again after a restore: a
+// creation as a retired workspace (ReserveWorkspaceID), so that its ID is
+// never used again.
 type WorkspaceStore interface {
 	CreateWorkspace(ctx context.Context, w Workspace, e AdminEvent) error
 	RetireWorkspace(ctx context.Context, app, id string, at time.Time, e *AdminEvent) error
+	ReserveWorkspaceID(ctx context.Context, app, id string, at time.Time) error
 	ListWorkspaces(ctx context.Context) ([]Workspace, error)
 	PutWorkspaceMember(ctx context.Context, m WorkspaceMember, e AdminEvent) error
 	RemoveWorkspaceMember(ctx context.Context, app, ws, email string, e *AdminEvent) error
@@ -215,6 +218,18 @@ func (s *SQLite) RetireWorkspace(ctx context.Context, app, id string, at time.Ti
 		}
 	}
 	return tx.Commit()
+}
+
+// ReserveWorkspaceID keeps an ID the app has used: when the database holds
+// no workspace with it, one is inserted retired, so the ID can never be
+// given to another workspace. A workspace the database holds is left as it
+// is. It is the restore ledger's replay of a creation.
+func (s *SQLite) ReserveWorkspaceID(ctx context.Context, app, id string, at time.Time) error {
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO workspaces (app, id, name, created_at, retired_at) VALUES (?, ?, ?, ?, ?)
+		 ON CONFLICT(app, id) DO NOTHING`,
+		app, id, id, at.Unix(), at.Unix())
+	return err
 }
 
 // ListWorkspaces returns every workspace, retired ones included, by app and

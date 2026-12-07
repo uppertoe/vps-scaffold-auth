@@ -27,7 +27,6 @@ import (
 func (s *Server) inviteRole(v string) (*roles.App, string, bool) {
 	app, role, ok := strings.Cut(v, ":")
 	if !ok || !s.appRoles.AppWide(app, role) {
-
 		return nil, "", false
 	}
 	return s.appRoles.Apps[app], role, true

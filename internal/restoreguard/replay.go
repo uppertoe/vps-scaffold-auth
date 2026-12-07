@@ -74,7 +74,7 @@ func RegisterReplay(kind string, args int, fn func(ctx context.Context, db DB, a
 	switch kind {
 	case KindPasskey, KindCard, KindCardReplaced, KindAuthenticator, KindMember, KindSync, KindGroup,
 		KindInclude, KindDomain, KindRole, KindRoleUntil, KindReader, KindGuest, KindCheckpoint, KindVoid,
-		KindWorkspace, KindWorkspaceMember, KindWorkspaceRole, "":
+		KindWorkspace, KindWorkspaceMember, KindWorkspaceRole, KindWorkspaceCreated, "":
 		panic("restoreguard: " + kind + " is a built-in kind")
 	}
 	if _, dup := extraKinds[kind]; dup {
@@ -94,7 +94,7 @@ func (g *Guard) replayOne(ctx context.Context, e Entry, out *Replayed) error {
 	want := map[string]int{
 		KindPasskey: 1, KindCard: 1, KindCardReplaced: 1, KindAuthenticator: 2, KindMember: 2,
 		KindGroup: 1, KindInclude: 2, KindDomain: 2, KindRole: 4, KindRoleUntil: 5, KindReader: 2,
-		KindWorkspace: 2, KindWorkspaceRole: 4,
+		KindWorkspace: 2, KindWorkspaceRole: 4, KindWorkspaceCreated: 2,
 	}
 	n, known := want[e.Kind]
 	var bad bool
@@ -205,6 +205,8 @@ func (g *Guard) replayOne(ctx context.Context, e Entry, out *Replayed) error {
 		lists := a[1:]
 		_, err := db.DeleteGuestAccount(ctx, a[0], func(g string) bool { return !slices.Contains(lists, g) })
 		return err
+	case KindWorkspaceCreated:
+		return db.ReserveWorkspaceID(ctx, a[0], a[1], time.Unix(e.At, 0))
 	case KindWorkspace:
 		return db.RetireWorkspace(ctx, a[0], a[1], time.Unix(e.At, 0), nil)
 	case KindWorkspaceMember:

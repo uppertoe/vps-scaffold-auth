@@ -471,7 +471,6 @@ func (s *Server) giveRefusal(ctx context.Context, w *rolesWorld, a *roles.App, a
 		return fmt.Sprintf(msgWsAppWideRole, a.Label)
 	}
 	if _, declared := a.Roles[as.Role]; !declared {
-
 		return msgGiveNoSuchRole
 	}
 	// Only a card can hold a card role.

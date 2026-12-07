@@ -9,6 +9,8 @@
   tests:
     - TestWorkspaceStoreIsolation
   find: |
-     ON CONFLICT(app, id) DO NOTHING`,
+    `INSERT INTO workspaces (app, id, name, created_by, created_at) VALUES (?, ?, ?, ?, ?)
+    		 ON CONFLICT(app, id) DO NOTHING`,
   replace: |
-     ON CONFLICT(app, id) DO UPDATE SET retired_at = 0, name = excluded.name`,
+    `INSERT INTO workspaces (app, id, name, created_by, created_at) VALUES (?, ?, ?, ?, ?)
+    		 ON CONFLICT(app, id) DO UPDATE SET retired_at = 0, name = excluded.name`,

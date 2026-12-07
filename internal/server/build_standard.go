@@ -6,6 +6,7 @@ import (
 	"context"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/policy"
+	"github.com/uppertoe/vps-scaffold-auth/internal/roles"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 )
 
@@ -40,3 +41,7 @@ func (s *Server) tenantFor(d policy.Decision, id *session.Identity) string {
 	}
 	return d.Tenant
 }
+
+// refuseTenantApps accepts every manifest in the standard build, whose
+// workspaces serve @tenant apps (workspaces.go).
+func refuseTenantApps(roles.Manifest) error { return nil }

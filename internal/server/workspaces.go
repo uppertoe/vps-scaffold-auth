@@ -69,18 +69,15 @@ func (s *Server) loadWorkspaces(ctx context.Context) (roles.Workspaces, error) {
 }
 
 // workspaceChoice is the workspace the session has chosen in app a, for
-// the decision, or "" for none. It is read only for a person who is a
-// current member of more than one of the app's workspaces: with one, there
-// is nothing to choose. A choice of a workspace the person is no longer a
-// member of is forgotten here, so that it is never taken up again without
-// being made again. A failed read is no choice, which sends the person to
-// choose.
+// the decision, or "" for none. A choice of a workspace the person is not a
+// current member of (removed, ended or retired) is forgotten here, however
+// many memberships are left, so that a membership given back or extended
+// later never takes it up again without its being made again. Only a
+// person who is a current member of more than one of the app's workspaces
+// has a choice to make; with one, there is nothing to choose. A failed read
+// is no choice, which sends the person to choose.
 func (s *Server) workspaceChoice(ctx context.Context, id *session.Identity, a *roles.App, ws roles.Workspaces, now time.Time) string {
 	if !workspacePerson(id) || id.SID == 0 {
-		return ""
-	}
-	mine := ws.MemberOf(a, id.Email, now)
-	if len(mine) < 2 {
 		return ""
 	}
 	chosen, err := s.store.WorkspaceChoice(ctx, id.SID, a.Name)
@@ -88,10 +85,14 @@ func (s *Server) workspaceChoice(ctx context.Context, id *session.Identity, a *r
 		slog.Error("workspaces: reading a session's choice", "app", logValue(a.Name), "err", logErr(err))
 		return ""
 	}
+	mine := ws.MemberOf(a, id.Email, now)
 	if chosen != "" && !slices.Contains(mine, chosen) {
 		if err := s.store.ClearWorkspaceChoice(ctx, id.SID, a.Name); err != nil {
 			slog.Error("workspaces: forgetting a choice", "app", logValue(a.Name), "err", logErr(err))
 		}
+		return ""
+	}
+	if len(mine) < 2 {
 		return ""
 	}
 	return chosen
@@ -239,14 +240,22 @@ func (s *Server) handleWorkspace(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, s.loginURL(s.choiceURL(q.Get("app"), rd)), http.StatusFound)
 		return
 	}
-	a := s.workspaceApp(q.Get("app"))
-	if a == nil {
-		s.render(w, http.StatusNotFound, "message", pageData{Title: msgWsNoAppTitle, Message: msgWsNoApp, LinkHref: s.cfg.PublicURL + "/welcome", LinkText: msgWsBack})
-		return
-	}
 	st, fresh := s.roleDataFresh(r.Context())
 	if !fresh {
-		s.renderUnavailable(w, s.choiceURL(a.Name, rd))
+		s.renderUnavailable(w, s.choiceURL(q.Get("app"), rd))
+		return
+	}
+	// An app that does not use workspaces, an unknown name and an app the
+	// person is a member of no workspace of get the same answer, which
+	// names no app, so the page cannot be used to learn which apps use
+	// workspaces.
+	a := s.workspaceApp(q.Get("app"))
+	var mine []string
+	if a != nil {
+		mine = st.ws.MemberOf(a, id.Email, now)
+	}
+	if len(mine) == 0 {
+		s.render(w, http.StatusForbidden, "message", pageData{Title: msgWsNoneTitle, LinkHref: s.cfg.PublicURL + "/welcome", LinkText: msgWsBack})
 		return
 	}
 	csrf, err := s.sessions.EnsureCSRF(w, r, csrfTTL, now)
@@ -254,12 +263,7 @@ func (s *Server) handleWorkspace(w http.ResponseWriter, r *http.Request) {
 		s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong"})
 		return
 	}
-	mine := st.ws.MemberOf(a, id.Email, now)
 	back := s.choiceReturn(a, rd)
-	if len(mine) == 0 {
-		s.render(w, http.StatusForbidden, "message", pageData{Title: msgWsNoneTitle, Message: fmt.Sprintf(msgWsNone, a.Label), LinkHref: s.cfg.PublicURL + "/welcome", LinkText: msgWsBack})
-		return
-	}
 	names := workspaceNames(st.ws, a.Name)
 	chosen := ""
 	if len(mine) == 1 {
@@ -307,20 +311,17 @@ func (s *Server) handleWorkspaceChoose(w http.ResponseWriter, r *http.Request) {
 		s.render(w, http.StatusForbidden, "message", pageData{Title: msgWsRefusedTitle, Message: msgWsExpired, LinkHref: s.choiceURL(appName, rd), LinkText: msgWsBack})
 		return
 	}
-	a := s.workspaceApp(appName)
-	if a == nil {
-		s.render(w, http.StatusNotFound, "message", pageData{Title: msgWsNoAppTitle, Message: msgWsNoApp, LinkHref: s.cfg.PublicURL + "/welcome", LinkText: msgWsBack})
-		return
-	}
 	st, fresh := s.roleDataFresh(r.Context())
 	if !fresh {
-		s.renderUnavailable(w, s.choiceURL(a.Name, rd))
+		s.renderUnavailable(w, s.choiceURL(appName, rd))
 		return
 	}
-	ws := r.PostFormValue("workspace")
-	if !slices.Contains(st.ws.MemberOf(a, id.Email, now), ws) {
-		s.logRefusal(refusedRole, r, "a choice of a workspace the person is not a member of", "email", id.Email, "app", a.Name)
-		s.render(w, http.StatusForbidden, "message", pageData{Title: msgWsRefusedTitle, Message: msgWsRefused, LinkHref: s.choiceURL(a.Name, rd), LinkText: msgWsBack})
+	// A choice in an app that does not use workspaces gets the same answer
+	// as a choice of a workspace the person is not a member of.
+	a, ws := s.workspaceApp(appName), r.PostFormValue("workspace")
+	if a == nil || !slices.Contains(st.ws.MemberOf(a, id.Email, now), ws) {
+		s.logRefusal(refusedRole, r, "a choice of a workspace the person is not a member of", "email", id.Email, "app", appName)
+		s.render(w, http.StatusForbidden, "message", pageData{Title: msgWsRefusedTitle, Message: msgWsRefused, LinkHref: s.choiceURL(appName, rd), LinkText: msgWsBack})
 		return
 	}
 	if err := s.store.SetWorkspaceChoice(r.Context(), id.SID, a.Name, ws); err != nil {

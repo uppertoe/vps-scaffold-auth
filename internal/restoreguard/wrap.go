@@ -274,6 +274,13 @@ func (r *recording) RemoveUnusedGrants(ctx context.Context, take []store.RoleAss
 	return removed, err
 }
 
+// CreateWorkspace records the creation before it commits (and voids the
+// record if it fails, as for a removal), so that a restore from before it
+// still keeps the ID from being given to another workspace.
+func (r *recording) CreateWorkspace(ctx context.Context, w store.Workspace, e store.AdminEvent) error {
+	return r.simple(ctx, func() error { return r.Store.CreateWorkspace(ctx, w, e) }, one(KindWorkspaceCreated, w.App, w.ID))
+}
+
 // RetireWorkspace records the retirement before it is made, so that a
 // restore from before it retires the workspace again and never offers its
 // ID to another.

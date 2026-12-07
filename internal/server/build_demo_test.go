@@ -4,11 +4,38 @@ package server
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
+
+// A demonstration build refuses to start on a manifest that declares a
+// @tenant app, at start (New) and at -check-config, rather than mix its
+// persona tenants with workspace roles. A manifest without one is loaded.
+func TestDemoBuildRefusesATenantManifest(t *testing.T) {
+	dir := t.TempDir()
+	with := filepath.Join(dir, "with.tsv")
+	without := filepath.Join(dir, "without.tsv")
+	if err := os.WriteFile(with, []byte("caffeine\tuser\tUser\tcaffeine.{$DOMAIN}\nledger\tuser\tUser\tledger.{$DOMAIN}\n@tenant\tledger\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(without, []byte("caffeine\tuser\tUser\tcaffeine.{$DOMAIN}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadAppRoles(with, "example.com", nil); err == nil || !strings.Contains(err.Error(), "ledger declares @tenant") {
+		t.Errorf("start with a @tenant app: %v, want a refusal naming ledger", err)
+	}
+	if _, err := CheckManifest(with, "example.com", nil); err == nil {
+		t.Error("-check-config accepted a @tenant app")
+	}
+	if _, err := loadAppRoles(without, "example.com", nil); err != nil {
+		t.Errorf("start without a @tenant app: %v", err)
+	}
+}
 
 // A demonstration build has no admin pages and no admin door: each answers
 // as an unknown path does, so there is no second step to skip.

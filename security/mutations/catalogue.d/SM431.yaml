@@ -9,6 +9,6 @@
   tests:
     - TestForgedChoiceIsRefused
   find: |
-    	if !slices.Contains(st.ws.MemberOf(a, id.Email, now), ws) {
+    	if a == nil || !slices.Contains(st.ws.MemberOf(a, id.Email, now), ws) {
   replace: |
-    	if !slices.Contains(st.ws.MemberOf(a, id.Email, now), ws) && false {
+    	if a == nil || (!slices.Contains(st.ws.MemberOf(a, id.Email, now), ws) && false) {

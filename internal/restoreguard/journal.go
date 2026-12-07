@@ -31,9 +31,15 @@ const (
 	// a removal, with the member's roles there; with a fourth argument, the
 	// new end (Unix seconds), as that end brought forward. A role's removal
 	// is replayed in its own workspace only.
-	KindWorkspace       = "workspace"        // app, workspace
-	KindWorkspaceMember = "workspace-member" // app, workspace, address[, the new end]
-	KindWorkspaceRole   = "workspace-role"   // app, workspace, address, role
+	// A workspace's creation is recorded too, before it commits, though it
+	// is not a removal: a restore from before it would otherwise forget the
+	// ID, and an administrator could give it to other people, whom the app
+	// would then show the first workspace's data. It is replayed by inserting
+	// the workspace retired when the restored database lacks it.
+	KindWorkspaceCreated = "workspace-created" // app, workspace
+	KindWorkspace        = "workspace"         // app, workspace
+	KindWorkspaceMember  = "workspace-member"  // app, workspace, address[, the new end]
+	KindWorkspaceRole    = "workspace-role"    // app, workspace, address, role
 	// KindCheckpoint marks how far the ledger reaches: written at each
 	// start and every hour, it repeats nothing.
 	KindCheckpoint = "checkpoint"

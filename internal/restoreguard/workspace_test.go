@@ -97,6 +97,79 @@ func TestWorkspaceRemovalSurvivesARestore(t *testing.T) {
 	}
 }
 
+// TestCreatedIdNotReusableAfterRestore: a workspace made after the backup,
+// and still in use when the database is restored, is not in the restored
+// database; the replay inserts it retired, so its ID is never given to
+// other people, whom the app would show the first workspace's data.
+func TestCreatedIdNotReusableAfterRestore(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	e.start()
+	st := e.g.Wrap(e.st)
+	path := e.backup()
+	if err := st.CreateWorkspace(ctx, store.Workspace{App: "ledger", ID: "acme", Name: "Acme", CreatedAt: time.Now()}, wsEvent()); err != nil {
+		t.Fatal(err)
+	}
+	// A refused creation records nothing that a replay makes again.
+	if err := st.CreateWorkspace(ctx, store.Workspace{App: "ledger", ID: "acme", Name: "Acme again", CreatedAt: time.Now()}, wsEvent()); err != store.ErrWorkspaceExists {
+		t.Fatalf("a second acme: %v", err)
+	}
+	e.putBack(path)
+	v, entries := e.start()
+	if !v.Restored || !v.Known {
+		t.Fatalf("the restore was not found: %+v", v)
+	}
+	if len(entries) != 1 || entries[0].Kind != KindWorkspaceCreated {
+		t.Fatalf("entries to make again: %+v, want the one creation", entries)
+	}
+	if rep := e.g.Replay(ctx, entries); rep.Failed != 0 {
+		t.Fatalf("replay: %+v", rep)
+	}
+	spaces, err := e.st.ListWorkspaces(ctx)
+	if err != nil || len(spaces) != 1 || spaces[0].ID != "acme" || spaces[0].RetiredAt.IsZero() {
+		t.Fatalf("workspaces after the replay: %+v (%v), want acme, retired", spaces, err)
+	}
+	if err := e.st.CreateWorkspace(ctx, store.Workspace{App: "ledger", ID: "acme", Name: "Acme", CreatedAt: time.Now()}, wsEvent()); err != store.ErrWorkspaceExists {
+		t.Fatalf("acme made again after the restore: %v, want ErrWorkspaceExists", err)
+	}
+	// Replaying a creation the database already holds changes nothing.
+	if err := e.st.ReserveWorkspaceID(ctx, "ledger", "acme", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.CreateWorkspace(ctx, store.Workspace{App: "ledger", ID: "live", Name: "Live", CreatedAt: time.Now()}, wsEvent()); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.st.ReserveWorkspaceID(ctx, "ledger", "live", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	spaces, _ = e.st.ListWorkspaces(ctx)
+	for _, w := range spaces {
+		if w.ID == "live" && !w.RetiredAt.IsZero() {
+			t.Error("replaying a creation retired a workspace the database holds")
+		}
+	}
+}
+
+// TestRetirementReplayReservesTheID: a retirement replayed on a database
+// that lacks the workspace (a ledger from before creations were recorded,
+// or one put back short) inserts it retired, so its ID is never used again.
+func TestRetirementReplayReservesTheID(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	e.start()
+	rep := e.g.Replay(ctx, []Entry{{Kind: KindWorkspace, Args: []string{"ledger", "old"}, At: time.Now().Unix()}})
+	if rep.Failed != 0 {
+		t.Fatalf("replay: %+v", rep)
+	}
+	spaces, err := e.st.ListWorkspaces(ctx)
+	if err != nil || len(spaces) != 1 || spaces[0].ID != "old" || spaces[0].RetiredAt.IsZero() {
+		t.Fatalf("workspaces after the replay: %+v (%v), want old, retired", spaces, err)
+	}
+	if err := e.st.CreateWorkspace(ctx, store.Workspace{App: "ledger", ID: "old", Name: "Old", CreatedAt: time.Now()}, wsEvent()); err != store.ErrWorkspaceExists {
+		t.Fatalf("old made again: %v, want ErrWorkspaceExists", err)
+	}
+}
+
 // TestRetiredIdNotReusableAfterRestore: a workspace made after the backup
 // and retired is not in the restored database; the replay inserts it
 // retired, so its ID is never given to another workspace of the app.

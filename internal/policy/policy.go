@@ -14,7 +14,6 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
-
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
