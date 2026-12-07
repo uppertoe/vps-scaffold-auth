@@ -37,14 +37,17 @@ func TestRegisterThenSignIn(t *testing.T) {
 	if !cred.Synced {
 		t.Error("a backup-eligible passkey should be marked synced")
 	}
+	if cred.Alg != passkey.AlgES256 {
+		t.Errorf("the credential's algorithm is %d, want ES256 (-7)", cred.Alg)
+	}
 	ch := challenge()
-	n, err := rp.VerifyAssertion(a.SignIn(rp.ID, rp.Origin, ch), ch, cred.PublicKey, cred.SignCount)
+	n, err := rp.VerifyAssertion(a.SignIn(rp.ID, rp.Origin, ch), ch, cred.Alg, cred.PublicKey, cred.SignCount)
 	if err != nil || n != 0 {
 		t.Fatalf("sign-in: count %d, err %v", n, err)
 	}
 	// A synced passkey reports zero every time, which is not a regression.
 	ch = challenge()
-	if _, err := rp.VerifyAssertion(a.SignIn(rp.ID, rp.Origin, ch), ch, cred.PublicKey, 0); err != nil {
+	if _, err := rp.VerifyAssertion(a.SignIn(rp.ID, rp.Origin, ch), ch, passkey.AlgES256, cred.PublicKey, 0); err != nil {
 		t.Fatalf("second sign-in with a zero counter: %v", err)
 	}
 }
@@ -169,7 +172,7 @@ func TestSignInRefusals(t *testing.T) {
 			if tc.key != nil {
 				key = tc.key
 			}
-			if _, err := rp.VerifyAssertion(tc.make(ch), ch, key, 0); !errors.Is(err, tc.want) {
+			if _, err := rp.VerifyAssertion(tc.make(ch), ch, passkey.AlgES256, key, 0); !errors.Is(err, tc.want) {
 				t.Fatalf("got %v, want %v", err, tc.want)
 			}
 		})
@@ -187,13 +190,13 @@ func TestCounterMustAdvance(t *testing.T) {
 		t.Fatal(err)
 	}
 	ch = challenge()
-	n, err := rp.VerifyAssertion(a.SignIn(rp.ID, rp.Origin, ch), ch, cred.PublicKey, cred.SignCount)
+	n, err := rp.VerifyAssertion(a.SignIn(rp.ID, rp.Origin, ch), ch, passkey.AlgES256, cred.PublicKey, cred.SignCount)
 	if err != nil || n != 6 {
 		t.Fatalf("count %d, err %v", n, err)
 	}
 	a.Counter = 5 // the copy, one step behind
 	ch = challenge()
-	if _, err := rp.VerifyAssertion(a.SignIn(rp.ID, rp.Origin, ch), ch, cred.PublicKey, n); !errors.Is(err, passkey.ErrCounter) {
+	if _, err := rp.VerifyAssertion(a.SignIn(rp.ID, rp.Origin, ch), ch, passkey.AlgES256, cred.PublicKey, n); !errors.Is(err, passkey.ErrCounter) {
 		t.Fatalf("got %v, want ErrCounter", err)
 	}
 }
@@ -217,7 +220,7 @@ func FuzzVerifyNeverAcceptsWithoutTheKey(f *testing.F) {
 	other := passkeytest.New().SPKI()
 	f.Fuzz(func(t *testing.T, cd, ad, sig []byte) {
 		as := passkey.Assertion{ClientDataJSON: cd, AuthenticatorData: ad, Signature: sig}
-		if _, err := rp.VerifyAssertion(as, ch, other, 0); err == nil {
+		if _, err := rp.VerifyAssertion(as, ch, passkey.AlgES256, other, 0); err == nil {
 			t.Fatalf("accepted a signature from a key that never signed")
 		}
 		rp.VerifyRegistration(passkey.Registration{CredentialID: sig, ClientDataJSON: cd, AuthenticatorData: ad, PublicKey: sig, PublicKeyAlg: -7}, ch)

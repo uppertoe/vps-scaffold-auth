@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"testing"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/passkey"
 	"github.com/uppertoe/vps-scaffold-auth/internal/passkey/passkeytest"
 )
 
@@ -26,12 +27,12 @@ func TestStoredPasskeySignsIn(t *testing.T) {
 	// The recorded sign-in.
 	as := a.SignWith(passkeytest.Unhex(recorded.authData), []byte(recorded.clientData))
 	as.Signature = passkeytest.Unhex(recorded.signature)
-	if n, err := rp.VerifyAssertion(as, passkeytest.Unhex(recorded.challenge), stored, 0); err != nil || n != 0 {
+	if n, err := rp.VerifyAssertion(as, passkeytest.Unhex(recorded.challenge), passkey.AlgES256, stored, 0); err != nil || n != 0 {
 		t.Fatalf("recorded sign-in with a stored passkey: count %d, err %v", n, err)
 	}
 	// A fresh sign-in with the same stored key.
 	ch := challenge()
-	if _, err := rp.VerifyAssertion(a.SignIn(rp.ID, rp.Origin, ch), ch, stored, 0); err != nil {
+	if _, err := rp.VerifyAssertion(a.SignIn(rp.ID, rp.Origin, ch), ch, passkey.AlgES256, stored, 0); err != nil {
 		t.Fatalf("fresh sign-in with a stored passkey: %v", err)
 	}
 }

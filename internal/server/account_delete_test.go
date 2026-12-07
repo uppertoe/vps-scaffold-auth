@@ -26,7 +26,7 @@ func guestAccount(t *testing.T) (srv *Server, sender *captureSender, tab, other 
 	tab, other = newClient(t, srv.Handler()), newClient(t, srv.Handler())
 	loginGuest(t, tab, sender, deleteGuest)
 	loginGuest(t, other, sender, deleteGuest)
-	if _, err := srv.store.CreatePasskey(ctx, store.Passkey{Email: deleteGuest, CredentialID: []byte("cred-1"), PublicKey: []byte("key"), UserHandle: []byte("handle"), Label: "iPhone", CreatedAt: srv.now()}); err != nil {
+	if _, err := srv.store.CreatePasskey(ctx, store.Passkey{Email: deleteGuest, CredentialID: []byte("cred-1"), Alg: -7, PublicKey: []byte("key"), UserHandle: []byte("handle"), Label: "iPhone", CreatedAt: srv.now()}); err != nil {
 		t.Fatal(err)
 	}
 	if err := srv.store.SaveCode(ctx, deleteGuest, "a-code-hash", srv.now().Add(10*time.Minute)); err != nil {
@@ -219,7 +219,7 @@ func TestAccountDeleteIsForGuestsOnly(t *testing.T) {
 		{"guest become member", "later@elsewhere.org", promoted},
 	}
 	for _, tc := range cases {
-		if _, err := srv.store.CreatePasskey(ctx, store.Passkey{Email: tc.addr, CredentialID: []byte("cred-" + tc.name), PublicKey: []byte("key"), UserHandle: []byte("h-" + tc.name), Label: "iPhone", CreatedAt: srv.now()}); err != nil {
+		if _, err := srv.store.CreatePasskey(ctx, store.Passkey{Email: tc.addr, CredentialID: []byte("cred-" + tc.name), Alg: -7, PublicKey: []byte("key"), UserHandle: []byte("h-" + tc.name), Label: "iPhone", CreatedAt: srv.now()}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -174,6 +174,7 @@
         challenge: dec(d.challenge),
         rp: { id: d.rpid, name: d.rpname },
         user: { id: dec(d.userid), name: d.username, displayName: d.username },
+        // ES256 alone; the server's policy is allowedAlgs in internal/passkey.
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
         authenticatorSelection: {
           authenticatorAttachment: 'platform',

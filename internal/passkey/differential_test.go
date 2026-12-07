@@ -198,7 +198,7 @@ func ours(c corpusCase) error {
 		_, err := rp.VerifyAssertion(passkey.Assertion{
 			CredentialID: refCredID, ClientDataJSON: c.ClientDataJSON, AuthenticatorData: c.AuthenticatorData,
 			Signature: c.Signature, UserHandle: refHandle,
-		}, c.Challenge, c.StoredKey, c.StoredCount)
+		}, c.Challenge, passkey.AlgES256, c.StoredKey, c.StoredCount)
 		return err
 	}
 }

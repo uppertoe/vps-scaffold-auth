@@ -165,6 +165,7 @@ func (s *Server) handlePasskeyRegister(w http.ResponseWriter, r *http.Request) {
 	if err := s.storePasskeyIfLive(r.Context(), id, store.Passkey{
 		Email:        id.Email,
 		CredentialID: cred.ID,
+		Alg:          cred.Alg,
 		PublicKey:    cred.PublicKey,
 		UserHandle:   handle,
 		SignCount:    cred.SignCount,

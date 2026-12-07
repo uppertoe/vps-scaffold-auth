@@ -71,7 +71,7 @@ func (s *Server) handlePasskeyLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	count, err := s.relyingParty().VerifyAssertion(passkey.Assertion{
 		CredentialID: credID, ClientDataJSON: cd, AuthenticatorData: ad, Signature: sig, UserHandle: handle,
-	}, ch.Challenge, pk.PublicKey, pk.SignCount)
+	}, ch.Challenge, pk.Alg, pk.PublicKey, pk.SignCount)
 	if err != nil {
 		outcome := store.AuthOutcomeBadPasskey
 		if err == passkey.ErrCounter {

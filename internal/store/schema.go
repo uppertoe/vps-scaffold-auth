@@ -137,6 +137,10 @@ var laterColumns = []struct{ table, column, def string }{
 	// The time step of the last authenticator code accepted for the
 	// secret (UseTOTPStep); 0 for none.
 	{"totp_secrets", "last_step", "INTEGER NOT NULL DEFAULT 0"},
+	// A passkey's COSE algorithm (the passkey package's algorithm policy).
+	// Every passkey stored before the column was added is ES256, -7, the
+	// only algorithm the gateway has ever registered.
+	{"passkeys", "alg", "INTEGER NOT NULL DEFAULT -7"},
 }
 
 // addLaterColumns adds each of laterColumns that the database lacks.

@@ -1609,7 +1609,7 @@
   status: reviewed
   evidence:
     - doc security/policies/crypto-inventory.md
-  note: "The inventory is held current by TestCryptoInventoryNamesEveryPackage and includes a post-quantum note naming what would move and on what it depends. The plan has no dates."
+  note: "The inventory is held current by TestCryptoInventoryNamesEveryPackage, which also requires every row to give the key size, exposure, post-quantum status, rotation, replacement and migration blocker. It states the long-term targets of ASD's ISM and NIST (ML-DSA-87, ML-KEM-1024, AES-256, SHA-384 or SHA-512) and notes that the gateway makes no key exchange of its own. The plan has no dates."
 - id: V11.2.1
   level: 2
   status: reviewed
@@ -1630,11 +1630,15 @@
     - test TestKeyRotationOrphanDoesNotStopTheStart
     - test TestKeyringFallsBackUntilRetired
     - test TestCheckConfigReportsTheKeyRotation
+    - test TestWithdrawingAnAlgorithmRefusesItsPasskeys
+    - test TestOldDatabaseGainsThePasskeyAlgorithm
     - row G77
+    - row G79
     - doc security/policies/key-management.md
+    - doc security/policies/crypto-inventory.md
     - mutation SM48
     - mutation SM49
-  note: "Sealed values carry a v1: prefix, the signing key is rotated through AUTH_SIGNING_KEYS_FILE, and DATA_ENCRYPTION_KEY is rotated through DATA_ENCRYPTION_KEY_PREVIOUS: each start seals again with the new key, in one transaction, every stored secret that opens only with the old one, then stops opening with the old key. A key check, a fixed text sealed with the key the gateway last ran with, decides whether the keys are right: the start is refused only when it opens with neither key, and a stored secret no key opens is logged and refused where it is used (G77). Member-reader tokens are rotated with an overlapping next token (G78)."
+  note: "Sealed values carry a v1: prefix, the signing key is rotated through AUTH_SIGNING_KEYS_FILE, and DATA_ENCRYPTION_KEY is rotated through DATA_ENCRYPTION_KEY_PREVIOUS: each start seals again with the new key, in one transaction, every stored secret that opens only with the old one, then stops opening with the old key. A key check, a fixed text sealed with the key the gateway last ran with, decides whether the keys are right: the start is refused only when it opens with neither key, and a stored secret no key opens is logged and refused where it is used (G77). Member-reader tokens are rotated with an overlapping next token (G78). Each passkey stores its COSE algorithm, and an explicit policy lists the algorithms a passkey may use, so an algorithm is withdrawn by removing it from the policy and every passkey stored with it is then refused at sign-in (G79). The inventory names a replacement and a migration blocker for each algorithm."
 - id: V11.2.3
   level: 2
   status: reviewed

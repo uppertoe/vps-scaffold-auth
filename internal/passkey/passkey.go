@@ -24,6 +24,12 @@
 //   - at sign-in, an ECDSA signature (Go's crypto/ecdsa) over
 //     authenticatorData followed by the SHA-256 of clientDataJSON.
 //
+// Each passkey's COSE algorithm is stored with it, and the checks dispatch on
+// that algorithm under an explicit policy (allowedAlgs), which lists ES256
+// alone. A passkey whose algorithm leaves the policy is refused at sign-in,
+// so an algorithm can be withdrawn, or another added beside it, without
+// assuming what a stored passkey uses.
+//
 // The tests hold the verifier to its recorded behaviour: a corpus of
 // real-shaped and mutated ceremonies with their verdicts
 // (testdata/corpus.json), fuzz targets for every field a browser posts, a
@@ -56,14 +62,29 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/fxamacker/cbor/v2"
 )
 
 // AlgES256 is the COSE algorithm identifier for ECDSA with P-256 and SHA-256,
-// the only algorithm accepted. Apple and Google passkeys both use it.
+// the only algorithm implemented. Apple and Google passkeys both use it.
 const AlgES256 = -7
+
+// allowedAlgs is the algorithm policy: the COSE algorithms a passkey may be
+// registered with and may sign in with. Each passkey's algorithm is stored
+// with it, and a stored passkey whose algorithm is not listed here is refused
+// at sign-in, so withdrawing an algorithm is a change to this line alone.
+// Adding one also needs its key check in matchKey and its signature check in
+// verifySignature; an algorithm listed here without them is still refused.
+// Registration offers only ES256 (pubKeyCredParams in passkey.js).
+var allowedAlgs = []int{AlgES256}
+
+// Allowed reports whether the algorithm policy accepts the COSE algorithm alg.
+func Allowed(alg int) bool {
+	return slices.Contains(allowedAlgs, alg)
+}
 
 // Authenticator-data flag bits (WebAuthn §6.1).
 const (
@@ -142,7 +163,8 @@ func (r Registration) HeldByThisDevice() bool {
 // Credential is a verified registration, ready to store.
 type Credential struct {
 	ID        []byte
-	PublicKey []byte // SubjectPublicKeyInfo DER, P-256
+	Alg       int    // the COSE algorithm, stored with the key and passed to VerifyAssertion
+	PublicKey []byte // SubjectPublicKeyInfo DER, P-256 for ES256
 	SignCount uint32
 	AAGUID    [16]byte // the passkey provider's identifier; zero when withheld
 	Synced    bool     // backup eligible: the passkey lives in a synced provider
@@ -185,21 +207,18 @@ func (rp RelyingParty) VerifyRegistration(reg Registration, challenge []byte) (C
 	if !bytes.Equal(credID, reg.CredentialID) {
 		return Credential{}, ErrAuthData
 	}
-	if reg.PublicKeyAlg != AlgES256 {
+	if !Allowed(reg.PublicKeyAlg) {
 		return Credential{}, ErrKey
-	}
-	pub, err := parseP256(reg.PublicKey)
-	if err != nil {
-		return Credential{}, err
 	}
 	// The key must be the canonical encoding of the reported key. Anything
 	// after it is allowed only when the extensions flag says so.
-	after, err := matchCOSEKey(coseKey, pub)
+	after, err := matchKey(reg.PublicKeyAlg, coseKey, reg.PublicKey)
 	if err != nil || (ad.flags&flagED == 0 && len(after) != 0) {
 		return Credential{}, ErrKey
 	}
 	return Credential{
 		ID:        append([]byte(nil), credID...),
+		Alg:       reg.PublicKeyAlg,
 		PublicKey: append([]byte(nil), reg.PublicKey...),
 		SignCount: ad.signCount,
 		AAGUID:    aaguid,
@@ -208,11 +227,16 @@ func (rp RelyingParty) VerifyRegistration(reg Registration, challenge []byte) (C
 }
 
 // VerifyAssertion checks a sign-in against the challenge this server issued
-// and the stored public key, and returns the authenticator's new signature
-// counter. storedCount is the counter saved at the last use. Synced passkeys
+// and the stored public key with its stored COSE algorithm, and returns the
+// authenticator's new signature counter. A passkey whose algorithm the policy
+// no longer allows (allowedAlgs) is refused with ErrKey before anything else
+// is read. storedCount is the counter saved at the last use. Synced passkeys
 // always report zero; a counter that is non-zero and has not increased means
 // the key may have been copied, and is refused.
-func (rp RelyingParty) VerifyAssertion(a Assertion, challenge, publicKey []byte, storedCount uint32) (uint32, error) {
+func (rp RelyingParty) VerifyAssertion(a Assertion, challenge []byte, alg int, publicKey []byte, storedCount uint32) (uint32, error) {
+	if !Allowed(alg) {
+		return 0, ErrKey
+	}
 	if err := rp.checkClientData(a.ClientDataJSON, "webauthn.get", challenge); err != nil {
 		return 0, err
 	}
@@ -220,17 +244,12 @@ func (rp RelyingParty) VerifyAssertion(a Assertion, challenge, publicKey []byte,
 	if err != nil {
 		return 0, err
 	}
-	pub, err := parseP256(publicKey)
-	if err != nil {
-		return 0, err
-	}
 	cdHash := sha256.Sum256(a.ClientDataJSON)
 	signed := make([]byte, 0, len(a.AuthenticatorData)+len(cdHash))
 	signed = append(signed, a.AuthenticatorData...)
 	signed = append(signed, cdHash[:]...)
-	digest := sha256.Sum256(signed)
-	if !ecdsa.VerifyASN1(pub, digest[:], a.Signature) {
-		return 0, ErrSignature
+	if err := verifySignature(alg, publicKey, signed, a.Signature); err != nil {
+		return 0, err
 	}
 	if (ad.signCount != 0 || storedCount != 0) && ad.signCount <= storedCount {
 		return 0, ErrCounter
@@ -308,6 +327,40 @@ func (rp RelyingParty) parseAuthData(b []byte) (authData, error) {
 		return authData{}, ErrNotVerified
 	}
 	return authData{flags: flags, signCount: binary.BigEndian.Uint32(b[33:37]), rest: b[37:]}, nil
+}
+
+// matchKey checks a registration's key for the algorithm alg: the COSE key at
+// the start of coseKey must be the key the browser reports (spki). It returns
+// what follows the COSE key. An algorithm with no check here is refused.
+func matchKey(alg int, coseKey, spki []byte) (rest []byte, err error) {
+	switch alg {
+	case AlgES256:
+		pub, err := parseP256(spki)
+		if err != nil {
+			return nil, err
+		}
+		return matchCOSEKey(coseKey, pub)
+	}
+	return nil, ErrKey
+}
+
+// verifySignature checks sig over signed (authenticatorData followed by the
+// SHA-256 of clientDataJSON) with the stored key, by the stored algorithm. An
+// algorithm with no check here is refused.
+func verifySignature(alg int, publicKey, signed, sig []byte) error {
+	switch alg {
+	case AlgES256:
+		pub, err := parseP256(publicKey)
+		if err != nil {
+			return err
+		}
+		digest := sha256.Sum256(signed)
+		if !ecdsa.VerifyASN1(pub, digest[:], sig) {
+			return ErrSignature
+		}
+		return nil
+	}
+	return ErrKey
 }
 
 func parseP256(spki []byte) (*ecdsa.PublicKey, error) {

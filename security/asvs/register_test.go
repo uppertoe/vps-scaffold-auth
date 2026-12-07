@@ -152,13 +152,77 @@ func TestParseRegisterRefusesOtherShapes(t *testing.T) {
 	}
 }
 
+// inventoryColumns are the columns every row of the crypto inventory must
+// fill, in order.
+var inventoryColumns = []string{
+	"Algorithm", "Key size", "Go package", "Purpose", "Where", "Exposure",
+	"Post-quantum status", "Rotation", "Replacement", "Migration blocker",
+}
+
+// pqStatuses are the values the post-quantum status column may take.
+var pqStatuses = map[string]bool{
+	"Quantum-vulnerable": true, "Symmetric, adequate": true, "Not applicable": true,
+}
+
+// inventoryRows reads the inventory's table: the header must be
+// inventoryColumns, and each row is returned as its cells.
+func inventoryRows(t *testing.T, inv string) [][]string {
+	t.Helper()
+	var rows [][]string
+	header := false
+	for _, line := range strings.Split(inv, "\n") {
+		if !strings.HasPrefix(line, "|") {
+			continue
+		}
+		cells := strings.Split(strings.Trim(line, "|"), " | ")
+		for i := range cells {
+			cells[i] = strings.TrimSpace(cells[i])
+		}
+		switch {
+		case !header:
+			if strings.Join(cells, "|") != strings.Join(inventoryColumns, "|") {
+				t.Fatalf("the inventory's columns are %q, want %q", cells, inventoryColumns)
+			}
+			header = true
+		case strings.Trim(line, "|-") == "":
+			// the separator row
+		default:
+			rows = append(rows, cells)
+		}
+	}
+	if len(rows) == 0 {
+		t.Fatal("found no rows in the inventory, so the parse is broken")
+	}
+	return rows
+}
+
 // TestCryptoInventoryNamesEveryPackage is the discovery mechanism for
 // ASVS V11.1.3: it finds every cryptographic package the gateway's Go code
-// imports and fails unless security/policies/crypto-inventory.md names it.
+// imports and fails unless a row of security/policies/crypto-inventory.md
+// names it in the Go package column. Every row must fill every column, and
+// give one of the three post-quantum statuses (V11.1.4).
 func TestCryptoInventoryNamesEveryPackage(t *testing.T) {
 	inv, err := os.ReadFile(filepath.Join(root, "security", "policies", "crypto-inventory.md"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	listed := map[string]bool{}
+	for _, row := range inventoryRows(t, string(inv)) {
+		if len(row) != len(inventoryColumns) {
+			t.Errorf("the row %q has %d cells, want %d", row[0], len(row), len(inventoryColumns))
+			continue
+		}
+		for i, cell := range row {
+			if cell == "" {
+				t.Errorf("the row %q leaves %s empty", row[0], inventoryColumns[i])
+			}
+		}
+		if st := row[6]; !pqStatuses[st] {
+			t.Errorf("the row %q gives the post-quantum status %q, which is not one of the three", row[0], st)
+		}
+		for _, m := range regexp.MustCompile("`([^`]+)`").FindAllStringSubmatch(row[2], -1) {
+			listed[m[1]] = true
+		}
 	}
 	found := map[string]string{}
 	fset := token.NewFileSet()
@@ -194,8 +258,8 @@ func TestCryptoInventoryNamesEveryPackage(t *testing.T) {
 		t.Fatal("found no cryptographic imports, so the walk is broken")
 	}
 	for p, file := range found {
-		if !strings.Contains(string(inv), "`"+p+"`") {
-			t.Errorf("%s imports %s, which crypto-inventory.md does not name", file, p)
+		if !listed[p] {
+			t.Errorf("%s imports %s, which no row of crypto-inventory.md names in its Go package column", file, p)
 		}
 	}
 }

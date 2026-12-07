@@ -90,7 +90,7 @@ func (c corpusCase) run() corpusCase {
 	case "sign-in":
 		n, err := rp.VerifyAssertion(passkey.Assertion{
 			ClientDataJSON: c.ClientDataJSON, AuthenticatorData: c.AuthenticatorData, Signature: c.Signature,
-		}, c.Challenge, c.StoredKey, c.StoredCount)
+		}, c.Challenge, passkey.AlgES256, c.StoredKey, c.StoredCount)
 		c.Want, c.Count = verdict(err), n
 	}
 	return c

@@ -1,0 +1,77 @@
+package passkey_test
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/uppertoe/vps-scaffold-auth/internal/passkey"
+	"github.com/uppertoe/vps-scaffold-auth/internal/passkey/passkeytest"
+)
+
+// The algorithm policy accepts ES256 alone. Every other COSE algorithm a
+// browser could report is refused, including the ones WebAuthn defines and
+// ML-DSA (RFC 9964), which no browser offers yet.
+func TestAlgorithmPolicy(t *testing.T) {
+	if !passkey.Allowed(passkey.AlgES256) {
+		t.Error("ES256 (-7) is not allowed")
+	}
+	for _, alg := range []int{0, -8, -35, -36, -37, -257, -48, -49, -50, -9, -19, 7, 1} {
+		if passkey.Allowed(alg) {
+			t.Errorf("algorithm %d is allowed", alg)
+		}
+	}
+}
+
+// A passkey whose stored algorithm has left the policy is refused at sign-in
+// with ErrKey, even with a ceremony that would otherwise verify, so removing
+// an algorithm from the policy refuses every passkey stored with it.
+func TestSignInRefusesAnAlgorithmOutsideThePolicy(t *testing.T) {
+	a, cred := registered(t)
+	for _, alg := range []int{0, -8, -35, -257, -50} {
+		ch := challenge()
+		if _, err := rp.VerifyAssertion(a.SignIn(rp.ID, rp.Origin, ch), ch, alg, cred.PublicKey, 0); !errors.Is(err, passkey.ErrKey) {
+			t.Errorf("stored algorithm %d: %v, want ErrKey", alg, err)
+		}
+	}
+	// The same ceremony with the stored ES256 verifies.
+	ch := challenge()
+	if _, err := rp.VerifyAssertion(a.SignIn(rp.ID, rp.Origin, ch), ch, cred.Alg, cred.PublicKey, 0); err != nil {
+		t.Fatalf("stored ES256: %v", err)
+	}
+}
+
+// Registration offers ES256 alone, and a browser that reports another
+// algorithm for the same key is refused with ErrKey.
+func TestRegistrationRefusesAnAlgorithmOutsideThePolicy(t *testing.T) {
+	a := passkeytest.New()
+	for _, alg := range []int{0, -8, -257, -50} {
+		ch := challenge()
+		reg := a.Register(rp.ID, rp.Origin, ch, []byte("handle"))
+		reg.PublicKeyAlg = alg
+		if _, err := rp.VerifyRegistration(reg, ch); !errors.Is(err, passkey.ErrKey) {
+			t.Errorf("reported algorithm %d: %v, want ErrKey", alg, err)
+		}
+	}
+}
+
+// Withdrawing ES256 from the policy, the one-line change a later release
+// would make, refuses every passkey stored with it at sign-in and refuses
+// new ES256 registrations, with nothing else changed.
+func TestWithdrawingAnAlgorithmRefusesItsPasskeys(t *testing.T) {
+	a, cred := registered(t)
+	restore := passkey.SetPolicy()
+	t.Cleanup(restore)
+	ch := challenge()
+	if _, err := rp.VerifyAssertion(a.SignIn(rp.ID, rp.Origin, ch), ch, cred.Alg, cred.PublicKey, 0); !errors.Is(err, passkey.ErrKey) {
+		t.Errorf("sign-in after ES256 was withdrawn: %v, want ErrKey", err)
+	}
+	ch = challenge()
+	if _, err := rp.VerifyRegistration(passkeytest.New().Register(rp.ID, rp.Origin, ch, []byte("handle")), ch); !errors.Is(err, passkey.ErrKey) {
+		t.Errorf("registration after ES256 was withdrawn: %v, want ErrKey", err)
+	}
+	restore()
+	ch = challenge()
+	if _, err := rp.VerifyAssertion(a.SignIn(rp.ID, rp.Origin, ch), ch, cred.Alg, cred.PublicKey, 0); err != nil {
+		t.Errorf("sign-in with ES256 restored: %v", err)
+	}
+}
