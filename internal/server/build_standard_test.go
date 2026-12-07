@@ -2,7 +2,11 @@
 
 package server
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/uppertoe/vps-scaffold-auth/internal/config"
+)
 
 // The standard build has no demonstration route on the public listener or
 // the members listener.
@@ -21,4 +25,20 @@ func TestStandardBuildHasNoDemoRoutes(t *testing.T) {
 var demoPaths = []string{
 	"/demo", "/demo/", "/demo/send", "/demo/start", "/demo/code", "/demo/x",
 	"/v1/demo", "/v1/demo/workspaces", "/v1/demo/workspaces/wabc", "/v1/demo/workspaces/wabc/revoke",
+}
+
+// The standard build names itself standard, and standardOnly runs the test
+// it guards, so that no mis-set build value can skip the standard suite.
+func TestStandardOnlyRunsInTheStandardBuild(t *testing.T) {
+	if config.Build != "standard" {
+		t.Fatalf("config.Build = %q in the standard build", config.Build)
+	}
+	ran := false
+	t.Run("guarded", func(t *testing.T) {
+		standardOnly(t)
+		ran = true
+	})
+	if !ran {
+		t.Fatal("standardOnly skipped a test in the standard build")
+	}
 }
