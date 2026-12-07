@@ -126,3 +126,25 @@ func TestCitationProblemsRefuses(t *testing.T) {
 		}
 	}
 }
+
+// Each assumption row is declared once. Branches merged in parallel can each
+// add or rewrite a row, and a merge that keeps both leaves two rows under one
+// number, one of them stale.
+func TestAssumptionRowsAreUnique(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join(root, "docs", "security-assumptions.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]int{}
+	for _, m := range rowDecl.FindAllStringSubmatch(string(data), -1) {
+		seen[m[1]]++
+	}
+	if len(seen) == 0 {
+		t.Fatal("found no assumption rows")
+	}
+	for id, n := range seen {
+		if n > 1 {
+			t.Errorf("docs/security-assumptions.md declares row %s %d times; keep the current one", id, n)
+		}
+	}
+}
