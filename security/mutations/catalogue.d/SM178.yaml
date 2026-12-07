@@ -1,0 +1,15 @@
+# The deploy check's smoke session: the smoke session's life (internal/server/smoke.go)
+
+- id: SM178
+  control: "A smoke session lives two minutes."
+  row: G93
+  asvs: V7.3.2
+  file: internal/server/smoke.go
+  package: ./internal/server
+  tests:
+    - TestSmokeMintAnswer
+    - TestSmokeSessionExpires
+  find: |
+    	smokeTTL = 2 * time.Minute
+  replace: |
+    	smokeTTL = 24 * time.Hour

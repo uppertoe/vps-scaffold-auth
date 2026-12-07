@@ -1,0 +1,16 @@
+# The deploy check's smoke session: decisionInput (internal/server/admission.go)
+
+- id: SM173
+  control: "A smoke session is read as policy.Smoke, never as another kind."
+  row: G93
+  asvs: V8.2.1
+  file: internal/server/admission.go
+  package: ./internal/server
+  tests:
+    - TestDecisionInputMapsEverySessionKind
+  find: |
+    		case session.KindSmoke:
+    			rd.Kind = policy.Smoke
+  replace: |
+    		case "no longer mapped":
+    			rd.Kind = policy.Smoke

@@ -18,14 +18,14 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/netsplit` | 1 | 130 | 91 |
 | `internal/otp` | 1 | 56 | 36 |
 | `internal/passkey` | 1 | 471 | 301 |
-| `internal/policy` | 1 | 446 | 276 |
+| `internal/policy` | 1 | 457 | 281 |
 | `internal/ratelimit` | 1 | 105 | 76 |
 | `internal/roles` | 2 | 808 | 577 |
 | `internal/secretbox` | 1 | 184 | 113 |
-| `internal/session` | 3 | 864 | 506 |
+| `internal/session` | 3 | 868 | 507 |
 | `internal/totp` | 2 | 291 | 208 |
-| `internal/server` (39 of its 99 files, below) | 39 | 11422 | 7821 |
-| **Total** | **70** | **18965** | **12986** |
+| `internal/server` (39 of its 100 files, below) | 39 | 11417 | 7821 |
+| **Total** | **70** | **18975** | **12992** |
 
 The files of `internal/server` counted:
 
@@ -35,9 +35,9 @@ The files of `internal/server` counted:
 | `admin.go` | 360 | 273 |
 | `admin_step.go` | 286 | 187 |
 | `admin_totp.go` | 406 | 334 |
-| `admission.go` | 165 | 122 |
+| `admission.go` | 167 | 124 |
 | `app_roles.go` | 421 | 285 |
-| `app_roles_signin.go` | 393 | 252 |
+| `app_roles_signin.go` | 384 | 250 |
 | `breakglass.go` | 280 | 174 |
 | `card_scan.go` | 581 | 447 |
 | `code_entry.go` | 99 | 67 |
@@ -62,8 +62,8 @@ The files of `internal/server` counted:
 | `seen_browser.go` | 117 | 70 |
 | `server.go` | 392 | 280 |
 | `session_legacy.go` | 239 | 131 |
-| `sessions.go` | 449 | 319 |
-| `sessions_end.go` | 326 | 243 |
+| `sessions.go` | 450 | 319 |
+| `sessions_end.go` | 327 | 243 |
 | `signed_identity.go` | 160 | 107 |
 | `signed_out_mark.go` | 90 | 56 |
 | `signin_code.go` | 737 | 435 |
@@ -119,10 +119,10 @@ without a method answers every method.
 
 | Listener | Routes |
 |---|---:|
-| public | 41 |
+| public | 42 |
 | admin (behind requireAdmin) | 75 |
 | members listener | 2 |
-| **Total** | **118** |
+| **Total** | **119** |
 
 | Listener | Pattern | Handler |
 |---|---|---|
@@ -140,6 +140,7 @@ without a method answers every method.
 | public | `GET /logout` | `s.handleLogoutConfirm` |
 | public | `POST /logout` | `s.handleLogout` |
 | public | `GET /healthz` | `s.handleHealthz` |
+| public | `/smoke-session` | `s.handleSmokeSession` |
 | public | `GET /denied` | `s.handleDenied` |
 | public | `GET /welcome` | `s.handleWelcome` |
 | public | `GET /signed-in` | `s.handleSignedIn` |

@@ -1,0 +1,14 @@
+# The deploy check's smoke session: the mint (internal/server/smoke.go)
+
+- id: SM175
+  control: "The smoke-session mint refuses a request that came through a proxy."
+  row: G93
+  asvs: V8.2.1
+  file: internal/server/smoke.go
+  package: ./internal/server
+  tests:
+    - TestSmokeMintRefusesForwardedRequests
+  find: |
+    		if k == "Forwarded" || strings.HasPrefix(k, "X-Forwarded-") {
+  replace: |
+    		if false && (k == "Forwarded" || strings.HasPrefix(k, "X-Forwarded-")) {

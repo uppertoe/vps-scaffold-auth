@@ -564,6 +564,46 @@ the problem and carries on.
 `config.Load` stops at its first problem, so a second bad setting is reported
 once the first is fixed; the manifest is still checked alongside it.
 
+#### The deploy check's smoke session
+
+After a deploy, the platform's hook can check the chain in front of an app
+with a session that holds no role. Run the command inside the running
+gateway's container:
+
+```bash
+docker compose exec -T auth /app -smoke-session
+```
+
+The command prints one line of JSON with the session cookie's name, its
+value, its expiry and the gateway's public address:
+
+```json
+{"cookie":"__Secure-vps_auth_session","value":"…","expires":"2026-12-07T09:02:00Z","public_url":"https://auth.example.org"}
+```
+
+The session lasts two minutes, is never renewed, and is refused at every
+guard. Only a process inside the gateway's container can make one, and a new
+one replaces the last. The value is a secret until it expires, so the hook
+should not log it. The command exits 1, with one line on stderr, when the
+gateway does not answer or does not make the session. A gateway older than
+the command does not know the flag and exits 2, and the hook can then skip
+the session's probe.
+
+The hook then sends two requests through Caddy on the server, without
+following redirects:
+
+| Request | Expected answer |
+|---|---|
+| `GET {public_url}/login`, with no cookie | 200 |
+| `GET` a guarded path of the app, with the cookie | 302, with `Location` beginning `{public_url}/denied?` |
+
+Any other answer to the second request points to the part that failed. A
+redirect to `/login` means the gateway that the guard asked did not find the
+session; a 503 means the gateway cannot read its role data; a 502 or 504
+means the guard cannot reach a gateway; and a 200 means the path is not
+guarded. The check does not show that the app serves its pages, because a
+refused request never reaches the app.
+
 #### The guard contract
 
 The guard snippets in `apps/auth/auth.caddy` are copied by hand from
