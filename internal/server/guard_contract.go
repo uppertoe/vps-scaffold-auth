@@ -22,7 +22,7 @@ const guardContractMin = 1
 // declares an older guard contract than this gateway relies on, or "" when
 // it declares this one or a later one. The start logs the line as a warning;
 // -check-config reports it as a warning or, under GUARD_CONTRACT=enforce, as
-// a problem that stops the deploy.
+// a problem, which stops a deploy that runs the check.
 func guardContractShortfall(m roles.Manifest) string {
 	if m.Contract >= guardContractMin {
 		return ""

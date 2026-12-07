@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -660,22 +661,26 @@ func TestAccessReviewSettings(t *testing.T) {
 	}
 }
 
-// GUARD_CONTRACT is warn when unset, in this release; enforce is accepted,
-// and any other value refuses the start rather than leave the operator
-// thinking a deploy is held to the contract.
+// GUARD_CONTRACT is warn when unset, in this release, and enforce is
+// accepted. The guard contract never stops a start, so any other value is
+// logged as an error and read as warn.
 func TestGuardContractSetting(t *testing.T) {
 	setValid(t)
 	for v, want := range map[string]string{"": GuardContractWarn, "warn": GuardContractWarn, "enforce": GuardContractEnforce, " Enforce ": GuardContractEnforce} {
 		t.Setenv("GUARD_CONTRACT", v)
-		c, err := Load()
-		if err != nil || c.GuardContract != want {
-			t.Errorf("GUARD_CONTRACT=%q: %v, want %q", v, err, want)
+		var logs []string
+		c, err := LoadLogging(func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) })
+		if err != nil || c.GuardContract != want || len(logs) != 0 {
+			t.Errorf("GUARD_CONTRACT=%q: %v, logs %q, want %q", v, err, logs, want)
 		}
 	}
 	for _, v := range []string{"on", "true", "refuse"} {
 		t.Setenv("GUARD_CONTRACT", v)
-		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "GUARD_CONTRACT") {
-			t.Errorf("GUARD_CONTRACT=%q: %v, want a refusal", v, err)
+		var logs []string
+		c, err := LoadLogging(func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) })
+		if err != nil || c.GuardContract != GuardContractWarn || len(logs) != 1 ||
+			!strings.HasPrefix(logs[0], "ERROR guard contract: GUARD_CONTRACT is") {
+			t.Errorf("GUARD_CONTRACT=%q: %v, logs %q; want warn and one ERROR line", v, err, logs)
 		}
 	}
 }
@@ -683,7 +688,8 @@ func TestGuardContractSetting(t *testing.T) {
 // The GUARD_CONTRACT transition (security/defaults.md). enforce becomes the
 // default in the release after every server's manifest declares a guard
 // contract; warn stays available for one more release, and the setting is
-// then removed.
+// then removed. Both dates depend on platform work: the scaffold's renderer
+// writing @contract, and each server's deploy running -check-config.
 var (
 	guardContractEnforceBy = time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)
 	guardContractRemoveBy  = time.Date(2027, 6, 1, 0, 0, 0, 0, time.UTC)
@@ -694,7 +700,9 @@ var (
 // To make enforce the default, change the "" case in Load and
 // TestGuardContractSetting, and the GUARD_CONTRACT rows of the README and
 // security/defaults.md; check first that every server's -check-config
-// prints no guard contract warning. To remove the setting, delete
+// prints no guard contract warning, and that the renderer writes @contract
+// and every deploy runs -check-config; until then enforce stops nothing. To
+// remove the setting, delete
 // Config.GuardContract, its parsing, the two constants and these tests, and
 // make server.CheckConfig always report a shortfall as an error. If a server
 // is not ready, move the date and say why here.
@@ -706,7 +714,7 @@ func TestGuardContractTransitionReminder(t *testing.T) {
 		t.Fatal(err)
 	}
 	if time.Now().After(guardContractEnforceBy) && c.GuardContract == GuardContractWarn {
-		t.Error("GUARD_CONTRACT was to default to enforce after 1 March 2027; see the comment on this test")
+		t.Error("GUARD_CONTRACT was to default to enforce after 1 March 2027. That depends on the platform work: the scaffold's renderer writing @contract, and every server's deploy running -check-config. If that is not done, move the date; see the comment on this test")
 	}
 	if time.Now().After(guardContractRemoveBy) {
 		t.Error("GUARD_CONTRACT was to be removed after 1 June 2027; see the comment on this test")

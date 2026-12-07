@@ -204,8 +204,9 @@ func TestManifestRoleNotes(t *testing.T) {
 
 // The @contract line declares the guard contract of the catalogue the
 // manifest was rendered beside. It names no app, may stand anywhere, and is
-// read once: a manifest without one declares 0, and a malformed line or a
-// second one is logged and skipped.
+// read once: a manifest without one declares 0, a malformed line is logged
+// and skipped, and every line after the first, valid or not, is logged and
+// skipped.
 func TestManifestGuardContract(t *testing.T) {
 	const app = "pl\tuser\tUser\tpl.{$DOMAIN}"
 	for _, c := range []struct {
@@ -218,6 +219,7 @@ func TestManifestGuardContract(t *testing.T) {
 		{"last", []string{app, "@contract\t3"}, 3, 0},
 		{"none", []string{app}, 0, 0},
 		{"a second line", []string{"@contract\t2", app, "@contract\t1"}, 2, 1},
+		{"a valid line after a malformed one", []string{"@contract\tone", app, "@contract\t1"}, 0, 2},
 		{"zero", []string{"@contract\t0", app}, 0, 1},
 		{"negative", []string{"@contract\t-1", app}, 0, 1},
 		{"a word", []string{"@contract\tone", app}, 0, 1},

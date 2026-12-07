@@ -50,8 +50,10 @@ import (
 //
 //	@contract<TAB>N                   the catalogue's guard contract
 //
-// N is a whole number from 1. A malformed contract line and a second one are
-// each logged and skipped, and a manifest without one declares contract 0.
+// N is a whole number from 1. A malformed contract line is logged and
+// skipped. Only the first contract line is read, valid or not: every later
+// one is logged and skipped. A manifest without a valid first line declares
+// contract 0.
 //
 // A role note is plain text, at most MaxRoleNoteLen characters, with no
 // control characters; a longer or malformed note, a note for an undeclared
@@ -365,10 +367,15 @@ func ParseManifest(r io.Reader, domain string, logf func(format string, args ...
 	// Card pages are checked against the paths and the card roles, so they
 	// are read last.
 	var cards []keywordLine
-	contract := 0
+	contract, sawContract := 0, false
 	for _, k := range keywords {
 		if k.f[0] == lineContract {
-			contract = parseContract(k, contract, logf)
+			if sawContract {
+				logf("app roles: line %d: a second %s line", k.n, k.f[0])
+				continue
+			}
+			sawContract = true
+			contract = parseContract(k, logf)
 			continue
 		}
 		if k.f[0] == lineCardPage {
@@ -384,22 +391,17 @@ func ParseManifest(r io.Reader, domain string, logf func(format string, args ...
 }
 
 // parseContract reads a @contract line and returns the contract it declares,
-// or prev, the contract already read, when the line is malformed or a second
-// one.
-func parseContract(k keywordLine, prev int, logf func(string, ...any)) int {
+// or 0 when the line is malformed.
+func parseContract(k keywordLine, logf func(string, ...any)) int {
 	if len(k.f) != 2 {
 		logf("app roles: line %d: %s wants 2 tab-separated fields, got %d", k.n, k.f[0], len(k.f))
-		return prev
-	}
-	if prev != 0 {
-		logf("app roles: line %d: a second %s line", k.n, k.f[0])
-		return prev
+		return 0
 	}
 	v := strings.TrimSpace(k.f[1])
 	n, err := strconv.Atoi(v)
 	if err != nil || n < 1 || n > maxContract || v != strconv.Itoa(n) {
 		logf("app roles: line %d: %s needs a whole number from 1 to %d, not %q", k.n, k.f[0], maxContract, v)
-		return prev
+		return 0
 	}
 	return n
 }

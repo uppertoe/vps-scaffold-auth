@@ -85,8 +85,8 @@ func refuseAuthHostApps(publicURL string, m roles.Manifest) error {
 // reading or writing a store (see prepare). It returns the error that would
 // stop New, and passes each skipped manifest line to skipped. It also
 // compares the manifest's guard contract with the one the gateway needs:
-// under GUARD_CONTRACT=enforce an older one is an error, so the deploy
-// stops, although a start only logs it; under warn, guard is the line a
+// under GUARD_CONTRACT=enforce an older one is an error, which stops a
+// deploy that runs the check, although a start only logs it; under warn, guard is the line a
 // start would log, or "".
 func CheckConfig(cfg *config.Config, skipped func(string, ...any)) (guard string, err error) {
 	p, err := prepare(cfg, skipped)

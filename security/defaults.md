@@ -56,7 +56,7 @@ setting, for the owner to decide.
 | `GROUP_FEED_ALERT_URL` | Unset | Yes | When set, it must be https |
 | `LISTEN_ADDR` | `:8080` | Yes | Reachable only by Caddy (C9); the members port is refused here (G27) |
 | `OTP_EMAIL_SUBJECT` | `{code} is your sign-in code` | No | See below |
-| `GUARD_CONTRACT` | `warn`: `-check-config` warns of a manifest whose guard contract is missing or older than the gateway needs, and passes | No, for one release | See [Settings in transition](#settings-in-transition). `enforce` makes it a problem that stops the deploy; a start only logs it under either (G92) |
+| `GUARD_CONTRACT` | `warn`: `-check-config` warns of a manifest whose guard contract is missing or older than the gateway needs, and passes | No, for one release | See [Settings in transition](#settings-in-transition). `enforce` makes the check fail, which stops a deploy only where the deploy runs the check; a start only logs it under either, and an unknown value is logged as an error and read as `warn` (G92) |
 | `AUTH_PUBLIC_URL`, `DOMAIN` | None; the gateway refuses to start | Yes | `AUTH_PUBLIC_URL` must be a bare origin |
 
 The remaining settings (`BRAND_NAME`, `LOGIN_NOTICE`, `DISPLAY_TIMEZONE`,
@@ -68,22 +68,39 @@ number, duration or rate is refused at start, never read as its default
 
 ## Settings in transition
 
-`GUARD_CONTRACT` is temporary. The servers' catalogues gain the
-`# guard-contract: N` marker after the release that reads it, because an
-older gateway's `-check-config` refuses the manifest's `@contract` line as
-an unknown keyword. The plan, with its reminder in
-`TestGuardContractTransitionReminder`, is as follows.
+`GUARD_CONTRACT` is temporary. Its plan, with the reminder in
+`TestGuardContractTransitionReminder`, depends on two pieces of platform work
+that are not done yet:
+
+- the scaffold's renderer must write the manifest's `@contract` line from the
+  catalogue's `# guard-contract: N` marker;
+- each server's deploy must run `-check-config` with the new image before it
+  recreates the container, and stop when the check fails.
+
+Until both are in place, `enforce` stops no deploy, because nothing runs the
+check and no manifest declares a contract. An older gateway's `-check-config`
+refuses the `@contract` line as an unknown keyword, so a server renders it
+only once it has pinned this release or a later one.
 
 1. **This release** reads `@contract` and defaults to `warn`, so a server
-   whose catalogue has no marker yet still deploys, with a warning.
-2. **The servers** copy the new catalogue and render, in batches with markbot
-   first, once each has pinned this release or a later one. The pin and the
-   catalogue may change in the same pull request.
-3. **The next release, by 1 March 2027,** defaults to `enforce`, once every
-   server's `-check-config` prints no guard contract warning. `warn` stays
-   available for that release as an escape.
-4. **The release after, by 1 June 2027,** removes the setting, and a missing
-   or older contract always stops the deploy.
+   whose catalogue has no marker yet still passes the check, with a warning.
+2. **The platform** releases the renderer change and makes each server's
+   deploy run `-check-config`.
+3. **The servers** pin this release, copy the new catalogue and render, in
+   batches with markbot first. The pin, the catalogue and the manifest may
+   change in the same pull request.
+4. **The next release, by 1 March 2027,** defaults to `enforce`, once steps 2
+   and 3 are done and every server's `-check-config` prints no guard contract
+   warning. `warn` stays available for that release as an escape. If the
+   platform work is not done by then, the date moves.
+5. **The release after, by 1 June 2027,** removes the setting, and a missing
+   or older contract always fails the check.
+
+**Rolling back by pin.** An older gateway starts and serves with `@contract`
+in its manifest, and only logs the line as one it skips; only its
+`-check-config` objects. To go back to an older pin, either deploy it without
+the check, or revert the server pull request that added the pin, the
+catalogue and the manifest together.
 
 Raising the contract the gateway needs follows the same order: every
 server's catalogue declares the new version first, and a later release

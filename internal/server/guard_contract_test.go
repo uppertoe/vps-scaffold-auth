@@ -58,7 +58,7 @@ func guardConfig(t *testing.T, body, mode string) *config.Config {
 
 // -check-config compares the manifest's guard contract with the gateway's
 // minimum. Under enforce an older or missing contract is an error, which
-// stops the deploy; under warn it is the warning line, and the check passes.
+// stops a deploy that runs the check; under warn it is the warning line, and the check passes.
 func TestCheckConfigGuardContract(t *testing.T) {
 	const app = "demo\tuser\tUser\tdemo.{$DOMAIN}\n"
 	current := "@contract\t" + strconv.Itoa(guardContractMin) + "\n" + app

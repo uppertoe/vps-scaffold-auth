@@ -67,7 +67,7 @@ func runCheckConfig(stdout, stderr io.Writer) int {
 		case err != nil:
 			problem("server: %v", err)
 		case guard != "":
-			warn("%s; under GUARD_CONTRACT=enforce this stops the deploy", guard)
+			warn("%s; under GUARD_CONTRACT=enforce this check fails", guard)
 		}
 		if len(cfg.SigningKey) == 0 {
 			fmt.Fprintln(stdout, "AUTH_SIGNING_KEY is not set, so the gateway sends the apps no signed identity assertion (Remote-Assertion).")

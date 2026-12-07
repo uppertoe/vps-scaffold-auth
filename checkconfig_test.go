@@ -201,7 +201,7 @@ func TestCheckConfigWarnsOfAMissingGuardContract(t *testing.T) {
 	code, out, errOut := runCheck(t)
 	if code != 0 || !strings.HasSuffix(out, "configuration OK\n") ||
 		!strings.Contains(errOut, "warning: guard contract: the manifest declares no guard contract and this gateway needs 1; copy deploy/auth.caddy") ||
-		!strings.Contains(errOut, "under GUARD_CONTRACT=enforce this stops the deploy") {
+		!strings.Contains(errOut, "under GUARD_CONTRACT=enforce this check fails") {
 		t.Errorf("code %d, stdout %q, stderr %q", code, out, errOut)
 	}
 }

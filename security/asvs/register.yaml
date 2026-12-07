@@ -565,6 +565,9 @@
     - mutation SM97
     - mutation SM98
     - mutation SM99
+    - mutation SM120
+    - mutation SM121
+    - mutation SM122
   note: "Caddy deletes client copies of the identity and rule headers and overwrites X-Forwarded-For; TestChain runs in CI's e2e job. Each catalogue declares the guard contract it keeps, a test holds it to that version's lines, and -check-config compares the declared contract with the one the gateway relies on (G92)."
 - id: V4.1.4
   level: 3
