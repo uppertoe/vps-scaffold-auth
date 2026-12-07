@@ -1089,3 +1089,72 @@
     		s.roleUse.record(r.Context(), id.Email, app, now, func() bool { return s.holdsPersonGrant(r.Context(), id.Email, app, now) })
   replace: |
     		s.roleUse.record(r.Context(), id.Email, app, now, func() bool { return true })
+
+# The guard contract (internal/roles/manifest.go, internal/server, internal/config)
+
+- id: SM95
+  control: "The manifest's @contract line is read, so a catalogue that declares the guard contract passes the check."
+  row: G92
+  asvs: V4.1.3
+  file: internal/roles/manifest.go
+  package: ./internal/roles
+  tests:
+    - TestManifestGuardContract
+  find: |
+    			contract = parseContract(k, contract, logf)
+  replace: |
+    			_ = parseContract(k, contract, logf)
+
+- id: SM96
+  control: "A manifest that declares no guard contract, or an older one than the gateway relies on, is reported."
+  row: G92
+  asvs: V4.1.3
+  file: internal/server/guard_contract.go
+  package: ./internal/server
+  tests:
+    - TestGuardContractShortfall
+    - TestCheckConfigGuardContract
+    - TestGuardContractWarnsAtStart
+  find: |
+    	if m.Contract >= guardContractMin {
+  replace: |
+    	if true {
+
+- id: SM97
+  control: "Under GUARD_CONTRACT=enforce, -check-config refuses a manifest with an older guard contract, so the deploy stops."
+  row: G92
+  asvs: V4.1.3
+  file: internal/server/check.go
+  package: ./internal/server
+  tests:
+    - TestCheckConfigGuardContract
+  find: |
+    	if guard != "" && cfg.GuardContract == config.GuardContractEnforce {
+  replace: |
+    	if false {
+
+- id: SM98
+  control: "GUARD_CONTRACT=enforce is read as enforce, never as warn."
+  row: G92
+  asvs: V4.1.3
+  file: internal/config/config.go
+  package: ./internal/config
+  tests:
+    - TestGuardContractSetting
+  find: |
+    		c.GuardContract = GuardContractEnforce
+  replace: |
+    		c.GuardContract = GuardContractWarn
+
+- id: SM99
+  control: "A start with an older guard contract logs one warning line for the operator."
+  row: G92
+  asvs: V4.1.3
+  file: internal/server/server.go
+  package: ./internal/server
+  tests:
+    - TestGuardContractWarnsAtStart
+  find: |
+    		slog.Warn(line)
+  replace: |
+    		_ = line

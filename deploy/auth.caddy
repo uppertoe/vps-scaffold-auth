@@ -1,3 +1,14 @@
+# guard-contract: 1
+#
+# The line above is this catalogue's guard contract: the set of strip, header
+# and cookie lines it keeps, which the gateway relies on. It must stay the
+# first line. The scaffold's renderer copies it into the app-roles manifest
+# as @contract, and the gateway's -check-config compares it with the oldest
+# contract the gateway needs. Change it only with the gateway's
+# caddy_contract_test.go, which lists each version's lines. This is not the
+# app identity contract (security/app-identity-contract.md), which faces the
+# apps and is numbered on its own.
+
 # Public login endpoints. No auth in front of these -- this IS the login.
 # Overwrite X-Forwarded-For with the true peer address so a client cannot spoof
 # it: the auth service rate-limits per client IP, and Caddy otherwise preserves

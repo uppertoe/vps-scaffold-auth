@@ -14,17 +14,17 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/assertion` | 1 | 281 | 201 |
 | `internal/authz` | 1 | 258 | 177 |
 | `internal/breakglass` | 9 | 1941 | 1463 |
-| `internal/config` | 5 | 1341 | 914 |
+| `internal/config` | 5 | 1311 | 890 |
 | `internal/netsplit` | 1 | 130 | 91 |
 | `internal/otp` | 1 | 56 | 36 |
-| `internal/passkey` | 1 | 471 | 301 |
+| `internal/passkey` | 1 | 409 | 273 |
 | `internal/ratelimit` | 1 | 105 | 76 |
-| `internal/roles` | 2 | 761 | 550 |
+| `internal/roles` | 2 | 806 | 576 |
 | `internal/secretbox` | 1 | 184 | 113 |
 | `internal/session` | 3 | 859 | 504 |
-| `internal/totp` | 2 | 291 | 208 |
-| `internal/server` (38 of its 96 files, below) | 38 | 11248 | 7703 |
-| **Total** | **66** | **17926** | **12337** |
+| `internal/totp` | 2 | 268 | 195 |
+| `internal/server` (38 of its 95 files, below) | 38 | 11060 | 7624 |
+| **Total** | **66** | **17668** | **12219** |
 
 The files of `internal/server` counted:
 
@@ -32,9 +32,9 @@ The files of `internal/server` counted:
 |---|---:|---:|
 | `account_delete.go` | 230 | 166 |
 | `admin.go` | 360 | 273 |
-| `admin_step.go` | 286 | 187 |
+| `admin_step.go` | 269 | 180 |
 | `admin_totp.go` | 406 | 334 |
-| `app_roles.go` | 619 | 426 |
+| `app_roles.go` | 609 | 420 |
 | `app_roles_signin.go` | 383 | 249 |
 | `breakglass.go` | 280 | 174 |
 | `card_scan.go` | 418 | 331 |
@@ -49,24 +49,24 @@ The files of `internal/server` counted:
 | `members_api.go` | 325 | 241 |
 | `new_browser.go` | 85 | 50 |
 | `own_sessions.go` | 387 | 311 |
-| `passkeys.go` | 473 | 254 |
-| `passkeys_register.go` | 304 | 241 |
-| `passkeys_signin.go` | 342 | 262 |
+| `passkeys.go` | 469 | 252 |
+| `passkeys_register.go` | 303 | 240 |
+| `passkeys_signin.go` | 333 | 257 |
 | `pow.go` | 245 | 164 |
 | `refusal_log.go` | 193 | 129 |
 | `render_slots.go` | 165 | 109 |
 | `route_access.go` | 147 | 114 |
 | `sealed_reseal.go` | 68 | 47 |
 | `seen_browser.go` | 117 | 70 |
-| `server.go` | 380 | 274 |
-| `session_legacy.go` | 239 | 131 |
+| `server.go` | 377 | 271 |
+| `session_legacy.go` | 156 | 106 |
 | `sessions.go` | 449 | 319 |
 | `sessions_end.go` | 326 | 243 |
 | `signed_identity.go` | 94 | 64 |
 | `signed_out_mark.go` | 90 | 56 |
 | `signin_code.go` | 737 | 435 |
-| `totp_replay.go` | 75 | 46 |
-| `totp_setup.go` | 581 | 441 |
+| `totp_replay.go` | 49 | 30 |
+| `totp_setup.go` | 546 | 427 |
 | `verify.go` | 443 | 233 |
 
 ## Module dependencies
@@ -262,12 +262,10 @@ those two functions that calls either is a way in, and is listed here.
 The environment variables `internal/config` reads, found by its calls to `getenv`, `getbool`, `getint`,
 `getdur`, `gethexkey` and `getrate`, its rate-limit table, and `os.Getenv` and `os.LookupEnv`.
 
-55 settings are read by name, and 3 more are named after an app or a group.
+54 settings are read by name, and 3 more are named after an app or a group.
 
 | Setting |
 |---|
-| `ACCESS_REVIEW_NOTICE` |
-| `ACCESS_REVIEW_UNUSED` |
 | `ADMIN_EMAILS` |
 | `ALLOW_APEX_REDIRECT` |
 | `APP_ROLES_FILE` |
@@ -291,6 +289,7 @@ The environment variables `internal/config` reads, found by its calls to `getenv
 | `GROUP_FEED_ALERT_URL` |
 | `GROUP_FEED_AUTO_APPLY_AFTER` |
 | `GROUP_FEED_ROTATING` |
+| `GUARD_CONTRACT` |
 | `LISTEN_ADDR` |
 | `LOGIN_NOTICE` |
 | `LOG_DECISIONS` |

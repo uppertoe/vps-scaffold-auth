@@ -1,3 +1,9 @@
+# guard-contract: 1
+#
+# The guard contract of this catalogue; see the first line of
+# deploy/auth.caddy. It must stay the first line, and app-roles.tsv beside it
+# declares the same number as @contract.
+
 # Caddy config for the standalone example. {$DOMAIN} comes from the environment.
 {
 	# Uncomment and set a contact address for Let's Encrypt:

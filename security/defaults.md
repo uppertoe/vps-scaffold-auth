@@ -56,6 +56,7 @@ setting, for the owner to decide.
 | `GROUP_FEED_ALERT_URL` | Unset | Yes | When set, it must be https |
 | `LISTEN_ADDR` | `:8080` | Yes | Reachable only by Caddy (C9); the members port is refused here (G27) |
 | `OTP_EMAIL_SUBJECT` | `{code} is your sign-in code` | No | See below |
+| `GUARD_CONTRACT` | `warn`: `-check-config` warns of a manifest whose guard contract is missing or older than the gateway needs, and passes | No, for one release | See [Settings in transition](#settings-in-transition). `enforce` makes it a problem that stops the deploy; a start only logs it under either (G92) |
 | `AUTH_PUBLIC_URL`, `DOMAIN` | None; the gateway refuses to start | Yes | `AUTH_PUBLIC_URL` must be a bare origin |
 
 The remaining settings (`BRAND_NAME`, `LOGIN_NOTICE`, `DISPLAY_TIMEZONE`,
@@ -64,6 +65,29 @@ The remaining settings (`BRAND_NAME`, `LOGIN_NOTICE`, `DISPLAY_TIMEZONE`,
 location and carry no security choice of their own. A malformed boolean,
 number, duration or rate is refused at start, never read as its default
 (`TestMalformedBooleanRefused`).
+
+## Settings in transition
+
+`GUARD_CONTRACT` is temporary. The servers' catalogues gain the
+`# guard-contract: N` marker after the release that reads it, because an
+older gateway's `-check-config` refuses the manifest's `@contract` line as
+an unknown keyword. The plan, with its reminder in
+`TestGuardContractTransitionReminder`, is as follows.
+
+1. **This release** reads `@contract` and defaults to `warn`, so a server
+   whose catalogue has no marker yet still deploys, with a warning.
+2. **The servers** copy the new catalogue and render, in batches with markbot
+   first, once each has pinned this release or a later one. The pin and the
+   catalogue may change in the same pull request.
+3. **The next release, by 1 March 2027,** defaults to `enforce`, once every
+   server's `-check-config` prints no guard contract warning. `warn` stays
+   available for that release as an escape.
+4. **The release after, by 1 June 2027,** removes the setting, and a missing
+   or older contract always stops the deploy.
+
+Raising the contract the gateway needs follows the same order: every
+server's catalogue declares the new version first, and a later release
+raises `guardContractMin`.
 
 ## What holds without any setting
 

@@ -101,6 +101,11 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 		return nil, err
 	}
 	logCardRoles(p.appRoles, logPrintf)
+	// A start never refuses an older guard contract: -check-config is where
+	// a deploy stops for it.
+	if line := guardContractShortfall(p.appRoles); line != "" {
+		slog.Warn(line)
+	}
 	// Before anything is served, so that no request reads a secret the
 	// re-seal is about to rewrite.
 	if err := resealDerived(context.Background(), st, cfg.SessionSecret, p.secrets, logPrintf); err != nil {

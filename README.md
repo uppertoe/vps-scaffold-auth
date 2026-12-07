@@ -494,6 +494,7 @@ for the annotated list. Key ones:
 | `ACCESS_REVIEW_UNUSED` | Optional. The number of days, from 30 to 365, after which a role given to one person that the person has not used is removed; 180 when unset, and `off` removes nothing. See [Unused roles](#unused-roles) |
 | `ACCESS_REVIEW_NOTICE` | Optional. How many days before the removal the person is emailed; 14 when unset, and at most half of `ACCESS_REVIEW_UNUSED` |
 | `LOG_DECISIONS` | Optional. `all` writes one line to the process log for every `/verify` decision; unset, the log records refusals within an allowance and the access log records admissions by the hour. See [The process log](#the-process-log) |
+| `GUARD_CONTRACT` | Temporary. `warn` (the default in this release) or `enforce`: whether `-check-config` passes with a warning, or stops the deploy, when the manifest's guard contract is missing or older than the gateway needs. See [The guard contract](#the-guard-contract) |
 | `DOMAIN` | The server domain (provided by the server `.env`) |
 
 The gateway refuses to start without `ADMIN_EMAILS` or `APP_ROLES_FILE`, with
@@ -553,11 +554,61 @@ reads the database read-only, and only when the file exists. It never
 listens, never takes the database lock, never writes the database and never
 sends mail, so it is safe to run beside the gateway that is serving.
 
+The check also compares the manifest's guard contract with the one the
+gateway needs; see [The guard contract](#the-guard-contract).
+
 The check does not resolve `auth-members`, because that name exists only on
 the gateway's own members networks, and a start that cannot resolve it logs
 the problem and carries on.
 `config.Load` stops at its first problem, so a second bad setting is reported
 once the first is fixed; the manifest is still checked alongside it.
+
+#### The guard contract
+
+The guard snippets in `apps/auth/auth.caddy` are copied by hand from
+[`deploy/auth.caddy`](deploy/auth.caddy), and the gateway relies on the
+lines they keep: the client headers each guard deletes, the headers each
+gate sends to `/verify`, the headers each admission copies, and the session
+cookie handling. The set of lines is numbered as the guard contract, which is
+a separate number from the [app identity contract](security/app-identity-contract.md).
+Guard contract 1 is listed in row G92 of the
+[security assumptions](docs/security-assumptions.md), and
+`caddy_contract_test.go` holds every catalogue in this repository to the
+lines of the version it declares.
+
+The catalogue declares its version on its first line, `# guard-contract: 1`.
+The scaffold's renderer copies the number into the manifest as
+`@contract<TAB>1`. `-check-config` compares it with the version the gateway
+needs. When the manifest declares none or an older one, the check prints:
+
+```
+warning: guard contract: the manifest declares no guard contract and this gateway needs 1; copy deploy/auth.caddy from the gateway release into apps/auth/auth.caddy and render again; under GUARD_CONTRACT=enforce this stops the deploy
+```
+
+Under `GUARD_CONTRACT=warn`, the default in this release, the check still
+passes. Under `enforce` the same line is a problem, the check exits 1, and
+the deploy stops with the running gateway untouched. A start never refuses
+for this: it logs the line once as a warning and serves. No visitor is ever
+refused because of the guard contract.
+
+**Upgrading: the order matters.** A gateway older than this release does not
+know `@contract`, and its `-check-config` reports the line as one it would
+skip (`unknown keyword "@contract"`), which stops the deploy. A server must
+therefore pin this release, or a later one, before it renders a manifest with
+`@contract`. The pin and the new catalogue may land in the same pull request,
+because the deploy checks the manifest with the new image. The order is:
+
+1. Release this gateway. `GUARD_CONTRACT` defaults to `warn`, so a server
+   still on the old catalogue deploys with a warning.
+2. On each server, in batches with markbot first, pin this release, copy
+   `deploy/auth.caddy` into `apps/auth/auth.caddy` and render with a scaffold
+   that writes `@contract`.
+3. Once every server's check prints no guard contract warning, a later
+   release makes `enforce` the default, and the release after that removes
+   the setting (see [security/defaults.md](security/defaults.md#settings-in-transition)).
+
+A later version of the guard contract follows the same order: every server's
+catalogue declares the new version before a gateway release requires it.
 
 #### Rotating the data key
 

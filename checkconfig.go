@@ -27,7 +27,10 @@ import (
 //
 // A manifest line the parser would skip is a problem here, although a start
 // only logs it: a skipped line leaves an app out or refuses its guards, which
-// a deploy should not carry forward unnoticed.
+// a deploy should not carry forward unnoticed. So is a manifest that declares
+// an older guard contract than the gateway relies on, under
+// GUARD_CONTRACT=enforce; under warn, the default in this release, it is a
+// warning. A start only logs it, under either.
 func runCheckConfig(stdout, stderr io.Writer) int {
 	var problems []string
 	problem := func(format string, args ...any) {
@@ -46,8 +49,13 @@ func runCheckConfig(stdout, stderr io.Writer) int {
 		// config.Load stops at its first problem. The manifest is read on
 		// its own, so that its problems are listed as well.
 		if path := strings.TrimSpace(os.Getenv("APP_ROLES_FILE")); path != "" {
-			if err := server.CheckManifest(path, strings.ToLower(os.Getenv("DOMAIN")), skipped); err != nil {
+			guard, err := server.CheckManifest(path, strings.ToLower(os.Getenv("DOMAIN")), skipped)
+			if err != nil {
 				problem("server: %v", err)
+			} else if guard != "" {
+				// The check fails already, so the contract is reported
+				// whatever GUARD_CONTRACT says.
+				warn("%s", guard)
 			}
 		}
 	} else {
@@ -55,8 +63,11 @@ func runCheckConfig(stdout, stderr io.Writer) int {
 		if _, err := email.New(email.Config{Backend: cfg.EmailBackend}); err != nil {
 			problem("email: %v", err)
 		}
-		if err := server.CheckConfig(cfg, skipped); err != nil {
+		switch guard, err := server.CheckConfig(cfg, skipped); {
+		case err != nil:
 			problem("server: %v", err)
+		case guard != "":
+			warn("%s; under GUARD_CONTRACT=enforce this stops the deploy", guard)
 		}
 		if len(cfg.SigningKey) == 0 {
 			fmt.Fprintln(stdout, "AUTH_SIGNING_KEY is not set, so the gateway sends the apps no signed identity assertion (Remote-Assertion).")

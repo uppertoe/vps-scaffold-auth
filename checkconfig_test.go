@@ -18,7 +18,7 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
-const goodManifest = "demo\tuser\tUser\tapp.{$DOMAIN}\n"
+const goodManifest = "@contract\t1\ndemo\tuser\tUser\tapp.{$DOMAIN}\n"
 
 // checkDataKey is checkEnv's DATA_ENCRYPTION_KEY; checkOldKey is a key it
 // replaced.
@@ -163,7 +163,7 @@ func checkEnv(t *testing.T) string {
 	t.Setenv("EMAIL_FROM", "auth@example.com")
 	t.Setenv("TOTP_ENABLED", "true")
 	t.Setenv("SQLITE_PATH", filepath.Join(dir, "auth.db"))
-	for _, k := range []string{"ALLOW_ADMIN_WITHOUT_TOTP", "COOKIE_INSECURE", "NETWORK_RANGES", "SESSION_TTL",
+	for _, k := range []string{"GUARD_CONTRACT", "ALLOW_ADMIN_WITHOUT_TOTP", "COOKIE_INSECURE", "NETWORK_RANGES", "SESSION_TTL",
 		"MEMBER_READERS_FILE", "GROUP_FEEDS", "DATA_ENCRYPTION_KEY_PREVIOUS", "TOTP_SETUP_CODE", "AUTH_SIGNING_KEY", "AUTH_SIGNING_KEYS_FILE", "OTP_TTL"} {
 		t.Setenv(k, "")
 	}
@@ -190,6 +190,19 @@ func TestCheckConfigGood(t *testing.T) {
 	t.Setenv("OTP_TTL", "10m")
 	if code, out, errOut := runCheck(t); code != 0 {
 		t.Errorf("OTP_TTL=10m: code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+}
+
+// Under GUARD_CONTRACT=warn, the default in this release, a manifest without
+// a guard contract passes the check with a warning that says what to copy.
+func TestCheckConfigWarnsOfAMissingGuardContract(t *testing.T) {
+	dir := checkEnv(t)
+	writeManifest(t, dir, "demo\tuser\tUser\tapp.{$DOMAIN}\n")
+	code, out, errOut := runCheck(t)
+	if code != 0 || !strings.HasSuffix(out, "configuration OK\n") ||
+		!strings.Contains(errOut, "warning: guard contract: the manifest declares no guard contract and this gateway needs 1; copy deploy/auth.caddy") ||
+		!strings.Contains(errOut, "under GUARD_CONTRACT=enforce this stops the deploy") {
+		t.Errorf("code %d, stdout %q, stderr %q", code, out, errOut)
 	}
 }
 
@@ -263,7 +276,7 @@ func TestCheckConfigBad(t *testing.T) {
 			[]string{"problem: config: TOTP_ISSUER must not contain"}},
 		{"manifest line skipped", func(t *testing.T, dir string) {
 			writeManifest(t, dir, goodManifest+"demo\tadmin\tAdministrator\n")
-		}, []string{"problem: APP_ROLES_FILE: the gateway would skip this: app roles: line 2: want 4 tab-separated fields, got 3"}},
+		}, []string{"problem: APP_ROLES_FILE: the gateway would skip this: app roles: line 3: want 4 tab-separated fields, got 3"}},
 		{"manifest declares no app", func(t *testing.T, dir string) {
 			writeManifest(t, dir, "demo\tadmin\tAdministrator\tapp.{$DOMAIN}\n")
 		}, []string{`declares no "user" role`, "problem: server: APP_ROLES_FILE:", "declares no app"}},
@@ -299,6 +312,10 @@ func TestCheckConfigBad(t *testing.T) {
 		}, []string{"problem: config: TOTP_SETUP_CODE must be at least 39 characters (got 32)"}},
 		{"signing key not hex", func(t *testing.T, _ string) { t.Setenv("AUTH_SIGNING_KEY", "not-a-key") },
 			[]string{"problem: config: AUTH_SIGNING_KEY must be written in hex", "-gen-signing-key"}},
+		{"no guard contract under enforce", func(t *testing.T, dir string) {
+			writeManifest(t, dir, "demo\tuser\tUser\tapp.{$DOMAIN}\n")
+			t.Setenv("GUARD_CONTRACT", "enforce")
+		}, []string{"problem: server: guard contract: the manifest declares no guard contract and this gateway needs 1", "(GUARD_CONTRACT=enforce)"}},
 		{"database from a later release", func(t *testing.T, dir string) {
 			setUserVersion(t, filepath.Join(dir, "auth.db"), store.SchemaVersion+1)
 		}, []string{"problem: store: the database is at schema version"}},
@@ -306,7 +323,7 @@ func TestCheckConfigBad(t *testing.T) {
 		{"config and manifest together", func(t *testing.T, dir string) {
 			t.Setenv("SESSION_TTL", "soon")
 			writeManifest(t, dir, goodManifest+"bad line\n")
-		}, []string{"problem: config: SESSION_TTL", "line 2: want 4", "2 problems"}},
+		}, []string{"problem: config: SESSION_TTL", "line 3: want 4", "2 problems"}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

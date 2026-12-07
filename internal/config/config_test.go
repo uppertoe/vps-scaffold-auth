@@ -659,3 +659,56 @@ func TestAccessReviewSettings(t *testing.T) {
 		}
 	}
 }
+
+// GUARD_CONTRACT is warn when unset, in this release; enforce is accepted,
+// and any other value refuses the start rather than leave the operator
+// thinking a deploy is held to the contract.
+func TestGuardContractSetting(t *testing.T) {
+	setValid(t)
+	for v, want := range map[string]string{"": GuardContractWarn, "warn": GuardContractWarn, "enforce": GuardContractEnforce, " Enforce ": GuardContractEnforce} {
+		t.Setenv("GUARD_CONTRACT", v)
+		c, err := Load()
+		if err != nil || c.GuardContract != want {
+			t.Errorf("GUARD_CONTRACT=%q: %v, want %q", v, err, want)
+		}
+	}
+	for _, v := range []string{"on", "true", "refuse"} {
+		t.Setenv("GUARD_CONTRACT", v)
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "GUARD_CONTRACT") {
+			t.Errorf("GUARD_CONTRACT=%q: %v, want a refusal", v, err)
+		}
+	}
+}
+
+// The GUARD_CONTRACT transition (security/defaults.md). enforce becomes the
+// default in the release after every server's manifest declares a guard
+// contract; warn stays available for one more release, and the setting is
+// then removed.
+var (
+	guardContractEnforceBy = time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)
+	guardContractRemoveBy  = time.Date(2027, 6, 1, 0, 0, 0, 0, time.UTC)
+)
+
+// A reminder: after 1 March 2027 this test fails while warn is still the
+// default, and after 1 June 2027 it fails while the setting still exists.
+// To make enforce the default, change the "" case in Load and
+// TestGuardContractSetting, and the GUARD_CONTRACT rows of the README and
+// security/defaults.md; check first that every server's -check-config
+// prints no guard contract warning. To remove the setting, delete
+// Config.GuardContract, its parsing, the two constants and these tests, and
+// make server.CheckConfig always report a shortfall as an error. If a server
+// is not ready, move the date and say why here.
+func TestGuardContractTransitionReminder(t *testing.T) {
+	setValid(t)
+	t.Setenv("GUARD_CONTRACT", "")
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if time.Now().After(guardContractEnforceBy) && c.GuardContract == GuardContractWarn {
+		t.Error("GUARD_CONTRACT was to default to enforce after 1 March 2027; see the comment on this test")
+	}
+	if time.Now().After(guardContractRemoveBy) {
+		t.Error("GUARD_CONTRACT was to be removed after 1 June 2027; see the comment on this test")
+	}
+}

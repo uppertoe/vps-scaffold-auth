@@ -134,7 +134,7 @@ func TestSampleManifestParsesCleanly(t *testing.T) {
 	if len(logs) != 0 {
 		t.Errorf("the sample manifest logs problems: %q", logs)
 	}
-	if len(m.Apps) < 5 || m.Apps["enquiries"].Source == "" || len(m.Apps["handbook"].CardPages) != 3 {
+	if len(m.Apps) < 5 || m.Apps["enquiries"].Source == "" || len(m.Apps["handbook"].CardPages) != 3 || m.Contract != 1 {
 		t.Errorf("sample manifest read as %+v", m.Apps)
 	}
 }
@@ -199,5 +199,39 @@ func TestManifestRoleNotes(t *testing.T) {
 	}
 	if len(logs) != 10 {
 		t.Errorf("logged %d lines, want 10 (a duplicate, too long, a control character, a format character, U+2028, U+2029, invalid UTF-8, blank, a card role, an undeclared role): %q", len(logs), logs)
+	}
+}
+
+// The @contract line declares the guard contract of the catalogue the
+// manifest was rendered beside. It names no app, may stand anywhere, and is
+// read once: a manifest without one declares 0, and a malformed line or a
+// second one is logged and skipped.
+func TestManifestGuardContract(t *testing.T) {
+	const app = "pl\tuser\tUser\tpl.{$DOMAIN}"
+	for _, c := range []struct {
+		name  string
+		lines []string
+		want  int
+		logs  int
+	}{
+		{"first", []string{"@contract\t1", app}, 1, 0},
+		{"last", []string{app, "@contract\t3"}, 3, 0},
+		{"none", []string{app}, 0, 0},
+		{"a second line", []string{"@contract\t2", app, "@contract\t1"}, 2, 1},
+		{"zero", []string{"@contract\t0", app}, 0, 1},
+		{"negative", []string{"@contract\t-1", app}, 0, 1},
+		{"a word", []string{"@contract\tone", app}, 0, 1},
+		{"a leading zero", []string{"@contract\t01", app}, 0, 1},
+		{"too large", []string{"@contract\t1001", app}, 0, 1},
+		{"no number", []string{"@contract", app}, 0, 1},
+		{"an app named", []string{"@contract\tpl\t1", app}, 0, 1},
+	} {
+		m, logs := parseLogged(t, c.lines...)
+		if m.Contract != c.want || len(logs) != c.logs {
+			t.Errorf("%s: contract %d with logs %q, want %d with %d logs", c.name, m.Contract, logs, c.want, c.logs)
+		}
+		if m.Apps["pl"] == nil {
+			t.Errorf("%s: the app was lost", c.name)
+		}
 	}
 }
