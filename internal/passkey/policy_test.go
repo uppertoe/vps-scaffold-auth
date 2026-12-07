@@ -3,10 +3,6 @@ package passkey_test
 import (
 	"bytes"
 	"errors"
-	"io/fs"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/passkey"
@@ -106,46 +102,5 @@ func TestWithdrawingAnAlgorithmRefusesItsPasskeys(t *testing.T) {
 	ch = challenge()
 	if _, err := rp.VerifyAssertion(a.SignIn(rp.ID, rp.Origin, ch), ch, cred.Alg, cred.PublicKey, 0); err != nil {
 		t.Errorf("sign-in with ES256 restored: %v", err)
-	}
-}
-
-// SetPolicy is exported so that the server's tests can withdraw an algorithm,
-// but only tests may call it: no other Go file in the module names it, apart
-// from its definition.
-func TestOnlyTestsSetThePolicy(t *testing.T) {
-	root := filepath.Join("..", "..")
-	definition := filepath.Join(root, "internal", "passkey", "passkey.go")
-	seen := false
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() {
-			if name := d.Name(); path != root && (strings.HasPrefix(name, ".") || name == "testdata") {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
-			return nil
-		}
-		b, err := os.ReadFile(path)
-		if err != nil {
-			return err
-		}
-		if path == definition {
-			seen = bytes.Contains(b, []byte("func SetPolicy("))
-			return nil
-		}
-		if bytes.Contains(b, []byte("SetPolicy(")) {
-			t.Errorf("%s calls SetPolicy outside a test", path)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !seen {
-		t.Fatal("the walk did not find SetPolicy's definition, so it searched nothing")
 	}
 }

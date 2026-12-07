@@ -86,16 +86,6 @@ func Allowed(alg int) bool {
 	return slices.Contains(allowedAlgs, alg)
 }
 
-// SetPolicy replaces the algorithm policy with algs until restore is called,
-// as a later release that withdraws an algorithm would. It is for tests, in
-// this package and the server's, and is not safe beside concurrent sign-ins;
-// no code of the gateway calls it, which TestOnlyTestsSetThePolicy holds.
-func SetPolicy(algs ...int) (restore func()) {
-	saved := allowedAlgs
-	allowedAlgs = algs
-	return func() { allowedAlgs = saved }
-}
-
 // Authenticator-data flag bits (WebAuthn §6.1).
 const (
 	flagUP = 1 << 0 // user present
