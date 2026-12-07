@@ -1,0 +1,14 @@
+# Extension data refused outright, as a stricter reading of section 6.1 might (internal/passkey/passkey.go)
+
+- id: SM304
+  control: "A real authenticator's extension map after the authenticator data, at sign-in and at registration, is accepted."
+  row: G96
+  asvs: V6.7.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestUpstreamRealDevices
+  find: |
+    	if len(b) == 0 || b[0]>>5 != 5 {
+  replace: |
+    	if true || len(b) == 0 || b[0]>>5 != 5 {
