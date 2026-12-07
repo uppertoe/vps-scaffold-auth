@@ -9,6 +9,6 @@
   tests:
     - TestSmokeMintRefusesForwardedRequests
   find: |
-    		if k == "Forwarded" || strings.HasPrefix(k, "X-Forwarded-") {
+    		if k == "Forwarded" || k == "X-Real-Ip" || strings.HasPrefix(k, "X-Forwarded-") {
   replace: |
-    		if false && (k == "Forwarded" || strings.HasPrefix(k, "X-Forwarded-")) {
+    		if false && (k == "Forwarded" || k == "X-Real-Ip" || strings.HasPrefix(k, "X-Forwarded-")) {

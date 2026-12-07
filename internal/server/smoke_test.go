@@ -120,6 +120,7 @@ func TestSmokeMintRefusesForwardedRequests(t *testing.T) {
 		"X-Forwarded-Proto": "https",
 		"Forwarded":         "for=127.0.0.1",
 		"X-Forwarded-Uri":   "/smoke-session",
+		"X-Real-IP":         "127.0.0.1",
 	} {
 		r := smokeRequest("127.0.0.1:40000")
 		r.Header.Set(name, value)

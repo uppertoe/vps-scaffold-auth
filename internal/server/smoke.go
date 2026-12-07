@@ -99,10 +99,11 @@ func fromLoopback(r *http.Request) bool {
 }
 
 // forwarded reports whether the request carries a forwarding header, which
-// only a proxy adds.
+// only a proxy adds: the members listener's list (members_api.go) and any
+// other X-Forwarded-* header.
 func forwarded(r *http.Request) bool {
 	for k := range r.Header {
-		if k == "Forwarded" || strings.HasPrefix(k, "X-Forwarded-") {
+		if k == "Forwarded" || k == "X-Real-Ip" || strings.HasPrefix(k, "X-Forwarded-") {
 			return true
 		}
 	}
