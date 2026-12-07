@@ -159,6 +159,10 @@ type Repo interface {
 	FuncDeclared(path, name string) bool
 	// RowExists is whether docs/security-assumptions.md has that row.
 	RowExists(id string) bool
+	// MutationRequirement is the ASVS requirement that entry id of the
+	// security mutation catalogue (security/mutations/catalogue.yaml)
+	// names; ok is false when the catalogue has no such entry.
+	MutationRequirement(id string) (req string, ok bool)
 }
 
 // Check returns every problem with entries against reqs and repo. An empty
@@ -227,13 +231,21 @@ func Check(reqs []Requirement, entries []Entry, repo Repo) []string {
 				if !repo.RowExists(rest) {
 					bad(e, "names row %s, which docs/security-assumptions.md does not have", rest)
 				}
+			case "mutation":
+				req, ok := repo.MutationRequirement(rest)
+				switch {
+				case !ok:
+					bad(e, "names mutation %s, which security/mutations/catalogue.yaml does not have", rest)
+				case req != e.ID:
+					bad(e, "names mutation %s, which the catalogue lists under %s", rest, req)
+				}
 			case "doc":
 				docs++
 				if !repo.FileExists(rest) {
 					bad(e, "names document %s, which does not exist", rest)
 				}
 			default:
-				bad(e, "evidence %q is not test, code, row or doc", ev)
+				bad(e, "evidence %q is not test, code, row, mutation or doc", ev)
 			}
 		}
 		if e.Status == "automated" && tests == 0 {

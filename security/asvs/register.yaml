@@ -11,6 +11,9 @@
 #   test NAME        a Go test or fuzz function that must exist in the repository
 #   code PATH [FUNC] a file that must exist, and a function it must declare
 #   row ID           a row of docs/security-assumptions.md
+#   mutation ID      an entry of security/mutations/catalogue.yaml listed
+#                    under this requirement: a mutation of the control that
+#                    the named tests are shown to catch
 #   doc PATH         a document that must exist
 
 - id: V1.1.1
@@ -121,6 +124,9 @@
     - test TestScriptedStoredSVGIsNeitherServedNorDrawn
     - code internal/breakglass/image.go CheckSVG
     - row G64
+    - mutation SM50
+    - mutation SM51
+    - mutation SM52
   note: "CheckSVG is now an allowlist of drawing elements, attributes, inert namespaces and same-document references, applied at upload, before every drawing and before the site logo is served. A stored logo that fails it is treated as no logo."
 - id: V1.3.5
   level: 2
@@ -310,11 +316,14 @@
     - test TestPublicFormsCapBodies
     - test TestRenderSlotsBoundConcurrentDrawings
     - test TestPoWNewDeviceSignsInWhilePaused
+    - test TestCodeRequestsLimitedPerAddress
     - row G15
     - row G24
     - row G60
     - row G62
-  note: "Code requests, mail sends, guesses, uploads and drawings are limited per address, per network and in total."
+    - mutation SM09
+    - mutation SM10
+  note: "Code requests, mail sends, guesses, uploads and drawings are limited per address, per network and in total. The mutation catalogue found that no test held the per-network limit on code requests (SM10); TestCodeRequestsLimitedPerAddress now holds it."
 - id: V2.4.2
   level: 3
   status: not-applicable
@@ -444,9 +453,15 @@
     - test TestEveryAdminPostRequiresCSRF
     - test TestEveryAdminPostRequiresSameOrigin
     - test TestEveryPublicPostRefusesASiblingHost
+    - test TestCSRFPostedTokenMustMatchTheCookie
     - row G3
     - row G4
-  note: "Every admin post needs a session-bound form token and a same-origin post, and every public post refuses a sibling or foreign origin."
+    - mutation SM22
+    - mutation SM23
+    - mutation SM24
+    - mutation SM25
+    - mutation SM26
+  note: "Every admin post needs a session-bound form token and a same-origin post, and every public post refuses a sibling or foreign origin. The mutation catalogue found that the session package had no test of a posted token that differs from its cookie (SM23), which only a server test caught; TestCSRFPostedTokenMustMatchTheCookie now holds it there."
 - id: V3.5.2
   level: 1
   status: not-applicable
@@ -785,6 +800,16 @@
     - test TestTOTPAttemptCapHoldsUnderConcurrency
     - row G10
     - row G59
+    - mutation SM04
+    - mutation SM05
+    - mutation SM06
+    - mutation SM07
+    - mutation SM08
+    - mutation SM11
+    - mutation SM12
+    - mutation SM13
+    - mutation SM14
+    - mutation SM15
   note: "Guessing at an emailed code or an authenticator code is limited per code, per network, per address and per day, and across the site."
 - id: V6.3.2
   level: 1
@@ -822,6 +847,8 @@
     - test TestDailyCeilingAlertsAdministratorsOnce
     - row G28
     - row G70
+    - mutation SM55
+    - mutation SM56
   note: "A person is emailed when a browser new to their address signs in, and every code requested for their address; administrators are told when an address reaches a cap. G70's limits: at most one notice a day, so a second new browser that day is not reported; a browser whose cookies were cleared, a private window, or one shared by more than 20 addresses reads as new; a copied entry suppresses the notice for its address until the session secret is rotated; a guest's or card's sign-in sends none."
 - id: V6.3.6
   level: 3
@@ -900,6 +927,8 @@
     - test TestConsumeCodeHappyPath
     - test TestTOTPCodeCannotBeReplayed
     - row G6
+    - mutation SM02
+    - mutation SM36
   note: "An emailed code is deleted when used, and an authenticator code is refused a second time."
 - id: V6.5.2
   level: 2
@@ -973,6 +1002,7 @@
     - test TestSiteWrongCodeBudget
     - row G10
     - row G59
+    - mutation SM03
   note: "Guessing is capped per code, per network, per address per day and across the site. The code is six digits, not 64 bits; the caps are the bound."
 - id: V6.6.4
   level: 3
@@ -992,6 +1022,11 @@
   evidence:
     - test TestChallengeGuardExpiryRestartAndCap
     - code internal/server/passkeys.go newChallenge
+    - mutation SM16
+    - mutation SM17
+    - mutation SM19
+    - mutation SM20
+    - mutation SM21
   note: "Each passkey challenge is 32 random bytes, used once even across a restart."
 - id: V6.8.1
   level: 2
@@ -1086,6 +1121,9 @@
     - test TestSignOutEndsTheSessionNotOnlyTheCookie
     - test TestSignOutFailureKeepsThePersonSignedIn
     - row G37
+    - mutation SM27
+    - mutation SM28
+    - mutation SM29
   note: "Signing out deletes the row, and a copy of the cookie admits nothing."
 - id: V7.4.2
   level: 1
@@ -1139,6 +1177,8 @@
     - test TestSignInAgainReturnsEachKindOfPerson
     - test TestFreshnessCannotBeClaimed
     - row G72
+    - mutation SM30
+    - mutation SM31
   note: "People view their sessions on Your sessions. Ending another session, every other device or every device needs an emailed-code or passkey sign-in within 15 minutes; otherwise the person signs in again and returns to the confirmation."
 - id: V7.5.3
   level: 3
@@ -1148,6 +1188,10 @@
     - test TestAdminDoorGivesAdminTier
     - row G5
     - row G6
+    - mutation SM32
+    - mutation SM33
+    - mutation SM34
+    - mutation SM35
   note: "Every admin action needs the second step at the admin door, which lasts 12 hours rather than being asked again for each action."
 - id: V7.6.1
   level: 2
@@ -1203,9 +1247,18 @@
     - test TestNonAdminSeesNoAccessOnAdminPages
     - test TestGuardWithNoAppFailsClosed
     - test TestAdmitsLadder
+    - test TestUndeclaredRoleGuardIsRefusedAsAGuard
+    - test TestUndeclaredRoleNeitherAdmitsNorIsSent
+    - test TestAccountDeleteChecksEachRefuseAlone
     - row G5
     - row G48
-  note: "Admin pages need the admin tier, and each app path admits only its declared role."
+    - row C10
+    - row G43
+    - row G63
+    - mutation SM39
+    - mutation SM41
+    - mutation SM54
+  note: "Admin pages need the admin tier, and each app path admits only its declared role. The mutation catalogue found two checks that no test held alone: the refusal of a guard naming an undeclared role, which the role check behind it also refuses (SM39), and the refusal to delete the account of an address added to ADMIN_EMAILS while it held a guest session (SM54). TestUndeclaredRoleGuardIsRefusedAsAGuard and a case of TestAccountDeleteChecksEachRefuseAlone now hold them."
 - id: V8.2.2
   level: 1
   status: automated
@@ -1267,6 +1320,7 @@
     - test TestCardInAnotherAppIsAnAnonymousVisitor
     - row C10
     - row G7
+    - mutation SM40
   note: "Apps share the gateway; a guard admits only on its own app's hosts, and a card session is a stranger in every other app."
 - id: V8.4.2
   level: 3
@@ -1306,6 +1360,7 @@
     - test TestCSRFBindingAndExpiry
     - test TestPoWRefusesBadProofs
     - test TestOldCookieGainsNoTime
+    - mutation SM43
   note: "Every token's expiry is checked before it is used."
 - id: V9.2.2
   level: 2
@@ -1330,6 +1385,7 @@
     - test TestAssertionForAPersonAndANetwork
     - test TestAssertionForACard
     - row C16
+    - mutation SM42
   note: "Every assertion carries aud, the guard's app."
 - id: V10.1.1
   level: 2
@@ -1559,6 +1615,8 @@
     - test TestCheckConfigReportsTheKeyRotation
     - row G77
     - doc security/policies/key-management.md
+    - mutation SM48
+    - mutation SM49
   note: "Sealed values carry a v1: prefix, the signing key is rotated through AUTH_SIGNING_KEYS_FILE, and DATA_ENCRYPTION_KEY is rotated through DATA_ENCRYPTION_KEY_PREVIOUS: each start seals again with the new key, in one transaction, every stored secret that opens only with the old one, then stops opening with the old key. A key check, a fixed text sealed with the key the gateway last ran with, decides whether the keys are right: the start is refused only when it opens with neither key, and a stored secret no key opens is logged and refused where it is used (G77). Member-reader tokens are rotated with an overlapping next token (G78)."
 - id: V11.2.3
   level: 2
@@ -2006,6 +2064,7 @@
     - test TestSignInNeverWaitsForARenderSlot
     - test TestMailSendsAreBounded
     - row G62
+    - mutation SM53
   note: "Drawings share two slots, sign-in never waits for them, and mail sends are bounded."
 - id: V15.2.3
   level: 2
@@ -2226,6 +2285,7 @@
     - test TestOutageCeiling
     - test TestRoleDataNeverLoaded
     - row G61
+    - mutation SM47
   note: "When the database or role data cannot be read, the gateway keeps existing sessions for a bounded time and then refuses."
 - id: V16.5.3
   level: 2

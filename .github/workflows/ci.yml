@@ -37,6 +37,11 @@ jobs:
           go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
           staticcheck ./...
       - run: go test -race ./...
+      - name: Security complexity is current
+        # security/complexity.md records the size of the security-critical
+        # code, the dependencies, the endpoints, the ways in and the
+        # settings. Growth never fails this; a stale file does.
+        run: go run ./cmd/seccomplexity -check
       - run: CGO_ENABLED=0 go build ./...
       - name: Vulnerability scan
         # Pinned, and GOTOOLCHAIN=local holds this job to the go-version above.
@@ -73,6 +78,48 @@ jobs:
             go test ./internal/passkey/ -run '^$' -fuzz "^$f\$" -fuzztime 30s
           done
 
+  mutations:
+    # The security mutation catalogue (security/mutations/catalogue.yaml):
+    # each entry breaks one control in a copy of the module and runs the
+    # tests that must notice. A mutation that survives fails the job, which
+    # blocks the merge and, on a tag, the release (publish needs it). It runs
+    # on pull requests that change the code or the catalogue, and on tags;
+    # otherwise the job passes without running.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GOTOOLCHAIN: local
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # The pull request's merge commit and its first parent, the base.
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Decide whether to run
+        id: scope
+        run: |
+          run=false
+          case "$GITHUB_EVENT_NAME" in
+            pull_request)
+              if git diff --name-only HEAD^1 HEAD | grep -qE '^(internal|security|cmd/secmutate)/|^go\.(mod|sum)$|^\.github/workflows/ci\.yml$'; then
+                run=true
+              fi ;;
+            push)
+              [[ "$GITHUB_REF" == refs/tags/v* ]] && run=true ;;
+            workflow_dispatch)
+              run=true ;;
+          esac
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "Run the mutation catalogue: $run"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
+        if: steps.scope.outputs.run == 'true'
+        with:
+          go-version: "1.27.4"
+          cache-dependency-path: go.sum
+      - name: Security mutations
+        if: steps.scope.outputs.run == 'true'
+        run: go run ./cmd/secmutate -workers 4 -summary "$GITHUB_STEP_SUMMARY"
+
   e2e:
     # The whole chain: the production Caddy with deploy/auth.caddy, the image
     # built from this commit, and an app that echoes what it receives. See
@@ -91,7 +138,7 @@ jobs:
 
   publish:
     # Build and push the image on pushes to main and on version tags.
-    needs: [test, fuzz, e2e]
+    needs: [test, fuzz, mutations, e2e]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:

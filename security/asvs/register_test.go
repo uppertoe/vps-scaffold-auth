@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/uppertoe/vps-scaffold-auth/security/mutations"
 )
 
 // SourceSHA256 is the sha256 of requirements-5.0.0.json as downloaded from
@@ -96,7 +98,7 @@ func TestCheckRefuses(t *testing.T) {
 	}
 	repo := fakeRepo{tests: map[string]bool{"TestReal": true}, files: map[string]bool{"a.go": true}, funcs: map[string]bool{"a.go real": true}, rows: map[string]bool{"G1": true}}
 	good := []Entry{
-		{ID: "V6.1.1", Level: 1, Status: "automated", Evidence: []string{"test TestReal", "row G1"}, Note: "Checked."},
+		{ID: "V6.1.1", Level: 1, Status: "automated", Evidence: []string{"test TestReal", "row G1", "mutation SM01"}, Note: "Checked."},
 		{ID: "V6.1.2", Level: 2, Status: "reviewed", Evidence: []string{"code a.go real"}, Note: "Checked."},
 		{ID: "V1.2.10", Level: 3, Status: "not-applicable", Note: OutsideTarget},
 	}
@@ -115,6 +117,8 @@ func TestCheckRefuses(t *testing.T) {
 		"reviewed with no file":  func(e []Entry) []Entry { e[1].Evidence = nil; return e },
 		"a missing row":          func(e []Entry) []Entry { e[0].Evidence = append(e[0].Evidence, "row G999"); return e },
 		"an unknown kind":        func(e []Entry) []Entry { e[0].Evidence = append(e[0].Evidence, "link x"); return e },
+		"a missing mutation":     func(e []Entry) []Entry { e[0].Evidence = append(e[0].Evidence, "mutation SM99"); return e },
+		"another's mutation":     func(e []Entry) []Entry { e[1].Evidence = append(e[1].Evidence, "mutation SM01"); return e },
 		"a fail with no note":    func(e []Entry) []Entry { e[1].Status, e[1].Note = "fail", " "; return e },
 		"an excepted with no note": func(e []Entry) []Entry {
 			e[1].Status, e[1].Note = "excepted", ""
@@ -198,6 +202,13 @@ func TestCryptoInventoryNamesEveryPackage(t *testing.T) {
 
 type fakeRepo struct{ tests, files, funcs, rows map[string]bool }
 
+func (f fakeRepo) MutationRequirement(id string) (string, bool) {
+	if id == "SM01" {
+		return "V6.1.1", true
+	}
+	return "", false
+}
+
 func (f fakeRepo) TestExists(n string) bool      { return f.tests[n] }
 func (f fakeRepo) FileExists(p string) bool      { return f.files[p] }
 func (f fakeRepo) FuncDeclared(p, n string) bool { return f.funcs[p+" "+n] }
@@ -205,10 +216,11 @@ func (f fakeRepo) RowExists(id string) bool      { return f.rows[id] }
 
 // repo reads the real repository from its root.
 type repo struct {
-	tests map[string]bool
-	rows  map[string]bool
-	mu    sync.Mutex
-	src   map[string]string
+	tests     map[string]bool
+	rows      map[string]bool
+	mutations map[string]string // catalogue ID -> ASVS requirement
+	mu        sync.Mutex
+	src       map[string]string
 }
 
 var testDecl = regexp.MustCompile(`(?m)^func ((?:Test|Fuzz)[A-Za-z0-9_]*)\(`)
@@ -216,8 +228,15 @@ var rowDecl = regexp.MustCompile(`(?m)^\| ([A-Z][0-9]+[a-z]?) \|`)
 
 func newRepo(t *testing.T) *repo {
 	t.Helper()
-	r := &repo{tests: map[string]bool{}, rows: map[string]bool{}, src: map[string]string{}}
-	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	r := &repo{tests: map[string]bool{}, rows: map[string]bool{}, mutations: map[string]string{}, src: map[string]string{}}
+	ms, err := mutations.Load(filepath.Join(root, "security", "mutations", "catalogue.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range ms {
+		r.mutations[m.ID] = m.ASVS
+	}
+	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -254,6 +273,11 @@ func newRepo(t *testing.T) *repo {
 
 func (r *repo) TestExists(name string) bool { return r.tests[name] }
 func (r *repo) RowExists(id string) bool    { return r.rows[id] }
+
+func (r *repo) MutationRequirement(id string) (string, bool) {
+	req, ok := r.mutations[id]
+	return req, ok
+}
 
 func (r *repo) FileExists(path string) bool {
 	if filepath.IsAbs(path) || strings.Contains(path, "..") {
