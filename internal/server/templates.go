@@ -158,7 +158,11 @@ func (s *Server) pageScripts(data pageData) string {
 }
 
 // codePages are the pages with a code field, which use /code.js.
-var codePages = map[string]bool{"code": true, "invite": true, "totp": true, "totp_setup": true, "passkey_confirm": true}
+var codePages = map[string]bool{"code": true, "invite": true, "totp": true, "totp_setup": true, "passkey_confirm": true,
+	// A demonstration build's persona page, whose button sends a proof of
+	// work when the site is paused (signin_demo.go); no standard page has
+	// this name.
+	"demo_start": true}
 
 // pages holds each page template composed with the shared base layout.
 type pages map[string]*template.Template
@@ -229,7 +233,10 @@ func loadEmailTemplate() (*texttemplate.Template, error) {
 // render writes a page using the base layout. On error it falls back to a plain
 // 500 so a template bug never leaks a stack trace.
 func (s *Server) render(w http.ResponseWriter, status int, page string, data pageData) {
-	// A demonstration build draws its own code page (signin_demo.go).
+	// A demonstration build draws its own code page (signin_demo.go). The
+	// page's scripts are decided by its name before the rename, so the
+	// demonstration's code page loads code.js as the standard one does.
+	asked := page
 	page = s.demoPage(page, &data)
 	t, ok := s.pages[page]
 	if !ok {
@@ -265,7 +272,7 @@ func (s *Server) render(w http.ResponseWriter, status int, page string, data pag
 	if s.cfg.PasskeysEnabled && passkeyPages[page] && data.Passkey != nil {
 		data.PasskeyScript = true
 	}
-	if codePages[page] {
+	if codePages[asked] || codePages[page] {
 		data.CodeScript = true
 	}
 	// A page that runs a script may load exactly that script, by its full

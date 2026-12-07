@@ -4,6 +4,7 @@
 <p class="sub">{{.Demo.Label}}</p>
 <p class="sub"><strong>{{.Email}}</strong></p>
 <form method="post" action="/demo/send">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
   {{template "pow-send" .PoW}}
   <button type="submit">{{.Demo.Button}}</button>
 </form>

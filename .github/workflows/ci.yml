@@ -138,6 +138,10 @@ jobs:
     # The whole chain: the production Caddy with deploy/auth.caddy, the image
     # built from this commit, and an app that echoes what it receives. See
     # docs/security-assumptions.md for what each check proves.
+    # The demonstration's end-to-end job must pass first: the demonstration
+    # gateway serves only because its check that Caddy cannot reach the
+    # personas API runs, so a failing or skipped e2e-demo fails e2e too.
+    needs: [e2e-demo]
     runs-on: ubuntu-latest
     env:
       GOTOOLCHAIN: local
@@ -170,7 +174,7 @@ jobs:
 
   publish:
     # Build and push the image on pushes to main and on version tags.
-    needs: [test, fuzz, mutations, e2e]
+    needs: [test, fuzz, mutations, e2e, e2e-demo]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     # One publish at a time for each branch or tag, so that two runs on main

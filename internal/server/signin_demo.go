@@ -13,6 +13,7 @@ package server
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"embed"
 	"encoding/base64"
@@ -231,7 +232,11 @@ func (s *Server) handleDemoStart(w http.ResponseWriter, r *http.Request) {
 		s.demoRefusal(w, http.StatusGone, msgDemoVisitEndedTitle, msgDemoVisitEnded)
 		return
 	}
-	if err := s.sessions.SetState(w, session.State{Email: p.Address, Redirect: h.Redirect}, s.demoStateTTL(), now); err != nil {
+	// The state names this handoff by a fresh nonce, so /demo/send and the
+	// code page accept only a sign-in that a handoff began.
+	var nonce [16]byte
+	rand.Read(nonce[:])
+	if err := s.sessions.SetState(w, session.State{Email: p.Address, Redirect: h.Redirect, Handoff: base64.RawURLEncoding.EncodeToString(nonce[:])}, s.demoStateTTL(), now); err != nil {
 		s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong"})
 		return
 	}
@@ -254,7 +259,12 @@ func (s *Server) handleDemoStart(w http.ResponseWriter, r *http.Request) {
 		})})
 		return
 	}
-	s.render(w, http.StatusOK, "demo_start", pageData{Email: p.Address, PoW: s.powFor(r, p.Address, now, false), Demo: s.view(demoView{
+	csrf, err := s.sessions.EnsureCSRF(w, r, csrfTTL, now)
+	if err != nil {
+		s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong"})
+		return
+	}
+	s.render(w, http.StatusOK, "demo_start", pageData{Email: p.Address, CSRF: csrf, PoW: s.powFor(r, p.Address, now, false), Demo: s.view(demoView{
 		Title:  fmt.Sprintf(msgDemoStartTitle, p.Name),
 		Label:  fmt.Sprintf(msgDemoStartLabel, p.Name),
 		Button: msgDemoStartButton,
@@ -277,6 +287,12 @@ func (s *Server) personaName(ctx context.Context, address string) string {
 // state, under /request's limits, and goes to the code page.
 func (s *Server) handleDemoSend(w http.ResponseWriter, r *http.Request) {
 	if !s.requireSameOrigin(w, r) {
+		return
+	}
+	// The form token as well: requireSameOrigin lets through a request
+	// that carries neither Origin nor Sec-Fetch-Site.
+	if !s.sessions.VerifyCSRF(r, r.PostFormValue("csrf"), s.now()) {
+		http.Error(w, "Forbidden", http.StatusForbidden)
 		return
 	}
 	s.demoSend(w, r)
@@ -312,7 +328,7 @@ func (s *Server) demoSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st, ok := s.sessions.ReadState(r, now)
-	if !ok || !demo.ValidAddress(st.Email) {
+	if !ok || st.Handoff == "" || !demo.ValidAddress(st.Email) {
 		s.demoRefusal(w, http.StatusGone, msgDemoHandoffGoneTitle, msgDemoHandoffGone)
 		return
 	}
@@ -350,7 +366,7 @@ func (s *Server) handleDemoCode(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, authz.SafeRedirect(rd, s.cfg.Domain, s.cfg.DefaultRedirect), http.StatusSeeOther)
 		return
 	}
-	if !ok || !demo.ValidAddress(st.Email) {
+	if !ok || st.Handoff == "" || !demo.ValidAddress(st.Email) {
 		s.demoRefusal(w, http.StatusGone, msgDemoHandoffGoneTitle, msgDemoHandoffGone)
 		return
 	}

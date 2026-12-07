@@ -333,7 +333,7 @@ func (s *SQLite) ConsumeDemoHandoff(ctx context.Context, hash []byte, now time.T
 	}
 	var p DemoPersona
 	err = s.db.QueryRowContext(ctx, `SELECT p.uid, p.key, p.name, p.address FROM demo_personas p JOIN demo_workspaces w ON w.id = p.workspace
-		WHERE p.uid = ? AND p.workspace = ? AND w.revoked_at = 0`, h.UID, h.Workspace).Scan(&p.UID, &p.Key, &p.Name, &p.Address)
+		WHERE p.uid = ? AND p.workspace = ? AND w.revoked_at = 0 AND w.expires_at > ?`, h.UID, h.Workspace, now.Unix()).Scan(&p.UID, &p.Key, &p.Name, &p.Address)
 	if errors.Is(err, sql.ErrNoRows) {
 		return h, p, false, nil
 	}

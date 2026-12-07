@@ -1,0 +1,15 @@
+# The demonstration sign-in (G98)
+
+- id: SM298
+  control: "A demonstration build reads no flow cookie under an old, unprefixed name."
+  row: G98
+  asvs: V8.2.1
+  file: internal/session/build_demo.go
+  package: ./internal/session
+  tags: demo
+  tests:
+    - TestDemoBuildReadsNoOldFlowName
+  find: |
+    const legacyFlowNames = false
+  replace: |
+    const legacyFlowNames = true

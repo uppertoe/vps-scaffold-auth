@@ -1,0 +1,23 @@
+# The demonstration sign-in (G98)
+
+- id: SM296
+  control: "A sign-in state must name the handoff it began from."
+  row: G98
+  asvs: V8.2.1
+  file: internal/server/signin_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestDemoStateNamesItsHandoff
+  find: |
+    	if !ok || st.Handoff == "" || !demo.ValidAddress(st.Email) {
+    		s.demoRefusal(w, http.StatusGone, msgDemoHandoffGoneTitle, msgDemoHandoffGone)
+    		return
+    	}
+    	if err := s.personaSignInAllowed
+  replace: |
+    	if !ok || !demo.ValidAddress(st.Email) {
+    		s.demoRefusal(w, http.StatusGone, msgDemoHandoffGoneTitle, msgDemoHandoffGone)
+    		return
+    	}
+    	if err := s.personaSignInAllowed

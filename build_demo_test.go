@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -70,7 +71,9 @@ func TestCheckConfigRefusesProductionInTheDemoBuild(t *testing.T) {
 
 // The demonstration gateway serves only because the end-to-end check that
 // Caddy's container cannot reach the personas listener (P14) exists and CI
-// runs it: if the check or its CI step were removed, this fails.
+// enforces it: the e2e-demo job exists, is unconditional, runs
+// scripts/e2e-demo.sh in an unconditional step, and both the e2e job and
+// the publish job need it. Removing or weakening any of that fails here.
 func TestServingWaitsForTheCaddyCheck(t *testing.T) {
 	if buildIncomplete() != nil {
 		return // not serving: nothing to guard
@@ -82,9 +85,122 @@ func TestServingWaitsForTheCaddyCheck(t *testing.T) {
 	if err != nil || !strings.Contains(string(src), "func TestCaddyCannotReachThePersonasListener(") {
 		t.Fatal("the demonstration gateway serves, but e2e/demo has no TestCaddyCannotReachThePersonasListener")
 	}
-	ci, err := os.ReadFile(".github/workflows/ci.yml")
-	if err != nil || !strings.Contains(string(ci), "scripts/e2e-demo.sh") {
-		t.Fatal("the demonstration gateway serves, but CI does not run scripts/e2e-demo.sh")
+	raw, err := os.ReadFile(".github/workflows/ci.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobs := parseJobs(t, string(raw))
+	demo, ok := jobs["e2e-demo"]
+	if !ok {
+		t.Fatal("CI has no e2e-demo job")
+	}
+	if demo.cond != "" {
+		t.Errorf("the e2e-demo job is conditional: if: %s", demo.cond)
+	}
+	runs := false
+	for _, st := range demo.steps {
+		if strings.TrimSpace(st.run) == "scripts/e2e-demo.sh" {
+			if st.cond != "" || st.continueOnError {
+				t.Errorf("the step running scripts/e2e-demo.sh is conditional or may fail")
+			}
+			runs = true
+		}
+	}
+	if !runs {
+		t.Error("the e2e-demo job does not run scripts/e2e-demo.sh")
+	}
+	for _, name := range []string{"e2e", "publish"} {
+		j, ok := jobs[name]
+		if !ok {
+			t.Errorf("CI has no %s job", name)
+			continue
+		}
+		if !slices.Contains(j.needs, "e2e-demo") {
+			t.Errorf("the %s job does not need e2e-demo (needs %v)", name, j.needs)
+		}
+	}
+}
+
+// ciJob is what TestServingWaitsForTheCaddyCheck reads of a CI job.
+type ciJob struct {
+	cond  string
+	needs []string
+	steps []ciStep
+}
+
+type ciStep struct {
+	run             string
+	cond            string
+	continueOnError bool
+}
+
+// parseJobs reads the jobs of a GitHub Actions workflow in the shape this
+// repository writes it: two-space indentation, each job at two spaces, its
+// keys at four, its steps as "- " items at six with their keys at eight.
+// It reads only what the test needs and fails on a shape it does not
+// expect, so a reformatted file cannot slip through.
+func parseJobs(t *testing.T, src string) map[string]*ciJob {
+	t.Helper()
+	jobs := map[string]*ciJob{}
+	var cur *ciJob
+	var step *ciStep
+	inJobs, inSteps := false, false
+	for _, line := range strings.Split(src, "\n") {
+		trim := strings.TrimSpace(line)
+		if trim == "" || strings.HasPrefix(trim, "#") {
+			continue
+		}
+		indent := len(line) - len(strings.TrimLeft(line, " "))
+		switch {
+		case indent == 0:
+			inJobs = trim == "jobs:"
+			cur, step, inSteps = nil, nil, false
+		case !inJobs:
+		case indent == 2:
+			name, rest, ok := strings.Cut(trim, ":")
+			if !ok || strings.TrimSpace(rest) != "" {
+				t.Fatalf("ci.yml: unexpected line in jobs: %q", line)
+			}
+			cur = &ciJob{}
+			jobs[name] = cur
+			step, inSteps = nil, false
+		case indent == 4 && cur != nil:
+			key, val, _ := strings.Cut(trim, ":")
+			val = strings.TrimSpace(val)
+			inSteps = key == "steps"
+			switch key {
+			case "if":
+				cur.cond = val
+			case "needs":
+				val = strings.Trim(val, "[]")
+				for _, n := range strings.Split(val, ",") {
+					if n = strings.TrimSpace(n); n != "" {
+						cur.needs = append(cur.needs, n)
+					}
+				}
+			}
+		case inSteps && indent == 6 && strings.HasPrefix(trim, "- "):
+			step = &ciStep{}
+			cur.steps = append(cur.steps, *step)
+			step = &cur.steps[len(cur.steps)-1]
+			stepKey(step, strings.TrimPrefix(trim, "- "))
+		case inSteps && indent == 8 && step != nil:
+			stepKey(step, trim)
+		}
+	}
+	return jobs
+}
+
+func stepKey(st *ciStep, kv string) {
+	key, val, _ := strings.Cut(kv, ":")
+	val = strings.TrimSpace(val)
+	switch key {
+	case "run":
+		st.run = val
+	case "if":
+		st.cond = val
+	case "continue-on-error":
+		st.continueOnError = val != "false"
 	}
 }
 

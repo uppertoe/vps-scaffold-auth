@@ -1,0 +1,15 @@
+# The demonstration sign-in (G98)
+
+- id: SM288
+  control: "/demo/send needs the form token."
+  row: G98
+  asvs: V8.2.1
+  file: internal/server/signin_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestDemoSendNeedsTheFormToken
+  find: |
+    	if !s.sessions.VerifyCSRF(r, r.PostFormValue("csrf"), s.now()) {
+  replace: |
+    	if false && !s.sessions.VerifyCSRF(r, r.PostFormValue("csrf"), s.now()) {

@@ -12,6 +12,7 @@ import (
 	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -56,16 +57,54 @@ func api(t *testing.T, method, path, body string) (int, string) {
 	return code, rest
 }
 
-// P14: Caddy's container cannot reach the personas API, or the capture
-// listener, while the Front desk's place on its network can.
+// The listeners Caddy must not reach: the personas API and the capture
+// listener's SMTP port, by their addresses on the Front desk's network.
+var frontDeskOnly = []string{"172.30.0.2:8082", "172.30.0.3:2525"}
+
+// dialFrom makes a raw TCP connection to addr from the network position of
+// a service's container, with the stub's dialler run in that container's
+// network namespace, and reports whether it connected. A refusal, a timeout
+// or no route is "not reached"; any other outcome, such as a missing image
+// or a malformed address, fails the test rather than passing it.
+func dialFrom(t *testing.T, service, addr string) bool {
+	t.Helper()
+	parts := strings.Fields(os.Getenv("E2E_COMPOSE"))
+	id, err := exec.Command(parts[0], append(parts[1:], "ps", "-q", service)...).Output()
+	if err != nil || strings.TrimSpace(string(id)) == "" {
+		t.Fatalf("no running %s container: %v", service, err)
+	}
+	img := os.Getenv("E2E_STUB_IMAGE")
+	if img == "" {
+		t.Fatal("E2E_STUB_IMAGE is not set; run scripts/e2e-demo.sh")
+	}
+	cmd := exec.Command("docker", "run", "--rm", "--network", "container:"+strings.TrimSpace(string(id)), "--entrypoint", "/stub", img, "dial", addr)
+	out, err := cmd.CombinedOutput()
+	var ee *exec.ExitError
+	switch {
+	case err == nil:
+		return true
+	case errors.As(err, &ee) && ee.ExitCode() == 3:
+		return false
+	default:
+		t.Fatalf("dialling %s from %s could not be judged (%v): %s", addr, service, err, out)
+		return false
+	}
+}
+
+// P14: Caddy's container cannot open a TCP connection to the personas API
+// or the capture listener, while the Front desk's place on its network can,
+// in the same run. E2E_EXPECT_CADDY_REACHES=1 runs the negative control:
+// Caddy attached to the Front desk's network, where this check must fail.
 func TestCaddyCannotReachThePersonasListener(t *testing.T) {
-	for _, u := range []string{personasAPI + "/v1/demo/workspaces", captureHTTP + "/last"} {
-		if out, ok := compose(t, "caddy", "wget", "-T", "3", "-q", "-O-", u); ok {
-			t.Errorf("Caddy reached %s: %s", u, out)
+	for _, addr := range frontDeskOnly {
+		if !dialFrom(t, "frontdesk", addr) {
+			t.Fatalf("the Front desk's place cannot reach %s, so the check below proves nothing", addr)
 		}
 	}
-	if out, ok := compose(t, "frontdesk", "/stub", "probe", personasAPI+"/v1/demo/workspaces"); !ok || strings.TrimSpace(out) != "401" {
-		t.Fatalf("the Front desk's place could not reach the personas API (%q); the check above proves nothing", out)
+	for _, addr := range frontDeskOnly {
+		if dialFrom(t, "caddy", addr) {
+			t.Errorf("Caddy's container reached %s", addr)
+		}
 	}
 }
 
@@ -154,7 +193,10 @@ func handoff(t *testing.T, ws workspace, i int) string {
 	return h.Handoff
 }
 
-var codeRE = regexp.MustCompile(`OTP-Token: "([0-9]+)"`)
+var (
+	codeRE = regexp.MustCompile(`OTP-Token: "([0-9]+)"`)
+	csrfRE = regexp.MustCompile(`name="csrf" value="([^"]+)"`)
+)
 
 // A persona signs in from a handoff to the club app, with its workspace as
 // the tenant; the handoff works once, only from the Front desk's origin,
@@ -195,7 +237,16 @@ func TestPersonaSignsInFromAHandoff(t *testing.T) {
 		again.Body.Close()
 	}
 
-	res = post(t, b, "https://auth.demo.test/demo/send", "https://auth.demo.test", url.Values{})
+	csrf := csrfRE.FindStringSubmatch(page)
+	if csrf == nil {
+		t.Fatal("the persona page carries no form token")
+	}
+	if bare := post(t, b, "https://auth.demo.test/demo/send", "https://auth.demo.test", url.Values{}); bare.StatusCode != http.StatusForbidden {
+		t.Errorf("/demo/send without the form token: %d", bare.StatusCode)
+	} else {
+		bare.Body.Close()
+	}
+	res = post(t, b, "https://auth.demo.test/demo/send", "https://auth.demo.test", url.Values{"csrf": {csrf[1]}})
 	if res.StatusCode != http.StatusSeeOther || res.Header.Get("Location") != "/demo/code" {
 		t.Fatalf("/demo/send: %d to %q", res.StatusCode, res.Header.Get("Location"))
 	}

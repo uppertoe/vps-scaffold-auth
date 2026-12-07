@@ -175,3 +175,20 @@ func TestCaptureLogsNoCodeOrReply(t *testing.T) {
 		t.Errorf("an unreachable listener: %v", err)
 	}
 }
+
+// Even if the persona lookup said yes to anything, an address outside the
+// persona grammar is never sent to.
+func TestCaptureChecksTheGrammarFirst(t *testing.T) {
+	s := newSink(t)
+	c := &Capture{Addr: s.ln.Addr().String(), Live: func(context.Context, string) (string, bool, error) { return "wworkspace", true, nil }}
+	for _, to := range []string{"amy@example.com", "alex.morgan.abc@demo.example.invalid", "x@demo.example.invalid"} {
+		if err := c.Send(context.Background(), codeMessage(to)); !errors.Is(err, ErrNotAPersona) {
+			t.Errorf("%q: %v", to, err)
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.conns != 0 {
+		t.Errorf("%d connections for addresses outside the grammar", s.conns)
+	}
+}

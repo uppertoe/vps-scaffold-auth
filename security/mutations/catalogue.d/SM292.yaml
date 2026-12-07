@@ -1,0 +1,15 @@
+# The demonstration sign-in (G98)
+
+- id: SM292
+  control: "A persona address never reaches the log."
+  row: G98
+  asvs: V8.2.1
+  file: internal/server/signin_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestDemoRedactsPersonaAddresses
+  find: |
+    	if strings.HasSuffix(strings.ToLower(v), "@"+demo.AddressDomain) {
+  replace: |
+    	if false {

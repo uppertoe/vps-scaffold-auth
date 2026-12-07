@@ -105,6 +105,9 @@ func TestTossedFlowCookieDoesNotShadowTheHostCookie(t *testing.T) {
 // before the prefix, under the old name, is still read when there is none
 // under the new name, and clearing a flow cookie clears both names.
 func TestFlowCookiesReadTheOldNameForOneRelease(t *testing.T) {
+	if !legacyFlowNames {
+		t.Skip("a demonstration build reads no flow cookie under an old name (TestDemoBuildReadsNoOldFlowName)")
+	}
 	m := NewManager(testSecret, time.Hour, 30*time.Minute, ".example.com", true)
 	now := time.Unix(1_700_000_000, 0)
 	rec := httptest.NewRecorder()

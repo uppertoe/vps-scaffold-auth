@@ -47,4 +47,17 @@ for _ in $(seq 1 120); do
 done
 [ -n "$ready" ] || { echo "e2e-demo: auth.demo.test did not answer within two minutes" >&2; exit 1; }
 $E2E_COMPOSE cp caddy:/data/caddy/pki/authorities/local/root.crt "$E2E_CA"
+# The stub's image, which the P14 check runs in Caddy's network namespace.
+export E2E_STUB_IMAGE="$($E2E_COMPOSE images -q frontdesk | head -1)"
+[ -n "$E2E_STUB_IMAGE" ] || { echo "e2e-demo: no stub image" >&2; exit 1; }
 go test -tags e2e -count=1 -v ./e2e/demo/
+
+# The negative control: with Caddy attached to the Front desk's network, the
+# P14 check must fail. If it passes, it cannot see a reachable listener.
+echo "e2e-demo: negative control, Caddy on the Front desk's network"
+$E2E_COMPOSE -f "$ROOT/e2e/demo/caddy-on-frontdesk.yml" up -d --no-deps caddy
+if go test -tags e2e -count=1 -run '^TestCaddyCannotReachThePersonasListener$' ./e2e/demo/ >/dev/null 2>&1; then
+  echo "e2e-demo: the P14 check passed with Caddy on the Front desk's network; it cannot detect reachability" >&2
+  exit 1
+fi
+echo "e2e-demo: the P14 check failed under the negative control, as it must"

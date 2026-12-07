@@ -7,6 +7,7 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -14,6 +15,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 )
 
@@ -51,6 +53,13 @@ func main() {
 		res.Body.Close()
 		fmt.Println(res.StatusCode)
 		fmt.Print(string(b))
+	case "dial":
+		// stub dial ADDR: a raw TCP connect, no protocol. Exit 0 if the
+		// connection is made (the address is reachable), 3 if it is refused
+		// or times out or has no route (not reachable), and 2 for anything
+		// else, such as an address that is not an IP and port, which is a
+		// fault in the test, never a result.
+		os.Exit(dial(os.Args[2]))
 	case "probe":
 		c := &http.Client{Timeout: 3 * time.Second}
 		res, err := c.Get(os.Args[2])
@@ -63,6 +72,32 @@ func main() {
 	default:
 		os.Exit(2)
 	}
+}
+
+func dial(addr string) int {
+	if _, _, err := net.SplitHostPort(addr); err != nil || net.ParseIP(strings.Split(addr, ":")[0]) == nil {
+		fmt.Println("not an IP address and port:", addr)
+		return 2
+	}
+	c, err := net.DialTimeout("tcp", addr, 3*time.Second)
+	if err == nil {
+		c.Close()
+		fmt.Println("connected")
+		return 0
+	}
+	var ne net.Error
+	if errors.As(err, &ne) && ne.Timeout() {
+		fmt.Println("timed out")
+		return 3
+	}
+	for _, e := range []syscall.Errno{syscall.ECONNREFUSED, syscall.EHOSTUNREACH, syscall.ENETUNREACH} {
+		if errors.Is(err, e) {
+			fmt.Println("unreachable:", e)
+			return 3
+		}
+	}
+	fmt.Println("error:", err)
+	return 2
 }
 
 var (
