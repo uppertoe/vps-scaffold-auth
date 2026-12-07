@@ -1,0 +1,15 @@
+# Cross-site requests (G3, G4)
+
+- id: SM23
+  control: "A form token must match the signed form-token cookie."
+  row: G4
+  asvs: V3.5.1
+  file: internal/session/csrf.go
+  package: ./internal/session
+  tests:
+    - TestCSRFBindingAndExpiry
+    - TestCSRFPostedTokenMustMatchTheCookie
+  find: |
+    	if subtle.ConstantTimeCompare([]byte(c.Value), []byte(submitted)) != 1 {
+  replace: |
+    	if subtle.ConstantTimeCompare([]byte(c.Value), []byte(submitted)) != 1 && false {

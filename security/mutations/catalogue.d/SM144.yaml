@@ -1,0 +1,14 @@
+# The second review's fixes to the restore guard (G87)
+
+- id: SM144
+  control: "A ledger missing a line reaches only to the line before the gap."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestGapMakesTheRecordPartial
+  find: |
+    	return time.Unix(have[last].At, 0), last, highest > last
+  replace: |
+    	return time.Unix(have[last].At, 0), last, false

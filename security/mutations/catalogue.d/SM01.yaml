@@ -1,0 +1,14 @@
+# One-time codes (internal/store/sqlite_signin.go)
+
+- id: SM01
+  control: "An emailed code past its expiry is refused and destroyed."
+  row: G10
+  asvs: V6.5.5
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestConsumeCodeExpired
+  find: |
+    	if now.Unix() > expiresAt {
+  replace: |
+    	if false && now.Unix() > expiresAt {

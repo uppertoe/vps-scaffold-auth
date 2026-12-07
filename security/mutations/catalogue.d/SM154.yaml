@@ -1,0 +1,14 @@
+# The second review's fixes to the restore guard (G87)
+
+- id: SM154
+  control: "A restore of a database from before an unrecorded removal reports a partial record."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestUnrecordedRemovalIsMadeAndMarked
+  find: |
+    	if g.inc.IncSince != 0 && (row == nil || row.Gen <= g.inc.IncGen) {
+  replace: |
+    	if false {

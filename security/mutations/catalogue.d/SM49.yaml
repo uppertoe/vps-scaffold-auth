@@ -1,0 +1,14 @@
+# Failing closed (G61, G77)
+
+- id: SM49
+  control: "Without a key check, the gateway refuses to start when no stored secret opens with the key."
+  row: G77
+  asvs: V11.2.2
+  file: internal/server/key_rotation.go
+  package: ./internal/server
+  tests:
+    - TestKeyCheckBootstrap
+  find: |
+    		if !state.bootstrapAllowed() {
+  replace: |
+    		if false {

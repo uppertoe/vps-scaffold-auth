@@ -1,0 +1,14 @@
+# The ML-DSA-87 assertion (G90)
+
+- id: SM81
+  control: "A cached ML-DSA-87 note is sent only while at least 15 of its 60 seconds are left."
+  row: G90
+  asvs: V9.2.1
+  file: internal/assertion/note_cache.go
+  package: ./internal/assertion
+  tests:
+    - TestNoteCacheReuseWindow
+  find: |
+    	return n.iat <= now.Unix() && time.Unix(n.exp, 0).Sub(now) >= NoteReuse
+  replace: |
+    	return n.iat <= now.Unix() && time.Unix(n.exp, 0).Sub(now) >= 0

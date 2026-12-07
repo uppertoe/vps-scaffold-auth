@@ -1,0 +1,14 @@
+# The ML-DSA-87 assertion (G90)
+
+- id: SM84
+  control: "An ML-DSA-87 key file refuses a line whose kid is not its key's thumbprint."
+  row: G90
+  asvs: V9.1.3
+  file: internal/assertion/mldsa.go
+  package: ./internal/assertion
+  tests:
+    - TestParseKeySetMLDSA87
+  find: |
+    		if ThumbprintMLDSA87(raw) != f[0] {
+  replace: |
+    		if false {

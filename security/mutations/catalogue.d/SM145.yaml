@@ -1,0 +1,14 @@
+# The second review's fixes to the restore guard (G87)
+
+- id: SM145
+  control: "A database without a guard takes entries from one lineage only."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestNoGuardRowAcceptsOneLineageOnly
+  find: |
+    		if ev, err := g.db.ListAdminEvents(ctx, 1, 0); err == nil && len(ev) == 1 && len(lineages) == 1 {
+  replace: |
+    		if ev, err := g.db.ListAdminEvents(ctx, 1, 0); err == nil && len(ev) == 1 && len(lineages) >= 1 {

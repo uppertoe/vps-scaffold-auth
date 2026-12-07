@@ -1,0 +1,17 @@
+# The review's fixes to the restore guard (G87)
+
+- id: SM114
+  control: "The minute's check waits for a removal in progress."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestRevokeHoldsTheGeneration
+  find: |
+    func (g *Guard) Tick(ctx context.Context) (Verdict, error) {
+    	g.mu.Lock()
+    	defer g.mu.Unlock()
+    	defer g.fileLock()()
+  replace: |
+    func (g *Guard) Tick(ctx context.Context) (Verdict, error) {

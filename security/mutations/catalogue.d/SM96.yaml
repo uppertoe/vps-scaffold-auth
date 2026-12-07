@@ -1,0 +1,16 @@
+# The guard contract (internal/roles/manifest.go, internal/server, internal/config)
+
+- id: SM96
+  control: "A manifest that declares no guard contract, or an older one than the gateway relies on, is reported."
+  row: G92
+  asvs: V4.1.3
+  file: internal/server/guard_contract.go
+  package: ./internal/server
+  tests:
+    - TestGuardContractShortfall
+    - TestCheckConfigGuardContract
+    - TestGuardContractWarnsAtStart
+  find: |
+    	if m.Contract >= guardContractMin {
+  replace: |
+    	if true {

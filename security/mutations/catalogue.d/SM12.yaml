@@ -1,0 +1,15 @@
+# The site pause and proof of work (G59, G60)
+
+- id: SM12
+  control: "While the site is paused, a code from a new device is compared only with a proof of work."
+  row: G60
+  asvs: V6.3.1
+  file: internal/server/signin_code.go
+  package: ./internal/server
+  tests:
+    - TestSiteBudgetPausesNewDevicesOnly
+    - TestPoWRefusesBadProofs
+  find: |
+    	if s.exemptFromSitePause(r, st.Email, now) || s.powSolved(r, st.Email, now) {
+  replace: |
+    	if true {

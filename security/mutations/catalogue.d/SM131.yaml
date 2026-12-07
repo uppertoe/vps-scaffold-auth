@@ -1,0 +1,22 @@
+# The ledger off the server, for a rebuilt host (G87)
+
+- id: SM131
+  control: "A sealed ledger line moved in clear to another lineage, generation or time is refused, and only its sealed values are used."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/journal.go
+  package: ./internal/restoreguard
+  tests:
+    - TestForgedLedgerLinesAreRefused
+  find: |
+    			b.Lineage != e.Lineage || b.Seq != e.Seq || b.Gen != e.Gen || b.At != e.At {
+    			bad++
+    			continue
+    		}
+    		out = append(out, Entry{Lineage: b.Lineage, Seq: b.Seq, Gen: b.Gen, At: b.At, Kind: b.Kind, Args: b.Args})
+  replace: |
+    			false {
+    			bad++
+    			continue
+    		}
+    		out = append(out, Entry{Lineage: e.Lineage, Seq: e.Seq, Gen: e.Gen, At: e.At, Kind: b.Kind, Args: b.Args})

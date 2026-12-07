@@ -1,0 +1,14 @@
+# The second review's fixes to the restore guard (G87)
+
+- id: SM148
+  control: "-totp-enroll and -totp-remove refuse an unusable guard without -force-unrecorded."
+  row: G87
+  asvs: V7.4.1
+  file: restore_cmds.go
+  package: ./
+  tests:
+    - TestTOTPCommandsRefuseAnUnusableGuard
+  find: |
+    	if err := g.Problem(); err != nil && !*forceUnrecorded {
+  replace: |
+    	if err := g.Problem(); false && err != nil && !*forceUnrecorded {

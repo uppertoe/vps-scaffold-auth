@@ -1,0 +1,15 @@
+# Passkeys (internal/passkey, internal/server/passkeys.go)
+
+- id: SM19
+  control: "A passkey ceremony answers the challenge this server issued."
+  row: G17
+  asvs: V6.7.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestSignInRefusals
+    - TestRegistrationRefusals
+  find: |
+    	if len(challenge) == 0 || subtle.ConstantTimeCompare([]byte(cd.Challenge), []byte(want)) != 1 {
+  replace: |
+    	if len(challenge) == 0 || want == "" {

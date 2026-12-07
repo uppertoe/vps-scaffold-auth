@@ -1,0 +1,14 @@
+# The second review's fixes to the restore guard (G87)
+
+- id: SM146
+  control: "A database without a guard takes the entries written at or after its newest admin log entry."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestNoGuardRowAcceptsOneLineageOnly
+  find: |
+    			if e.At >= v.Since.Unix() {
+  replace: |
+    			if e.At > v.Since.Unix() {

@@ -42,6 +42,10 @@ jobs:
         # code, the dependencies, the endpoints, the ways in and the
         # settings. Growth never fails this; a stale file does.
         run: go run ./cmd/seccomplexity -check
+      - name: Security assumptions page is current
+        # The tables of docs/security-assumptions.md are generated from
+        # docs/assumptions, one file per row. scripts/regen.sh rewrites them.
+        run: go run ./cmd/assumptions -check
       - run: CGO_ENABLED=0 go build ./...
       - name: Vulnerability scan
         # Pinned, and GOTOOLCHAIN=local holds this job to the go-version above.
@@ -79,7 +83,7 @@ jobs:
           done
 
   mutations:
-    # The security mutation catalogue (security/mutations/catalogue.yaml):
+    # The security mutation catalogue (security/mutations/catalogue.d):
     # each entry breaks one control in a copy of the module and runs the
     # tests that must notice. A mutation that survives fails the job, which
     # blocks the merge and, on a tag, the release (publish needs it). It runs

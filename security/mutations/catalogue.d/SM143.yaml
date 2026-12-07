@@ -1,0 +1,14 @@
+# The second review's fixes to the restore guard (G87)
+
+- id: SM143
+  control: "A voided removal is never made again."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestFailedRemovalIsNotRecorded
+  find: |
+    		if e.Kind == KindCheckpoint || e.Kind == KindVoid || e.Lineage != v.Lineage || voided[key{e.Seq, e.Gen, e.Kind}] {
+  replace: |
+    		if e.Kind == KindCheckpoint || e.Kind == KindVoid || e.Lineage != v.Lineage {

@@ -1,0 +1,15 @@
+# The admission step (internal/policy/policy.go)
+
+- id: SM75
+  control: "A guest or member is decided without the lists that have become staff only."
+  row: G89
+  asvs: V8.2.1
+  file: internal/policy/policy.go
+  package: ./internal/policy
+  tests:
+    - TestDecideExhaustively
+    - TestDecideReferenceTable
+  find: |
+    		d.Groups = withoutStaffOnly(rd.Groups, in.Grants.StaffOnly)
+  replace: |
+    		d.Groups = rd.Groups

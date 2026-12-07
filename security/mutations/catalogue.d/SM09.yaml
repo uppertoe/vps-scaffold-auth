@@ -1,0 +1,14 @@
+# Sign-in limits (internal/server)
+
+- id: SM09
+  control: "One client network can cause only a fixed number of code emails."
+  row: G10
+  asvs: V2.4.1
+  file: internal/server/signin_code.go
+  package: ./internal/server
+  tests:
+    - TestSendsPerIPCap
+  find: |
+    	if s.sendsPerIP.Allow(ip) {
+  replace: |
+    	if true {

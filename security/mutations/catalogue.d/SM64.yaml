@@ -1,0 +1,15 @@
+# The stored authenticator step (internal/store/sqlite_signin.go,
+# internal/store/totp_setup.go, internal/server/totp_setup.go)
+
+- id: SM64
+  control: "A stored step is replaced only when it is beyond the ceiling a clock that ran ahead would leave."
+  row: G6
+  asvs: V6.5.1
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestUseTOTPStepAheadOfTheClock
+  find: |
+    	ahead = last > ceiling
+  replace: |
+    	ahead = last >= ceiling

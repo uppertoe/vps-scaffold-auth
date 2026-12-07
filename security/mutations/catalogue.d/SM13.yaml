@@ -1,0 +1,14 @@
+# The site pause and proof of work (G59, G60)
+
+- id: SM13
+  control: "A proof of work counts only on a challenge this gateway signed for the address."
+  row: G60
+  asvs: V6.3.1
+  file: internal/server/pow.go
+  package: ./internal/server
+  tests:
+    - TestPoWRefusesBadProofs
+  find: |
+    	if !hmac.Equal(raw[powHeadLen:], s.powMAC(head, emailAddr)) {
+  replace: |
+    	if false {

@@ -1,0 +1,14 @@
+# The log (G13, G68)
+
+- id: SM58
+  control: "Direction marks and overrides are cleaned from logged values."
+  row: G68
+  asvs: V16.4.1
+  file: internal/logsafe/logsafe.go
+  package: ./internal/logsafe
+  tests:
+    - TestUnsafeCoversInvisibleCharacters
+  find: |
+    	case r == 0x061c, r == 0x200e, r == 0x200f, r >= 0x202a && r <= 0x202e, r >= 0x2066 && r <= 0x2069:
+  replace: |
+    	case false:

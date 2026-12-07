@@ -1,0 +1,16 @@
+# One-time codes (internal/store/sqlite_signin.go)
+
+- id: SM02
+  control: "A right code is consumed, so it cannot be replayed."
+  row: G10
+  asvs: V6.5.1
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestConsumeCodeHappyPath
+  find: |
+    	if subtle.ConstantTimeCompare([]byte(storedHash), []byte(candidateHash)) == 1 {
+    		if err := clear(); err != nil {
+  replace: |
+    	if subtle.ConstantTimeCompare([]byte(storedHash), []byte(candidateHash)) == 1 {
+    		if err := error(nil); err != nil {

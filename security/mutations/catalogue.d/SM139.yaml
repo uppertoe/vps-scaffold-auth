@@ -1,0 +1,14 @@
+# The second review's fixes to the restore guard (G87)
+
+- id: SM139
+  control: "-check-revocations fails on a line the gateway's keys cannot open."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/inspect.go
+  package: ./internal/restoreguard
+  tests:
+    - TestBadLinesMakeTheRecordPartial
+  find: |
+    	r.Holds = (dir == "" || usable) && !v.Restored && unapplied == 0 && bad == 0 && !gaps &&
+  replace: |
+    	r.Holds = (dir == "" || usable) && !v.Restored && unapplied == 0 && !gaps &&

@@ -1,0 +1,14 @@
+# The signed assertion (C16)
+
+- id: SM45
+  control: "A published key set refuses a weak Ed25519 key."
+  row: C16
+  asvs: V9.1.3
+  file: internal/assertion/assertion.go
+  package: ./internal/assertion
+  tests:
+    - TestParseKeySetRefusesWeakKeys
+  find: |
+    		if weakKey(pub) {
+  replace: |
+    		if false {

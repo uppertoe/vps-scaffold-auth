@@ -1,0 +1,14 @@
+# Sign-in limits (internal/server)
+
+- id: SM08
+  control: "Wrong codes are limited per client network before any code is compared."
+  row: G10
+  asvs: V6.3.1
+  file: internal/server/signin_code.go
+  package: ./internal/server
+  tests:
+    - TestWrongCodesLimitedPerAddress
+  find: |
+    	if !s.wrongCodes.Allow(clientIP(r)) {
+  replace: |
+    	if false {

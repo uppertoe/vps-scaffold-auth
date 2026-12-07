@@ -1,0 +1,14 @@
+# Passkeys (internal/passkey, internal/server/passkeys.go)
+
+- id: SM21
+  control: "A passkey signs in only with a signature by the stored key."
+  row: G17
+  asvs: V6.7.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestSignInRefusals
+  find: |
+    		if !ecdsa.VerifyASN1(pub, digest[:], sig) {
+  replace: |
+    		if !ecdsa.VerifyASN1(pub, digest[:], sig) && false {

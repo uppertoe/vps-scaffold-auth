@@ -1,0 +1,14 @@
+# The admin second step (G5, G6, G44, G46)
+
+- id: SM37
+  control: "An authenticator code is accepted only one step either side of now."
+  row: G6
+  asvs: V6.5.5
+  file: internal/totp/totp.go
+  package: ./internal/totp
+  tests:
+    - TestValidateSkew
+  find: |
+    	for d := int64(-skew); d <= skew; d++ {
+  replace: |
+    	for d := int64(-skew - 1); d <= skew+1; d++ {

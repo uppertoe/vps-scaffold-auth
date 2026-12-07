@@ -1,0 +1,16 @@
+# The review's fixes to the restore guard (G87)
+
+- id: SM112
+  control: "The directory is set up before the database is given a guard, so a failed write never signs everyone out."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestFirstDirectoryWriteFailureIsNotARestore
+  find: |
+    	if g.st == nil {
+    		if err := writeStateFile(g.dir, st); err != nil {
+  replace: |
+    	if false && g.st == nil {
+    		if err := writeStateFile(g.dir, st); err != nil {

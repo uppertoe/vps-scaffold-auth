@@ -1,0 +1,16 @@
+# Failing closed (G61, G77)
+
+- id: SM48
+  control: "The gateway refuses to start when the key check does not open with the data key."
+  row: G77
+  asvs: V11.2.2
+  file: internal/server/key_rotation.go
+  package: ./internal/server
+  tests:
+    - TestKeyCheckRefusesWrongKeys
+  find: |
+    		if !ok {
+    			return keyCheckRefusal(keys.Rotating())
+  replace: |
+    		if !ok && false {
+    			return keyCheckRefusal(keys.Rotating())

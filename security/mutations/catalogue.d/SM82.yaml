@@ -1,0 +1,15 @@
+# The ML-DSA-87 assertion (G90)
+
+- id: SM82
+  control: "The gateway never signs with an ML-DSA-87 key that no published key file lists."
+  row: G90
+  asvs: V9.1.3
+  file: internal/server/signed_identity.go
+  package: ./internal/server
+  tests:
+    - TestMLDSASigningKeyAtStartUp
+  find: |
+    	if cfg.SigningKeysFileMLDSA87 == "" {
+  replace: |
+    	if cfg.SigningKeysFileMLDSA87 == "" {
+    		return assertion.NewNoteCache(signer), nil

@@ -1,0 +1,15 @@
+# The admission step (internal/policy/policy.go)
+
+- id: SM74
+  control: "A person guard never admits a request with no session, even from a network."
+  row: G89
+  asvs: V8.2.1
+  file: internal/policy/policy.go
+  package: ./internal/policy
+  tests:
+    - TestDecideExhaustively
+    - TestDecideReferenceTable
+  find: |
+    		if !g.Named || g.Person {
+  replace: |
+    		if !g.Named {

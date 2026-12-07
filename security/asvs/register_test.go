@@ -14,6 +14,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/uppertoe/vps-scaffold-auth/security/assumptions"
 	"github.com/uppertoe/vps-scaffold-auth/security/mutations"
 )
 
@@ -332,12 +333,11 @@ type repo struct {
 }
 
 var testDecl = regexp.MustCompile(`(?m)^func ((?:Test|Fuzz)[A-Za-z0-9_]*)\(`)
-var rowDecl = regexp.MustCompile(`(?m)^\| ([A-Z][0-9]+[a-z]?) \|`)
 
 func newRepo(t *testing.T) *repo {
 	t.Helper()
 	r := &repo{tests: map[string]bool{}, rows: map[string]bool{}, mutations: map[string]string{}, src: map[string]string{}}
-	ms, err := mutations.Load(filepath.Join(root, "security", "mutations", "catalogue.yaml"))
+	ms, err := mutations.Load(filepath.Join(root, mutations.Dir))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -369,12 +369,12 @@ func newRepo(t *testing.T) *repo {
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(filepath.Join(root, "docs", "security-assumptions.md"))
+	rows, err := assumptions.Load(filepath.Join(root, assumptions.Dir))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, m := range rowDecl.FindAllStringSubmatch(string(data), -1) {
-		r.rows[m[1]] = true
+	for _, row := range rows {
+		r.rows[row.ID] = true
 	}
 	return r
 }

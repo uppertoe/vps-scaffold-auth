@@ -1,0 +1,14 @@
+# The signed assertion (C16)
+
+- id: SM44
+  control: "The assertion's header names EdDSA, the only algorithm a verifier should accept."
+  row: C16
+  asvs: V9.1.2
+  file: internal/assertion/assertion.go
+  package: ./internal/assertion
+  tests:
+    - TestMint
+  find: |
+    	h, err := json.Marshal(header{Alg: Alg, Typ: "JWT", Kid: kid})
+  replace: |
+    	h, err := json.Marshal(header{Alg: "none", Typ: "JWT", Kid: kid})

@@ -1,0 +1,14 @@
+# The second review's fixes to the restore guard (G87)
+
+- id: SM155
+  control: "A partial record counts as recorded only the removals before its gap."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestUpToCountsOnlyBeforeTheGap
+  find: |
+    		if e.Seq <= v.ReachSeq && e.At <= v.ReachesTo.Unix() {
+  replace: |
+    		if e.Seq >= 0 {

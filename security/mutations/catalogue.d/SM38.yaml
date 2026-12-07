@@ -1,0 +1,14 @@
+# The admin second step (G5, G6, G44, G46)
+
+- id: SM38
+  control: "TOTP_SETUP_CODE is refused when it is shorter than its minimum."
+  row: G46
+  asvs: V11.5.1
+  file: internal/config/validate.go
+  package: ./internal/config
+  tests:
+    - TestLoadChecksTheFirstAdministratorCode
+  find: |
+    	if n, least := len(c.TOTPSetupCode), setupCodeLength(c.TOTPSetupCode); n < least {
+  replace: |
+    	if n, least := len(c.TOTPSetupCode), setupCodeLength(c.TOTPSetupCode); n < least && false {

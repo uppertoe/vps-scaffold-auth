@@ -1,0 +1,14 @@
+# The ML-DSA-87 assertion (G90)
+
+- id: SM83
+  control: "The gateway refuses to sign with an ML-DSA-87 key that its key file does not list."
+  row: G90
+  asvs: V9.1.3
+  file: internal/server/signed_identity.go
+  package: ./internal/server
+  tests:
+    - TestMLDSASigningKeyAtStartUp
+  find: |
+    	if pub, ok := set[signer.KID()]; !ok || !bytes.Equal(pub.Bytes(), signer.PublicKey()) {
+  replace: |
+    	if pub, ok := set[signer.KID()]; false && (!ok || !bytes.Equal(pub.Bytes(), signer.PublicKey())) {

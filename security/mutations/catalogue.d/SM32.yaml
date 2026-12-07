@@ -1,0 +1,14 @@
+# The admin second step (G5, G6, G44, G46)
+
+- id: SM32
+  control: "The gateway refuses to start with administrators and TOTP off."
+  row: G6
+  asvs: V7.5.3
+  file: internal/config/validate.go
+  package: ./internal/config
+  tests:
+    - TestAdminsWithoutTOTPAreRefused
+  find: |
+    	if len(c.AdminEmails) > 0 && !c.TOTPEnabled {
+  replace: |
+    	if false {

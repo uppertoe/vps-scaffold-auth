@@ -1,0 +1,15 @@
+# The admission step (internal/policy/policy.go)
+
+- id: SM71
+  control: "A withdrawn card is never admitted as a card."
+  row: G89
+  asvs: V8.2.1
+  file: internal/policy/policy.go
+  package: ./internal/policy
+  tests:
+    - TestDecideExhaustively
+    - TestWithdrawnCardIsNeverAdmittedAsACard
+  find: |
+    	return problem == "" && c != nil && c.Active && c.App == app
+  replace: |
+    	return problem == "" && c != nil && c.App == app

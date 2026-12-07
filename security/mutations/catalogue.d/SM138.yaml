@@ -1,0 +1,14 @@
+# The second review's fixes to the restore guard (G87)
+
+- id: SM138
+  control: "A ledger with a line that cannot be read or opened is partial, never whole."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestBadLinesMakeTheRecordPartial
+  find: |
+    	v.Partial = g.st == nil || g.st.Lineage != v.Lineage || !v.Since.IsZero() || gap || bad > 0
+  replace: |
+    	v.Partial = g.st == nil || g.st.Lineage != v.Lineage || !v.Since.IsZero() || gap

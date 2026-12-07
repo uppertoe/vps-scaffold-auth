@@ -1,0 +1,14 @@
+# The second review's fixes to the restore guard (G87)
+
+- id: SM140
+  control: "A removal is recorded under the database's generation as it is, read under the lock."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestRemovalRecordedUnderTheDatabasesGeneration
+  find: |
+    		g.row != nil && db.Lineage == g.row.Lineage && db.Gen >= g.row.Gen {
+  replace: |
+    		false {

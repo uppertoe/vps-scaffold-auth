@@ -1,0 +1,14 @@
+# Cross-site requests (G3, G4)
+
+- id: SM24
+  control: "A form token is bound to the session row that asked for it."
+  row: G4
+  asvs: V3.5.1
+  file: internal/session/csrf.go
+  package: ./internal/session
+  tests:
+    - TestCSRFBindingAndExpiry
+  find: |
+    	return p.Sub == m.csrfSub(r, now)
+  replace: |
+    	return true

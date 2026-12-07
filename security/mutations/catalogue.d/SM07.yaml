@@ -1,0 +1,14 @@
+# One-time codes (internal/store/sqlite_signin.go)
+
+- id: SM07
+  control: "Once the site's daily budget of wrong codes is spent, no code is compared for a new device."
+  row: G59
+  asvs: V6.3.1
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestSiteWrongCodeBudget
+  find: |
+    	if siteDailyWrong > 0 && counts.Site >= siteDailyWrong {
+  replace: |
+    	if false {

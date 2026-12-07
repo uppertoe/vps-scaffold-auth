@@ -1,0 +1,16 @@
+# A session of a kind the admission step does not map (internal/server/admission.go)
+
+- id: SM171
+  control: "Every session kind the session package declares is mapped to a reader kind of its own."
+  row: G89
+  asvs: V8.2.1
+  file: internal/server/admission.go
+  package: ./internal/server
+  tests:
+    - TestDecisionInputMapsEverySessionKind
+  find: |
+    		case session.KindMember:
+    			rd.Kind = policy.Member
+  replace: |
+    		case "no longer mapped":
+    			rd.Kind = policy.Member

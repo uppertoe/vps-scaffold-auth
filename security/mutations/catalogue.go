@@ -2,32 +2,40 @@
 // control, a small change to the source that breaks it, and the tests that
 // must fail when it is broken. cmd/secmutate applies each mutation to a copy
 // of the module and runs those tests; a mutation that no test notices is a
-// gap in the tests. catalogue.yaml describes its own format.
+// gap in the tests. The catalogue is a directory, catalogue.d, with one
+// entry per file; catalogue.d/README.md describes the format.
 package mutations
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 )
 
-// Mutation is one entry of catalogue.yaml.
+// Dir is the catalogue's directory, relative to the module root.
+const Dir = "security/mutations/catalogue.d"
+
+// Mutation is one entry of the catalogue.
 type Mutation struct {
 	ID      string
 	Control string   // what the control guarantees, in one sentence
-	Row     string   // the row of docs/security-assumptions.md the control serves
+	Row     string   // the assumption row (docs/assumptions) the control serves
 	ASVS    string   // the ASVS 5.0.0 requirement it serves
 	File    string   // the Go file to change, relative to the module root
 	Package string   // the package whose tests must fail, such as ./internal/otp
 	Tests   []string // top-level test functions in Package; at least one must fail
 	Find    string   // the exact source to find, which must occur once in File
 	Replace string   // what replaces it
-	Line    int      // where the entry starts in the catalogue
+	Source  string   // the catalogue file the entry is in
+	Line    int      // where the entry starts in Source
 }
 
 // Run is the -run pattern that selects m's tests.
@@ -42,7 +50,7 @@ var (
 	testPattern = regexp.MustCompile(`^(Test|Fuzz)[A-Za-z0-9_]*$`)
 )
 
-// Parse reads catalogue.yaml. The file is a YAML list written in a fixed
+// Parse reads one catalogue file. The file is a YAML list written in a fixed
 // shape, and this reads exactly that shape: an entry starts with "- id:",
 // then control, row and asvs (double-quoted or plain scalars on one line),
 // file and package, tests (a list), and find and replace, each a literal
@@ -144,8 +152,50 @@ func Parse(r io.Reader) ([]Mutation, error) {
 	return out, sc.Err()
 }
 
-// Load reads the catalogue at path.
-func Load(path string) ([]Mutation, error) {
+// Load reads the catalogue in dir, which holds one file per entry, each
+// named by its entry's ID (SM01.yaml), and returns the entries in ID order.
+// A file must hold exactly the entry it is named for, so no ID can be listed
+// twice. Files that do not end in .yaml, such as the README, are left alone.
+func Load(dir string) ([]Mutation, error) {
+	if st, err := os.Stat(dir); err != nil {
+		return nil, err
+	} else if !st.IsDir() {
+		return nil, fmt.Errorf("%s: the catalogue is a directory of entries", dir)
+	}
+	files, err := filepath.Glob(filepath.Join(dir, "*.yaml"))
+	if err != nil {
+		return nil, err
+	}
+	var out []Mutation
+	for _, file := range files {
+		ms, err := loadFile(file)
+		if err != nil {
+			return nil, err
+		}
+		id := strings.TrimSuffix(filepath.Base(file), ".yaml")
+		if len(ms) != 1 || ms[0].ID != id {
+			return nil, fmt.Errorf("%s: must hold exactly one entry, %s", file, id)
+		}
+		out = append(out, ms[0])
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("%s holds no entries", dir)
+	}
+	slices.SortStableFunc(out, func(a, b Mutation) int { return cmp.Compare(idNumber(a.ID), idNumber(b.ID)) })
+	return out, nil
+}
+
+// idNumber is the number in an ID such as SM07, or -1 for a malformed ID,
+// which Check reports.
+func idNumber(id string) int {
+	if !idPattern.MatchString(id) {
+		return -1
+	}
+	n, _ := strconv.Atoi(strings.TrimPrefix(id, "SM"))
+	return n
+}
+
+func loadFile(path string) ([]Mutation, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -154,6 +204,9 @@ func Load(path string) ([]Mutation, error) {
 	ms, err := Parse(f)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	for i := range ms {
+		ms[i].Source = path
 	}
 	return ms, nil
 }
@@ -166,7 +219,7 @@ func Check(ms []Mutation) []string {
 	seen := map[string]bool{}
 	for _, m := range ms {
 		bad := func(format string, args ...any) {
-			problems = append(problems, fmt.Sprintf("%s (line %d): ", m.ID, m.Line)+fmt.Sprintf(format, args...))
+			problems = append(problems, fmt.Sprintf("%s (%s:%d): ", m.ID, m.Source, m.Line)+fmt.Sprintf(format, args...))
 		}
 		if !idPattern.MatchString(m.ID) {
 			bad("ID must look like SM01")

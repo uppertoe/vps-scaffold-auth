@@ -1,0 +1,16 @@
+# Ending sessions (G23, G37, G72)
+
+- id: SM29
+  control: "An ended session is dropped from memory, so a copy of its cookie admits nothing."
+  row: G37
+  asvs: V7.4.1
+  file: internal/server/sessions_end.go
+  package: ./internal/server
+  tests:
+    - TestSignOutEndsTheSessionNotOnlyTheCookie
+    - TestSignOutEverywhere
+  find: |
+    	l.drop(ids)
+    	return len(ids), nil
+  replace: |
+    	return len(ids), nil

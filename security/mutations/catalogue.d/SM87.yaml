@@ -1,0 +1,14 @@
+# The ML-DSA-87 assertion (G90)
+
+- id: SM87
+  control: "The gateway refuses an ML-DSA-87 key unless the manifest declares guard contract 2, whose guards strip a client's copy."
+  row: G90
+  asvs: V9.1.1
+  file: internal/server/signed_identity.go
+  package: ./internal/server
+  tests:
+    - TestMLDSASigningKeyAtStartUp
+  find: |
+    	if contract < mldsaGuardContract {
+  replace: |
+    	if false {

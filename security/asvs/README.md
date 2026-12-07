@@ -44,9 +44,10 @@ requirement outside the target is listed as `not-applicable` with the note
 | `unverified` | The evidence is outside this repository, or nobody has checked it yet. |
 
 Each piece of evidence is one of `test NAME`, `code PATH [FUNCTION]`,
-`row ID` (a row of [docs/security-assumptions.md](../../docs/security-assumptions.md)),
+`row ID` (a row of [docs/security-assumptions.md](../../docs/security-assumptions.md),
+held in [docs/assumptions](../../docs/assumptions)),
 `mutation ID` (an entry of the security mutation catalogue,
-[security/mutations/catalogue.yaml](../mutations/catalogue.yaml)) or `doc PATH`.
+[security/mutations/catalogue.d](../mutations/catalogue.d)) or `doc PATH`.
 A mutation is cited only on an `automated` entry: it shows that the entry's
 tests fail when the control is broken, which CI checks with `cmd/secmutate`. Where a row of the assumptions register is the evidence, its
 own tests are the proof, and the entry names the ones that matter.

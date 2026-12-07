@@ -1,0 +1,17 @@
+# The second review's fixes to the restore guard (G87)
+
+- id: SM152
+  control: "A removal is made even when its record cannot be written."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestUnrecordedRemovalIsMadeAndMarked
+  find: |
+    		g.markIncompleteLocked(ctx, gen)
+    	}
+  replace: |
+    		g.markIncompleteLocked(ctx, gen)
+    		return errors.New("unrecorded")
+    	}

@@ -1,0 +1,14 @@
+# The second review's fixes to the restore guard (G87)
+
+- id: SM149
+  control: "A lineage's lines are numbered without a gap, across processes."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestRemovalRecordedUnderTheDatabasesGeneration
+  find: |
+    	e.Seq = g.lastSeq[e.Lineage] + 1
+  replace: |
+    	e.Seq = g.lastSeq[e.Lineage] + 2

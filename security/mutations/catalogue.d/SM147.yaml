@@ -1,0 +1,22 @@
+# The second review's fixes to the restore guard (G87)
+
+- id: SM147
+  control: "A sealed line renumbered in clear is refused, so it cannot close a gap."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/journal.go
+  package: ./internal/restoreguard
+  tests:
+    - TestRenumberedLineDoesNotCloseAGap
+  find: |
+    			b.Lineage != e.Lineage || b.Seq != e.Seq || b.Gen != e.Gen || b.At != e.At {
+    			bad++
+    			continue
+    		}
+    		out = append(out, Entry{Lineage: b.Lineage, Seq: b.Seq, Gen: b.Gen, At: b.At, Kind: b.Kind, Args: b.Args})
+  replace: |
+    			b.Lineage != e.Lineage || b.Gen != e.Gen || b.At != e.At {
+    			bad++
+    			continue
+    		}
+    		out = append(out, Entry{Lineage: b.Lineage, Seq: e.Seq, Gen: b.Gen, At: b.At, Kind: b.Kind, Args: b.Args})

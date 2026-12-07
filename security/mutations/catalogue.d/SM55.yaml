@@ -1,0 +1,14 @@
+# Accounts and notices (G63, G70)
+
+- id: SM55
+  control: "A person is emailed when a browser new to their address signs in."
+  row: G70
+  asvs: V6.3.5
+  file: internal/server/signin_code.go
+  package: ./internal/server
+  tests:
+    - TestNewBrowserNoticeAfterACode
+  find: |
+    		if !s.seenBrowser(r, emailAddr) {
+  replace: |
+    		if false {

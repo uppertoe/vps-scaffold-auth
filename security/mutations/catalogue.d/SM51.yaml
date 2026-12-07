@@ -1,0 +1,14 @@
+# Uploads and drawing (G62, G64)
+
+- id: SM51
+  control: "An uploaded SVG's attributes hold no script and no outside reference."
+  row: G64
+  asvs: V1.3.4
+  file: internal/breakglass/image.go
+  package: ./internal/breakglass
+  tests:
+    - TestCheckSVGRefusesActiveContent
+  find: |
+    			if activeAttrs(t.Attr) {
+  replace: |
+    			if false {

@@ -60,7 +60,7 @@ func citationProblems(doc, text string, status map[string]string, r Repo) []stri
 	var out []string
 	for _, m := range citedRow.FindAllStringSubmatch(text, -1) {
 		if !r.RowExists(m[1]) {
-			out = append(out, doc+": row "+m[1]+" is not in docs/security-assumptions.md")
+			out = append(out, doc+": row "+m[1]+" is not in docs/assumptions")
 		}
 	}
 	for _, m := range citedRequirement.FindAllStringSubmatch(text, -1) {
@@ -123,28 +123,6 @@ func TestCitationProblemsRefuses(t *testing.T) {
 	for _, unwanted := range []string{"row C1 ", "TestReal", "register.yaml", "register.go"} {
 		if strings.Contains(got, unwanted) {
 			t.Errorf("problems mention %q, which exists:\n%s", unwanted, got)
-		}
-	}
-}
-
-// Each assumption row is declared once. Branches merged in parallel can each
-// add or rewrite a row, and a merge that keeps both leaves two rows under one
-// number, one of them stale.
-func TestAssumptionRowsAreUnique(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join(root, "docs", "security-assumptions.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	seen := map[string]int{}
-	for _, m := range rowDecl.FindAllStringSubmatch(string(data), -1) {
-		seen[m[1]]++
-	}
-	if len(seen) == 0 {
-		t.Fatal("found no assumption rows")
-	}
-	for id, n := range seen {
-		if n > 1 {
-			t.Errorf("docs/security-assumptions.md declares row %s %d times; keep the current one", id, n)
 		}
 	}
 }

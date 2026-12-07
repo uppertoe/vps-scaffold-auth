@@ -1,0 +1,15 @@
+# Roles and guards (C10, G43)
+
+- id: SM39
+  control: "A guard asking for a role the manifest does not declare is refused."
+  row: C10
+  asvs: V8.2.1
+  file: internal/policy/policy.go
+  package: ./internal/server
+  tests:
+    - TestRoleGuardRefusesMisconfiguredGuards
+    - TestUndeclaredRoleGuardIsRefusedAsAGuard
+  find: |
+    	case !m.Has(app, role):
+  replace: |
+    	case false:

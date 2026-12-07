@@ -1,0 +1,14 @@
+# The review's fixes to the restore guard (G87)
+
+- id: SM115
+  control: "Every removal through the store is recorded in the ledger."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestLedgerIsReplayedAfterARestore
+  find: |
+    	recorded := g.usable() && ok
+  replace: |
+    	recorded := false && g.usable() && ok

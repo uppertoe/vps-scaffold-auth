@@ -1,0 +1,15 @@
+# The stored authenticator step (internal/store/sqlite_signin.go,
+# internal/store/totp_setup.go, internal/server/totp_setup.go)
+
+- id: SM66
+  control: "The step is written only for the secret the code was checked against."
+  row: G6
+  asvs: V6.5.1
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestUseTOTPStep
+  find: |
+    	err = tx.QueryRowContext(ctx, `SELECT last_step FROM totp_secrets WHERE email = ? AND secret = ?`, email, sealed).Scan(&last)
+  replace: |
+    	err = tx.QueryRowContext(ctx, `SELECT last_step FROM totp_secrets WHERE email = ? AND (secret = ? OR 1)`, email, sealed).Scan(&last)

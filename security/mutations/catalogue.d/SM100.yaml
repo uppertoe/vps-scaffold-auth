@@ -1,0 +1,15 @@
+# The access review (internal/server/access_review.go)
+
+- id: SM100
+  control: "A role given to one person is due for removal only once it has gone unused for the whole period."
+  row: G86
+  asvs: V8.2.1
+  file: internal/server/access_review.go
+  package: ./internal/server
+  tests:
+    - TestUnusedDue
+    - TestUnusedRoleNoticeThenRemoval
+  find: |
+    	return !now.Before(start.Add(unused))
+  replace: |
+    	return now.Before(start.Add(unused))

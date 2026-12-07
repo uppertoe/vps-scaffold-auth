@@ -1,0 +1,20 @@
+# The admission step (internal/policy/policy.go)
+
+- id: SM72
+  control: "Decide admits no session while the role data is unavailable (defence in depth: /verify answers 503 before renewal, SM79)."
+  row: G89
+  asvs: V16.5.2
+  file: internal/policy/policy.go
+  package: ./internal/policy
+  tests:
+    - TestDecideExhaustively
+  find: |
+    	if in.RoleDataUnavailable {
+    		return d.unavailable()
+    	}
+    	if !g.Named {
+  replace: |
+    	if false {
+    		return d.unavailable()
+    	}
+    	if !g.Named {

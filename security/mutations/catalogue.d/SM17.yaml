@@ -1,0 +1,15 @@
+# Passkeys (internal/passkey, internal/server/passkeys.go)
+
+- id: SM17
+  control: "A passkey ceremony counts only for this relying party's ID hash."
+  row: G17
+  asvs: V6.7.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestSignInRefusals
+    - TestRegistrationRefusals
+  find: |
+    	if subtle.ConstantTimeCompare(b[:32], want[:]) != 1 {
+  replace: |
+    	if subtle.ConstantTimeCompare(b[:32], want[:]) != 1 && false {

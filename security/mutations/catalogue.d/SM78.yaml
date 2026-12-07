@@ -1,0 +1,14 @@
+# The scan page's logo (internal/server/card_scan.go)
+
+- id: SM78
+  control: "The scan page's drawings are pruned only from a complete list of the designs' logos."
+  row: G88
+  asvs: V15.2.2
+  file: internal/server/card_scan.go
+  package: ./internal/server
+  tests:
+    - TestScanLogoPassPrunesOnlyFromACompleteList
+  find: |
+    	if !complete || ctx.Err() != nil {
+  replace: |
+    	if (!complete && false) || ctx.Err() != nil {

@@ -1,0 +1,14 @@
+# The review's fixes to the restore guard (G87)
+
+- id: SM116
+  control: "A replay removes only the authenticator that was removed or replaced, never a newer one."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/replay.go
+  package: ./internal/restoreguard
+  tests:
+    - TestReplayRemovesOnlyTheReplacedAuthenticator
+  find: |
+    		if err != nil || !ok || g.idOf(cur) != a[1] {
+  replace: |
+    		if err != nil || !ok || cur == "" {

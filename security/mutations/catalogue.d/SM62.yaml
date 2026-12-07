@@ -1,0 +1,16 @@
+# The stored authenticator step (internal/store/sqlite_signin.go,
+# internal/store/totp_setup.go, internal/server/totp_setup.go)
+
+- id: SM62
+  control: "The step is recorded before the admin step is granted, so a failure to record it grants nothing."
+  row: G6
+  asvs: V6.5.1
+  file: internal/server/totp_setup.go
+  package: ./internal/server
+  tests:
+    - TestTOTPCodeStepUnrecordedGrantsNothing
+  find: |
+    		slog.Error("record totp step", "email", logValue(emailAddr), "err", logErr(err))
+    		return codeUnavailable
+  replace: |
+    		slog.Error("record totp step", "email", logValue(emailAddr), "err", logErr(err))

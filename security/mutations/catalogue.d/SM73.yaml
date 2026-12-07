@@ -1,0 +1,15 @@
+# The admission step (internal/policy/policy.go)
+
+- id: SM73
+  control: "At a person guard the client's network gives a session nothing."
+  row: G89
+  asvs: V8.2.1
+  file: internal/policy/policy.go
+  package: ./internal/policy
+  tests:
+    - TestDecideExhaustively
+    - TestDecideReferenceTable
+  find: |
+    		sub.Addr = netip.Addr{}
+  replace: |
+    		sub.Addr = rd.Addr

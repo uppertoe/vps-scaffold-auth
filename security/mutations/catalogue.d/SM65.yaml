@@ -1,0 +1,15 @@
+# The stored authenticator step (internal/store/sqlite_signin.go,
+# internal/store/totp_setup.go, internal/server/totp_setup.go)
+
+- id: SM65
+  control: "A stored step far ahead of the clock does not lock an administrator out."
+  row: G6
+  asvs: V6.5.1
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestUseTOTPStepAheadOfTheClock
+  find: |
+    	ahead = last > ceiling
+  replace: |
+    	ahead = false

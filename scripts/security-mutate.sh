@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # security-mutate.sh — run the security mutation catalogue
-# (security/mutations/catalogue.yaml). Each entry breaks one security control
+# (security/mutations/catalogue.d). Each entry breaks one security control
 # in a temporary copy of the module and runs the tests that must notice; the
 # run fails if any mutation survives. The working tree is never changed.
 #

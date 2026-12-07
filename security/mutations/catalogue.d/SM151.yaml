@@ -1,0 +1,19 @@
+# The second review's fixes to the restore guard (G87)
+
+- id: SM151
+  control: "A void cancels only the intent of its number, generation and kind."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestVoidCancelsOnlyItsOwnIntent
+  find: |
+    				voided[key{n, gen, e.Args[2]}] = true
+  replace: |
+    				voided[key{n, gen, e.Args[2]}] = true
+    				for _, x := range entries {
+    					if x.Seq == n {
+    						voided[key{x.Seq, x.Gen, x.Kind}] = true
+    					}
+    				}

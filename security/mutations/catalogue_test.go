@@ -6,10 +6,10 @@ import (
 	"go/token"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/uppertoe/vps-scaffold-auth/security/assumptions"
 	"github.com/uppertoe/vps-scaffold-auth/security/asvs"
 )
 
@@ -22,20 +22,21 @@ const root = "../.."
 // change that moves guarded code fails here, in the pull request that moved
 // it, rather than only when cmd/secmutate next runs.
 func TestCatalogueMatchesTheSource(t *testing.T) {
-	ms, err := Load("catalogue.yaml")
+	ms, err := Load("catalogue.d")
 	if err != nil {
 		t.Fatal(err)
-	}
-	if len(ms) == 0 {
-		t.Fatal("catalogue.yaml has no entries")
 	}
 	for _, p := range Check(ms) {
 		t.Error(p)
 	}
 
-	doc, err := os.ReadFile(filepath.Join(root, "docs/security-assumptions.md"))
+	rows, err := assumptions.Load(filepath.Join(root, assumptions.Dir))
 	if err != nil {
 		t.Fatal(err)
+	}
+	isRow := map[string]bool{}
+	for _, r := range rows {
+		isRow[r.ID] = true
 	}
 	f, err := os.Open(filepath.Join(root, "security/asvs/register.yaml"))
 	if err != nil {
@@ -74,8 +75,8 @@ func TestCatalogueMatchesTheSource(t *testing.T) {
 	}
 
 	for _, m := range ms {
-		if !regexp.MustCompile(`(?m)^\| ` + regexp.QuoteMeta(m.Row) + ` \|`).Match(doc) {
-			t.Errorf("%s: row %s is not in docs/security-assumptions.md", m.ID, m.Row)
+		if !isRow[m.Row] {
+			t.Errorf("%s: row %s is not in %s", m.ID, m.Row, assumptions.Dir)
 		}
 		if !inRegister[m.ASVS] {
 			t.Errorf("%s: %s is not in security/asvs/register.yaml", m.ID, m.ASVS)

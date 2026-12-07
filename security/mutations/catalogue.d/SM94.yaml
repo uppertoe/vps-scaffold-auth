@@ -1,0 +1,14 @@
+# Restore detection and the revocation ledger (G87)
+
+- id: SM94
+  control: "A restore ends every session."
+  row: G87
+  asvs: V7.4.1
+  file: internal/server/restore.go
+  package: ./internal/server
+  tests:
+    - TestRestoreSignsEveryoneOut
+  find: |
+    	err := s.revokeAnd(ctx, []string{everyoneKey, restoreKey}, func(*store.Session) bool { return true }, now, func() error {
+  replace: |
+    	err := s.revokeAnd(ctx, []string{everyoneKey, restoreKey}, func(*store.Session) bool { return false }, now, func() error {

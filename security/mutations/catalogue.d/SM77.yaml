@@ -1,0 +1,15 @@
+# The admission step (internal/policy/policy.go)
+
+- id: SM77
+  control: "A card outside its own app is answered as an anonymous visitor at its address, never as the card."
+  row: G89
+  asvs: V8.2.1
+  file: internal/policy/policy.go
+  package: ./internal/policy
+  tests:
+    - TestDecideExhaustively
+    - TestDecideReferenceTable
+  find: |
+    	if rd.Kind == Card && !cardForGuard(in) && d.byNetwork(in) {
+  replace: |
+    	if false {
