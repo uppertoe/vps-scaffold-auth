@@ -145,11 +145,14 @@ jobs:
     needs: [test, fuzz, mutations, e2e]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    # One publish at a time, never cancelled, so that two runs cannot
-    # interleave their pushes and copies and leave :latest naming different
-    # digests at the two paths.
+    # One publish at a time for each branch or tag, so that two runs on main
+    # cannot interleave their pushes and copies and leave :latest naming
+    # different digests at the two paths. A running publish is never
+    # cancelled. GitHub keeps one pending run per group, so a newer run on
+    # main replaces a waiting older one (:latest should follow the newest),
+    # while a release tag's publish, in its own group, is never dropped.
     concurrency:
-      group: publish
+      group: publish-${{ github.ref }}
       cancel-in-progress: false
     permissions:
       contents: read
