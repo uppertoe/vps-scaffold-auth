@@ -150,12 +150,12 @@ func (s *SQLite) DemoWorkspaceByID(ctx context.Context, id string) (DemoWorkspac
 	return w, true, rows.Err()
 }
 
-// RetireDemoWorkspace retires a workspace, in one transaction: its
-// personas' codes, wrong-code counts and role assignments are deleted,
-// their rows are deleted, a tombstone is kept for each address, and the
-// workspace is marked revoked. It is idempotent: a workspace already
-// retired, or never made, changes nothing. It returns the addresses it
-// retired.
+// RetireDemoWorkspace retires a workspace's personas, in one transaction:
+// their codes, wrong-code counts and role assignments are deleted, their
+// rows are deleted, and a tombstone is kept for each address. It does not
+// mark the workspace revoked (MarkDemoWorkspaceRevoked), which comes once
+// the sessions are ended. It is idempotent: a workspace already retired, or
+// never made, changes nothing. It returns the addresses it retired.
 func (s *SQLite) RetireDemoWorkspace(ctx context.Context, id string, now time.Time) ([]string, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -193,9 +193,6 @@ func (s *SQLite) RetireDemoWorkspace(ctx context.Context, id string, now time.Ti
 		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO demo_tombstones (address, retired_at) VALUES (?, ?)`, a, now.Unix()); err != nil {
 			return nil, err
 		}
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE demo_workspaces SET revoked_at = ? WHERE id = ? AND revoked_at = 0`, now.Unix(), id); err != nil {
-		return nil, err
 	}
 	return addrs, tx.Commit()
 }
@@ -242,5 +239,12 @@ func (s *SQLite) DemoPersonaByAddress(ctx context.Context, address string) (Demo
 // cutoff.
 func (s *SQLite) PruneDemoTombstones(ctx context.Context, cutoff time.Time) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM demo_tombstones WHERE retired_at < ?`, cutoff.Unix())
+	return err
+}
+
+// MarkDemoWorkspaceRevoked marks a workspace revoked, once; a later call
+// keeps the first time.
+func (s *SQLite) MarkDemoWorkspaceRevoked(ctx context.Context, id string, now time.Time) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE demo_workspaces SET revoked_at = ? WHERE id = ? AND revoked_at = 0`, now.Unix(), id)
 	return err
 }

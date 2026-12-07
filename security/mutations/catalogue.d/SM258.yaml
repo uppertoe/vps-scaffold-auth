@@ -10,6 +10,6 @@
   tests:
     - TestDemoBuildPersonasAPISettings
   find: |
-    	if err != nil || aerr != nil || perr != nil || pn < 1 || pn > 65535 || addr.IsUnspecified() || addr.Zone() != "" {
+    	if err != nil || aerr != nil || perr != nil || pn < 1 || pn > 65535 || addr.IsUnspecified() || addr.Is4In6() || addr.Zone() != "" {
   replace: |
-    	if err != nil || aerr != nil || perr != nil || pn < 1 || pn > 65535 || addr.Zone() != "" {
+    	if err != nil || aerr != nil || perr != nil || pn < 1 || pn > 65535 || addr.Is4In6() || addr.Zone() != "" {

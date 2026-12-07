@@ -1,0 +1,15 @@
+# The demonstration personas API (G97)
+
+- id: SM266
+  control: "The personas API refuses a request with a cookie."
+  row: G97
+  asvs: V8.2.1
+  file: internal/server/personas_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestPersonasAPIRefusesWithoutTheToken
+  find: |
+    	if len(r.Header.Values("Cookie")) > 0 {
+  replace: |
+    	if false {

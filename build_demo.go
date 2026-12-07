@@ -20,10 +20,19 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
+// caddyCheckPending is true until the end-to-end check that Caddy's
+// container cannot reach the personas listener (P14) runs in CI, from the
+// demonstration stack the next step (the sign-in pages and the capture
+// transport) brings. TestCaddyCannotReachThePersonasListener is skipped
+// while it is set, and TestServingWaitsForTheCaddyCheck fails if
+// buildIncomplete lets the gateway serve meanwhile.
+const caddyCheckPending = true
+
 // buildIncomplete stops a demonstration build after its checks, before it
 // serves anything: its sign-in and its capture transport are not yet in
-// this build, so it must not serve. A later change removes this once each
-// of them is in place.
+// this build, so it must not serve. It may be removed only once each of
+// them is in place AND TestCaddyCannotReachThePersonasListener passes in CI
+// (caddyCheckPending false).
 func buildIncomplete() error {
 	return errors.New("the demonstration sign-in is not complete in this build, so the demonstration gateway does not serve")
 }

@@ -39,12 +39,17 @@ func init() {
 	restoreguard.RegisterReplay(KindDemoWorkspace, 1, func(ctx context.Context, db restoreguard.DB, args []string) error {
 		r, ok := db.(interface {
 			RetireDemoWorkspace(context.Context, string, time.Time) ([]string, error)
+			MarkDemoWorkspaceRevoked(context.Context, string, time.Time) error
 		})
 		if !ok {
 			return errors.New("the database cannot retire a demonstration workspace")
 		}
-		_, err := r.RetireDemoWorkspace(ctx, args[0], time.Now())
-		return err
+		// A detected restore signs everyone out, so the workspace's
+		// sessions are ended already; it is retired and marked here.
+		if _, err := r.RetireDemoWorkspace(ctx, args[0], time.Now()); err != nil {
+			return err
+		}
+		return r.MarkDemoWorkspaceRevoked(ctx, args[0], time.Now())
 	})
 }
 
@@ -300,12 +305,21 @@ func (p *Personas) Create(ctx context.Context) (store.DemoWorkspace, error) {
 	return store.DemoWorkspace{}, errors.New("no unused address could be drawn")
 }
 
-// Revoke revokes a workspace, idempotently. Under the lock a sign-in takes
-// to start a session, it writes a cutoff for each persona's address and
-// ends their sessions and every session of the workspace (so a sign-in
-// under way is refused too); then, recorded by the restore guard, it
-// deletes their codes and roles and their rows, keeping a tombstone of
-// each address. A workspace already revoked is answered as revoked.
+// Revoke revokes a workspace, idempotently, under the lock a sign-in takes
+// to start a session, in this order:
+//
+//  1. Recorded by the restore guard, the personas are retired in one
+//     transaction: their codes, wrong-code counts, role assignments and
+//     rows are deleted and a tombstone is kept for each address. From then
+//     on no sign-in can start a session for them (personaSignInAllowed).
+//  2. A cutoff is written for each address, and their sessions and every
+//     session of the workspace are ended.
+//  3. The workspace is marked revoked.
+//
+// If step 2 or 3 fails, the workspace is not marked revoked, so the next
+// call (the sweeper's, within a minute) ends the workspace's sessions again
+// by their tenant; the personas are already retired and cannot sign in
+// meanwhile. A workspace already marked revoked is answered as revoked.
 func (p *Personas) Revoke(ctx context.Context, id string) error {
 	ws, err := p.workspace(ctx, id)
 	if err != nil {
@@ -320,16 +334,23 @@ func (p *Personas) Revoke(ctx context.Context, id string) error {
 		addrs = append(addrs, per.Address)
 		set[per.Address] = true
 	}
-	err = p.s.revokeAnd(ctx, addrs, func(x *store.Session) bool { return set[x.Email] || x.Tenant == id }, p.s.now(), func() error {
-		return p.g.Revoke(ctx, func() ([]restoreguard.Removal, error) {
-			return []restoreguard.Removal{{Kind: KindDemoWorkspace, Args: []string{id}}}, nil
-		}, func() error {
-			_, err := p.st.RetireDemoWorkspace(ctx, id, p.s.now())
-			return err
-		})
+	l := p.s.live
+	l.write.Lock()
+	defer l.write.Unlock()
+	defer p.s.forgetRoles()
+	err = p.g.Revoke(ctx, func() ([]restoreguard.Removal, error) {
+		return []restoreguard.Removal{{Kind: KindDemoWorkspace, Args: []string{id}}}, nil
+	}, func() error {
+		_, err := p.st.RetireDemoWorkspace(ctx, id, p.s.now())
+		return err
 	})
-	p.s.forgetRoles()
 	if err != nil {
+		return err
+	}
+	if err := p.s.revokeLocked(ctx, addrs, func(x *store.Session) bool { return set[x.Email] || x.Tenant == id }, p.s.now(), nil); err != nil {
+		return err
+	}
+	if err := p.st.MarkDemoWorkspaceRevoked(ctx, id, p.s.now()); err != nil {
 		return err
 	}
 	slog.Info("personas: a workspace was revoked", "workspace", id, "personas", len(addrs))
@@ -340,9 +361,11 @@ func (p *Personas) Revoke(ctx context.Context, id string) error {
 // revoked is left for the next sweep, never dropped; the number left is
 // returned with the first error.
 func (p *Personas) Sweep(ctx context.Context) (int, error) {
-	// Tombstones older than tombstoneAge are pruned (store.PruneDemoTombstones).
+	// Tombstones older than tombstoneAge are pruned
+	// (store.PruneDemoTombstones). A failed prune is logged and the
+	// expired workspaces are revoked all the same.
 	if err := p.st.PruneDemoTombstones(ctx, p.s.now().Add(-tombstoneAge)); err != nil {
-		return 0, err
+		slog.Error("personas: old tombstones could not be pruned; the sweep goes on", "err", logErr(err))
 	}
 	ids, err := p.st.ExpiredDemoWorkspaces(ctx, p.s.now())
 	if err != nil {
@@ -364,7 +387,7 @@ func (p *Personas) Sweep(ctx context.Context) (int, error) {
 // tombstoneAge is how long a retired address's tombstone is kept: a year.
 // Each visit retires three addresses, so tombstones kept for ever would
 // grow without bound. An address retired more than a year ago may in
-// principle be drawn again; each name's random part has 2^30 values, so
+// principle be drawn again; each name's random part has 2^50 values, so
 // that is unlikely, and every draw is still checked against the tombstones
 // kept and every live persona.
 const tombstoneAge = 365 * 24 * time.Hour

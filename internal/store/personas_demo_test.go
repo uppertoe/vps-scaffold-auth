@@ -93,6 +93,12 @@ func TestDemoWorkspaceRetire(t *testing.T) {
 	if err != nil || len(got) != 1 || got[0] != a1 {
 		t.Fatalf("retire: %v, %v", got, err)
 	}
+	if ws, _, _ := s.DemoWorkspaceByID(ctx, "wone"); !ws.Revoked.IsZero() {
+		t.Error("retiring the personas marked the workspace revoked before its sessions were ended")
+	}
+	if err := s.MarkDemoWorkspaceRevoked(ctx, "wone", now); err != nil {
+		t.Fatal(err)
+	}
 	for q, want := range map[string]int{
 		`SELECT COUNT(*) FROM demo_personas WHERE address = ?`:   0,
 		`SELECT COUNT(*) FROM codes WHERE email = ?`:             0,
@@ -115,6 +121,9 @@ func TestDemoWorkspaceRetire(t *testing.T) {
 	// Idempotent.
 	if got, err := s.RetireDemoWorkspace(ctx, "wone", now.Add(time.Hour)); err != nil || len(got) != 0 {
 		t.Errorf("a second retire: %v, %v", got, err)
+	}
+	if err := s.MarkDemoWorkspaceRevoked(ctx, "wone", now.Add(time.Hour)); err != nil {
+		t.Fatal(err)
 	}
 	if ws2, _, _ := s.DemoWorkspaceByID(ctx, "wone"); !ws2.Revoked.Equal(ws.Revoked) {
 		t.Error("a second retire moved the revocation time")
@@ -146,6 +155,9 @@ func TestDemoExpiredWorkspaces(t *testing.T) {
 		t.Errorf("not expired at its time: %v", ids)
 	}
 	if _, err := s.RetireDemoWorkspace(ctx, "wone", w.Expires); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MarkDemoWorkspaceRevoked(ctx, "wone", w.Expires); err != nil {
 		t.Fatal(err)
 	}
 	if ids, _ := s.ExpiredDemoWorkspaces(ctx, w.Expires.Add(time.Hour)); len(ids) != 0 {

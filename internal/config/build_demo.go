@@ -125,11 +125,15 @@ func (c *Config) checkPersonasAPI() error {
 	host, port, err := net.SplitHostPort(c.DemoPersonasListen)
 	addr, aerr := netip.ParseAddr(host)
 	pn, perr := strconv.Atoi(port)
-	if err != nil || aerr != nil || perr != nil || pn < 1 || pn > 65535 || addr.IsUnspecified() || addr.Zone() != "" {
+	// A 4-in-6 address (::ffff:a.b.c.d) is refused outright, so that a
+	// mapped wildcard such as ::ffff:0.0.0.0 cannot pass as a specific
+	// address, and a zone is refused as it names an interface, not an
+	// address.
+	if err != nil || aerr != nil || perr != nil || pn < 1 || pn > 65535 || addr.IsUnspecified() || addr.Is4In6() || addr.Zone() != "" {
 		return fmt.Errorf("DEMO_PERSONAS_LISTEN must be one IP address and a port on the network shared with the Front desk, such as 172.30.0.2:8082, never 0.0.0.0, :: or an empty host")
 	}
 	subnet, err := netip.ParsePrefix(strings.TrimSpace(os.Getenv("DEMO_PERSONAS_SUBNET")))
-	if err != nil || subnet != subnet.Masked() || !addr.IsPrivate() || !subnet.Addr().IsPrivate() || !subnet.Contains(addr) || subnet.Bits() < 8 {
+	if err != nil || subnet != subnet.Masked() || subnet.Addr().Is4In6() || !addr.IsPrivate() || !subnet.Addr().IsPrivate() || !subnet.Contains(addr) || subnet.Bits() < 8 {
 		return fmt.Errorf("DEMO_PERSONAS_SUBNET must be the private network shared with the Front desk, in CIDR form such as 172.30.0.0/24, holding the address of DEMO_PERSONAS_LISTEN")
 	}
 	c.DemoPersonasSubnet = subnet

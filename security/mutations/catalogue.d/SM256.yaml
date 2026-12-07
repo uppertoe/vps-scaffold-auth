@@ -10,8 +10,10 @@
   tests:
     - TestPersonasRevocationSurvivesARestore
   find: |
-    		_, err := r.RetireDemoWorkspace(ctx, args[0], time.Now())
-    		return err
+    		if _, err := r.RetireDemoWorkspace(ctx, args[0], time.Now()); err != nil {
+    			return err
+    		}
   replace: |
-    		_ = r
-    		return nil
+    		if false {
+    			return nil
+    		}

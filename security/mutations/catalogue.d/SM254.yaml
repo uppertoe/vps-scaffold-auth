@@ -10,6 +10,6 @@
   tests:
     - TestPersonasRevocation
   find: |
-    	err = p.s.revokeAnd(ctx, addrs, func(x *store.Session) bool { return set[x.Email] || x.Tenant == id }, p.s.now(), func() error {
+    	if err := p.s.revokeLocked(ctx, addrs, func(x *store.Session) bool { return set[x.Email] || x.Tenant == id }, p.s.now(), nil); err != nil {
   replace: |
-    	err = p.s.revokeAnd(ctx, nil, func(x *store.Session) bool { return false }, p.s.now(), func() error {
+    	if err := p.s.revokeLocked(ctx, nil, func(x *store.Session) bool { return false }, p.s.now(), nil); err != nil {

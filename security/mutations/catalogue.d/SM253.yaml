@@ -8,8 +8,7 @@
   package: ./internal/server
   tags: demo
   tests:
-    - TestPersonasRevocationRacesASignIn
-    - TestPersonasRevocation
+    - TestPersonaSignInOnlyForALivePersona
   find: |
     	if !ok {
     		return errGrantGone

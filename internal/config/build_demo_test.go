@@ -193,11 +193,18 @@ func TestDemoBuildPersonasAPISettings(t *testing.T) {
 		{"DEMO_PERSONAS_LISTEN", "auth:8082", "DEMO_PERSONAS_LISTEN must be"},
 		{"DEMO_PERSONAS_LISTEN", "172.30.0.2", "DEMO_PERSONAS_LISTEN must be"},
 		{"DEMO_PERSONAS_LISTEN", "172.30.0.2:0", "DEMO_PERSONAS_LISTEN must be"},
+		{"DEMO_PERSONAS_LISTEN", "0.0.0.0.:8082", "DEMO_PERSONAS_LISTEN must be"},
+		{"DEMO_PERSONAS_LISTEN", "[fe80::1%eth0]:8082", "DEMO_PERSONAS_LISTEN must be"},
+		{"DEMO_PERSONAS_LISTEN", "[::ffff:0.0.0.0]:8082", "DEMO_PERSONAS_LISTEN must be"},
+		{"DEMO_PERSONAS_LISTEN", "[::ffff:172.30.0.2]:8082", "DEMO_PERSONAS_LISTEN must be"},
+		{"DEMO_PERSONAS_LISTEN", "auth.demo.test:8082", "DEMO_PERSONAS_LISTEN must be"},
+		{"DEMO_PERSONAS_LISTEN", "localhost:8082", "DEMO_PERSONAS_LISTEN must be"},
 		{"DEMO_PERSONAS_LISTEN", "172.31.0.2:8082", "DEMO_PERSONAS_SUBNET must be"},
 		{"DEMO_PERSONAS_LISTEN", "8.8.8.8:8082", "DEMO_PERSONAS_SUBNET must be"},
 		{"DEMO_PERSONAS_SUBNET", "", "DEMO_PERSONAS_SUBNET must be"},
 		{"DEMO_PERSONAS_SUBNET", "0.0.0.0/0", "DEMO_PERSONAS_SUBNET must be"},
 		{"DEMO_PERSONAS_SUBNET", "172.30.0.2/24", "DEMO_PERSONAS_SUBNET must be"},
+		{"DEMO_PERSONAS_SUBNET", "::ffff:172.30.0.0/120", "DEMO_PERSONAS_SUBNET must be"},
 		{"DEMO_PERSONAS_TOKEN_HASH", "", "DEMO_PERSONAS_TOKEN_HASH must be"},
 		{"DEMO_PERSONAS_TOKEN_HASH", "demo-token", "DEMO_PERSONAS_TOKEN_HASH must be"},
 		{"DEMO_PERSONAS_TOKEN_HASH", strings.ToUpper(testTokenHash), "DEMO_PERSONAS_TOKEN_HASH must be"},
@@ -225,5 +232,21 @@ func TestDemoBuildPersonasAPISettings(t *testing.T) {
 				t.Errorf("the error echoes the value: %v", err)
 			}
 		})
+	}
+}
+
+// A 4-in-6 listen address with a 4-in-6 subnet is refused for being 4-in-6,
+// not because the two happen not to match.
+func TestDemoBuildRefusesFourInSix(t *testing.T) {
+	setDemoValid(t)
+	t.Setenv("DEMO_PERSONAS_LISTEN", "[::ffff:172.30.0.2]:8082")
+	t.Setenv("DEMO_PERSONAS_SUBNET", "::ffff:172.30.0.0/120")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "DEMO_PERSONAS_LISTEN must be") {
+		t.Fatalf("a 4-in-6 listen address: %v", err)
+	}
+	setDemoValid(t)
+	t.Setenv("DEMO_PERSONAS_SUBNET", "::ffff:172.30.0.0/120")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "DEMO_PERSONAS_SUBNET must be") {
+		t.Fatalf("a 4-in-6 subnet: %v", err)
 	}
 }

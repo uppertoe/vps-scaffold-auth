@@ -628,3 +628,41 @@ func TestPersonasTombstonesArePruned(t *testing.T) {
 		t.Error("a tombstone older than a year was kept")
 	}
 }
+
+// Without a personas API (NewPersonas never called), a sign-in for an
+// address in the personas' domain is refused, and any other is allowed.
+func TestPersonaSignInWithoutTheAPI(t *testing.T) {
+	srv, _ := rolesServer(t, "")
+	ctx := context.Background()
+	if err := srv.personaSignInAllowed(ctx, "alex.morgan.abcdefghij@demo.example.invalid"); err == nil {
+		t.Error("a persona's address signed in with no personas API")
+	}
+	if err := srv.personaSignInAllowed(ctx, "amy@example.com"); err != nil {
+		t.Errorf("an ordinary address: %v", err)
+	}
+}
+
+// A sign-in for an address in the personas' domain is allowed only while a
+// live persona holds it: not once retired, and never for an address no
+// persona was given.
+func TestPersonaSignInOnlyForALivePersona(t *testing.T) {
+	w := newPersonasWorld(t)
+	ctx := context.Background()
+	ws := w.create(t)
+	addr := ws.Personas[0].Address
+	if err := w.srv.personaSignInAllowed(ctx, addr); err != nil {
+		t.Fatalf("a live persona: %v", err)
+	}
+	if err := w.p.Revoke(ctx, ws.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.srv.personaSignInAllowed(ctx, addr); err == nil {
+		t.Error("a retired persona may sign in")
+	}
+	if err := w.srv.personaSignInAllowed(ctx, "alex.morgan.aaaaaaaaaa@demo.example.invalid"); err == nil {
+		t.Error("an address no persona was given may sign in")
+	}
+	if err := w.srv.personaSignInAllowed(ctx, "amy@example.com"); err != nil {
+		t.Errorf("an ordinary address: %v", err)
+	}
+}
