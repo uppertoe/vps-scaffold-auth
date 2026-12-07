@@ -167,6 +167,9 @@ type Identity struct {
 	Step int64 `json:"step,omitempty"`
 	// SID is the gateway's ID for the session. It is never in a cookie.
 	SID int64 `json:"-"`
+	// Tenant is the session's workspace, from its row, empty for none. It
+	// is never in a cookie, so no request can set or change it.
+	Tenant string `json:"-"`
 	// CardCode is, while a card's session is being started, the hash of the
 	// code that was scanned, so a card replaced meanwhile grants nothing. It
 	// is never stored or in a cookie.

@@ -55,6 +55,9 @@ type liveSessions struct {
 	// than left to expire, by token hash, until they would have expired
 	// (signed_out_mark.go).
 	ended map[string]store.EndedSession
+	// tenantRows is how many rows with a workspace loadSessions refused, for
+	// the one warning at start (warnTenantRows).
+	tenantRows int
 }
 
 // seenEvery is how often a session's last-seen time is written to the
@@ -96,7 +99,25 @@ func loadSessions(ctx context.Context, st store.Store, now time.Time) (*liveSess
 	l := &liveSessions{byHash: map[string]*store.Session{}, byID: map[int64]*store.Session{}, groupsChangedAt: cut[groupsKey], cutoffs: cut, cutoffAt: map[string]time.Time{}, refused: map[string]time.Time{}, ended: ended}
 	for i := range rows {
 		x := rows[i]
+		if x.Tenant != "" {
+			// A session with a workspace was written by a demonstration
+			// build. This build has none, so the row is not a session:
+			// its cookie finds nothing, as an unmapped kind would admit
+			// nothing. Only whether a tenant is set is read, never what
+			// it is.
+			l.tenantRows++
+			continue
+		}
 		l.byHash[string(x.Hash)], l.byID[x.ID] = &x, &x
+	}
+	if l.tenantRows > 0 {
+		// The rows are deleted too, in one statement, not merely left
+		// unloaded: Sign out everyone and a restore end only the sessions
+		// held in memory, and an earlier release started on this database
+		// would load them as ordinary sessions.
+		if err := st.DeleteTenantSessions(ctx); err != nil {
+			return nil, err
+		}
 	}
 	// A converted old cookie whose row is gone has ended.
 	for h, until := range migrated {
@@ -114,7 +135,7 @@ func identityOf(x *store.Session) *session.Identity {
 		Email: x.Email, Groups: x.Groups, Kind: x.Kind,
 		Iat: x.Renewed.Unix(), TTL: int64(x.TTL.Seconds()),
 		TOTP: x.TOTP, Step: x.Step, PK: x.Passkey, Card: x.Card,
-		Auth: x.SignedIn.Unix(), SID: x.ID,
+		Auth: x.SignedIn.Unix(), SID: x.ID, Tenant: x.Tenant,
 	}
 }
 
@@ -321,6 +342,8 @@ func (s *Server) newSessionRow(r *http.Request, id session.Identity, ttl time.Du
 		TOTP: id.TOTP, Step: id.Step, Passkey: id.PK, Card: id.Card,
 		SignedIn: signedIn, Renewed: renewed, TTL: ttl, Expires: s.expiry(signedIn, now, ttl),
 		LastSeen: now, Device: deviceSummary(r.UserAgent()),
+		// A new token for an existing session keeps its workspace.
+		Tenant: id.Tenant,
 	}, nil
 }
 

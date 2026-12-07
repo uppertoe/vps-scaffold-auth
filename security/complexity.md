@@ -11,7 +11,7 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 
 | Package | Files | Lines | Code lines |
 |---|---:|---:|---:|
-| `internal/assertion` | 3 | 590 | 401 |
+| `internal/assertion` | 3 | 646 | 436 |
 | `internal/authz` | 1 | 258 | 177 |
 | `internal/breakglass` | 9 | 1947 | 1464 |
 | `internal/config` | 5 | 1393 | 939 |
@@ -22,10 +22,10 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/ratelimit` | 1 | 105 | 76 |
 | `internal/roles` | 2 | 808 | 577 |
 | `internal/secretbox` | 1 | 184 | 113 |
-| `internal/session` | 3 | 868 | 507 |
+| `internal/session` | 3 | 871 | 508 |
 | `internal/totp` | 2 | 291 | 208 |
-| `internal/server` (39 of its 100 files, below) | 39 | 11466 | 7841 |
-| **Total** | **70** | **19024** | **13012** |
+| `internal/server` (39 of its 101 files, below) | 39 | 11511 | 7869 |
+| **Total** | **70** | **19128** | **13076** |
 
 The files of `internal/server` counted:
 
@@ -60,11 +60,11 @@ The files of `internal/server` counted:
 | `route_access.go` | 147 | 114 |
 | `sealed_reseal.go` | 68 | 47 |
 | `seen_browser.go` | 117 | 70 |
-| `server.go` | 395 | 281 |
+| `server.go` | 396 | 282 |
 | `session_legacy.go` | 239 | 131 |
-| `sessions.go` | 450 | 319 |
+| `sessions.go` | 473 | 330 |
 | `sessions_end.go` | 327 | 243 |
-| `signed_identity.go` | 160 | 107 |
+| `signed_identity.go` | 181 | 123 |
 | `signed_out_mark.go` | 90 | 56 |
 | `signin_code.go` | 739 | 436 |
 | `totp_replay.go` | 75 | 46 |

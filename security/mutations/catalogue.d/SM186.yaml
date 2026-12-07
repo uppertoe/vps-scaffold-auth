@@ -1,0 +1,14 @@
+# The standard build leaves a demonstration session stored (internal/server/sessions.go)
+
+- id: SM186
+  control: "The standard build deletes every stored session that has a workspace, so no sign-out, restore or earlier release can miss it."
+  row: G94
+  asvs: V8.2.1
+  file: internal/server/sessions.go
+  package: ./internal/server
+  tests:
+    - TestStandardBuildRefusesATenantSession
+  find: |
+    		if err := st.DeleteTenantSessions(ctx); err != nil {
+  replace: |
+    		if err := error(nil); err != nil {

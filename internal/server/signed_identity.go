@@ -11,6 +11,7 @@ package server
 import (
 	"bytes"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -129,9 +130,29 @@ func (s *Server) logSigner(logf func(string, ...any)) {
 // admit answers /verify with 200 for a request to app: the identity headers
 // and, when the gateway has a signing key, the assertion of the same values.
 // user is empty for a request admitted by a network, and is then sent empty
-// (see blankIdentity). Every 2xx from /verify is written here, so the
-// assertion and the headers cannot differ.
-func (s *Server) admit(w http.ResponseWriter, app, user, roles, reader string, now time.Time) {
+// (see blankIdentity). tenant is the session's workspace, empty for none; it
+// is signed into the notes only and sent in no header. Every 2xx from
+// /verify is written here, so the assertion and the headers cannot differ.
+//
+// A tenant the notes refuse (assertion.ErrTenant) answers 500 with no
+// identity, never a note without it: a workspace is either signed as stored
+// or nothing is admitted.
+func (s *Server) admit(w http.ResponseWriter, app, user, roles, reader, tenant string, now time.Time) {
+	var ed, ml string
+	if s.signer != nil || s.mldsa != nil {
+		var err error
+		if s.signer != nil {
+			ed, err = s.signer.Mint(app, user, roles, reader, tenant, now)
+		}
+		if err == nil && s.mldsa != nil {
+			ml, err = s.mldsa.Mint(app, user, roles, reader, tenant, now)
+		}
+		if err != nil {
+			slog.Error("signed identity: a session's workspace is not a valid tenant, so the request is refused", "app", logValue(app))
+			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+			return
+		}
+	}
 	if reader == "network" {
 		noteReason(w, reasonNetwork)
 	} else {
@@ -143,13 +164,13 @@ func (s *Server) admit(w http.ResponseWriter, app, user, roles, reader string, n
 	h[headerRoles] = []string{roles}
 	h[headerReader] = []string{reader}
 	if s.signer != nil {
-		h[headerAssertion] = []string{s.signer.Mint(app, user, roles, reader, now)}
+		h[headerAssertion] = []string{ed}
 	} else {
 		// Empty rather than absent, so that a guard's copy is empty too.
 		blankIdentity(w, headerAssertion)
 	}
 	if s.mldsa != nil {
-		h[headerAssertionMLDSA87] = []string{s.mldsa.Mint(app, user, roles, reader, now)}
+		h[headerAssertionMLDSA87] = []string{ml}
 	} else {
 		blankIdentity(w, headerAssertionMLDSA87)
 	}

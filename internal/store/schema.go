@@ -150,6 +150,11 @@ var laterColumns = []struct{ table, column, def string }{
 	// which earlier builds of the guard's table lack.
 	{"restore_guard", "incomplete_since", "INTEGER NOT NULL DEFAULT 0"},
 	{"restore_guard", "incomplete_gen", "INTEGER NOT NULL DEFAULT 0"},
+	// The workspace a session belongs to, for the signed note's tenant
+	// claim; '' for none. Only a demonstration build's sign-in writes one,
+	// and the standard build refuses a session that has one
+	// (loadSessions in the server).
+	{"sessions", "tenant", "TEXT NOT NULL DEFAULT ''"},
 }
 
 // addLaterColumns adds each of laterColumns that the database lacks.
