@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"testing"
@@ -16,10 +17,10 @@ import (
 )
 
 // forgetCardLogos stands in for an administrator's save after a test has
-// written a design or the site logo to the store directly: the scan page's
-// logos are drawn, and the cached copies dropped.
+// written a design or the site logo to the store directly: the background
+// pass draws the scan page's logos, and the cached copies are dropped.
 func forgetCardLogos(srv *Server) {
-	srv.storeScanLogos(context.Background(), false)
+	srv.scanLogoPass(context.Background())
 	dropCardLogos(srv)
 }
 
@@ -89,6 +90,11 @@ func TestNoPublicRequestDraws(t *testing.T) {
 		for _, p := range []string{"/login", "/logo.img", "/favicon.ico", "/card-logo/0", "/card-logo/" + did + "9"} {
 			anon.get(p, nil)
 		}
+		// The scan's button and the activation that follows it.
+		holder := newClient(t, srv.Handler())
+		holder.get("/break/"+token, nil)
+		holder.postForm("/break", url.Values{"token": {token}})
+		holder.postForm("/break/activate", url.Values{"token": {token}})
 	}
 	restore := failDrawings(t)
 	check(want)
@@ -106,20 +112,29 @@ func TestNoPublicRequestDraws(t *testing.T) {
 	check(want)
 }
 
+// legacyDesign stores a design with its own SVG logo directly, as a release
+// before the scan page's logos were stored saved it: nothing is drawn.
+func legacyDesign(t *testing.T, srv *Server) (store.CardDesign, string) {
+	t.Helper()
+	d := firstDesign(t, srv)
+	d.LogoSource, d.LogoMode, d.Logo, d.LogoType = store.DesignLogoOwn, store.DesignLogoPanel, []byte(drawableSVG), "image/svg+xml"
+	if err := srv.store.SaveCardDesign(context.Background(), d, true); err != nil {
+		t.Fatal(err)
+	}
+	return d, strconv.FormatInt(d.ID, 10)
+}
+
 // A design saved before the scan page's logo was stored, by an earlier
-// release, has no drawing until the gateway starts: a scan meanwhile draws
-// nothing and shows the title. The start draws it, in the same bytes the
-// scan page drew before, and removes drawings no design uses.
-func TestScanLogoDrawnAtStart(t *testing.T) {
+// release, has no drawing at the start: the start draws nothing and returns
+// at once however slow the drawing, and a scan meanwhile draws nothing and
+// shows the title. The background pass, once the listener is open, draws it
+// in the same bytes the scan page drew before, and removes drawings no
+// design uses.
+func TestScanLogoDrawnInTheBackground(t *testing.T) {
 	srv, sender, c := cardsAdmin(t)
 	ctx := context.Background()
 	newCard(t, srv, c, "Assembly Lab 1", "/")
-	d := firstDesign(t, srv)
-	did := strconv.FormatInt(d.ID, 10)
-	d.LogoSource, d.LogoMode, d.Logo, d.LogoType = store.DesignLogoOwn, store.DesignLogoPanel, []byte(drawableSVG), "image/svg+xml"
-	if err := srv.store.SaveCardDesign(ctx, d, true); err != nil {
-		t.Fatal(err)
-	}
+	d, did := legacyDesign(t, srv)
 	if err := srv.store.PutScanLogo(ctx, "unused", []byte("old drawing")); err != nil {
 		t.Fatal(err)
 	}
@@ -128,24 +143,136 @@ func TestScanLogoDrawnAtStart(t *testing.T) {
 		t.Fatal("the SVG does not draw")
 	}
 
-	restore := failDrawings(t)
-	dropCardLogos(srv)
-	if rec := newClient(t, srv.Handler()).get("/card-logo/"+did, nil); rec.Code != http.StatusNotFound {
-		t.Errorf("logo not yet drawn = %d, want 404", rec.Code)
+	// A drawing that takes as long as the test lets it.
+	release, calls := make(chan struct{}), make(chan struct{}, 8)
+	logo := drawLogoPNG
+	t.Cleanup(func() { drawLogoPNG = logo })
+	drawLogoPNG = func(data []byte, mime, mode string) ([]byte, bool) {
+		calls <- struct{}{}
+		<-release
+		return logo(data, mime, mode)
 	}
-	restore()
+	grace := scanLogoPruneGrace
+	t.Cleanup(func() { scanLogoPruneGrace = grace })
+	scanLogoPruneGrace = -time.Hour
 
+	start := time.Now()
 	again, err := New(srv.cfg, srv.store, sender)
 	if err != nil {
 		t.Fatal(err)
 	}
-	failDrawings(t)
-	rec := newClient(t, again.Handler()).get("/card-logo/"+did, nil)
-	if rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), want) {
-		t.Errorf("logo after the start = %d with %d bytes, want 200 with the %d drawn", rec.Code, rec.Body.Len(), len(want))
+	if took := time.Since(start); took > 10*time.Second {
+		t.Errorf("the start took %v", took)
 	}
-	if _, found, err := srv.store.GetScanLogo(ctx, "unused"); err != nil || found {
-		t.Errorf("a drawing no design uses was kept: %v, %v", found, err)
+	if len(calls) != 0 {
+		t.Error("the start drew")
+	}
+	anon := newClient(t, again.Handler())
+	if rec := anon.get("/card-logo/"+did, nil); rec.Code != http.StatusNotFound {
+		t.Errorf("logo not yet drawn = %d, want 404", rec.Code)
+	}
+
+	pctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	again.StartScanLogos(pctx)
+	select {
+	case <-calls:
+	case <-time.After(30 * time.Second):
+		t.Fatal("the background pass did not draw")
+	}
+	// While the drawing runs, /verify and the scan page answer.
+	if rec := anon.get("/card-logo/"+did, nil); rec.Code != http.StatusNotFound {
+		t.Errorf("logo while drawing = %d, want 404", rec.Code)
+	}
+	close(release)
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		if png, found, _ := again.store.GetScanLogo(ctx, scanLogoKey(d.Logo, d.LogoType, d.LogoMode)); found && png != nil {
+			if _, found, _ := again.store.GetScanLogo(ctx, "unused"); !found {
+				break
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the background pass did not store the drawing and prune")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	failDrawings(t)
+	dropCardLogos(again)
+	rec := anon.get("/card-logo/"+did, nil)
+	if rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), want) {
+		t.Errorf("logo after the pass = %d with %d bytes, want 200 with the %d drawn", rec.Code, rec.Body.Len(), len(want))
+	}
+}
+
+// brandingUnreadable is a store whose branding cannot be read.
+type brandingUnreadable struct{ store.Store }
+
+func (brandingUnreadable) GetBranding(context.Context) (store.Branding, bool, error) {
+	return store.Branding{}, false, errors.New("test: the branding cannot be read")
+}
+
+// A pass prunes only from a complete list: while a design's logo cannot be
+// resolved (here the site logo cannot be read), nothing is deleted.
+func TestScanLogoPassPrunesOnlyFromACompleteList(t *testing.T) {
+	srv, _, _ := cardsAdmin(t)
+	ctx := context.Background()
+	grace := scanLogoPruneGrace
+	t.Cleanup(func() { scanLogoPruneGrace = grace })
+	scanLogoPruneGrace = -time.Hour
+	if firstDesign(t, srv).LogoSource != store.DesignLogoSite {
+		t.Fatal("the first design does not use the site logo")
+	}
+	if err := srv.store.PutScanLogo(ctx, "unused", []byte("drawing")); err != nil {
+		t.Fatal(err)
+	}
+	real := srv.store
+	srv.store = brandingUnreadable{real}
+	srv.forgetBranding()
+	srv.scanLogoPass(ctx)
+	if _, found, _ := real.GetScanLogo(ctx, "unused"); !found {
+		t.Error("a pass that could not read the site logo pruned")
+	}
+	srv.store = real
+	srv.forgetBranding()
+	srv.scanLogoPass(ctx)
+	if _, found, _ := real.GetScanLogo(ctx, "unused"); found {
+		t.Error("a complete pass did not prune")
+	}
+}
+
+// A logo that cannot be drawn, or whose drawing panics, is recorded as such:
+// the background pass goes on, gives its slot back, and no later pass tries
+// the logo again.
+func TestScanLogoPassRecordsALogoThatCannotBeDrawn(t *testing.T) {
+	for name, draw := range map[string]func() ([]byte, bool){
+		"cannot be drawn": func() ([]byte, bool) { return nil, false },
+		"panics":          func() ([]byte, bool) { panic("test: the drawing panicked") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv, _, c := cardsAdmin(t)
+			ctx := context.Background()
+			newCard(t, srv, c, "Assembly Lab 1", "/")
+			d, did := legacyDesign(t, srv)
+			srv.renders = newRenderLimiter(renderSlotCount)
+			n := 0
+			logo := drawLogoPNG
+			t.Cleanup(func() { drawLogoPNG = logo })
+			drawLogoPNG = func([]byte, string, string) ([]byte, bool) { n++; return draw() }
+			srv.scanLogoPassWithin(ctx)
+			srv.scanLogoPassWithin(ctx)
+			if n != 1 {
+				t.Errorf("the logo was drawn %d times over two passes, want once", n)
+			}
+			slotsFree(t, srv)
+			if png, found, _ := srv.store.GetScanLogo(ctx, scanLogoKey(d.Logo, d.LogoType, d.LogoMode)); !found || png != nil {
+				t.Errorf("the logo is not recorded as one that cannot be drawn: %v, %d bytes", found, len(png))
+			}
+			dropCardLogos(srv)
+			if rec := newClient(t, srv.Handler()).get("/card-logo/"+did, nil); rec.Code != http.StatusNotFound {
+				t.Errorf("logo that cannot be drawn = %d, want 404", rec.Code)
+			}
+		})
 	}
 }
 

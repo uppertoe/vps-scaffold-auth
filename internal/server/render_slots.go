@@ -17,8 +17,9 @@ import (
 // or 64 QR codes at once were enough to kill the gateway, and sign-in for
 // every app with it (docs/benchmarks.md). Every such drawing takes one of
 // renderSlotCount slots first, and the rest wait for a slot for up to
-// renderWait. Sign-in and /verify draw nothing and never take a slot; the
-// logo on a card's scan page takes one only if one is free (cardLogo).
+// renderWait. Sign-in, /verify, a card's scan page and /card-logo draw
+// nothing and never take a slot: the scan page's logo is drawn when an
+// administrator saves it, or by the background pass (storeScanLogo).
 
 // renderSlotCount is how many drawings run at once in the whole process.
 const renderSlotCount = 2

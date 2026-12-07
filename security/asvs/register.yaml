@@ -2116,6 +2116,7 @@
     - row G88
     - mutation SM53
     - mutation SM70
+    - mutation SM78
   note: "Drawings share two slots, sign-in never waits for them, no public request draws, and mail sends are bounded."
 - id: V15.2.3
   level: 2

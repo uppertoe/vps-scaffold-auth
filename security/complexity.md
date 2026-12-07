@@ -13,7 +13,7 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 |---|---:|---:|---:|
 | `internal/assertion` | 1 | 281 | 201 |
 | `internal/authz` | 1 | 258 | 177 |
-| `internal/breakglass` | 9 | 1941 | 1463 |
+| `internal/breakglass` | 9 | 1947 | 1464 |
 | `internal/config` | 5 | 1292 | 879 |
 | `internal/netsplit` | 1 | 130 | 91 |
 | `internal/otp` | 1 | 56 | 36 |
@@ -23,8 +23,8 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/secretbox` | 1 | 184 | 113 |
 | `internal/session` | 3 | 859 | 504 |
 | `internal/totp` | 2 | 268 | 195 |
-| `internal/server` (38 of its 94 files, below) | 38 | 11202 | 7687 |
-| **Total** | **66** | **17746** | **12245** |
+| `internal/server` (38 of its 94 files, below) | 38 | 11283 | 7746 |
+| **Total** | **66** | **17833** | **12305** |
 
 The files of `internal/server` counted:
 
@@ -37,7 +37,7 @@ The files of `internal/server` counted:
 | `app_roles.go` | 609 | 420 |
 | `app_roles_signin.go` | 383 | 249 |
 | `breakglass.go` | 280 | 174 |
-| `card_scan.go` | 494 | 386 |
+| `card_scan.go` | 581 | 447 |
 | `code_entry.go` | 99 | 67 |
 | `decision_log.go` | 353 | 253 |
 | `dot_segments.go` | 93 | 60 |
@@ -54,11 +54,11 @@ The files of `internal/server` counted:
 | `passkeys_signin.go` | 333 | 257 |
 | `pow.go` | 245 | 164 |
 | `refusal_log.go` | 193 | 129 |
-| `render_slots.go` | 143 | 92 |
+| `render_slots.go` | 144 | 92 |
 | `route_access.go` | 147 | 114 |
 | `sealed_reseal.go` | 68 | 47 |
 | `seen_browser.go` | 117 | 70 |
-| `server.go` | 379 | 270 |
+| `server.go` | 372 | 268 |
 | `session_legacy.go` | 239 | 131 |
 | `sessions.go` | 449 | 319 |
 | `sessions_end.go` | 326 | 243 |

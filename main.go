@@ -190,6 +190,9 @@ func run() error {
 			errCh <- err
 		}
 	}()
+	// The scan page's logos are drawn in the background once the listener
+	// is open, so that drawing never holds up the start or /verify.
+	srv.StartScanLogos(ctx)
 
 	select {
 	case err := <-errCh:

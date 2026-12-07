@@ -154,7 +154,7 @@ func (s *Server) applyImageField(r *http.Request, which store.BrandingImage, fie
 		if ds, err := s.store.ListCardDesigns(r.Context()); err == nil {
 			for _, d := range ds {
 				if d.LogoSource == store.DesignLogoSite {
-					s.storeScanLogo(r.Context(), data, mime, d.LogoMode)
+					s.storeScanLogo(r.Context(), drawnAtSave, data, mime, d.LogoMode)
 				}
 			}
 		}
