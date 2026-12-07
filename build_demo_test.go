@@ -34,7 +34,7 @@ func TestCheckConfigRefusesProductionInTheDemoBuild(t *testing.T) {
 			"TOTP_SETUP_CODE", "TOTP_ISSUER", "ALLOW_ADMIN_WITHOUT_TOTP", "SEED_ALLOW", "EMAIL_PREVIEW_DIR":
 			os.Unsetenv(k)
 		}
-		for _, p := range []string{"SMTP_", "RESEND_", "MEMBER_READER_TOKEN_", "GROUP_FEED_", "BREAKGLASS_"} {
+		for _, p := range []string{"SMTP_", "RESEND_", "MEMBER_READER_TOKEN_", "GROUP_FEED_", "BREAKGLASS_", "TOTP_"} {
 			if strings.HasPrefix(k, p) {
 				os.Unsetenv(k)
 			}
