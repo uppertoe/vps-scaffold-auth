@@ -118,7 +118,7 @@ func (s *Server) carryOut(w http.ResponseWriter, r *http.Request, id *session.Id
 		if d.Reader == policy.ReaderNetwork {
 			// No identity: the app sees an empty Remote-User and the roles
 			// the network holds.
-			s.admit(w, d.App, "", strings.Join(d.Roles, ","), d.Reader, s.now())
+			s.admit(w, d.App, "", strings.Join(d.Roles, ","), d.Reader, "", s.now())
 			return
 		}
 		s.access.record(r.Context(), id.Email, r.Header.Get("X-Forwarded-Host"), id.Kind, now)
@@ -133,7 +133,7 @@ func (s *Server) carryOut(w http.ResponseWriter, r *http.Request, id *session.Id
 		case id.Kind == session.KindGuest:
 			s.roleUse.record(r.Context(), id.Email, d.App, now, func() bool { return s.holdsPersonGrant(r.Context(), id.Email, d.App, now) })
 		}
-		s.admit(w, d.App, d.User, strings.Join(d.Roles, ","), d.Reader, now)
+		s.admit(w, d.App, d.User, strings.Join(d.Roles, ","), d.Reader, id.Tenant, now)
 	case policy.Unavailable:
 		s.renderUnavailable(w, s.reconstructOriginalURL(r))
 	case policy.DeniedPersonOnly:

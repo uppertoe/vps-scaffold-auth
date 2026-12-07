@@ -33,6 +33,11 @@ type Session struct {
 	LastSeen time.Time
 	// Device is a short summary of the browser, such as "Safari on iPhone".
 	Device string
+	// Tenant is the workspace the session belongs to, empty for none. It is
+	// set when the session is created and never changed by a renewal. Only
+	// a demonstration build's sign-in sets it; the standard build refuses a
+	// session that has one (loadSessions in the server).
+	Tenant string
 }
 
 // SessionStore holds the signed-in sessions.
@@ -99,10 +104,10 @@ type ctxExecer interface {
 
 func insertSession(ctx context.Context, db ctxExecer, x Session) (int64, error) {
 	res, err := db.ExecContext(ctx, `INSERT INTO sessions
-		(hash, email, kind, groups, totp, step, passkey_id, card_id, signed_in_at, renewed_at, ttl, expires_at, last_seen_at, device)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		(hash, email, kind, groups, totp, step, passkey_id, card_id, signed_in_at, renewed_at, ttl, expires_at, last_seen_at, device, tenant)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		x.Hash, x.Email, x.Kind, x.Groups, boolInt(x.TOTP), x.Step, x.Passkey, x.Card,
-		x.SignedIn.Unix(), x.Renewed.Unix(), int64(x.TTL.Seconds()), x.Expires.Unix(), x.LastSeen.Unix(), x.Device)
+		x.SignedIn.Unix(), x.Renewed.Unix(), int64(x.TTL.Seconds()), x.Expires.Unix(), x.LastSeen.Unix(), x.Device, x.Tenant)
 	if err != nil {
 		return 0, err
 	}
@@ -164,7 +169,7 @@ func (s *SQLite) DeleteSessions(ctx context.Context, ids []int64) error {
 // ListSessions returns every session that has not expired at now.
 func (s *SQLite) ListSessions(ctx context.Context, now time.Time) ([]Session, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, hash, email, kind, groups, totp, step, passkey_id, card_id,
-		signed_in_at, renewed_at, ttl, expires_at, last_seen_at, device
+		signed_in_at, renewed_at, ttl, expires_at, last_seen_at, device, tenant
 		FROM sessions WHERE expires_at > ? ORDER BY id`, now.Unix())
 	if err != nil {
 		return nil, err
@@ -176,7 +181,7 @@ func (s *SQLite) ListSessions(ctx context.Context, now time.Time) ([]Session, er
 		var totp int
 		var signedIn, renewed, ttl, expires, seen int64
 		if err := rows.Scan(&x.ID, &x.Hash, &x.Email, &x.Kind, &x.Groups, &totp, &x.Step, &x.Passkey, &x.Card,
-			&signedIn, &renewed, &ttl, &expires, &seen, &x.Device); err != nil {
+			&signedIn, &renewed, &ttl, &expires, &seen, &x.Device, &x.Tenant); err != nil {
 			return nil, err
 		}
 		x.TOTP = totp != 0

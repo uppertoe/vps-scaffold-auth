@@ -1,0 +1,14 @@
+# A note with no workspace sends an empty tenant (internal/assertion/assertion.go)
+
+- id: SM180
+  control: "A note from a session with no workspace has no tenant key at all, never an empty or null one."
+  row: G94
+  asvs: V8.2.1
+  file: internal/assertion/assertion.go
+  package: ./internal/assertion
+  tests:
+    - TestNoTenantLeavesTheClaimOut
+  find: |
+    	Tenant string `json:"tenant,omitempty"`
+  replace: |
+    	Tenant string `json:"tenant"`

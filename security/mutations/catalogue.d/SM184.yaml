@@ -1,0 +1,14 @@
+# The standard build loads a demonstration session (internal/server/sessions.go)
+
+- id: SM184
+  control: "The standard build refuses a stored session that has a workspace, as no session."
+  row: G94
+  asvs: V8.2.1
+  file: internal/server/sessions.go
+  package: ./internal/server
+  tests:
+    - TestStandardBuildRefusesATenantSession
+  find: |
+    		if x.Tenant != "" {
+  replace: |
+    		if false && x.Tenant != "" {

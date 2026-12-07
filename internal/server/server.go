@@ -198,6 +198,7 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 	s.warnPlainWebhookAtStart(context.Background())
 	s.logRetiredSettings(logPrintf)
 	s.logSigner(logPrintf)
+	s.warnTenantRows(logPrintf)
 	s.logDomainGroupReads(context.Background())
 	s.clearStaleReaderApprovals(context.Background())
 	if cfg.LogDecisions {

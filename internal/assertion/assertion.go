@@ -21,6 +21,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"math/big"
@@ -60,6 +61,42 @@ type Claims struct {
 	Iat    int64  `json:"iat"`
 	Exp    int64  `json:"exp"`
 	Jti    string `json:"jti"`
+	// Tenant is the workspace the session belongs to. It is left out of the
+	// JSON when empty, never sent as "" or null, so a note from a session
+	// with no workspace has no tenant key at all. The standard build has
+	// no session with a workspace, so it never sends the claim. When
+	// present it matches ValidTenant.
+	Tenant string `json:"tenant,omitempty"`
+}
+
+// ErrTenant is Mint's refusal of a tenant that ValidTenant refuses.
+var ErrTenant = errors.New("assertion: the tenant must start with a lower-case letter and hold at most 64 lower-case letters, digits, hyphens and underscores")
+
+// ValidTenant reports whether t is a tenant a note may carry: one to 64
+// bytes, the first a lower-case ASCII letter and each other a lower-case
+// ASCII letter, a digit, "-" or "_" (^[a-z][a-z0-9_-]{0,63}$). The letter
+// first keeps a tenant from reading as a number, so that "0100" and "100"
+// can never compare equal in a column with numeric affinity. The empty
+// tenant, meaning none, is not valid here; Mint leaves it out instead.
+func ValidTenant(t string) bool {
+	if len(t) == 0 || len(t) > 64 || t[0] < 'a' || t[0] > 'z' {
+		return false
+	}
+	for i := 1; i < len(t); i++ {
+		c := t[i]
+		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-' || c == '_') {
+			return false
+		}
+	}
+	return true
+}
+
+// checkTenant is Mint's check of a tenant: empty (none) or valid.
+func checkTenant(t string) error {
+	if t != "" && !ValidTenant(t) {
+		return ErrTenant
+	}
+	return nil
 }
 
 // Signer mints assertions with one key, for one issuer.
@@ -96,21 +133,26 @@ func (s *Signer) PublicKey() ed25519.PublicKey { return s.key.Public().(ed25519.
 
 // Mint returns a compact JWS for an admitted request to the app aud, with
 // sub, roles and reader exactly as the gateway sends them in Remote-User,
-// Remote-Roles and Remote-Reader.
-func (s *Signer) Mint(aud, sub, roles, reader string, now time.Time) string {
+// Remote-Roles and Remote-Reader, and the session's tenant, empty for none.
+// It refuses a tenant ValidTenant refuses (ErrTenant), and signs nothing.
+func (s *Signer) Mint(aud, sub, roles, reader, tenant string, now time.Time) (string, error) {
+	if err := checkTenant(tenant); err != nil {
+		return "", err
+	}
 	var jti [12]byte // 96 bits
 	rand.Read(jti[:])
 	iat := now.Unix()
 	c, err := json.Marshal(Claims{
 		Iss: s.iss, Aud: aud, Sub: sub, Roles: roles, Reader: reader,
 		Iat: iat, Exp: iat + int64(Lifetime/time.Second), Jti: b64.EncodeToString(jti[:]),
+		Tenant: tenant,
 	})
 	if err != nil {
 		// Claims holds only strings and integers, which always encode.
 		panic(err)
 	}
 	signing := s.header + "." + b64.EncodeToString(c)
-	return signing + "." + b64.EncodeToString(ed25519.Sign(s.key, []byte(signing)))
+	return signing + "." + b64.EncodeToString(ed25519.Sign(s.key, []byte(signing))), nil
 }
 
 // Thumbprint is the RFC 7638 JWK thumbprint of an Ed25519 public key: the
