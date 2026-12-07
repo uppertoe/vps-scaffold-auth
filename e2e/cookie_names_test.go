@@ -41,12 +41,11 @@ func noSessionCookieAtApp(t *testing.T, h http.Header) {
 
 // The session cookie's names under TLS, through the guards under test. It
 // runs only in the TLS-cookie step of scripts/e2e.sh, on the main pass's
-// stack with the gateway started again with Secure cookies, so the roles the
-// main pass gave still hold: cara@example.org holds the staff app's User
-// role through her domain and the e2e app's Manager role in person. An old
-// cookie claims a sign-in before the gateway's legacyCutoff, so the main
-// pass's "Sign out on every device" for alice would refuse an old cookie of
-// hers. Neither cara nor dev signs in during the main pass.
+// stack with the gateway started again with Secure cookies, so the roles and
+// sessions the main pass gave still hold. cara@example.org holds the staff
+// app's User role through her domain and the e2e app's Manager role in
+// person. The main pass signed cara and dev in by emailed code and left their
+// session tokens in the file E2E_TLS_SESSIONS names (tlsSessions).
 //
 // Until 30 June 2027 the gateway reads a cookie under the old name when there
 // is none under the new one, so a person signed in before the release stays
@@ -59,16 +58,7 @@ func TestSessionCookieNamesUnderTLS(t *testing.T) {
 	authURL, _ := url.Parse(authHost + "/")
 	app := "https://app." + domain + "/"
 	m := session.NewManager([]byte(os.Getenv("E2E_SESSION_SECRET")), 10*time.Minute, 3*time.Second, "."+domain, true)
-	// mint is the cookie a release before the sessions table issued, which
-	// the gateway converts to a session at its first request. The step sends
-	// no code, so the conversion is its only way to a session: from
-	// 30 December 2026, when no old cookie can be converted, the whole test
-	// skips (mintOldCookie), and the old name is left to the unit tests in
-	// internal/session until it is removed.
-	mint := func(email string) string {
-		t.Helper()
-		return mintOldCookie(t, m, email)
-	}
+	tokens := tlsSessions(t)
 	// withOldName is a browser holding value under the old name only, as
 	// the release before the prefix left it.
 	withOldName := func(value string) *browser {
@@ -80,7 +70,7 @@ func TestSessionCookieNamesUnderTLS(t *testing.T) {
 	// new name.
 	convert := func(t *testing.T, email string) string {
 		t.Helper()
-		b := withOldName(mint(email))
+		b := withOldName(mintOldCookie(t, m, email))
 		r := b.get(app, nil)
 		if h := appSees(t, r); h.Get("Remote-User") != email {
 			t.Fatalf("the converted session reached the app as %q", h.Get("Remote-User"))
@@ -101,14 +91,14 @@ func TestSessionCookieNamesUnderTLS(t *testing.T) {
 		return tok
 	}
 
-	var cara string
+	// An old-format cookie under the old name, from before the sessions
+	// table, is converted under the new name. It skips from 30 December
+	// 2026, when no old cookie can be converted (mintOldCookie).
 	t.Run("a cookie under the old name from before the sessions table is converted under the new name", func(t *testing.T) {
-		cara = convert(t, "cara@example.org")
+		convert(t, "erin@example.org")
 	})
-	if cara == "" {
-		t.FailNow()
-	}
 
+	cara, dev := tokens["cara@example.org"], tokens["dev@example.net"]
 	// A browser that the release before the prefix signed in.
 	b := withOldName(cara)
 	t.Run("a person with the old name only stays signed in, and is moved at the next renewal", func(t *testing.T) {
@@ -149,7 +139,7 @@ func TestSessionCookieNamesUnderTLS(t *testing.T) {
 	})
 
 	t.Run("a cookie under the old name beside the new one is ignored", func(t *testing.T) {
-		bob := convert(t, "dev@example.net")
+		bob := dev
 		for _, cookie := range []string{
 			cookieKey + "=" + bob + "; " + secureCookieKey + "=" + cara,
 			secureCookieKey + "=" + cara + "; " + cookieKey + "=" + bob,
@@ -193,4 +183,30 @@ func TestSessionCookieNamesUnderTLS(t *testing.T) {
 			t.Errorf("after sign-out: %d to %q", r.status, r.location())
 		}
 	})
+}
+
+// tlsSessions reads the session tokens the main pass left in the file
+// E2E_TLS_SESSIONS names, one address=token a line.
+func tlsSessions(t *testing.T) map[string]string {
+	t.Helper()
+	path := os.Getenv("E2E_TLS_SESSIONS")
+	if path == "" {
+		t.Fatal("E2E_TLS_SESSIONS is not set; scripts/e2e.sh sets it")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("the main pass left no sessions: %v", err)
+	}
+	out := map[string]string{}
+	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+		if who, tok, ok := strings.Cut(line, "="); ok {
+			out[who] = tok
+		}
+	}
+	for _, who := range []string{"cara@example.org", "dev@example.net"} {
+		if out[who] == "" {
+			t.Fatalf("no session for %s in %s", who, path)
+		}
+	}
+	return out
 }

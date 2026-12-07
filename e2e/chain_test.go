@@ -1320,6 +1320,34 @@ func TestChain(t *testing.T) {
 		}
 	})
 
+	t.Run("cara and dev sign in for the TLS-cookie step", func(t *testing.T) {
+		// scripts/e2e.sh names a file in E2E_TLS_SESSIONS for the main pass
+		// only. The TLS-cookie step that follows, on the same database,
+		// sends no code, so it takes these two sessions, signed in here by
+		// emailed code, and sends their tokens under the old cookie name.
+		// This runs before the per-network limit is spent.
+		path := os.Getenv("E2E_TLS_SESSIONS")
+		if path == "" {
+			t.Skip("scripts/e2e.sh sets E2E_TLS_SESSIONS for the main pass only")
+		}
+		var lines []string
+		for _, who := range []string{"cara@example.org", "dev@example.net"} {
+			b := newBrowser(t)
+			b.signIn("https://app."+domain+"/", who)
+			if h := appSees(t, b.get("https://app."+domain+"/", nil)); h.Get("Remote-User") != who {
+				t.Fatalf("%s reached the app as %q", who, h.Get("Remote-User"))
+			}
+			tok := b.cookie("app."+domain, cookieKey)
+			if tok == "" || strings.Contains(tok, ".") {
+				t.Fatalf("%s holds %q", who, tok)
+			}
+			lines = append(lines, who+"="+tok)
+		}
+		if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	})
+
 	t.Run("signing out ends the session for every app", func(t *testing.T) {
 		confirm := alice.get(authHost+"/logout", nil)
 		r := alice.submit("/logout", hidden(confirm.body))
