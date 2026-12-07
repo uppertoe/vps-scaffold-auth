@@ -159,6 +159,7 @@ func TestAssertionForAPersonAndANetwork(t *testing.T) {
 // by policy.Decide and admit, which TestAssertionForAPersonAndANetwork
 // covers.)
 func TestAssertionForACard(t *testing.T) {
+	standardOnly(t)
 	srv, _, admin := cardRolesAdmin(t, "RDH=10.0.0.0/8")
 	withSigner(t, srv)
 	mustAssign(t, srv, store.RoleAssignment{App: "warehouse", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})

@@ -109,6 +109,7 @@ func adminInviteForm(addrs string) url.Values {
 }
 
 func TestInvitationAcceptedByLinkAndCode(t *testing.T) {
+	standardOnly(t)
 	srv, sender, ml, c := inviteAdmin(t)
 	invite(t, c, adminInviteForm("k.lee@metro.example"))
 
@@ -213,6 +214,7 @@ func TestInvitationAcceptedByLinkAndCode(t *testing.T) {
 // code with the token, and offers no other address. A wrong code shows the
 // page again with its own sentence; the right one lands on the accepted page.
 func TestInvitationCodePage(t *testing.T) {
+	standardOnly(t)
 	srv, sender, ml, c := inviteAdmin(t)
 	invite(t, c, adminInviteForm("k.lee@metro.example"))
 	link := inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@metro.example"))[0])
@@ -287,6 +289,7 @@ func TestInvitationCodePage(t *testing.T) {
 // After too many wrong codes the code step ends: the invitation's page says
 // so, offers a new code and no longer shows the code form.
 func TestInvitationCodeLockedOut(t *testing.T) {
+	standardOnly(t)
 	srv, sender, ml, c := inviteAdmin(t)
 	invite(t, c, adminInviteForm("k.lee@metro.example"))
 	token := strings.TrimPrefix(inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@metro.example"))[0]), "/invite/")
@@ -318,6 +321,7 @@ func withHost(h map[string]string, host string) map[string]string {
 // code (a decoy, as for any address that may not sign in), so an invitation
 // alone never makes a session.
 func TestOpenInvitationSignsInOnlyThroughItsCodeStep(t *testing.T) {
+	standardOnly(t)
 	srv, sender, _, c := inviteAdmin(t)
 	invite(t, c, adminInviteForm("k.lee@metro.example"))
 	sender.reset()
@@ -334,6 +338,7 @@ func TestOpenInvitationSignsInOnlyThroughItsCodeStep(t *testing.T) {
 }
 
 func TestInvitationLinkWrongAddress(t *testing.T) {
+	standardOnly(t)
 	srv, sender, ml, c := inviteAdmin(t)
 	invite(t, c, adminInviteForm("k.lee@metro.example"))
 	link := inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@metro.example"))[0])
@@ -351,6 +356,7 @@ func TestInvitationLinkWrongAddress(t *testing.T) {
 }
 
 func TestResendAndWithdrawEndTheOldLink(t *testing.T) {
+	standardOnly(t)
 	srv, _, ml, c := inviteAdmin(t)
 	invite(t, c, adminInviteForm("k.lee@metro.example"))
 	old := inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@metro.example"))[0])
@@ -400,6 +406,7 @@ func TestResendAndWithdrawEndTheOldLink(t *testing.T) {
 }
 
 func TestExpiredInvitation(t *testing.T) {
+	standardOnly(t)
 	srv, _, ml, c := inviteAdmin(t)
 	invite(t, c, adminInviteForm("k.lee@metro.example"))
 	link := inviteLinkIn(t, ml.waitFor(1, invitationsTo("k.lee@metro.example"))[0])
@@ -422,6 +429,7 @@ func TestExpiredInvitation(t *testing.T) {
 }
 
 func TestInvitationCheckStep(t *testing.T) {
+	standardOnly(t)
 	srv, _, ml, c := inviteAdmin(t)
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignPerson, Ref: "has@metro.example", How: store.AssignedByAdmin})
 	mustDomainGroup(t, srv, "staff", "example.com")
@@ -470,6 +478,7 @@ func TestInvitationCheckStep(t *testing.T) {
 }
 
 func TestUndeliveredInvitation(t *testing.T) {
+	standardOnly(t)
 	_, _, ml, c := inviteAdmin(t)
 	ml.fail = "bounce@metro.example"
 	invite(t, c, adminInviteForm("bounce@metro.example"))
@@ -488,6 +497,7 @@ func TestUndeliveredInvitation(t *testing.T) {
 // is sent through it, and it no longer counts for the address, at once. Send again gives a new link and a new fortnight, and reopens the
 // invitation once the email is delivered.
 func TestFailedDeliveryClosesTheInvitation(t *testing.T) {
+	standardOnly(t)
 	srv, sender, ml, c := inviteAdmin(t)
 	ctx := context.Background()
 	invite(t, c, adminInviteForm("k.lee@metro.example"))
@@ -559,6 +569,7 @@ func TestFailedDeliveryClosesTheInvitation(t *testing.T) {
 }
 
 func TestInvitationWaitingAWeek(t *testing.T) {
+	standardOnly(t)
 	srv, _, _, c := inviteAdmin(t)
 	sent := time.Now().Add(-8 * 24 * time.Hour)
 	if _, err := srv.store.CreateInvitations(context.Background(), []store.Invitation{{

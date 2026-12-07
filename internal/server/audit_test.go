@@ -72,6 +72,7 @@ func TestDemotedAdminLosesAdminGroupAtRenewal(t *testing.T) {
 // is a reserved role. Such a code would grant the admin UI to anyone who scans
 // the QR, with no second factor. No card can name a group at all now.
 func TestBreakGlassCannotTargetReservedGroup(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
@@ -89,6 +90,7 @@ func TestBreakGlassCannotTargetReservedGroup(t *testing.T) {
 // F2: a DB group must not be named after a reserved role either; a member of a
 // group literally named "admin" would otherwise get admin via Remote-Groups.
 func TestReservedGroupNameRejected(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
@@ -108,6 +110,7 @@ func TestReservedGroupNameRejected(t *testing.T) {
 // would inject a standalone "admin" token. ValidGroupName must reject it at
 // group creation, and a card cannot name a group at all.
 func TestGroupNameWithSeparatorRejected(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServerNoStaff(t, nil)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)

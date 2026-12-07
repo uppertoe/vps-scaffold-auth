@@ -14,6 +14,7 @@ import (
 
 // P6: legacy and odd cookie shapes never hold the admin tier.
 func TestReviewLegacyAdminCookies(t *testing.T) {
+	standardOnly(t)
 	srv, _ := testServer(t)
 	srv.cfg.TOTPEnabled = true
 	now := beforeLegacyCutoff(srv)
@@ -58,6 +59,7 @@ func TestReviewLegacyAdminCookies(t *testing.T) {
 
 // P7: the admin door's rd cannot leave the domain.
 func TestReviewDoorRedirects(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.TOTPEnabled = true
 	secret := provisionTOTP(t, srv, "admin@example.com")

@@ -30,12 +30,12 @@ const Build = "demo"
 // without Secure.
 var (
 	demoRefused = []string{
-		"ADMIN_EMAILS", "TOTP_SETUP_CODE", "TOTP_ISSUER", "ALLOW_ADMIN_WITHOUT_TOTP",
+		"ADMIN_EMAILS", "ALLOW_ADMIN_WITHOUT_TOTP",
 		"SEED_ALLOW", "COOKIE_INSECURE", "NETWORK_RANGES",
 		"MEMBER_READERS_FILE", "GROUP_FEEDS", "EMAIL_FROM", "EMAIL_PREVIEW_DIR",
 	}
 	demoRefusedPrefixes = []string{
-		"SMTP_", "RESEND_", "MEMBER_READER_TOKEN_", "GROUP_FEED_", "BREAKGLASS_",
+		"SMTP_", "RESEND_", "MEMBER_READER_TOKEN_", "GROUP_FEED_", "BREAKGLASS_", "TOTP_",
 	}
 )
 
@@ -85,6 +85,12 @@ func (c *Config) checkBuild() error {
 	}
 	if cd := strings.TrimPrefix(strings.ToLower(c.CookieDomain), "."); cd != "" && !demo.Under(cd, c.DemoDomain) {
 		return fmt.Errorf("COOKIE_DOMAIN must be DEMO_DOMAIN or a name under it")
+	}
+	if c.DefaultRedirect != "" {
+		r, err := url.Parse(c.DefaultRedirect)
+		if err != nil || r.Scheme != "https" || r.User != nil || r.Port() != "" || !demo.Under(r.Host, c.DemoDomain) {
+			return fmt.Errorf("DEFAULT_REDIRECT must be an https URL whose host is DEMO_DOMAIN or a name under it")
+		}
 	}
 	c.DemoFrameOrigin = strings.TrimSpace(os.Getenv("DEMO_FRAME_ORIGIN"))
 	if err := demo.CheckFrameOrigin(c.DemoFrameOrigin, c.DemoDomain); err != nil {

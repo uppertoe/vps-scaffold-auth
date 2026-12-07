@@ -38,13 +38,13 @@ jobs:
           staticcheck ./...
       - run: go test -race -timeout 20m ./...
       - name: The demonstration build
-        # The demo build tag compiles the demonstration sign-in; its own
-        # tests (and the standard build's refusals above) prove each build
-        # refuses the other's settings and database.
+        # The demo build tag compiles the demonstration sign-in. The whole
+        # suite runs in it too: tests of the standard build alone carry
+        # !demo or call standardOnly, and every other must pass in both.
         run: |
           go vet -tags demo ./...
           staticcheck -tags demo ./...
-          go test -tags demo -run '^Test(DemoBuild|DemoTag|DemoDoc|DomainsAre|UnderIs|CheckFrameOrigin|CheckConfigRefusesProduction|ImageBuild|VersionNames|StandardBuildHasNoDemoPackage)' ./internal/demo ./internal/config ./internal/store ./internal/server .
+          go test -tags demo -timeout 20m ./...
       - name: The standard binary holds no demonstration code
         run: scripts/check-no-demo.sh
       - name: Security complexity is current
@@ -115,7 +115,7 @@ jobs:
           run=false
           case "$GITHUB_EVENT_NAME" in
             pull_request)
-              if git diff --name-only HEAD^1 HEAD | grep -qE '^(internal|security|cmd/secmutate)/|^go\.(mod|sum)$|^\.github/workflows/ci\.yml$'; then
+              if git diff --name-only HEAD^1 HEAD | grep -qE '^(internal|security|cmd/secmutate)/|^[^/]+\.go$|^go\.(mod|sum)$|^\.github/workflows/ci\.yml$'; then
                 run=true
               fi ;;
             push)

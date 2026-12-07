@@ -15,6 +15,7 @@ import (
 // the QR code, the card and design drawings, the card logo on the scan page
 // and the proof-of-work worker.
 func TestEveryPolicyForbidsFraming(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 	ctx := context.Background()
 	id, _ := newCard(t, srv, c, "Assembly Lab 1", "/")

@@ -192,6 +192,7 @@ func TestBreakGlassSessionNotRenewed(t *testing.T) {
 }
 
 func TestAdminRequiresAdminGroup(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 
@@ -219,6 +220,7 @@ func TestAdminRequiresAdminGroup(t *testing.T) {
 }
 
 func TestAdminCreateCodeCSRF(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 
 	// Missing token → 403.
@@ -259,6 +261,7 @@ func TestAppSettingsOverrideBreakGlassTTL(t *testing.T) {
 }
 
 func TestBrandingLogoServed(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()
 	if err := srv.store.SetBrandingImage(ctx, store.BrandingLogo, []byte{0x89, 'P', 'N', 'G', 1, 2}, "image/png"); err != nil {
@@ -301,6 +304,7 @@ func TestBrandingLogoServed(t *testing.T) {
 }
 
 func TestAdminSettingsPageAndSave(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
@@ -392,6 +396,7 @@ func TestLogoCacheHeaders(t *testing.T) {
 // A logo saved in the admin UI reaches the sign-in page at once, despite the
 // logo cache.
 func TestLogoCacheClearedOnBrandingSave(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)

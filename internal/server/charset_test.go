@@ -14,6 +14,7 @@ import (
 // script, and the SVGs, which are XML text: a card drawing and an uploaded
 // SVG logo.
 func TestTextResponsesNameCharset(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	if err := srv.store.SetBrandingImage(context.Background(), store.BrandingLogo, []byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1"/></svg>`), "image/svg+xml"); err != nil {
 		t.Fatal(err)

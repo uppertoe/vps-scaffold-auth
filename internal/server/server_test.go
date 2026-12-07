@@ -269,6 +269,7 @@ func TestHealthz(t *testing.T) {
 // An administrator removed from ADMIN_EMAILS loses the admin UI at once, not
 // at cookie expiry: the admin gate re-checks the current policy.
 func TestRemovedAdminLosesAdminUI(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
@@ -289,6 +290,7 @@ func TestRemovedAdminLosesAdminUI(t *testing.T) {
 // looked as though the sign-in had failed. A visitor with no session is still
 // sent to sign in.
 func TestNonAdminSeesNoAccessOnAdminPages(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	user := newClient(t, srv.Handler())
 	loginAs(t, user, sender, "user@example.com", nil)

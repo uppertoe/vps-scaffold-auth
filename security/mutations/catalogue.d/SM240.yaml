@@ -10,6 +10,6 @@
   tests:
     - TestDemoBuildRefusesProductionSettings
   find: |
-    		"ADMIN_EMAILS", "TOTP_SETUP_CODE", "TOTP_ISSUER", "ALLOW_ADMIN_WITHOUT_TOTP",
+    		"ADMIN_EMAILS", "ALLOW_ADMIN_WITHOUT_TOTP",
   replace: |
-    		"TOTP_SETUP_CODE", "TOTP_ISSUER", "ALLOW_ADMIN_WITHOUT_TOTP",
+    		"ALLOW_ADMIN_WITHOUT_TOTP",

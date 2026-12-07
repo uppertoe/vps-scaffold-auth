@@ -174,6 +174,7 @@ func TestMembersAreNotServedOnThePublicListener(t *testing.T) {
 // Every read is recorded, folded to one row per app, group and hour, and the
 // access log shows it.
 func TestMembersReadsAreAudited(t *testing.T) {
+	standardOnly(t)
 	srv, h := membersServer(t)
 	for i := 0; i < 3; i++ {
 		membersGet(h, "/v1/groups/coordinators/members", digestToken, nil)
@@ -197,6 +198,7 @@ func TestMembersReadsAreAudited(t *testing.T) {
 // token is refused as an unknown token, and the Access page says it has no
 // usable token.
 func TestMembersEndpointFromTheReadersFile(t *testing.T) {
+	standardOnly(t)
 	path := filepath.Join(t.TempDir(), "member-readers.tsv")
 	if err := os.WriteFile(path, []byte("# from the scaffold-members markers\ndigest\tcoordinators\ndigest\trdh-staff\nnotoken\treviewers\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -322,6 +324,7 @@ func fileReadersServer(t *testing.T) (*Server, *captureSender) {
 // Before approval the app gets the answer a group it may not read gets, and
 // nothing is recorded. Every reader needs approval.
 func TestMembersFileReadsNeedApproval(t *testing.T) {
+	standardOnly(t)
 	srv, sender := fileReadersServer(t)
 	ctx := context.Background()
 	h := srv.MembersHandler()
@@ -526,6 +529,7 @@ func TestStaleReaderApprovalsClearedAtStart(t *testing.T) {
 // shows that, offers no Approve button, and the handler refuses it. Deleting
 // a group deletes its approvals, and each is audited.
 func TestReaderApprovalNeedsAnExistingGroup(t *testing.T) {
+	standardOnly(t)
 	srv, _ := testServerWith(t, func(c *config.Config) {
 		c.MemberReaders = []config.MemberReader{{App: "digest", Token: digestToken, Groups: []string{"later", "leads"}}}
 	})

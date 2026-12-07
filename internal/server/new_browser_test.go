@@ -136,6 +136,7 @@ func TestNewBrowserNoticeAfterAPasskey(t *testing.T) {
 // Accepting an invitation is a sign-in with a code: an address that had
 // signed in before is notified when it accepts on a new browser.
 func TestNewBrowserNoticeOnAnInvitation(t *testing.T) {
+	standardOnly(t)
 	srv, sender, ml, c := inviteAdmin(t)
 	at := time.Now().Truncate(time.Second)
 	onClock(srv, &at)
@@ -356,6 +357,7 @@ func TestNewBrowserNoticeEscapes(t *testing.T) {
 // An administrator's removal of a person's passkeys tells the person, with
 // the approved wording; a removal that found none sends nothing.
 func TestAdminRemovingPasskeysNotifies(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	at := time.Date(2026, 12, 7, 10, 0, 0, 0, srv.loc)
 	onClock(srv, &at)

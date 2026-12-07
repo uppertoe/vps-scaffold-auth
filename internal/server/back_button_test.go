@@ -98,6 +98,7 @@ func TestBackToSignInFormTakesRDFromQuery(t *testing.T) {
 // With no session, or a session the gateway no longer honours, the refusal
 // page is shown exactly as before and nothing is sent.
 func TestBackToSignInFormWithoutSessionIsRefused(t *testing.T) {
+	standardOnly(t)
 	for _, p := range resentShapes {
 		t.Run(p.name, func(t *testing.T) {
 			srv, sender := testServer(t)
@@ -132,6 +133,7 @@ func TestBackToSignInFormWithEndedSessionIsRefused(t *testing.T) {
 // A break-glass card never signs in through these forms, so its browser is
 // shown the refusal as before, and its session is left alone.
 func TestBackToSignInFormWithCardSessionIsRefused(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	token := mintCardAs(t, srv, "Warehouse", staffHarnessApp, "user")
 	c := newClient(t, srv.Handler())
@@ -159,6 +161,7 @@ func TestBackToSignInFormWithCardSessionIsRefused(t *testing.T) {
 // hold the admin tier, so the second step is never skipped, and on to the
 // destination when it does. The code is not checked either way.
 func TestBackToTOTPForm(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) { c.TOTPEnabled = true })
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)

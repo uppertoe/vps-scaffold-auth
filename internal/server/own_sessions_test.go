@@ -65,6 +65,7 @@ func noticesTo(sender *captureSender, to, subject string) int {
 // out one of the others after confirming it in place. The person is emailed
 // and the sign-in audit records it; the administrators are not emailed.
 func TestOwnSessionsPage(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServerWith(t, nil)
 	anyGuard(t, srv)
 	phone, laptop, bob := newClient(t, srv.Handler()), newClient(t, srv.Handler()), newClient(t, srv.Handler())
@@ -397,6 +398,7 @@ func TestOwnSessionsNeverIncludeACardSession(t *testing.T) {
 // the session at its next request. Both rotations are checked: the person's
 // "every other device" and an administrator's "Sign out everyone".
 func TestRotationKeepsGroupsStale(t *testing.T) {
+	standardOnly(t)
 	for _, admin := range []bool{false, true} {
 		srv, sender := testServer(t)
 		ctx := context.Background()
@@ -467,6 +469,7 @@ func (f *rotationFailStore) DeleteSessions(ctx context.Context, ids []int64) err
 // the person or administrator is told: every session goes on, including a
 // copy of this browser's cookie, and nothing is audited or emailed as done.
 func TestFailedRotationChangesNothing(t *testing.T) {
+	standardOnly(t)
 	for _, admin := range []bool{false, true} {
 		for _, failCreate := range []bool{true, false} {
 			srv, sender := testServer(t)

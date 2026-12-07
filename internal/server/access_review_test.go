@@ -493,6 +493,7 @@ func TestFailedNoticeIsSentAgain(t *testing.T) {
 // Give access, saves it: the role's clock starts again, so it is not
 // removed. A role not yet due is still "nothing to save".
 func TestGivingAgainResetsTheClock(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := giveServer(t)
 	ml := &mailLog{}
 	srv.sender = ml

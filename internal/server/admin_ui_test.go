@@ -17,6 +17,7 @@ import (
 )
 
 func TestAdminHomeOverview(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()
 	if err := srv.store.CreateGroup(ctx, "old-group", ""); err != nil {
@@ -40,6 +41,7 @@ func TestAdminHomeOverview(t *testing.T) {
 }
 
 func TestAdminNoticeComesFromTheActionNotTheURL(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()
 	if err := srv.store.CreateGroup(ctx, "team", ""); err != nil {
@@ -68,6 +70,7 @@ func TestAdminNoticeComesFromTheActionNotTheURL(t *testing.T) {
 }
 
 func TestAdminAddMemberRefusesBadEmailWithWarning(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()
 	if err := srv.store.CreateGroup(ctx, "team", ""); err != nil {
@@ -90,6 +93,7 @@ func TestAdminAddMemberRefusesBadEmailWithWarning(t *testing.T) {
 }
 
 func TestAdminOpenGroupMustExist(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	if err := srv.store.CreateGroup(context.Background(), "team", ""); err != nil {
 		t.Fatal(err)
@@ -118,6 +122,7 @@ func TestRedirectDoneDropsMalformedGroup(t *testing.T) {
 }
 
 func TestCreateGroupCapsLabel(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServerNoStaff(t, nil)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
@@ -133,6 +138,7 @@ func TestCreateGroupCapsLabel(t *testing.T) {
 }
 
 func TestAuditShowsReadableActions(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	if err := srv.store.RecordAdminEvent(context.Background(), store.AdminEvent{Actor: "admin@example.com", Action: store.AdminActionGroupAddMember, Target: "team"}); err != nil {
 		t.Fatal(err)
@@ -174,6 +180,7 @@ func TestLogoutClearsNotice(t *testing.T) {
 }
 
 func TestMembershipChangesClearGroupRecheck(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()
 	for _, g := range []string{"a", "b"} {

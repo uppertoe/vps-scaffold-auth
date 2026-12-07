@@ -51,12 +51,14 @@ func TestStandardBuildHasNoDemoPackage(t *testing.T) {
 }
 
 // demoTagFiles are the only files outside internal/demo that may carry the
-// demo build tag, and standardTagFiles the only ones that may carry !demo.
-// Each is a small file of one package's build-specific constants or checks;
-// anything else that only one build compiles must live in internal/demo.
+// demo build tag, and stdTagFiles the only ones that may carry !demo: a
+// build_standard file, or a test (a test of the standard build alone, so
+// that go test -tags demo ./... runs every other). Each build file is a
+// small file of one package's build-specific constants or checks; anything
+// else that only one build compiles must live in internal/demo.
 var (
 	demoTagFiles = regexp.MustCompile(`(^|/)(build_demo(_test)?\.go|[a-z_]+_demo_test\.go)$`)
-	stdTagFiles  = regexp.MustCompile(`(^|/)(build_standard(_test)?\.go|[a-z_]+_standard_test\.go)$`)
+	stdTagFiles  = regexp.MustCompile(`(^|/)(build_standard\.go|[a-z0-9_]+_test\.go)$`)
 	demoTag      = regexp.MustCompile(`(^|[^!\w])demo\b`)
 	notDemoTag   = regexp.MustCompile(`!demo\b`)
 )
@@ -89,6 +91,10 @@ func TestDemoTagOnlyInDemoFiles(t *testing.T) {
 			for _, c := range g.List {
 				if strings.HasPrefix(c.Text, "//go:build ") {
 					constraint = c.Text
+				}
+				// A legacy "// +build" line constrains the build too.
+				if strings.HasPrefix(strings.TrimSpace(strings.TrimPrefix(c.Text, "//")), "+build ") && strings.Contains(c.Text, "demo") {
+					t.Errorf("%s has a legacy +build line naming demo; use //go:build", path)
 				}
 			}
 		}

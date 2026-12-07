@@ -303,6 +303,7 @@ func TestGuestSessionRenews(t *testing.T) {
 // A guest never carries the admin tier: not at /verify, not in the admin UI,
 // not on /welcome, and not even with a forged "admin" in its groups.
 func TestGuestNeverAdmin(t *testing.T) {
+	standardOnly(t)
 	srv, sender := guestServer(t)
 	srv.cfg.TOTPEnabled = true
 	c := newClient(t, srv.Handler())
@@ -395,6 +396,7 @@ func TestOpenHostLoginHasNoDomainHint(t *testing.T) {
 
 // Guest app access is recorded with its kind and shown as "guest" to admins.
 func TestGuestAccessShownInAdminLog(t *testing.T) {
+	standardOnly(t)
 	srv, sender := guestServer(t)
 	c := newClient(t, srv.Handler())
 	loginGuest(t, c, sender, strangerAddr)
@@ -482,6 +484,7 @@ func TestGuestIgnoresRememberMe(t *testing.T) {
 // The admin groups page marks a member whose address the allow-list does not
 // admit: such a membership is a live door for a guest once any host is open.
 func TestGroupPageMarksMemberNotOnAllowList(t *testing.T) {
+	standardOnly(t)
 	srv, sender := guestServer(t)
 	ctx := context.Background()
 	if err := srv.store.CreateGroup(ctx, "reviewers", ""); err != nil {

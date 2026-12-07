@@ -14,6 +14,7 @@ import (
 // feeds waiting, as Home and the Settings gear do; the Overview lists them
 // as needing attention; and the Access log keeps only a link to the page.
 func TestReadersPageMenuOverviewAndAccessLink(t *testing.T) {
+	standardOnly(t)
 	srv, sender := fileReadersServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
@@ -71,6 +72,7 @@ func TestReadersPageOffWithoutReaders(t *testing.T) {
 // One row per pair, waiting rows first, then feeding, each with the same four
 // cells; a missing group is shown as missing, with nothing to do.
 func TestReadersPageRows(t *testing.T) {
+	standardOnly(t)
 	srv, _ := testServerWith(t, func(c *config.Config) {
 		c.MemberReaders = []config.MemberReader{
 			{App: "alpha", Token: otherToken, Groups: []string{"ghost", "zeds"}},

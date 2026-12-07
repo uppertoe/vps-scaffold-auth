@@ -41,6 +41,7 @@ func setDemoValid(t *testing.T) {
 	t.Setenv("SESSION_SECRET", "0123456789abcdef0123456789abcdef")
 	t.Setenv("DATA_ENCRYPTION_KEY", "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff")
 	t.Setenv("EMAIL_BACKEND", "capture")
+	unset(t, "DEFAULT_REDIRECT")
 }
 
 func TestDemoBuildLoadsADemoConfig(t *testing.T) {
@@ -62,6 +63,10 @@ func TestDemoBuildLoadsADemoConfig(t *testing.T) {
 	if _, err := Load(); err != nil {
 		t.Errorf("signing key and restore guard: %v", err)
 	}
+	t.Setenv("DEFAULT_REDIRECT", "https://www.demo.test/club")
+	if _, err := Load(); err != nil {
+		t.Errorf("a default redirect under the domain: %v", err)
+	}
 }
 
 // Every production setting is refused by name, present at all, without its
@@ -71,7 +76,8 @@ func TestDemoBuildRefusesProductionSettings(t *testing.T) {
 	for _, p := range demoRefusedPrefixes {
 		names = append(names, p+"X")
 	}
-	names = append(names, "SMTP_HOST", "SMTP_PASSWORD", "RESEND_API_KEY", "MEMBER_READER_TOKEN_ENQUIRIES", "BREAKGLASS_ANY", "GROUP_FEED_ALERT_URL")
+	names = append(names, "SMTP_HOST", "SMTP_PASSWORD", "RESEND_API_KEY", "MEMBER_READER_TOKEN_ENQUIRIES", "BREAKGLASS_ANY", "GROUP_FEED_ALERT_URL",
+		"TOTP_ENABLED", "TOTP_SETUP_CODE", "TOTP_ISSUER")
 	for _, name := range names {
 		for _, value := range []string{"", "s3cret-value-xyz"} {
 			t.Run(name+"="+value, func(t *testing.T) {
@@ -88,7 +94,7 @@ func TestDemoBuildRefusesProductionSettings(t *testing.T) {
 		}
 	}
 	// The list names at least these, which the threat list requires.
-	for _, must := range []string{"ADMIN_EMAILS", "TOTP_SETUP_CODE", "SEED_ALLOW", "COOKIE_INSECURE", "NETWORK_RANGES", "MEMBER_READERS_FILE", "GROUP_FEEDS"} {
+	for _, must := range []string{"ADMIN_EMAILS", "SEED_ALLOW", "COOKIE_INSECURE", "NETWORK_RANGES", "MEMBER_READERS_FILE", "GROUP_FEEDS"} {
 		found := false
 		for _, r := range demoRefused {
 			found = found || r == must
@@ -112,6 +118,20 @@ func TestDemoBuildStartUpRefusals(t *testing.T) {
 		{"public URL look-alike", "AUTH_PUBLIC_URL", "https://auth.evildemo.test", "AUTH_PUBLIC_URL must be an https URL"},
 		{"public URL over http", "AUTH_PUBLIC_URL", "http://auth.demo.test", "AUTH_PUBLIC_URL must be an https URL"},
 		{"domain elsewhere", "DOMAIN", "example.com", "DOMAIN must be DEMO_DOMAIN"},
+		{"domain with a separator", "DOMAIN", "evil.com;x.demo.test", "DOMAIN must be DEMO_DOMAIN"},
+		{"domain with a comma", "DOMAIN", "evil.com,x.demo.test", "DOMAIN must be DEMO_DOMAIN"},
+		{"cookie domain with a separator", "COOKIE_DOMAIN", "evil.com;x.demo.test", "COOKIE_DOMAIN must be DEMO_DOMAIN"},
+		{"public URL with a separator", "AUTH_PUBLIC_URL", "https://evil.com;x.demo.test", "AUTH_PUBLIC_URL"},
+		{"frame origin with a semicolon", "DEMO_FRAME_ORIGIN", "https://evil.com;x.demo.test", "DEMO_FRAME_ORIGIN must be"},
+		{"frame origin with a comma", "DEMO_FRAME_ORIGIN", "https://evil.com,x.demo.test", "DEMO_FRAME_ORIGIN must be"},
+		{"frame origin with a quote", "DEMO_FRAME_ORIGIN", "https://evil.com'x.demo.test", "DEMO_FRAME_ORIGIN must be"},
+		{"frame origin with a query", "DEMO_FRAME_ORIGIN", "https://www.demo.test?", "DEMO_FRAME_ORIGIN must be"},
+		{"frame origin with a fragment", "DEMO_FRAME_ORIGIN", "https://www.demo.test#x", "DEMO_FRAME_ORIGIN must be"},
+		{"frame origin with a trailing dot", "DEMO_FRAME_ORIGIN", "https://www.demo.test.", "DEMO_FRAME_ORIGIN must be"},
+		{"frame origin not ASCII", "DEMO_FRAME_ORIGIN", "https://wwẉ.demo.test", "DEMO_FRAME_ORIGIN must be"},
+		{"default redirect elsewhere", "DEFAULT_REDIRECT", "https://www.example.com/", "DEFAULT_REDIRECT must be"},
+		{"default redirect over http", "DEFAULT_REDIRECT", "http://www.demo.test/", "DEFAULT_REDIRECT must be"},
+		{"default redirect look-alike", "DEFAULT_REDIRECT", "https://evildemo.test/", "DEFAULT_REDIRECT must be"},
 		{"cookie domain elsewhere", "COOKIE_DOMAIN", "example.com", "COOKIE_DOMAIN must be DEMO_DOMAIN"},
 		{"cookie domain look-alike", "COOKIE_DOMAIN", ".evildemo.test", "COOKIE_DOMAIN must be DEMO_DOMAIN"},
 		{"no frame origin", "DEMO_FRAME_ORIGIN", "", "DEMO_FRAME_ORIGIN must be"},

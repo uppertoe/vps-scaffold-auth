@@ -270,6 +270,7 @@ func TestSiteBudgetMatchesForDecoy(t *testing.T) {
 
 // An invitation's code step follows the same rule.
 func TestSiteBudgetOnAnInvitation(t *testing.T) {
+	standardOnly(t)
 	srv, sender, ml, c := inviteAdmin(t)
 	srv.cfg.OTPMaxDailyWrongSite = 2
 	invite(t, c, adminInviteForm("k.lee@metro.example"))

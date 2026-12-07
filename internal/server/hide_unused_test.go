@@ -82,6 +82,7 @@ const (
 )
 
 func TestCardSettingsHiddenUntilACardIsMade(t *testing.T) {
+	standardOnly(t)
 	srv, c := hideAdmin(t, testAppRolesWithPaths)
 	body := page(t, c, "/admin/settings")
 	checkShown(t, "settings, no card", body, false, cardSettingsText, cardNoticeText, cardSaveText, logoCardText)
@@ -95,6 +96,7 @@ func TestCardSettingsHiddenUntilACardIsMade(t *testing.T) {
 
 // A withdrawn card still counts: the feature has been used.
 func TestCardSettingsShownForAWithdrawnCard(t *testing.T) {
+	standardOnly(t)
 	srv, c := hideAdmin(t, testAppRolesWithPaths)
 	if _, err := srv.store.CreateBreakGlassCode(context.Background(), store.BreakGlassCode{
 		Label: "Old kit", App: "caffeine", Role: "user", TokenEnc: "e1", TokenHash: "t1", Status: store.BreakGlassRevoked,
@@ -109,6 +111,7 @@ func TestCardSettingsShownForAWithdrawnCard(t *testing.T) {
 // A manifest that declares a card page shows the card settings, the key's
 // red row and the picker's card heading before any card is made.
 func TestCardsShownWhenTheManifestDeclaresThem(t *testing.T) {
+	standardOnly(t)
 	_, c := hideAdmin(t, testAppRolesWithPaths+"@card-page\tcaffeine\t/\tHome\n")
 	checkShown(t, "settings", page(t, c, "/admin/settings"), true, cardSettingsText, logoCardText)
 	checkShown(t, "apps", page(t, c, "/admin/apps"), true, redRowText)
@@ -116,6 +119,7 @@ func TestCardsShownWhenTheManifestDeclaresThem(t *testing.T) {
 }
 
 func TestAppsKeyRedRowHiddenUntilACardIsMade(t *testing.T) {
+	standardOnly(t)
 	srv, c := hideAdmin(t, testAppRolesWithPaths)
 	checkShown(t, "apps, no card", page(t, c, "/admin/apps"), false, redRowText)
 	mustCardMade(t, srv)
@@ -123,6 +127,7 @@ func TestAppsKeyRedRowHiddenUntilACardIsMade(t *testing.T) {
 }
 
 func TestAppsKeyAmberRowHiddenUntilGuestsOrANetworkHoldARole(t *testing.T) {
+	standardOnly(t)
 	for _, holder := range []store.RoleAssignment{
 		{App: "caffeine", Role: "user", Kind: store.AssignGuests},
 		{App: "caffeine", Role: "user", Kind: store.AssignNetwork, Ref: "Office"},
@@ -137,6 +142,7 @@ func TestAppsKeyAmberRowHiddenUntilGuestsOrANetworkHoldARole(t *testing.T) {
 
 // The picker offers no card here, so its heading names people only.
 func TestPickerHeadingNamesCardsOnlyWhenItOffersOne(t *testing.T) {
+	standardOnly(t)
 	_, c := hideAdmin(t, testAppRolesWithPaths)
 	body := page(t, c, "/admin/apps/caffeine")
 	checkShown(t, "caffeine", body, false, "People and cards")
@@ -144,6 +150,7 @@ func TestPickerHeadingNamesCardsOnlyWhenItOffersOne(t *testing.T) {
 }
 
 func TestInvitationsHeaderHiddenUntilAnInvitationIsSent(t *testing.T) {
+	standardOnly(t)
 	const header = `<div class="rrow colhead"><div>Address</div>`
 	srv, c := hideAdmin(t, testAppRolesWithPaths)
 	body := page(t, c, "/admin/invitations")
@@ -164,6 +171,7 @@ func TestInvitationsHeaderHiddenUntilAnInvitationIsSent(t *testing.T) {
 }
 
 func TestFeedWordingHiddenUntilAFeedIsConfigured(t *testing.T) {
+	standardOnly(t)
 	const (
 		f1   = "Each list is kept by hand."
 		f2   = "A list is kept by hand, or filled from a feed."
@@ -183,6 +191,7 @@ func TestFeedWordingHiddenUntilAFeedIsConfigured(t *testing.T) {
 // What is kept: the sidebar's cards item, the Home tiles with the new card
 // wording, the Invitations tab, the Guests option and the reach ladder.
 func TestUnusedFeaturesKeptWhereProposed(t *testing.T) {
+	standardOnly(t)
 	_, c := hideAdmin(t, testAppRolesWithPaths)
 	home := page(t, c, "/admin/")
 	checkShown(t, "home", home, true, "Break-glass cards", "New card", "Make a card that opens one app for whoever carries it.", "Invite someone")

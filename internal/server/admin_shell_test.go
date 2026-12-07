@@ -32,6 +32,7 @@ func sideNav(t *testing.T, page string) string {
 // of them is marked as the current page, the one the page belongs to. A
 // section of several pages shows them as sub-tabs, one of them current.
 func TestEveryAdminPageIsInTheShell(t *testing.T) {
+	standardOnly(t)
 	manifest := filepath.Join(t.TempDir(), "app-roles.tsv")
 	if err := os.WriteFile(manifest, []byte(testCardManifest), 0o600); err != nil {
 		t.Fatal(err)
@@ -132,6 +133,7 @@ func TestEveryAdminPageIsInTheShell(t *testing.T) {
 // The admin pages' fonts are served from this host, under the admin door,
 // and the admin pages' policy allows fonts from this host only.
 func TestAdminFontsServedFromSelf(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	anon := newClient(t, srv.Handler())
 	if rec := anon.get("/admin/fonts/plus-jakarta-sans-2.071-latin.woff2", nil); rec.Code != http.StatusFound {

@@ -60,6 +60,7 @@ func failDrawings(t *testing.T) (restore func()) {
 // stored bytes, the same bytes the rasteriser draws, and no public page
 // calls into any drawing.
 func TestNoPublicRequestDraws(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 	if rec := serveAs(c, uploadFile(t, "/admin/branding", csrfOf(t, c, "/admin/settings"), "logo", "logo.svg", []byte(drawableSVG))); rec.Code != http.StatusFound {
 		t.Fatalf("site logo upload = %d", rec.Code)
@@ -131,6 +132,7 @@ func legacyDesign(t *testing.T, srv *Server) (store.CardDesign, string) {
 // in the same bytes the scan page drew before, and removes drawings no
 // design uses.
 func TestScanLogoDrawnInTheBackground(t *testing.T) {
+	standardOnly(t)
 	srv, sender, c := cardsAdmin(t)
 	ctx := context.Background()
 	newCard(t, srv, c, "Assembly Lab 1", "/")
@@ -245,6 +247,7 @@ func TestScanLogoPassPrunesOnlyFromACompleteList(t *testing.T) {
 // the background pass goes on, gives its slot back, and no later pass tries
 // the logo again.
 func TestScanLogoPassRecordsALogoThatCannotBeDrawn(t *testing.T) {
+	standardOnly(t)
 	for name, draw := range map[string]func() ([]byte, bool){
 		"cannot be drawn": func() ([]byte, bool) { return nil, false },
 		"panics":          func() ([]byte, bool) { panic("test: the drawing panicked") },

@@ -687,6 +687,7 @@ func TestOnlyAnAdministratorsPasskeyIsAdminGrade(t *testing.T) {
 // an admin-grade passkey whose person has left ADMIN_EMAILS signs in as
 // staff, with no second step recorded.
 func TestAdminGradePasskeyOfAFormerAdministratorGivesNoSecondStep(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, func(c *config.Config) { c.TOTPEnabled = true })
 	secret := provisionTOTP(t, srv, "admin@example.com")
 	start := time.Now()

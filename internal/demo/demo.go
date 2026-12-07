@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 )
 
@@ -26,10 +27,25 @@ func CheckDomain(d string) error {
 	return fmt.Errorf("DEMO_DOMAIN must be one of %s, the domains a demonstration gateway may serve", strings.Join(Domains, ", "))
 }
 
-// Under reports whether host is domain or a name under it, compared on a
-// label boundary, so that evilbackbar.run is not under backbar.run.
+// hostname is an LDH host name: labels of ASCII letters, digits and
+// hyphens, each starting and ending with a letter or digit, joined by
+// single dots, with no trailing dot. Nothing that could end a source in a
+// Content-Security-Policy (";", ",", "'", '"', a space) can pass.
+var hostname = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$`)
+
+// ValidHost reports whether host is a lower-case LDH host name of at most
+// 253 characters.
+func ValidHost(host string) bool {
+	return len(host) <= 253 && hostname.MatchString(host)
+}
+
+// Under reports whether host is a valid host name (ValidHost) that is
+// domain or a name under it, compared on a label boundary, so that
+// evilbackbar.run is not under backbar.run.
 func Under(host, domain string) bool {
-	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	if !ValidHost(host) {
+		return false
+	}
 	return host == domain || strings.HasSuffix(host, "."+domain)
 }
 
@@ -39,15 +55,17 @@ func Under(host, domain string) bool {
 // this one origin and no other.
 func CheckFrameOrigin(origin, domain string) error {
 	bad := errors.New("DEMO_FRAME_ORIGIN must be an https origin, such as https://www." + domain + ", with no port, path or wildcard, under DEMO_DOMAIN")
-	if strings.ContainsAny(origin, "*% \t\r\n") {
+	if strings.ContainsAny(origin, "*% \t\r\n?#;,'\"") {
 		return bad
 	}
 	u, err := url.Parse(origin)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Port() != "" ||
-		u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.Opaque != "" || strings.HasSuffix(origin, "/") {
+		u.Path != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" || strings.HasSuffix(origin, "/") {
 		return bad
 	}
-	if u.Host != strings.ToLower(u.Host) || !Under(u.Host, domain) {
+	// The whole origin must be exactly https:// and a valid host under the
+	// domain, so that nothing else can reach frame-ancestors.
+	if origin != "https://"+u.Host || !Under(u.Host, domain) {
 		return bad
 	}
 	return nil

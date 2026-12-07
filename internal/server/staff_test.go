@@ -239,6 +239,7 @@ func TestRefusedListsStrippedFromOutsiders(t *testing.T) {
 
 // The Groups page marks a stranger, and not a member of staff, as not staff.
 func TestGroupsPageMarksOutsiders(t *testing.T) {
+	standardOnly(t)
 	srv, sender := staffServer(t, "")
 	ctx := context.Background()
 	if err := srv.store.CreateGroup(ctx, "reviewers", ""); err != nil {
@@ -394,6 +395,7 @@ func TestStaffFromGroupsOrder(t *testing.T) {
 // deleting the group each apply at once, without waiting for the role
 // cache, and the other administrators are emailed about the group.
 func TestDomainGroupChangesApplyAtOnce(t *testing.T) {
+	standardOnly(t)
 	path := filepath.Join(t.TempDir(), "app-roles.tsv")
 	if err := os.WriteFile(path, []byte(testAppRolesWithPaths), 0o600); err != nil {
 		t.Fatal(err)

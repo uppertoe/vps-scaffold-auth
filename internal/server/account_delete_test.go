@@ -251,6 +251,7 @@ func TestAccountDeleteIsForGuestsOnly(t *testing.T) {
 
 // The Activity page names the event.
 func TestAccountDeleteInActivity(t *testing.T) {
+	standardOnly(t)
 	srv, sender, tab, _ := guestAccount(t)
 	tab.postForm("/account/delete", url.Values{"csrf": {adminCSRF(t, tab, "/account/delete")}})
 	admin := newClient(t, srv.Handler())

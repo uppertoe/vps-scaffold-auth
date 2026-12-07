@@ -132,6 +132,7 @@ func TestEndedSessionIsMarkedOnTheWayToSignIn(t *testing.T) {
 // signing out every other device, and the keyed endings a passkey's removal
 // or a card's withdrawal use.
 func TestEveryEndingIsMarked(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	anyGuard(t, srv)
 	user, admin := newClient(t, srv.Handler()), newClient(t, srv.Handler())

@@ -39,6 +39,7 @@ func TestReviewPromotedAdminWithTOTPOffAtAdminPages(t *testing.T) {
 // cookie overwritten by a sibling app: the victim's code at the door upgrades
 // the attacker's passkey for good.
 func TestReviewDoorUpgradesPasskeyOfPlantedSession(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	// While victim is staff, the attacker (with the inbox) adds a passkey.
 	att := newClient(t, srv.Handler())

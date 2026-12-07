@@ -410,6 +410,7 @@ func TestPoWMatchesForDecoy(t *testing.T) {
 // An invitation's code step takes the proof of work too: the held send and
 // the code each with a proof accept the invitation.
 func TestPoWOnAnInvitation(t *testing.T) {
+	standardOnly(t)
 	srv, sender, ml, c := inviteAdmin(t)
 	srv.cfg.OTPMaxDailyWrongSite = 2
 	srv.cfg.OTPPoWBits = testPoWBits

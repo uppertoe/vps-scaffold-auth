@@ -27,8 +27,10 @@ func TestDomainsAreExactlyTheList(t *testing.T) {
 
 func TestUnderIsOnALabelBoundary(t *testing.T) {
 	for host, want := range map[string]bool{
-		"backbar.run": true, "auth.backbar.run": true, "a.b.backbar.run": true, "AUTH.backbar.run": true,
+		"backbar.run": true, "auth.backbar.run": true, "a.b.backbar.run": true, "AUTH.backbar.run": false,
 		"evilbackbar.run": false, "backbar.run.evil.example": false, "run": false, "": false,
+		"evil.com;x.backbar.run": false, "evil.com,x.backbar.run": false, "backbar.run.": false, "a..backbar.run": false,
+		"wwẉ.backbar.run": false, "-a.backbar.run": false,
 	} {
 		if got := Under(host, "backbar.run"); got != want {
 			t.Errorf("Under(%q) = %v, want %v", host, got, want)
@@ -48,6 +50,17 @@ func TestCheckFrameOrigin(t *testing.T) {
 		"https://www.backbar.run?x", "https://www.backbar.run#x", "https://evilbackbar.run", "https://www.demo.test",
 		"https://www.example.com", "https://WWW.backbar.run", "www.backbar.run", "https://www.backbar.run https://evil.example",
 		"'self'", "https://www.backbar.run%2fevil.example",
+		// Separators that url.Parse keeps in a host and that would end a
+		// source in frame-ancestors.
+		"https://evil.com;x.backbar.run", "https://evil.com,x.backbar.run", "https://evil.com'x.backbar.run",
+		`https://evil.com"x.backbar.run`, "https://evil.com;frame-ancestors *;x.backbar.run",
+		// A query or fragment, even empty, a trailing dot, and a host that
+		// is not ASCII.
+		"https://www.backbar.run?", "https://www.backbar.run#", "https://www.backbar.run.", "https://wwẉ.backbar.run",
+		"https://xn--.backbar.run", "https://-www.backbar.run", "https://www..backbar.run",
+		// A scheme in capitals, which url.Parse lowers, would not be the
+		// origin a browser sends.
+		"HTTPS://www.backbar.run", "Https://www.backbar.run",
 	} {
 		if CheckFrameOrigin(bad, "backbar.run") == nil {
 			t.Errorf("%q passed", bad)

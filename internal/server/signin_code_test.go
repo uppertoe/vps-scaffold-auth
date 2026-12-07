@@ -418,6 +418,7 @@ func TestVerifyCodeRejectsForeignPostedRedirect(t *testing.T) {
 // under the session cookie's name it must not read as a session, let alone one
 // that renewal would upgrade to the claimed address's real groups.
 func TestStateCookieCannotBecomeSession(t *testing.T) {
+	standardOnly(t)
 	srv, _ := testServer(t)
 	c := newClient(t, srv.Handler())
 	c.postForm("/request", url.Values{"email": {"admin@example.com"}})

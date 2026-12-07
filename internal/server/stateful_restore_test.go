@@ -30,6 +30,7 @@ import (
 // gone). The authenticator replay guard and the rate limits are held in
 // memory and are emptied by any restart, restore or not (G85).
 func TestRestoringABackupRevivesNothing(t *testing.T) {
+	standardOnly(t)
 	w := newWorld(t, sfRand{rand.New(rand.NewSource(1))}, "restore")
 	by := func(name string) *sfBrowser {
 		for _, b := range append(w.browsers, w.kiosks...) {
@@ -219,6 +220,7 @@ func TestRestoringABackupRevivesNothing(t *testing.T) {
 // (totpReplay), because the last step accepted is kept in the database
 // (totp_secrets.last_step, G6).
 func TestAuthenticatorCodeRefusedAgainAfterARestart(t *testing.T) {
+	standardOnly(t)
 	w := newWorld(t, sfRand{rand.New(rand.NewSource(1))}, "replay")
 	secret := w.m.totp["admin@example.com"]
 	code, err := totp.GenerateCode(secret, time.Now())
