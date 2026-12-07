@@ -43,6 +43,7 @@ func storeAlgPasskey(t *testing.T, srv *Server, email string, alg int, adminGrad
 // outside the policy is not asked for it at the door, it is not counted as an
 // admin passkey, and a new one is offered after the code.
 func TestUnlistedAdminPasskeyOnAPhoneIsNotUsable(t *testing.T) {
+	standardOnly(t)
 	for _, alg := range policyAlgs {
 		t.Run(fmt.Sprint(alg), func(t *testing.T) {
 			usable := passkey.Allowed(alg)
@@ -67,6 +68,7 @@ func TestUnlistedAdminPasskeyOnAPhoneIsNotUsable(t *testing.T) {
 // A computer holding an admin passkey whose algorithm is outside the policy
 // is not asked for it at the door, and is offered its own after the code.
 func TestUnlistedAdminPasskeyOnAComputerIsNotUsable(t *testing.T) {
+	standardOnly(t)
 	for _, alg := range policyAlgs {
 		t.Run(fmt.Sprint(alg), func(t *testing.T) {
 			usable := passkey.Allowed(alg)

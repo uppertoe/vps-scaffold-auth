@@ -16,6 +16,7 @@ import (
 // groups that include it and the apps that read its members. A group with no
 // use at all is marked as not used by any app.
 func TestGroupsShowEveryUse(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	ctx := context.Background()
 	for _, g := range []struct{ name, label string }{{"enquiry-admins", ""}, {"enquiry-users", "Enquiry users"}, {"fellows", "Fellows"}, {"spare", "Spare"}} {
@@ -57,6 +58,7 @@ func TestGroupsShowEveryUse(t *testing.T) {
 }
 
 func TestGroupLabelEdit(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServerNoStaff(t, nil)
 	ctx := context.Background()
 	if err := srv.store.CreateGroup(ctx, "planka-users", ""); err != nil {

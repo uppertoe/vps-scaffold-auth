@@ -335,6 +335,7 @@ func withCookies(c *client) *http.Request {
 // The setting is on a domain group's page. Saving it needs the CSRF token,
 // takes only a known form, is audited and emails the other administrators.
 func TestAddressFormSetting(t *testing.T) {
+	standardOnly(t)
 	srv, sender, c := appsAdmin(t)
 	ctx := context.Background()
 	mustDomainGroup(t, srv, "rdh", "rdh.org.example")
@@ -520,6 +521,7 @@ func TestAddressNoticeOnTheWrongCodeLimitPage(t *testing.T) {
 // Saving the form or the organisation name through the admin pages shows at
 // once on the code page, without waiting for the role data to be read again.
 func TestAddressFormSavesClearTheRoleData(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	mustDomainGroup(t, srv, "rdh", "rdh.org.example")
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignDomainGroup, Ref: "rdh"})

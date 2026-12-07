@@ -1,0 +1,15 @@
+# The standard build and the demonstration build (G95)
+
+- id: SM241
+  control: "A demonstration build serves only a domain the demonstration owns."
+  row: G95
+  asvs: V13.4.2
+  file: internal/config/build_demo.go
+  package: ./internal/config
+  tags: demo
+  tests:
+    - TestDemoBuildStartUpRefusals
+  find: |
+    	if err := demo.CheckDomain(c.DemoDomain); err != nil {
+  replace: |
+    	if err := demo.CheckDomain(c.DemoDomain); false && err != nil {

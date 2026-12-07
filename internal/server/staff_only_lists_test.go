@@ -104,6 +104,7 @@ func TestRetiredSettingsWarnAtStart(t *testing.T) {
 // endpoint. A member of staff on the same list is counted. The Groups page
 // marks the outsider as not staff.
 func TestOutsiderIsNeverAMemberOfAStaffOnlyList(t *testing.T) {
+	standardOnly(t)
 	srv, sender := staffOnlyListServer(t, func(c *config.Config) {
 		c.MemberReaders = []config.MemberReader{{App: "digest", Token: digestToken, Groups: []string{"planka-admins", "planka-users"}}}
 	})
@@ -215,6 +216,7 @@ func TestOutsiderWithOnlyAStaffOnlyListIsSentNoCode(t *testing.T) {
 // directly or through another group, since the staff-only list would then admit
 // them. Staff are added as usual.
 func TestOutsiderRefusedOnAListAStaffOnlyListIncludes(t *testing.T) {
+	standardOnly(t)
 	srv, sender := staffOnlyListServer(t, nil)
 	ctx := context.Background()
 	for _, g := range []string{"middle", "inner"} {
@@ -263,6 +265,7 @@ func neverLoaded(srv *Server) {
 // hand-added outsider, and an include is not kept, while staff are still
 // added.
 func TestNeverLoadedRefusesTargetsOutsidersAndIncludes(t *testing.T) {
+	standardOnly(t)
 	srv, sender := staffOnlyListServer(t, nil)
 	ctx := context.Background()
 	for _, g := range []string{"collaborators", "staff-list"} {

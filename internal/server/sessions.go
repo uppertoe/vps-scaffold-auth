@@ -99,12 +99,13 @@ func loadSessions(ctx context.Context, st store.Store, now time.Time) (*liveSess
 	l := &liveSessions{byHash: map[string]*store.Session{}, byID: map[int64]*store.Session{}, groupsChangedAt: cut[groupsKey], cutoffs: cut, cutoffAt: map[string]time.Time{}, refused: map[string]time.Time{}, ended: ended}
 	for i := range rows {
 		x := rows[i]
-		if x.Tenant != "" {
+		if !tenantSessions && x.Tenant != "" {
 			// A session with a workspace was written by a demonstration
-			// build. This build has none, so the row is not a session:
-			// its cookie finds nothing, as an unmapped kind would admit
-			// nothing. Only whether a tenant is set is read, never what
-			// it is.
+			// build. The standard build has none, so the row is not a
+			// session: its cookie finds nothing, as an unmapped kind would
+			// admit nothing. Only whether a tenant is set is read, never
+			// what it is. A demonstration build (tenantSessions) loads it
+			// as any other session.
 			l.tenantRows++
 			continue
 		}

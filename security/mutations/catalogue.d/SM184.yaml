@@ -9,6 +9,6 @@
   tests:
     - TestStandardBuildRefusesATenantSession
   find: |
-    		if x.Tenant != "" {
+    		if !tenantSessions && x.Tenant != "" {
   replace: |
-    		if false && x.Tenant != "" {
+    		if false && !tenantSessions && x.Tenant != "" {

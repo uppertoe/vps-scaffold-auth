@@ -1,0 +1,16 @@
+# The standard build and the demonstration build (G95)
+
+- id: SM247
+  control: "A demonstration build takes a host only as a lower-case LDH host name, so no separator can reach frame-ancestors."
+  row: G95
+  asvs: V13.4.2
+  file: internal/demo/demo.go
+  package: ./internal/demo
+  tags: demo
+  tests:
+    - TestCheckFrameOrigin
+    - TestUnderIsOnALabelBoundary
+  find: |
+    	if !ValidHost(host) {
+  replace: |
+    	if false && !ValidHost(host) {

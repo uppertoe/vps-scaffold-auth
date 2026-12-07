@@ -206,6 +206,7 @@ func TestGuardWithNoAppFailsClosed(t *testing.T) {
 // A person added to a group after signing in is let through at once: the
 // refused request re-reads their groups and renews the session cookie.
 func TestGroupGateAdmitsNewMemberWithoutRelogin(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()
 	if err := srv.store.CreateGroup(ctx, "planka-users", ""); err != nil {

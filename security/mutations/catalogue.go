@@ -32,6 +32,7 @@ type Mutation struct {
 	File    string   // the Go file to change, relative to the module root
 	Package string   // the package whose tests must fail, such as ./internal/otp
 	Tests   []string // top-level test functions in Package; at least one must fail
+	Tags    string   // the build tags the tests run under: empty, or demo
 	Find    string   // the exact source to find, which must occur once in File
 	Replace string   // what replaces it
 	Source  string   // the catalogue file the entry is in
@@ -125,6 +126,8 @@ func Parse(r io.Reader) ([]Mutation, error) {
 			cur.File, err = scalar()
 		case "package":
 			cur.Package, err = scalar()
+		case "tags":
+			cur.Tags, err = scalar()
 		case "tests":
 			if val != "" {
 				return nil, fmt.Errorf("line %d: tests must be a list on the lines below", n)
@@ -242,6 +245,9 @@ func Check(ms []Mutation) []string {
 		}
 		if !strings.HasPrefix(m.Package, "./") || strings.Contains(m.Package, "...") {
 			bad("package %q must be one package, such as ./internal/otp", m.Package)
+		}
+		if m.Tags != "" && m.Tags != "demo" {
+			bad("tags %q must be empty or demo", m.Tags)
 		}
 		if len(m.Tests) == 0 {
 			bad("names no test")

@@ -71,6 +71,7 @@ func TestSignOutEverywhere(t *testing.T) {
 // An administrator can sign a person out on every device from the access
 // log, and the action is audited. The cutoff survives a restart.
 func TestAdminSignsAPersonOutEverywhere(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	user, admin := newClient(t, srv.Handler()), newClient(t, srv.Handler())
 	loginAs(t, user, sender, "amy@example.com", nil)
@@ -143,6 +144,7 @@ func TestSessionMaxAge(t *testing.T) {
 // Removing someone from a group takes effect at their next request, not at
 // their next scheduled renewal.
 func TestGroupRemovalTakesEffectAtOnce(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()
 	srv.store.CreateGroup(ctx, "team", "")
@@ -169,6 +171,7 @@ func TestGroupRemovalTakesEffectAtOnce(t *testing.T) {
 // Revoking or re-minting a break-glass card ends the sessions it granted;
 // another card's sessions are unaffected.
 func TestRevokingACardEndsItsSessions(t *testing.T) {
+	standardOnly(t)
 	for _, action := range []string{"revoke", "remint"} {
 		t.Run(action, func(t *testing.T) {
 			srv, sender := testServer(t)
@@ -207,6 +210,7 @@ func TestRevokingACardEndsItsSessions(t *testing.T) {
 // Replacing or removing an administrator's authenticator ends every session
 // it passed; setting up a first one ends nothing.
 func TestReplacingAnAuthenticatorEndsSessions(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	admin, elsewhere := newClient(t, srv.Handler()), newClient(t, srv.Handler())
 	loginAs(t, admin, sender, "admin@example.com", nil)
@@ -305,6 +309,7 @@ func TestMailSendsAreBounded(t *testing.T) {
 // A removal from a group is enforced after a restart, and when it falls in the
 // same second as the session's groups were worked out.
 func TestGroupRemovalSurvivesRestartAndSameSecond(t *testing.T) {
+	standardOnly(t)
 	for _, tc := range []string{"restart", "same second"} {
 		t.Run(tc, func(t *testing.T) {
 			srv, sender := testServer(t)
@@ -345,6 +350,7 @@ func TestGroupRemovalSurvivesRestartAndSameSecond(t *testing.T) {
 
 // An administrator who ends their own sessions is still named in the audit.
 func TestAuditNamesAnAdminWhoEndsTheirOwnSessions(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	admin := newClient(t, srv.Handler())
 	loginAs(t, admin, sender, "admin@example.com", nil)

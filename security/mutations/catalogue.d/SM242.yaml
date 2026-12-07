@@ -1,0 +1,15 @@
+# The standard build and the demonstration build (G95)
+
+- id: SM242
+  control: "A demonstration build allows framing only by one https origin under its domain."
+  row: G95
+  asvs: V13.4.2
+  file: internal/config/build_demo.go
+  package: ./internal/config
+  tags: demo
+  tests:
+    - TestDemoBuildStartUpRefusals
+  find: |
+    	if err := demo.CheckFrameOrigin(c.DemoFrameOrigin, c.DemoDomain); err != nil {
+  replace: |
+    	if err := demo.CheckFrameOrigin(c.DemoFrameOrigin, c.DemoDomain); false && err != nil {

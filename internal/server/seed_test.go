@@ -313,6 +313,7 @@ func TestSeedGroupKindClash(t *testing.T) {
 // The authenticator secret is sealed with DATA_ENCRYPTION_KEY, as
 // -totp-enroll seals it, and passes the admin step.
 func TestSeedAdminTOTP(t *testing.T) {
+	standardOnly(t)
 	srv, sender := seedServer(t)
 	const secret = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
 	mustSeed(t, srv, `{"admin_totp": [{"email": "Admin@Example.com", "secret": "jbsw y3dp ehpk 3pxp jbsw y3dp ehpk 3pxp"}]}`)

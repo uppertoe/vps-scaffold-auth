@@ -1,0 +1,15 @@
+# The standard build and the demonstration build (G95)
+
+- id: SM240
+  control: "A demonstration build refuses ADMIN_EMAILS and every other production setting by name."
+  row: G95
+  asvs: V13.4.2
+  file: internal/config/build_demo.go
+  package: ./internal/config
+  tags: demo
+  tests:
+    - TestDemoBuildRefusesProductionSettings
+  find: |
+    		"ADMIN_EMAILS", "ALLOW_ADMIN_WITHOUT_TOTP",
+  replace: |
+    		"ALLOW_ADMIN_WITHOUT_TOTP",

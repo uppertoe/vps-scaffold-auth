@@ -145,6 +145,7 @@ func findAudit(es []store.AdminEvent, action string) *store.AdminEvent {
 // until a right code from the new authenticator is entered, after a wrong
 // one. Saving it spends the code, records the audit and sends the emails.
 func TestSetupCodeEnrolment(t *testing.T) {
+	standardOnly(t)
 	logged := proclogtest.Capture(t)
 	srv, sender, admin := setupServer(t, nil)
 	ctx := context.Background()
@@ -248,6 +249,7 @@ func TestSetupCodeEnrolment(t *testing.T) {
 
 // A setup code lasts 24 hours.
 func TestSetupCodeExpires(t *testing.T) {
+	standardOnly(t)
 	srv, sender, admin := setupServer(t, nil)
 	code := createSetupCode(t, admin, "boss@example.com")
 	srv.now = func() time.Time { return time.Now().Add(totpSetupCodeTTL + time.Minute) }
@@ -262,6 +264,7 @@ func TestSetupCodeExpires(t *testing.T) {
 // V11.5.1) in groups of four, and a 16-character code made before the
 // length rose, still pending in the database, works until it expires.
 func TestSetupCodeLengthAndOlderCodes(t *testing.T) {
+	standardOnly(t)
 	srv, sender, admin := setupServer(t, nil)
 	shown := createSetupCode(t, admin, "boss@example.com")
 	if raw := strings.ReplaceAll(shown, "-", ""); len(raw) != totp.SetupCodeLength || totp.SetupCodeLength < 26 {
@@ -289,6 +292,7 @@ func TestSetupCodeLengthAndOlderCodes(t *testing.T) {
 // A new code for the same address replaces the last: the old code is
 // refused, and a secret it started cannot be saved.
 func TestSetupCodeReplaced(t *testing.T) {
+	standardOnly(t)
 	srv, sender, admin := setupServer(t, nil)
 	old := createSetupCode(t, admin, "boss@example.com")
 	boss := newClient(t, srv.Handler())
@@ -317,6 +321,7 @@ func TestSetupCodeReplaced(t *testing.T) {
 // pending secret of its own, cannot save it once the first has, even if the
 // first authenticator is removed in between.
 func TestSetupCodeSingleUse(t *testing.T) {
+	standardOnly(t)
 	srv, sender, admin := setupServer(t, nil)
 	code := createSetupCode(t, admin, "boss@example.com")
 	a, b := newClient(t, srv.Handler()), newClient(t, srv.Handler())
@@ -344,6 +349,7 @@ func TestSetupCodeSingleUse(t *testing.T) {
 
 // Setup codes are capped per address, over every network, and per network.
 func TestSetupCodeGuessesAreCapped(t *testing.T) {
+	standardOnly(t)
 	t.Run("per address", func(t *testing.T) {
 		srv, sender, admin := setupServer(t, nil)
 		code := createSetupCode(t, admin, "boss@example.com")
@@ -386,6 +392,7 @@ func TestSetupCodeGuessesAreCapped(t *testing.T) {
 // A setup code works only for the address it was created for, only while
 // that address is an administrator, and only from a normal sign-in of it.
 func TestSetupCodeOnlyForItsAddress(t *testing.T) {
+	standardOnly(t)
 	srv, sender, admin := setupServer(t, func(c *config.Config) {
 		c.AdminEmails = append(c.AdminEmails, "carol@example.com")
 	})
@@ -416,6 +423,7 @@ func TestSetupCodeOnlyForItsAddress(t *testing.T) {
 // Neither a break-glass session nor a guest's reaches setup, even with a
 // code for the address.
 func TestSetupRefusesBreakGlassAndGuests(t *testing.T) {
+	standardOnly(t)
 	srv, sender := guestServerWith(t, func(c *config.Config) { c.TOTPEnabled = true })
 	ctx := context.Background()
 	code := "ABCDEFGHJKMNPQRS"
@@ -451,6 +459,7 @@ func TestSetupRefusesBreakGlassAndGuests(t *testing.T) {
 
 // Every setup post needs its form token, and the same origin.
 func TestSetupNeedsTokenAndOrigin(t *testing.T) {
+	standardOnly(t)
 	srv, sender, admin := setupServer(t, nil)
 	code := createSetupCode(t, admin, "boss@example.com")
 	boss := newClient(t, srv.Handler())
@@ -472,6 +481,7 @@ func TestSetupNeedsTokenAndOrigin(t *testing.T) {
 // A new setup key expires after totpPendingTTL; the setup code still works
 // within its day, so the person can start again.
 func TestPendingSecretExpires(t *testing.T) {
+	standardOnly(t)
 	srv, sender, admin := setupServer(t, nil)
 	code := createSetupCode(t, admin, "boss@example.com")
 	boss := newClient(t, srv.Handler())
@@ -497,6 +507,7 @@ func TestPendingSecretExpires(t *testing.T) {
 // sessions that passed the admin step end, a session that never passed it
 // carries on, and this session keeps the tier under a new token.
 func TestReplaceOwnAuthenticator(t *testing.T) {
+	standardOnly(t)
 	srv, sender, admin := setupServer(t, nil)
 	old, _ := storedSecret(t, srv, "admin@example.com")
 	stepped, plain := newClient(t, srv.Handler()), newClient(t, srv.Handler())
@@ -562,6 +573,7 @@ func TestReplaceOwnAuthenticator(t *testing.T) {
 
 // Cancelling a new authenticator keeps the current one.
 func TestCancelOwnAuthenticator(t *testing.T) {
+	standardOnly(t)
 	srv, _, admin := setupServer(t, nil)
 	old, _ := storedSecret(t, srv, "admin@example.com")
 	if rec := startOwn(t, admin, totpNow(t, old, time.Now().Add(30*time.Second))); rec.Code != http.StatusSeeOther {
@@ -586,6 +598,7 @@ func TestCancelOwnAuthenticator(t *testing.T) {
 // even if every authenticator is later removed; refused while any
 // administrator has one.
 func TestFirstAdministratorCode(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) {
 		c.TOTPEnabled = true
 		c.AdminEmails = []string{"admin@example.com", "boss@example.com"}
@@ -635,6 +648,7 @@ func TestFirstAdministratorCode(t *testing.T) {
 
 // Two administrators racing with the first-administrator code: one saves.
 func TestFirstAdministratorCodeRace(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) {
 		c.TOTPEnabled = true
 		c.AdminEmails = []string{"admin@example.com", "boss@example.com"}
@@ -697,6 +711,7 @@ func TestFirstAdministratorCodeStartUpLog(t *testing.T) {
 // The Admin 2FA page refuses a code for an unknown address, for oneself, for
 // an administrator who has an authenticator, and without the form token.
 func TestSetupCodeCreationGuards(t *testing.T) {
+	standardOnly(t)
 	srv, _, admin := setupServer(t, nil)
 	post := func(target string, withToken bool) *httptest.ResponseRecorder {
 		form := url.Values{"email": {target}}
@@ -728,6 +743,7 @@ func TestSetupCodeCreationGuards(t *testing.T) {
 // Removing an authenticator is audited and emailed to the other
 // administrators.
 func TestRemovingAnAuthenticatorIsAnnounced(t *testing.T) {
+	standardOnly(t)
 	srv, sender, admin := setupServer(t, nil)
 	provisionTOTP(t, srv, "boss@example.com")
 	rec := admin.postForm("/admin/totp/remove", url.Values{"csrf": {adminCSRF(t, admin, "/admin/totp")}, "email": {"boss@example.com"}})
@@ -748,6 +764,7 @@ func TestRemovingAnAuthenticatorIsAnnounced(t *testing.T) {
 // The retired flow, in which an administrator was shown another's secret, is
 // gone.
 func TestIssuerNeverSeesASecret(t *testing.T) {
+	standardOnly(t)
 	srv, _, admin := setupServer(t, nil)
 	rec := admin.postForm("/admin/totp/generate", url.Values{"csrf": {adminCSRF(t, admin, "/admin/totp")}, "email": {"boss@example.com"}})
 	if rec.Code != http.StatusNotFound && rec.Code != http.StatusMethodNotAllowed {
@@ -781,6 +798,7 @@ func startOwn(t *testing.T, c *client, code string) *httptest.ResponseRecorder {
 // authenticator without a right code from the current one: none, a wrong
 // one, or one already used is refused, and no pending secret is made.
 func TestStolenTierCannotReplaceTheAuthenticator(t *testing.T) {
+	standardOnly(t)
 	srv, _, admin := setupServer(t, nil)
 	old, _ := storedSecret(t, srv, "admin@example.com")
 	used := totpNow(t, old, time.Now().Add(-30*time.Second)) // the step setupServer took
@@ -805,6 +823,7 @@ func TestStolenTierCannotReplaceTheAuthenticator(t *testing.T) {
 // emailed code within passkeyFreshness (and, with TOTP on, a current step),
 // as adding a passkey does.
 func TestOwnSetupWithoutAnAuthenticatorNeedsAFreshSignIn(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t) // TOTP off
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
@@ -829,6 +848,7 @@ func TestOwnSetupWithoutAnAuthenticatorNeedsAFreshSignIn(t *testing.T) {
 // TOTP_SETUP_CODE is spent for good: refused at the door with no secret
 // shown, and still refused after every authenticator is removed.
 func TestFirstCodeSpentOnceAnyAuthenticatorIsSaved(t *testing.T) {
+	standardOnly(t)
 	srv, sender, admin := setupServer(t, func(c *config.Config) {
 		c.TOTPSetupCode = firstCodeForTest
 		c.AdminEmails = append(c.AdminEmails, "carol@example.com")
@@ -867,6 +887,7 @@ func TestFirstCodeSpentOnceAnyAuthenticatorIsSaved(t *testing.T) {
 
 // The per-address cap on setup codes survives signing in again.
 func TestSetupCodeCapSurvivesNewSession(t *testing.T) {
+	standardOnly(t)
 	srv, sender, _ := setupServer(t, nil)
 	srv.wrongCodes = ratelimit.New(10000, time.Minute)
 	for i := 0; i <= srv.cfg.OTPMaxAttempts; i++ {
@@ -885,6 +906,7 @@ func TestSetupCodeCapSurvivesNewSession(t *testing.T) {
 // Many sessions of one address, each holding a pending secret from one
 // setup code, confirm at once: exactly one secret is saved, the winner's.
 func TestConcurrentConfirmsOfOneCodeSaveOne(t *testing.T) {
+	standardOnly(t)
 	srv, sender, admin := setupServer(t, func(c *config.Config) { c.OTPMaxAttempts = 100 })
 	srv.wrongCodes = ratelimit.New(10000, time.Minute)
 	code := createSetupCode(t, admin, "boss@example.com")

@@ -34,6 +34,7 @@ func refusalLines(t *testing.T, logs *proclogtest.Buffer, kind string) []string 
 // failed, and a guarded path with a dot segment (ASVS V16.3.2, V16.3.3).
 // No line holds the session cookie, the form token or the path.
 func TestRefusalsAreLogged(t *testing.T) {
+	standardOnly(t)
 	srv, _, admin := cardsAdmin(t)
 	logs := proclogtest.Capture(t)
 	reader := mintSession(t, srv, session.Identity{Email: "nurse@example.com", Groups: "user"}, time.Hour)
@@ -95,6 +96,7 @@ func TestRefusalsAreLogged(t *testing.T) {
 // kind silences no other, and a flood of anonymous posts to /logout does
 // not silence an admin page's refusal.
 func TestRefusalLogIsBounded(t *testing.T) {
+	standardOnly(t)
 	srv, _, admin := cardsAdmin(t)
 	logs := proclogtest.Capture(t)
 	start := time.Date(2026, 12, 6, 1, 2, 3, 0, time.UTC)

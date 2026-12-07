@@ -1,0 +1,15 @@
+# The standard build and the demonstration build (G95)
+
+- id: SM243
+  control: "A demonstration build sends mail only through the capture transport."
+  row: G95
+  asvs: V13.4.2
+  file: internal/config/build_demo.go
+  package: ./internal/config
+  tags: demo
+  tests:
+    - TestDemoBuildStartUpRefusals
+  find: |
+    	if c.EmailBackend != "capture" {
+  replace: |
+    	if false && c.EmailBackend != "capture" {

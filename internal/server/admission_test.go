@@ -19,6 +19,7 @@ import (
 // The admission step is given a card's status from the role data, so that
 // policy.Decide admits a withdrawn card's session as a card nowhere.
 func TestDecisionInputCarriesTheCardStatus(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 	id, _ := newCard(t, srv, c, "Assembly Lab 1", "/")
 	r := httptest.NewRequest("GET", "/verify", nil)

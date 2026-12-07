@@ -1,0 +1,15 @@
+# The standard build and the demonstration build (G95)
+
+- id: SM189
+  control: "A demonstration build refuses a non-empty database it did not mark."
+  row: G95
+  asvs: V13.4.2
+  file: internal/store/demo_marker.go
+  package: ./internal/store
+  tags: demo
+  tests:
+    - TestDemoBuildMarksItsDatabase
+  find: |
+    	case demoBuild && !marked && !empty:
+  replace: |
+    	case false && demoBuild && !marked && !empty:

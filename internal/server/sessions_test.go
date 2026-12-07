@@ -147,6 +147,7 @@ func TestOldCookieIsConvertedWithoutSigningAnyoneOut(t *testing.T) {
 // revoked: deleting the row refuses the old cookie too, rather than
 // converting it again.
 func TestConvertedOldCookieIsRevocable(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	now := beforeLegacyCutoff(srv)
 	guard := anyGuard(t, srv)
@@ -210,6 +211,7 @@ func TestOldCookieGainsNoTime(t *testing.T) {
 // past SESSION_MAX_AGE, is refused and not converted. A revocation made after
 // the deploy reaches an old cookie that has not yet been seen.
 func TestOldCookieIsCheckedBeforeConversion(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) { c.SessionMaxAge = 7 * 24 * time.Hour })
 	now := beforeLegacyCutoff(srv)
 	guard := anyGuard(t, srv)
@@ -263,6 +265,7 @@ func TestOldCookieIsCheckedBeforeConversion(t *testing.T) {
 // session but the administrator's own. Each action is confirmed in place,
 // audited and emailed to the other administrators.
 func TestAdminSessionsPage(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) {
 		c.AdminEmails = []string{"admin@example.com", "other@example.com"}
 	})
@@ -684,6 +687,7 @@ func TestRevocationSurvivesRestart(t *testing.T) {
 // Signing everyone out gives the administrator's own session a new token, so
 // a copy of their cookie ends with everyone else's.
 func TestSignOutEveryoneRotatesTheAdministratorsToken(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	admin := newClient(t, srv.Handler())
 	loginAs(t, admin, sender, "admin@example.com", nil)
@@ -706,6 +710,7 @@ func TestSignOutEveryoneRotatesTheAdministratorsToken(t *testing.T) {
 // Passing the admin second step starts a new session under a new token and
 // deletes the one before, keeping the sign-in time.
 func TestAdminStepStartsANewSession(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) { c.TOTPEnabled = true })
 	codes := &doorCodes{secret: provisionTOTP(t, srv, "admin@example.com")}
 	c := newClient(t, srv.Handler())

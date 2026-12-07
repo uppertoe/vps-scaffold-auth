@@ -167,6 +167,7 @@ func TestDailyWrongCodeCapAlertsOnce(t *testing.T) {
 // An invitation's code step uses the same cap: at the cap the right code is
 // refused on the invitation's own page, and "Send a new code" sends none.
 func TestDailyWrongCodeCapOnAnInvitation(t *testing.T) {
+	standardOnly(t)
 	srv, sender, ml, c := inviteAdmin(t)
 	srv.cfg.OTPMaxAttempts = 10
 	srv.cfg.OTPMaxDailyWrong = 3

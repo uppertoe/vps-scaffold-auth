@@ -239,6 +239,7 @@ func TestComputerRefusesAPasskeyHeldElsewhere(t *testing.T) {
 // and for an administrator the second factor, which makes the passkey admin
 // grade. The admin door asks a computer only for the admin passkeys it holds.
 func TestComputerPasskeyRulesHold(t *testing.T) {
+	standardOnly(t)
 	t.Run("a sign-in that is not recent", func(t *testing.T) {
 		srv, sender := pkServer(t, nil)
 		start := time.Now()
@@ -322,6 +323,7 @@ func TestComputerPasskeyRulesHold(t *testing.T) {
 // computer's list, and the administrator's view names the kind of device.
 // A passkey the gateway no longer holds is dropped from the list at sign-in.
 func TestComputerPasskeyRemoval(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	c := newClient(t, srv.Handler())
 	computerSignIn(t, c, sender, "user@example.com")

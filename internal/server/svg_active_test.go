@@ -28,6 +28,7 @@ var scriptedSVGs = map[string]string{
 // Each scripted SVG is refused at upload, as the site logo and as a card
 // design's own logo, and nothing is stored.
 func TestScriptedSVGRefusedAtUpload(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 	ctx := context.Background()
 	for name, svg := range scriptedSVGs {
@@ -74,6 +75,7 @@ func designUpload(t *testing.T, c *client, d store.CardDesign, data []byte) *htt
 // cards' PDF, QR code and previews draw without it, and the scan page
 // shows the title instead of a card logo.
 func TestScriptedStoredSVGIsNeitherServedNorDrawn(t *testing.T) {
+	standardOnly(t)
 	for name, svg := range scriptedSVGs {
 		t.Run(name, func(t *testing.T) {
 			srv, _, c := cardsAdmin(t)
@@ -135,6 +137,7 @@ func TestScriptedStoredSVGIsNeitherServedNorDrawn(t *testing.T) {
 
 // A logo that passes is still served, under the sandboxed image policy.
 func TestPlainStoredSVGIsServedSandboxed(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 	svg := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>`
 	if rec := serveAs(c, uploadFile(t, "/admin/branding", csrfOf(t, c, "/admin/settings"), "logo", "logo.svg", []byte(svg))); rec.Code != http.StatusFound {

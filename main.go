@@ -50,6 +50,7 @@ func main() {
 	afterRestore := flag.Bool("after-restore", false, "mark the database as restored from a backup, so that the gateway signs everyone out at its next start (or within a minute if it is running), and exit; a restore script runs it after restoring the database")
 	forceUnrecorded = flag.Bool("force-unrecorded", false, "with -totp-enroll or -totp-remove, make the change even when RESTORE_GUARD_DIR is set but cannot be used, so the change is not recorded outside the backups")
 	checkRevocations := flag.Bool("check-revocations", false, "report, read-only, whether a restore is pending and whether the recorded removals hold in the database, and exit 1 if not")
+	version := flag.Bool("version", false, "print the build (standard or demo) and the source revision, and exit")
 	smokeSession := flag.Bool("smoke-session", false, "ask the running gateway, over loopback inside its container, for a two-minute session that every guard refuses, for the deploy check; print it as JSON and exit")
 	flag.Parse()
 	// The process log is JSON lines with times in UTC (internal/proclog).
@@ -64,6 +65,9 @@ func main() {
 	if *initPath != "" {
 		os.Exit(runInit(initOptions{path: *initPath, profile: *initProfile,
 			stdout: os.Stdout, stderr: os.Stderr, stdoutIsTerminal: isTerminal(os.Stdout)}))
+	}
+	if *version {
+		os.Exit(runVersion(os.Stdout))
 	}
 	if *healthcheck {
 		os.Exit(runHealthcheck())
@@ -109,6 +113,7 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("config: %w", err)
 	}
+	slog.Info("build", "build", config.Build)
 	logCookieDomain(cfg)
 
 	// One gateway process per database: sessions ended early, used passkey
@@ -127,6 +132,9 @@ func run() error {
 	}
 	defer st.Close()
 	slog.Info("store: schema", "schema", store.SchemaVersion)
+	if err := buildIncomplete(); err != nil {
+		return err
+	}
 
 	sender, err := email.New(email.Config{
 		Backend:      cfg.EmailBackend,

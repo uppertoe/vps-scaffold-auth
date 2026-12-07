@@ -339,6 +339,7 @@ func TestSmokeSessionInvisibleToPages(t *testing.T) {
 // No listing of sessions shows a smoke session: not the administrators'
 // Sessions page, not search, not the list behind every page.
 func TestSmokeSessionLeftOutOfListings(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	mintSmoke(t, srv)
 	for _, x := range srv.liveSessionsNow("", srv.now()) {
@@ -365,6 +366,7 @@ func TestSmokeSessionLeftOutOfListings(t *testing.T) {
 // Sign out everyone ends a live smoke session, and the number reported
 // leaves it out.
 func TestSignOutEveryoneEndsTheSmokeSession(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	guard := anyGuard(t, srv)
 	amy := newClient(t, srv.Handler())

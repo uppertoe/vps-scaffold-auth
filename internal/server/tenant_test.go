@@ -87,6 +87,7 @@ func TestNoRequestSetsATenant(t *testing.T) {
 // is sent to sign in) and warns once, without the workspace, that a
 // demonstration database has reached it. A row without one is untouched.
 func TestStandardBuildRefusesATenantSession(t *testing.T) {
+	standardOnly(t)
 	srv, sender := rolesServer(t, "")
 	withSigner(t, srv)
 	withMLDSASigner(t, srv)

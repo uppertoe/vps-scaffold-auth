@@ -216,6 +216,7 @@ func TestPasskeysOffByDefault(t *testing.T) {
 // whether the owner or an administrator removes it, at the session's next
 // request. Sessions started with an email code are not affected.
 func TestRemovingAPasskeyEndsItsSessions(t *testing.T) {
+	standardOnly(t)
 	for _, by := range []string{"owner", "administrator"} {
 		t.Run(by, func(t *testing.T) {
 			srv, sender := pkServer(t, nil)
@@ -305,6 +306,7 @@ func TestAddingAPasskeyNeedsARecentSignIn(t *testing.T) {
 // grade and its sign-in needs no authenticator code. Added when the sign-in is
 // no longer recent, it needs the code with the request.
 func TestAdminPasskeys(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, func(c *config.Config) { c.TOTPEnabled = true })
 	secret := provisionTOTP(t, srv, "admin@example.com")
 	start := time.Now()
@@ -405,6 +407,7 @@ func TestAdminPasskeys(t *testing.T) {
 // session's cookie could have been planted); instead the door offers a new
 // admin passkey, made on the phone in front of the person.
 func TestPasskeyFromBeforePromotionIsReplacedAtTheDoor(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	c := newClient(t, srv.Handler())
 	a := passkeytest.New()

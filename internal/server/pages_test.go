@@ -309,6 +309,7 @@ func TestPostLoginRedirectIsAllowedByCSP(t *testing.T) {
 // browser through the sign-in flow on their behalf. A client that sends
 // neither header is not a browser and is unaffected.
 func TestLoginFormsRequireSameOrigin(t *testing.T) {
+	standardOnly(t)
 	srv, _ := testServer(t)
 	c := newClient(t, srv.Handler())
 	post := func(path string, hdr map[string]string) int {

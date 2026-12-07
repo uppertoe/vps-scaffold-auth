@@ -200,6 +200,7 @@ func TestNoPasskeyOfferForAnAlias(t *testing.T) {
 // With the admin second step on, an administrator's alias is offered a
 // passkey at the admin door as before.
 func TestAdminDoorOfferUnchangedForAnAdministratorsAlias(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, func(c *config.Config) { c.TOTPEnabled = true })
 	setForm(t, srv, staffHarnessGroup, "first.last")
 	secret := provisionTOTP(t, srv, "admin@example.com")

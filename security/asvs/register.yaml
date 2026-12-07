@@ -2020,7 +2020,10 @@
   status: automated
   evidence:
     - test TestLoadLogBackendRequiresInsecure
-  note: "No pprof or debug handler is linked, and the log mail backend is refused outside development."
+    - test TestStandardBuildHasNoDemoPackage
+    - test TestStandardBuildRefusesDemoSettings
+    - row G95
+  note: "No pprof or debug handler is linked, the log mail backend is refused outside development, and the standard build holds no demonstration code and refuses every demonstration setting."
 - id: V13.4.3
   level: 2
   status: reviewed
