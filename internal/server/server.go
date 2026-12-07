@@ -197,6 +197,9 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 	// every design from the first scan, including designs saved by a
 	// release that drew the logo during the scan itself.
 	s.storeScanLogos(context.Background(), true)
+	// The drawing read the branding through its cache; the first request
+	// reads it afresh, as before.
+	s.forgetBranding()
 	if cfg.LogDecisions {
 		s.decisions = newDecisionLog(subjectKey(cfg.SessionSecret), os.Stderr)
 		slog.Info("decision log: every /verify decision is logged (LOG_DECISIONS=all)")
