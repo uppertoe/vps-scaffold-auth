@@ -653,9 +653,9 @@ request. The order is:
    still on the old catalogue deploys with a warning.
 2. Release the scaffold change that writes `@contract`, and make each
    server's deploy run `-check-config`.
-3. On each server, in batches with markbot first, pin this release, copy
-   `deploy/auth.caddy` into `apps/auth/auth.caddy` and render with that
-   scaffold.
+3. On each server, in batches that start with the least-used server, pin
+   this release, copy `deploy/auth.caddy` into `apps/auth/auth.caddy` and
+   render with that scaffold.
 4. Once every server's check prints no guard contract warning, a later
    release makes `enforce` the default, and the release after that removes
    the setting (see [security/defaults.md](security/defaults.md#settings-in-transition)).

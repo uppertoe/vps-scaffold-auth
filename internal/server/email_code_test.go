@@ -26,7 +26,7 @@ func codeEmailServer(t *testing.T) (*Server, *captureSender, time.Time) {
 	srv.loc = loc
 	now := time.Date(2026, 12, 6, 4, 10, 0, 0, time.UTC)
 	srv.now = func() time.Time { return now }
-	srv.cfg.BrandName = "RCH Anaesthesia"
+	srv.cfg.BrandName = "RDH Anaesthesia"
 	return srv, sender, now
 }
 
@@ -133,7 +133,7 @@ func TestCodeEmailSubjectUnchanged(t *testing.T) {
 	}
 	srv.cfg.OTPEmailSubject = "{brand} code {code}"
 	msg = srv.buildCodeEmailAt(context.Background(), "a@example.com", "482913", srv.publicOrigin(), "", now)
-	if msg.Subject != "RCH Anaesthesia code 482913" {
+	if msg.Subject != "RDH Anaesthesia code 482913" {
 		t.Errorf("custom subject = %q", msg.Subject)
 	}
 }
@@ -199,7 +199,7 @@ func TestCodeEmailMark(t *testing.T) {
 	if strings.Contains(h, "<img") || strings.Contains(h, "logo.img") || !strings.Contains(h, ">RA</td>") {
 		t.Error("with a logo uploaded, the mark should still be the initials, with no image")
 	}
-	if strings.Contains(h, "RCH Anaesthesia · ") {
+	if strings.Contains(h, "RDH Anaesthesia · ") {
 		t.Error("the email still has a footer")
 	}
 }
@@ -238,7 +238,7 @@ func TestPasskeyNoticeSharesLayout(t *testing.T) {
 		"If you added this passkey, there is nothing more to do.",
 		">RA</td>",
 		"prefers-color-scheme:dark",
-		">RCH Anaesthesia</td>",
+		">RDH Anaesthesia</td>",
 		">Your passkeys</a>",
 	} {
 		if !strings.Contains(msg.HTML, s) {

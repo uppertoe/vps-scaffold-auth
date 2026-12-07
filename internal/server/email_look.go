@@ -70,7 +70,7 @@ func originHost(origin string) string {
 
 // brandInitials is the mark shown when no logo is set: the first letter or
 // digit of each of the brand name's first two words that start with one,
-// in capitals. "RCH Anaesthesia" gives "RA".
+// in capitals. "RDH Anaesthesia" gives "RA".
 func brandInitials(name string) string {
 	var b strings.Builder
 	n := 0

@@ -511,7 +511,7 @@ func TestTOTPIssuerRefusesLinkCharacters(t *testing.T) {
 	if err != nil || c.TOTPIssuer != "example.com" {
 		t.Fatalf("default issuer = %q, %v", c.TOTPIssuer, err)
 	}
-	t.Setenv("TOTP_ISSUER", "Royal Children's Hospital Anaesthesia")
+	t.Setenv("TOTP_ISSUER", "Example Hospital Anaesthesia")
 	if _, err := Load(); err != nil {
 		t.Errorf("an ordinary issuer: %v", err)
 	}

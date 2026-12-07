@@ -91,8 +91,8 @@ only once it has pinned this release or a later one.
 2. **The platform** releases the renderer change and makes each server's
    deploy run `-check-config`, and its CI and deploy run `-check-guards`.
 3. **The servers** pin this release, copy the new catalogue and render, in
-   batches with markbot first. The pin, the catalogue and the manifest may
-   change in the same pull request.
+   batches that start with the least-used server. The pin, the catalogue and
+   the manifest may change in the same pull request.
 4. **The next release, by 1 March 2027,** defaults to `enforce`, once steps 2
    and 3 are done and every server's `-check-config` prints no guard contract
    warning. `warn` stays available for that release as an escape. If the
