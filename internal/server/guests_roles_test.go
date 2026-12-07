@@ -225,7 +225,8 @@ func guestOnlyServer(t *testing.T, released time.Time) (*Server, *captureSender)
 // cookie converts and carries over as well. A remembered session gives up the
 // remember-me lifetime.
 func TestUpgradeSignsNobodyOutOnAGuestOnlyServer(t *testing.T) {
-	now := time.Now()
+	// Old cookies were issued only before legacyCutoff.
+	now := legacyCutoff.Add(-time.Hour)
 	released := now.Add(-time.Minute)
 	srv, _ := guestOnlyServer(t, released)
 	srv.now = func() time.Time { return now }
@@ -238,7 +239,7 @@ func TestUpgradeSignsNobodyOutOnAGuestOnlyServer(t *testing.T) {
 	remembered := mint("keeper@bigpond.com", 60*24*time.Hour)
 	owner := mint("owner@example.net", 30*24*time.Hour)
 	admin := mintSession(t, srv, session.Identity{Email: "admin@example.com", Groups: authz.RoleAdmin, Auth: before}, 30*24*time.Hour)
-	old := clientWith(t, srv, legacyCookie(t, srv, session.Identity{Email: "old@outlook.com", Groups: authz.RoleUser, Iat: before, Auth: before, TTL: int64((30 * 24 * time.Hour).Seconds())}, now.Add(20*24*time.Hour)))
+	old := clientWith(t, srv, legacyCookie(t, srv, session.Identity{Email: "old@outlook.com", Groups: authz.RoleUser, Iat: before, Auth: before, TTL: int64((30 * 24 * time.Hour).Seconds())}, time.Unix(before, 0).Add(30*24*time.Hour)))
 
 	for name, c := range map[string]*client{"public": public, "remembered": remembered, "owner": owner, "admin": admin, "old cookie": old} {
 		rec := c.get("/verify", guard)

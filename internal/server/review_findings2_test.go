@@ -16,7 +16,7 @@ import (
 func TestReviewLegacyAdminCookies(t *testing.T) {
 	srv, _ := testServer(t)
 	srv.cfg.TOTPEnabled = true
-	now := time.Now()
+	now := beforeLegacyCutoff(srv)
 	cases := []struct {
 		name string
 		g    session.Identity

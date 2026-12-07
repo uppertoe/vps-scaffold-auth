@@ -659,16 +659,18 @@ func TestFreshnessCannotBeClaimed(t *testing.T) {
 	}
 
 	// An old-format cookie keeps the sign-in time it was signed with, and one
-	// altered to claim a recent sign-in is no session at all.
+	// altered to claim a recent sign-in is no session at all. Old cookies
+	// were issued only before legacyCutoff, so the clock goes back there.
+	advance(clock, legacyCutoff.Add(-time.Hour).Sub(srv.now()))
 	now := srv.now()
 	old := session.Identity{Email: "amy@example.com", Groups: "user", Iat: now.Add(-time.Minute).Unix(), Auth: now.Add(-time.Hour).Unix(), TTL: 3600}
-	c := clientWith(t, srv, legacyCookie(t, srv, old, now.Add(time.Hour)))
+	c := clientWith(t, srv, legacyCookie(t, srv, old, time.Unix(old.Iat+old.TTL, 0)))
 	if rec := c.get("/sessions?confirm=others", nil); rec.Header().Get("Location") != reauthTo(confirmOthersURL, whySessions) {
 		t.Errorf("an old cookie an hour from its sign-in = %d to %q", rec.Code, rec.Header().Get("Location"))
 	}
 	recent := old
 	recent.Auth = now.Unix()
-	ck := legacyCookie(t, srv, recent, now.Add(time.Hour))
+	ck := legacyCookie(t, srv, recent, time.Unix(recent.Iat+recent.TTL, 0))
 	ck.Value = ck.Value[:len(ck.Value)-2] + flip(ck.Value[len(ck.Value)-2:])
 	if rec := clientWith(t, srv, ck).get("/sessions?confirm=others", nil); rec.Header().Get("Location") != signInTo("https://auth.example.com/sessions") {
 		t.Errorf("an altered old cookie = %d to %q", rec.Code, rec.Header().Get("Location"))

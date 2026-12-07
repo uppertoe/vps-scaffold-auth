@@ -101,10 +101,10 @@ such a browser sign out or start a sign-in, but cannot complete one.
 
 ## How long a session lasts
 
-A session lasts two hours by default, or twenty-four hours if the person ticks
+A session lasts one hour by default, or twenty-four hours if the person ticks
 "Keep me signed in".
 
-A session in use renews itself every hour by default. A change to the rules takes effect at each person's
+A session in use renews itself every 30 minutes by default. A change to the rules takes effect at each person's
 next request. A person who may no longer sign in is signed out, a person
 removed from the admin listing loses the admin pages, and a change to a
 person's roles or lists applies straight away. A person whose domain leaves

@@ -89,8 +89,9 @@ hardware keys.
   rules there.
 - *Reauthentication.* Section 2.2 says an AAL2 session SHOULD end after at
   most 24 hours overall and one hour of inactivity. The gateway's defaults are
-  two hours of inactivity (`SESSION_TTL`), 24 hours when kept signed in, and an
-  overall ceiling (`SESSION_MAX_AGE`) of seven days. A passkey sign-in on a
+  one hour of inactivity (`SESSION_TTL`), which meets that limit, 24 hours when
+  kept signed in, and an overall ceiling (`SESSION_MAX_AGE`) of seven days,
+  which does not. A passkey sign-in on a
   person's own phone is kept as if "Keep me signed in" were ticked (G26b).
   The owner's reasons and the offsetting controls are in
   [session-lifetimes.md](../policies/session-lifetimes.md).

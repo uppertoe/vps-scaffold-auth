@@ -476,7 +476,11 @@ for the annotated list. Key ones:
 | `SESSION_SECRET` | 32+ random bytes (`openssl rand -hex 32`) |
 | `DATA_ENCRYPTION_KEY` | Required. The key that seals the secrets kept at rest, 32 bytes in hex (`openssl rand -hex 32`). A gateway that ran without it seals its stored secrets again with it at the first start that has it |
 | `DATA_ENCRYPTION_KEY_PREVIOUS` | Set only while `DATA_ENCRYPTION_KEY` is being replaced: the key being replaced. See [Rotating the data key](#rotating-the-data-key) |
-| `COOKIE_DOMAIN` | Leading-dot domain for the shared session cookie |
+| `COOKIE_DOMAIN` | Leading-dot domain for the shared session cookie. Unset, it is `.` followed by `DOMAIN`, and the start log and `-check-config` name that domain |
+| `SESSION_TTL` | Inactivity timeout of a session (default `1h`) |
+| `SESSION_RENEW_AFTER` | How long a session in use runs before it renews (default `30m`); must be less than `SESSION_TTL` |
+| `SESSION_REMEMBER_TTL` | Inactivity timeout when "Keep me signed in" is ticked (default `24h`) |
+| `SESSION_MAX_AGE` | The longest a session lasts from sign-in (default: the longer of `SESSION_REMEMBER_TTL` and 7 days) |
 | `EMAIL_BACKEND` | `smtp` \| `resend` \| `log` (`log` is dev-only; refused unless `COOKIE_INSECURE=true`) |
 | `TOTP_ENABLED` | Admin TOTP at the admin door; required, because `ADMIN_EMAILS` always names an administrator |
 | `TOTP_SETUP_CODE` | One-time code for the first administrator's authenticator (at least 128 bits: 32 or more hex characters, `openssl rand -hex 16`); accepted only while no administrator has one; see [Admin two-factor](#admin-two-factor) |
@@ -857,8 +861,13 @@ most every five minutes.
 an earlier release is checked as before (including any "sign out on every
 device", removed passkey or withdrawn card), then becomes a session row at its
 next request, keeping its sign-in time and lifetime, and `/verify` hands the
-browser the new cookie. The old format is accepted for `SESSION_MAX_AGE` after
-the upgrade, since no old cookie can outlive it; a later release removes it.
+browser the new cookie. Only an old cookie whose sign-in, issue time and
+admin step are before 30 November 2026 12:00 UTC, and whose lifetime and
+expiry are no longer than a genuine cookie's, is converted: every server had
+stopped issuing them by then, so any other could only have been signed with a
+leaked `SESSION_SECRET`. No old cookie can be converted after 30 December
+2026 12:00 UTC, when the last genuine one has expired, and a release after
+6 January 2027 removes the conversion.
 Rolling back to an earlier release signs out everyone whose cookie has been
 converted.
 
@@ -883,11 +892,11 @@ everyone" before rolling forward.
 ### Staying signed in
 
 The login page has a **"Keep me signed in"** checkbox. Unchecked, a session
-lasts `SESSION_TTL` (default 2h); checked, it lasts `SESSION_REMEMBER_TTL`
+lasts `SESSION_TTL` (default 1h); checked, it lasts `SESSION_REMEMBER_TTL`
 (default 24h). A passkey sign-in on a phone, with the passkey on the phone
 itself and off every listed network, is kept as if the box were checked; a
 computer is left to the box. Both slide on activity (renewing every `SESSION_RENEW_AFTER`,
-default 1h), up to `SESSION_MAX_AGE` from sign-in. Removing a domain from the
+default 30m), up to `SESSION_MAX_AGE` from sign-in. Removing a domain from the
 domain groups, a person from the admin listing (once the gateway has restarted
 with the new setting), or guests from every app takes effect at each person's
 next request, as a group change does. The renewal is issued by `/verify`

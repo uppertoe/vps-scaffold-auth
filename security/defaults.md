@@ -27,13 +27,13 @@ setting, for the owner to decide.
 | `EMAIL_BACKEND` | `log`, which the gateway refuses unless `COOKIE_INSECURE=true` | Yes | A production server that forgets the setting does not start, rather than writing codes to its log |
 | `SMTP_PORT` | 587, with STARTTLS required | Yes | Mail is never sent unencrypted (G16) |
 | `COOKIE_INSECURE` | Off | Yes | Development only |
-| `COOKIE_DOMAIN` | `.` followed by `DOMAIN` | No | See below |
+| `COOKIE_DOMAIN` | `.` followed by `DOMAIN`, which the start log and `-check-config` name | No | See below |
 | `ALLOW_APEX_REDIRECT` | Off | Yes | |
 | `DEFAULT_REDIRECT` | Unset; a sign-in with no destination lands on the auth host | Yes | It also decides where a sign-in with no destination counts as going for guests (G40) |
 | `PASSKEYS_ENABLED` | Off | Yes | The only setting that adds a script to the sign-in pages (G21) |
 | `NETWORK_RANGES` | Empty; no request is admitted by its address | Yes | A network admits only once an administrator gives it a role, and only the User role (G31, C11) |
-| `SESSION_TTL` | 2 hours of inactivity | No | See below |
-| `SESSION_RENEW_AFTER` | 1 hour | Yes | Must be less than `SESSION_TTL` |
+| `SESSION_TTL` | 1 hour of inactivity | Yes | NIST SP 800-63B-4's AAL2 limit |
+| `SESSION_RENEW_AFTER` | 30 minutes | Yes | Must be less than `SESSION_TTL` |
 | `SESSION_REMEMBER_TTL` | 24 hours of inactivity | No | See below |
 | `SESSION_MAX_AGE` | The longer of `SESSION_REMEMBER_TTL` and 7 days | No | See below |
 | `BREAKGLASS_SESSION_TTL` | 8 hours, never renewed | Yes | The admin Settings page may set it, to at most 12 hours (G7) |
@@ -97,33 +97,35 @@ number, duration or rate is refused at start, never read as its default
 
 ## Defaults that are not conservative
 
-These are listed for the owner to decide. None has been changed.
+These are listed for the owner to decide.
 
-1. **Session lifetimes** (`SESSION_TTL`, `SESSION_REMEMBER_TTL`,
-   `SESSION_MAX_AGE`). The defaults of 2 hours, 24 hours and 7 days exceed
-   NIST SP 800-63B-4's AAL2 limits of one hour of inactivity and 24 hours
-   overall. ASVS V7.1.1 records this as an exception, and
-   [session-lifetimes.md](policies/session-lifetimes.md) gives the
-   rationale. **Proposed:** `SESSION_TTL=1h`, `SESSION_RENEW_AFTER=30m` and a
-   default `SESSION_MAX_AGE` of 24 hours. **Effect on a server that does not
-   set them:** people would sign in more often, and a session older than the
-   new cap would end at its next request. The live servers set their own
-   values, so they would be unaffected.
+1. **Session lifetimes** (`SESSION_REMEMBER_TTL`, `SESSION_MAX_AGE`).
+   `SESSION_TTL` now defaults to one hour and `SESSION_RENEW_AFTER` to 30
+   minutes, which every live server sets for itself. The default overall cap,
+   the longer of `SESSION_REMEMBER_TTL` and 7 days, exceeds NIST SP
+   800-63B-4's AAL2 limit of 24 hours. ASVS V7.1.1 records this as an
+   exception, and [session-lifetimes.md](policies/session-lifetimes.md) gives
+   the rationale. **Proposed:** a default `SESSION_MAX_AGE` of 24 hours.
+   **Not changed**, because two of the live gateways leave `SESSION_MAX_AGE`
+   unset and rely on this default; each must set it first, or the owner must
+   accept the shorter cap there. **Effect on a server that does not
+   set it:** a session older than the new cap would end at its next request.
 2. **Unsigned identity** (`AUTH_SIGNING_KEY`, `AUTH_SIGNING_KEYS_FILE`). A
    gateway without a key starts and sends no assertion, so an app has only
-   the proxy's word. **Proposed:** once every server signs and the apps' kit
-   enforces the assertion, refuse to start without both settings.
-   **Effect on a server that does not set them:** it would stop starting
-   until the operator generates a key and publishes its line. No such change
-   should precede enforcement in the apps.
+   the proxy's word. **Later step, not taken now:** once every server signs
+   and the apps' kit enforces the assertion, `AUTH_SIGNING_KEY` and
+   `AUTH_SIGNING_KEYS_FILE` become required, and the gateway refuses to start
+   without both. **Effect on a server that does not set them:** it would stop
+   starting until the operator generates a key and publishes its line. No
+   such change should precede enforcement in the apps.
 3. **The shared cookie domain** (`COOKIE_DOMAIN`). The default scopes the
    session cookie to every host under `DOMAIN`, which is what lets one
    sign-in serve every app. Any host on that domain that is not behind the
    gateway's Caddy receives the cookie, and any host can overwrite it.
-   **Proposed:** keep the behaviour, and have `-check-config` and the start
-   log name the domain the cookie is scoped to when the setting is unset.
-   **Effect on a server that does not set it:** one more log line, and no
-   change in behaviour.
+   **Done:** the behaviour is kept, and when the setting is unset the start
+   log and `-check-config` each write one INFO line naming the domain the
+   cookie covers (`TestCookieDomainIsNamedWhenUnset`). **Effect on a server
+   that does not set it:** one more log line, and no change in behaviour.
 4. **The code in the email's subject** (`OTP_EMAIL_SUBJECT`). The default
    puts the code in the subject, where a phone's lock screen and a mail
    client's preview show it. **Proposed:** no change, because the subject is

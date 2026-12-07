@@ -1109,7 +1109,7 @@
   evidence:
     - test TestSessionLifecycle
     - test TestDefaultSessionShortCookie
-  note: "A session expires SESSION_TTL (two hours by default) after its last renewal, or SESSION_REMEMBER_TTL when kept signed in. The values are configured, and V7.1.1 records that their justification is missing."
+  note: "A session expires SESSION_TTL (one hour by default) after its last renewal, or SESSION_REMEMBER_TTL when kept signed in. The values are configured, and V7.1.1 records that their justification is missing."
 - id: V7.3.2
   level: 2
   status: automated

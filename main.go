@@ -80,6 +80,7 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("config: %w", err)
 	}
+	logCookieDomain(cfg)
 
 	// One gateway process per database: sessions ended early, used passkey
 	// challenges and the time of the last group change are held in memory and
@@ -196,6 +197,15 @@ func run() error {
 		srv.FlushRefusals()
 		srv.FlushDecisions()
 		return err
+	}
+}
+
+// logCookieDomain names, at the start and in -check-config, the domain the
+// session cookie is sent to when COOKIE_DOMAIN is unset: every host under
+// DOMAIN, whether or not it is behind the gateway's Caddy.
+func logCookieDomain(cfg *config.Config) {
+	if cfg.CookieDomainDefaulted {
+		slog.Info("COOKIE_DOMAIN is not set, so the session cookie is sent to every host under this domain", "cookie_domain", cfg.CookieDomain)
 	}
 }
 

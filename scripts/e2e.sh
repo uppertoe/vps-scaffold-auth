@@ -40,7 +40,7 @@ cleanup() {
     $E2E_COMPOSE logs --no-color caddy >&2 || true
   fi
   $E2E_COMPOSE down -v --remove-orphans >/dev/null 2>&1 || true
-  rm -f "$E2E_CA" "$ROOT/e2e/.auth-under-test.caddy" "$ROOT/e2e/.signing-keys.pub"
+  rm -f "$E2E_CA" "$ROOT/e2e/.auth-under-test.caddy" "$ROOT/e2e/.signing-keys.pub" "$ROOT/e2e/.tls-sessions"
   exit "$status"
 }
 trap cleanup EXIT
@@ -140,19 +140,24 @@ run_pass() {
 }
 
 export E2E_NETWORK_RANGES=
+# The main pass signs two people in by emailed code and leaves their session
+# tokens here for the TLS-cookie step.
+export E2E_TLS_SESSIONS="$ROOT/e2e/.tls-sessions"
+rm -f "$E2E_TLS_SESSIONS"
 run_pass --build
 
 # The TLS-cookie step, on the main pass's stack: the gateway is started again
 # with Secure cookies, as in production, keeping its database, so the roles
-# the main pass gave still hold. Secure cookies refuse the log mail backend,
-# so the step names a mail relay that is never asked: it sends no code, and
-# signs in with cookies the release before would have set. It proves that a
-# cookie under the old session name keeps its session through the guards
-# under test and is moved to the __Secure- name, which the guards copy and
-# strip.
+# and sessions the main pass gave still hold. Secure cookies refuse the log
+# mail backend, so the step names a mail relay that is never asked: it sends
+# no code, and sends the main pass's session tokens under the old cookie name,
+# as a browser signed in before the __Secure- prefix holds them. It proves
+# that such a cookie keeps its session through the guards under test and is
+# moved to the __Secure- name, which the guards copy and strip.
 echo "e2e: TLS-cookie step"
 E2E_COOKIE_INSECURE=false E2E_EMAIL_BACKEND=smtp E2E_SMTP_HOST=smtp.invalid \
   $E2E_COMPOSE up -d --wait auth
 E2E_TLS_COOKIES=1 go test -tags e2e -count=1 -v -run '^TestSessionCookieNamesUnderTLS$' ./e2e/
 export E2E_NETWORK_RANGES="org=0.0.0.0/1,128.0.0.0/1"
+export E2E_TLS_SESSIONS=
 run_pass ""
