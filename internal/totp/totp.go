@@ -139,6 +139,11 @@ func validateStepAt(code, secret string, t time.Time) (int64, bool) {
 	return at, match == 1
 }
 
+// MaxStep is the latest step Validate accepts now: the current step and the
+// skew after it. A stored step far beyond it can only come from a clock that
+// ran ahead.
+func MaxStep() int64 { return stepAt(time.Now()) + skew }
+
 // GenerateCode returns the code for secret at t.
 func GenerateCode(secret string, t time.Time) (string, error) {
 	key, ok := decodeSecret(secret)

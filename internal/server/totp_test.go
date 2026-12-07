@@ -238,8 +238,8 @@ func TestTOTPCodeRefusedAfterARestart(t *testing.T) {
 // stepFails fails UseTOTPStep, as a database that cannot be written would.
 type stepFails struct{ store.Store }
 
-func (stepFails) UseTOTPStep(context.Context, string, int64) (bool, error) {
-	return false, errors.New("disk full")
+func (stepFails) UseTOTPStep(context.Context, string, string, int64, int64) (bool, bool, error) {
+	return false, false, errors.New("disk full")
 }
 
 // A code whose step cannot be recorded passes nothing: the step is written
@@ -249,14 +249,42 @@ func TestTOTPCodeStepUnrecordedGrantsNothing(t *testing.T) {
 	srv, sender := testServer(t)
 	srv.cfg.TOTPEnabled = true
 	secret := provisionTOTP(t, srv, "admin@example.com")
-	srv.store = stepFails{srv.store}
+	real := srv.store
+	srv.store = stepFails{real}
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
-	if rec := stepUp(t, c, totpNow(t, secret, time.Now()), ""); rec.Code != http.StatusServiceUnavailable {
+	code := totpNow(t, secret, time.Now())
+	if rec := stepUp(t, c, code, ""); rec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("a code whose step could not be recorded = %d, want 503", rec.Code)
 	}
 	if c.get("/admin/break", nil).Code == http.StatusOK {
 		t.Fatal("a code whose step could not be recorded gave the admin tier")
+	}
+	// The code is remembered only once its step is written, so the same code
+	// passes once the database can be written again.
+	srv.store = real
+	if rec := stepUp(t, c, code, ""); rec.Code != http.StatusFound {
+		t.Fatalf("the same code after the write recovered = %d, want 302", rec.Code)
+	}
+}
+
+// A stored step far beyond the clock, as a clock that ran ahead would leave,
+// does not lock the administrator out: the next right code replaces it.
+func TestTOTPStepAheadOfTheClockIsReplaced(t *testing.T) {
+	srv, sender := testServer(t)
+	srv.cfg.TOTPEnabled = true
+	secret := provisionTOTP(t, srv, "admin@example.com")
+	sealed, _, err := srv.store.GetTOTPSecret(context.Background(), "admin@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, _, err := srv.store.UseTOTPStep(context.Background(), "admin@example.com", sealed, totp.MaxStep()+totpAheadSteps+1, 1<<40); err != nil || !ok {
+		t.Fatalf("storing a step ahead: %v, %v", ok, err)
+	}
+	c := newClient(t, srv.Handler())
+	loginAs(t, c, sender, "admin@example.com", nil)
+	if rec := stepUp(t, c, totpNow(t, secret, time.Now()), ""); rec.Code != http.StatusFound {
+		t.Fatalf("a right code after a step stored ahead = %d, want 302", rec.Code)
 	}
 }
 

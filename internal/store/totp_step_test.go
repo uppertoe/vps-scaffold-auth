@@ -9,14 +9,25 @@ import (
 	"time"
 )
 
+// far is a ceiling no step in these tests reaches.
+const far = int64(1) << 40
+
 // UseTOTPStep accepts each step once, and never a step at or below the last
 // one accepted, for an address with a secret; it accepts nothing for an
-// address without one.
+// address without one, or for a secret no longer stored.
 func TestUseTOTPStep(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
-	if ok, err := s.UseTOTPStep(ctx, "a@example.com", 10); err != nil || ok {
-		t.Fatalf("no secret: %v, %v", ok, err)
+	use := func(sealed string, step int64) bool {
+		t.Helper()
+		ok, ahead, err := s.UseTOTPStep(ctx, "a@example.com", sealed, step, far)
+		if err != nil || ahead {
+			t.Fatalf("step %d: %v, ahead %v", step, err, ahead)
+		}
+		return ok
+	}
+	if use("sealed", 10) {
+		t.Fatal("a step was accepted for an address with no secret")
 	}
 	if err := s.SetTOTPSecret(ctx, "a@example.com", "sealed"); err != nil {
 		t.Fatal(err)
@@ -25,16 +36,44 @@ func TestUseTOTPStep(t *testing.T) {
 		step int64
 		want bool
 	}{{10, true}, {10, false}, {9, false}, {11, true}, {11, false}, {13, true}, {12, false}} {
-		if ok, err := s.UseTOTPStep(ctx, "a@example.com", c.step); err != nil || ok != c.want {
-			t.Errorf("step %d: %v, %v; want %v", c.step, ok, err, c.want)
+		if got := use("sealed", c.step); got != c.want {
+			t.Errorf("step %d: %v, want %v", c.step, got, c.want)
 		}
 	}
-	// A new secret through SetTOTPSecret keeps the last step.
+	// A new secret through SetTOTPSecret (-totp-enroll, the lab seed) starts
+	// again from no step, and a code checked against the old secret is
+	// refused: the write names the secret it was checked against.
 	if err := s.SetTOTPSecret(ctx, "a@example.com", "sealed2"); err != nil {
 		t.Fatal(err)
 	}
-	if ok, _ := s.UseTOTPStep(ctx, "a@example.com", 13); ok {
-		t.Error("replacing the secret forgot the last step")
+	if use("sealed", 20) {
+		t.Error("a code checked against a replaced secret was accepted")
+	}
+	if !use("sealed2", 5) {
+		t.Error("a new secret kept the old secret's last step")
+	}
+}
+
+// A stored step beyond the ceiling, as a clock that ran ahead would leave,
+// is overwritten by the next code and reported; one at the ceiling still
+// refuses an earlier step.
+func TestUseTOTPStepAheadOfTheClock(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	if err := s.SetTOTPSecret(ctx, "a@example.com", "sealed"); err != nil {
+		t.Fatal(err)
+	}
+	if ok, _, _ := s.UseTOTPStep(ctx, "a@example.com", "sealed", 100, far); !ok {
+		t.Fatal("the first step was refused")
+	}
+	if ok, ahead, err := s.UseTOTPStep(ctx, "a@example.com", "sealed", 20, 100); err != nil || ok || ahead {
+		t.Errorf("a stored step at the ceiling: ok %v, ahead %v, %v; want refused", ok, ahead, err)
+	}
+	if ok, ahead, err := s.UseTOTPStep(ctx, "a@example.com", "sealed", 20, 99); err != nil || !ok || !ahead {
+		t.Errorf("a stored step beyond the ceiling: ok %v, ahead %v, %v; want accepted and reported", ok, ahead, err)
+	}
+	if ok, _, _ := s.UseTOTPStep(ctx, "a@example.com", "sealed", 20, 99); ok {
+		t.Error("the step that replaced the one ahead was accepted twice")
 	}
 }
 
@@ -54,7 +93,7 @@ func TestUseTOTPStepRace(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			ok, err := s.UseTOTPStep(ctx, "a@example.com", 42)
+			ok, _, err := s.UseTOTPStep(ctx, "a@example.com", "sealed", 42, far)
 			if err != nil {
 				t.Error(err)
 			}
@@ -86,10 +125,10 @@ func TestConfirmTOTPPendingSavesTheStep(t *testing.T) {
 	if err := s.ConfirmTOTPPending(ctx, p, nil, now); err != nil {
 		t.Fatal(err)
 	}
-	if ok, _ := s.UseTOTPStep(ctx, "a@example.com", 50); ok {
+	if ok, _, _ := s.UseTOTPStep(ctx, "a@example.com", "sealed", 50, far); ok {
 		t.Error("the confirming code's step was accepted again")
 	}
-	if ok, _ := s.UseTOTPStep(ctx, "a@example.com", 51); !ok {
+	if ok, _, _ := s.UseTOTPStep(ctx, "a@example.com", "sealed", 51, far); !ok {
 		t.Error("the next step was refused")
 	}
 }

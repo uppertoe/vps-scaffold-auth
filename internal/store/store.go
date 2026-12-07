@@ -98,7 +98,7 @@ type Store interface {
 	// UseTOTPStep records the time step of an accepted authenticator code
 	// for the stored secret, refusing a step at or below the last one
 	// (SQLite.UseTOTPStep).
-	UseTOTPStep(ctx context.Context, email string, step int64) (bool, error)
+	UseTOTPStep(ctx context.Context, email, sealed string, step, ceiling int64) (ok, ahead bool, err error)
 	// ClearTOTPFailures resets the counter after a success.
 	ClearTOTPFailures(ctx context.Context, email string) error
 	// DeleteTOTPSecret removes the TOTP secret for an admin email (no-op if

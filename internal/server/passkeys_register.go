@@ -197,9 +197,9 @@ func (s *Server) passkeyNotAdded(w http.ResponseWriter, r *http.Request, email, 
 // limits as the sign-in step (handleTOTP): the per-IP limiter, the per-account
 // reservation, and the replay guard.
 func (s *Server) checkAdminCode(r *http.Request, email, code string, now time.Time) (string, int, bool) {
-	stored := func() (string, bool) {
-		secret, ok, err := s.getTOTPSecret(r.Context(), email)
-		return secret, err == nil && ok
+	stored := func() (totpKey, bool) {
+		k, ok, err := s.storedTOTPKey(r.Context(), email)
+		return k, err == nil && ok
 	}
 	switch s.checkTOTPCode(r, email, code, stored, nil, now) {
 	case codeOK:
