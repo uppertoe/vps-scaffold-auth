@@ -218,7 +218,8 @@ copies it to the app on the internal network.
 
 Measured on 7 December 2026, between 12:28 and 13:10 UTC, on two Hetzner
 drill boxes in Helsinki (hel1), both deleted afterwards. The gateway was
-built from `main` at 3f612e9.
+built from `main` at 3f612e9. The test used Caddy 2.11.7; Machine, the
+platform (vps-base-template), now pins Caddy 2.11.9.
 
 | | Server under test | Load generator |
 |---|---|---|
@@ -268,6 +269,11 @@ briefly fell behind, the generator opened hundreds of new TLS connections at
 once, Caddy's RSS reached 238 MiB (its production limit is 256 MiB), and the
 tail latencies measured the storm of handshakes rather than the server. That
 attempt is not reported.
+
+The `fine`, `nolog` and `gc` phases were added to `scripts/bench-e2e.sh`
+after the main pass and ran against the stack copied to the server for it.
+That copy had the same configuration, with the access log written inline in
+the preamble rather than as a snippet of its own.
 
 ### Scenario A: guarded requests
 

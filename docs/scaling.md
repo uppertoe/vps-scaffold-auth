@@ -6,10 +6,10 @@ its users, and why it grows that way. The measurements behind it are in
 
 ## The decision
 
-Each organisation, and so each Theatre, has one authoritative Interlock. It
-holds its sessions in memory and keeps its state in one SQLite database,
-which it locks exclusively, so a second process on the same database refuses
-to start.
+Each organisation has one authoritative Interlock, on the organisation's own
+server (its own installation of the platform). That Interlock holds its
+sessions in memory and keeps its state in one SQLite database, which it locks
+exclusively, so a second process on the same database refuses to start.
 
 Interlock does not support running two copies at once against shared state
 (active-active), and it does not support keeping sessions in a shared store
