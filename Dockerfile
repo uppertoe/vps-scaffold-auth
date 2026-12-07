@@ -14,8 +14,9 @@ RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/auth .
 
 # Pre-create the data dir owned by the nonroot uid. When an empty named volume
 # is mounted here, Docker copies this ownership onto it, so the service can
-# write its SQLite file without running as root.
-RUN mkdir -p /data && chown 65532:65532 /data
+# write its SQLite file without running as root. /guard is the same for the
+# restore guard's volume (RESTORE_GUARD_DIR), which the backups leave out.
+RUN mkdir -p /data /guard && chown 65532:65532 /data /guard
 
 # --- runtime stage ---
 # distroless/static: no shell, includes CA certs for SMTP/Resend TLS, runs as
@@ -23,6 +24,7 @@ RUN mkdir -p /data && chown 65532:65532 /data
 FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 COPY --from=build /out/auth /app
 COPY --from=build --chown=65532:65532 /data /data
+COPY --from=build --chown=65532:65532 /guard /guard
 USER nonroot:nonroot
 # A soft memory ceiling below the compose file's 128 MiB mem_limit, so Go
 # collects garbage harder before the container is killed. An operator's own

@@ -184,6 +184,10 @@ type PasskeyChallenge struct {
 	// Computer records that the challenge was minted for a computer, whose
 	// passkey must be held by the computer itself.
 	Computer bool `json:"pc,omitempty"`
+	// Minted is when the challenge was minted (Unix seconds), set by
+	// SetPasskeyChallenge, so that a challenge minted before a restore of
+	// the database can be refused (internal/restoreguard).
+	Minted int64 `json:"t,omitempty"`
 }
 
 // State is the short-lived login progress carried between /request and

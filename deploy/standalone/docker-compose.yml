@@ -52,15 +52,18 @@ services:
     environment:
       # The demo app's roles; give its User role on the admin pages.
       - APP_ROLES_FILE=/etc/vps-auth/app-roles.tsv
+      # The restore guard: a volume of its own, never backed up.
+      - RESTORE_GUARD_DIR=/guard
     volumes:
       - auth_data:/data # SQLite: OTP codes, TOTP secrets, groups, break-glass codes
+      - auth_guard:/guard # the restore guard; leave it out of every backup
       - ./app-roles.tsv:/etc/vps-auth/app-roles.tsv:ro
       # The published public keys, which AUTH_SIGNING_KEYS_FILE names in the
       # examples. -init adds the new key's line to this file.
       - ./signing-keys.pub:/etc/vps-auth/signing-keys.pub:ro
     networks: [web]
     # CIS Docker §5 runtime hardening. The only writable surface the binary needs
-    # is /data + /tmp; it binds an internal :8080 and needs no extra capabilities.
+    # is /data, /guard and /tmp; it binds an internal :8080 and needs no extra capabilities.
     user: "65532:65532"
     cap_drop:
       - ALL
@@ -95,6 +98,7 @@ volumes:
   caddy_data:
   caddy_config:
   auth_data:
+  auth_guard:
 
 networks:
   web:

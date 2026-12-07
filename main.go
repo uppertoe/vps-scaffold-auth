@@ -29,6 +29,7 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
 	"github.com/uppertoe/vps-scaffold-auth/internal/netsplit"
 	"github.com/uppertoe/vps-scaffold-auth/internal/proclog"
+	"github.com/uppertoe/vps-scaffold-auth/internal/restoreguard"
 	"github.com/uppertoe/vps-scaffold-auth/internal/secretbox"
 	"github.com/uppertoe/vps-scaffold-auth/internal/server"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
@@ -45,6 +46,9 @@ func main() {
 	initPath := flag.String("init", "", "write a new .env at `path` from an example, with new secrets, and the public signing key to signing-keys.pub beside it, and exit; - writes the .env to stdout, which must not be a terminal")
 	initProfile := flag.String("init-profile", "personal", "the example -init starts from: "+strings.Join(initProfiles, ", "))
 	seedPath := flag.String("seed", "", "seed a lab or test deployment from the JSON `file`, with the gateway stopped and SEED_ALLOW=lab set, and exit")
+	afterRestore := flag.Bool("after-restore", false, "mark the database as restored from a backup, so that the gateway signs everyone out at its next start (or within a minute if it is running), and exit; a restore script runs it after restoring the database")
+	forceUnrecorded = flag.Bool("force-unrecorded", false, "with -totp-enroll or -totp-remove, make the change even when RESTORE_GUARD_DIR is set but cannot be used, so the change is not recorded outside the backups")
+	checkRevocations := flag.Bool("check-revocations", false, "report, read-only, whether a restore is pending and whether the recorded removals hold in the database, and exit 1 if not")
 	flag.Parse()
 	// The process log is JSON lines with times in UTC (internal/proclog).
 	proclog.Setup(os.Stderr)
@@ -70,6 +74,12 @@ func main() {
 	}
 	if *checkConfig {
 		os.Exit(runCheckConfig(os.Stdout, os.Stderr))
+	}
+	if *afterRestore {
+		os.Exit(runAfterRestore(os.Stdout, os.Stderr))
+	}
+	if *checkRevocations {
+		os.Exit(runCheckRevocations(os.Stdout, os.Stderr))
 	}
 	if *totpEnroll != "" {
 		os.Exit(runTOTPEnroll(*totpEnroll))
@@ -123,9 +133,29 @@ func run() error {
 		return fmt.Errorf("email: %w", err)
 	}
 
-	srv, err := server.New(cfg, st, sender)
+	// The restore guard (internal/restoreguard): the server is given the
+	// store with every removal recorded outside the backups, and a restore
+	// is answered before anything is served.
+	guard := restoreguard.Open(cfg.RestoreGuardDir, st, time.Now)
+	guard.Prune()
+	// The ledger's lines are opened with both keys during a rotation, and
+	// sealed again under the current key before the server's start retires
+	// the previous one, so that no line becomes unreadable.
+	keys, err := secretbox.NewKeyring(cfg.DataEncryptionKey, cfg.DataEncryptionKeyPrevious)
+	if err != nil {
+		return fmt.Errorf("secrets: %w", err)
+	}
+	guard.SetKeyring(keys.Seal, keys.Open)
+	guard.ResealLedger(func(sealed string) (string, bool, error) {
+		plain, which, err := keys.OpenWhich(sealed)
+		return plain, which == secretbox.Current, err
+	})
+	srv, err := server.New(cfg, guard.Wrap(st), sender)
 	if err != nil {
 		return fmt.Errorf("server: %w", err)
+	}
+	if err := srv.GuardRestores(context.Background(), guard); err != nil {
+		return fmt.Errorf("restore: %w", err)
 	}
 
 	httpServer := &http.Server{
@@ -149,6 +179,14 @@ func run() error {
 	srv.StartAccessReview(ctx)
 
 	errCh := make(chan error, 8)
+	srv.StartRestoreWatch(ctx, guard, func() { errCh <- errors.New("the database was replaced while the gateway was running") })
+	// An orderly stop moves the generation on, so a backup taken since the
+	// last minute's move is told apart from the database it was taken of.
+	defer func() {
+		if err := guard.Advance(context.Background()); err != nil && !errors.Is(err, restoreguard.ErrChanged) {
+			slog.Error(restoreguard.LogWrite, "err", err)
+		}
+	}()
 	// The members endpoint has its own listener, on a port Caddy never
 	// proxies, so membership is never served through the public site. It
 	// binds only to the gateway's addresses on the members networks, and the
@@ -268,7 +306,14 @@ func runTOTPEnroll(rawEmail string) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if err := st.SetTOTPSecret(ctx, emailAddr, sealed); err != nil {
+	// A replaced authenticator is recorded outside the backups, as the admin
+	// pages' changes are (internal/restoreguard).
+	guard, err := cliGuard(ctx, cfg, st)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "restore guard:", err)
+		return 1
+	}
+	if err := guard.RecordReplacedAuthenticator(ctx, st, emailAddr, func() error { return st.SetTOTPSecret(ctx, emailAddr, sealed) }); err != nil {
 		fmt.Fprintln(os.Stderr, "store:", err)
 		return 1
 	}
@@ -312,7 +357,12 @@ func runTOTPRemove(rawEmail string) int {
 	defer st.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if err := st.DeleteTOTPSecret(ctx, emailAddr); err != nil {
+	guard, err := cliGuard(ctx, cfg, st)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "restore guard:", err)
+		return 1
+	}
+	if err := guard.Wrap(st).DeleteTOTPSecret(ctx, emailAddr); err != nil {
 		fmt.Fprintln(os.Stderr, "store:", err)
 		return 1
 	}

@@ -153,6 +153,7 @@ const (
 	AdminActionSessionsEnd        = "sessions_end"
 	AdminActionSessionEnd         = "session_end"
 	AdminActionSessionsEndAll     = "sessions_end_all"
+	AdminActionRestoreDetected    = "restore_detected"
 	AdminActionSettingsUpdate     = "settings_update"
 	AdminActionBrandingUpdate     = "branding_update"
 	AdminActionCodeBranding       = "break_glass_branding"

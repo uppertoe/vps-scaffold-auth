@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/restoreguard"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
@@ -320,6 +321,7 @@ var adminActionLabels = map[string]string{
 	store.AdminActionSessionsEnd:          "Signed out on every device",
 	store.AdminActionSessionEnd:           "Signed out one session",
 	store.AdminActionSessionsEndAll:       "Signed everyone out",
+	store.AdminActionRestoreDetected:      restoreguard.MsgAuditLabel,
 	store.AdminActionSettingsUpdate:       "Settings changed",
 	store.AdminActionBrandingUpdate:       "Branding changed",
 	store.AdminActionRoleGive:             "App role given",

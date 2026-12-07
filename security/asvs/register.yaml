@@ -1143,7 +1143,15 @@
     - mutation SM29
     - test TestStatefulSessions
     - row G81
-  note: "Signing out deletes the row, and a copy of the cookie admits nothing."
+    - test TestRestoreSignsEveryoneOut
+    - test TestJudge
+    - test TestLedgerIsReplayedAfterARestore
+    - row G87
+    - mutation SM90
+    - mutation SM92
+    - mutation SM93
+    - mutation SM94
+  note: "Signing out deletes the row, and a copy of the cookie admits nothing. A restore of the database is detected and signs everyone out, and the removals since the backup are made again (G87)."
 - id: V7.4.2
   level: 1
   status: automated
@@ -1355,7 +1363,9 @@
     - test TestStatefulSessions
     - row G82
     - row G84
-  note: "A change applies at the next request. While the database cannot be read, the last copy is used for at most 15 minutes, after which everyone is refused. A restore of the database brings back what was taken away after the backup (G84)."
+    - row G87
+    - test TestRestoringABackupRevivesNothing
+  note: "A change applies at the next request. While the database cannot be read, the last copy is used for at most 15 minutes, after which everyone is refused. A restore of the database is detected, and what was taken away since the backup is taken away again (G84, G87)."
 - id: V8.3.3
   level: 3
   status: reviewed

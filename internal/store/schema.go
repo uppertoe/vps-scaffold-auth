@@ -49,6 +49,11 @@ func (s *SQLite) openSchema() error {
 	}
 	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
 	if v == 0 {
+		var tables int
+		if err := tx.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`).Scan(&tables); err != nil {
+			return err
+		}
+		s.created = tables == 0
 		// On a database at the baseline this adds nothing but a missing index.
 		if _, err := tx.Exec(baselineSchema); err != nil {
 			return err
@@ -58,7 +63,7 @@ func (s *SQLite) openSchema() error {
 		}
 	}
 	// Tables added after the baseline, made at every open (totpSetupSchema).
-	if _, err := tx.Exec(totpSetupSchema + endedSessionSchema + wrongCodeDaySchema + resealSchema + keyCheckSchema + newBrowserSchema + accessReviewSchema + scanLogoSchema); err != nil {
+	if _, err := tx.Exec(totpSetupSchema + endedSessionSchema + wrongCodeDaySchema + resealSchema + keyCheckSchema + newBrowserSchema + accessReviewSchema + scanLogoSchema + restoreGuardSchema); err != nil {
 		return err
 	}
 	// Columns added after the baseline, added at every open when missing.
@@ -141,6 +146,10 @@ var laterColumns = []struct{ table, column, def string }{
 	// Every passkey stored before the column was added is ES256, -7, the
 	// only algorithm the gateway has ever registered.
 	{"passkeys", "alg", "INTEGER NOT NULL DEFAULT -7"},
+	// The restore guard's mark of an incomplete record (restore_guard.go),
+	// which earlier builds of the guard's table lack.
+	{"restore_guard", "incomplete_since", "INTEGER NOT NULL DEFAULT 0"},
+	{"restore_guard", "incomplete_gen", "INTEGER NOT NULL DEFAULT 0"},
 }
 
 // addLaterColumns adds each of laterColumns that the database lacks.

@@ -18,6 +18,7 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/breakglass"
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
+	"github.com/uppertoe/vps-scaffold-auth/internal/restoreguard"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
@@ -67,6 +68,15 @@ func emailSamples(t *testing.T) []emailSample {
 	add("alert-daily-wrong", srv.codeAlertEmail(admin, who, codeAlertDailyWrong, now))
 	add("alert-overflow", srv.codeAlertOverflowEmail(admin, now))
 	add("alert-site-paused", srv.sitePausedEmail(admin, now))
+	// A restore with the ledger reaching back, and one without it.
+	add("restore-detected", srv.restoreEmail(admin,
+		restoreguard.Verdict{Restored: true, Known: true, BackupAt: now.Add(-50 * time.Minute)}, time.Time{},
+		store.Voided{Codes: 2, Invitations: 1}, restoreguard.Replayed{Entries: 4, CardsLost: 1, Authenticators: 1}, now))
+	add("restore-detected-rebuilt", srv.restoreEmail(admin,
+		restoreguard.Verdict{Restored: true, Known: true, Partial: true, ReachesTo: now.Add(-20 * time.Minute), BackupAt: now.Add(-70 * time.Minute)}, time.Time{},
+		store.Voided{}, restoreguard.Replayed{Entries: 2, UpTo: 2}, now))
+	add("restore-detected-no-record", srv.restoreEmail(admin,
+		restoreguard.Verdict{Restored: true}, now.Add(-26*time.Hour), store.Voided{}, restoreguard.Replayed{}, now))
 	add("access-changed", srv.accessChangedEmail("boss@example.com", admin, fmt.Sprintf(msgChangeSubject, "Fellowship enquiries"), []string{
 		"Administrator · Give · jo.citizen@example.com, until 31 January 2027",
 		"User · Take away · Staff list",
@@ -260,6 +270,7 @@ var sampledBuilders = map[string]string{
 	"adminAlert": "alert-overflow", "accessChangedEmail": "access-changed", "reminderEmails": "reminder-person",
 	"invitationEmail":   "invitation",
 	"unusedNoticeEmail": "unused-notice", "accessSummaryEmail": "access-summary", "breakGlassUseEmail": "break-glass-used",
+	"restoreEmail": "restore-detected",
 }
 
 // sampledChangeSubjects are the subjects emailOtherAdmins is called with,

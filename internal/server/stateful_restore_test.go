@@ -8,36 +8,28 @@ import (
 	"testing"
 	"time"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/restoreguard"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/totp"
 )
 
-// Finding G84: restoring a backup of the database brings back what was
-// revoked after the backup was taken. Every revocation the gateway makes is a
-// change to the database (a deleted session row, a cutoff, a deleted
-// passkey, a card's new status or token, a deleted authenticator, a removed
-// role or membership, a spent code, an accepted invitation), and the gateway
-// keeps nothing about them anywhere else. A backup taken before a revocation
-// therefore holds the thing revoked, and restoring it revives it: a copied
-// session cookie works again, a removed passkey signs in, a withdrawn or
-// replaced card's old token grants, a removed authenticator passes the admin
-// step, a removed role or list membership admits, an emailed code that was
-// used is accepted a second time while it is within its ten minutes, a
-// passkey sign-in already used is accepted again while its challenge cookie
-// lasts, and an accepted invitation can be accepted again.
+// Finding G84, fixed by G87: restoring a backup of the database brought back
+// what was revoked after the backup was taken, since every revocation is a
+// change to the database. The restore guard now finds the restore at the
+// next start, signs everyone out, makes every code, passkey challenge and
+// open invitation from before unusable, and makes again every removal it
+// recorded since the backup outside the backups. This test takes the backup,
+// revokes each thing through the paths an administrator or a person uses,
+// restores, and checks that nothing comes back: a copied session cookie, a
+// removed passkey, a withdrawn or replaced card's old token, a removed
+// authenticator, a removed role or list membership, an emailed code already
+// used, a passkey sign-in already used, and an accepted invitation.
 //
-// What is not revived: anything made after the backup (its sessions, a
-// replaced card's new token, a new authenticator) is lost with it; a session
-// past its own expiry or SESSION_MAX_AGE stays expired, since the row
-// carries its times; the authenticator replay guard and the rate limits are
-// held in memory and are emptied by any restart, restore or not.
-//
-// This test shows each item, and fails once one is fixed, so that the
-// register row is brought up to date with the fix. It is not fixed here: a
-// fix needs a design, such as keeping the cutoffs where a restore cannot
-// reach them, or ending every session and credential change made after the
-// backup when a restore is detected.
-func TestRestoringABackupRevivesWhatWasRevoked(t *testing.T) {
+// What is lost with the backup stays lost: a session made after it, and a
+// replaced card's new token (the card is withdrawn, since its new code is
+// gone). The authenticator replay guard and the rate limits are held in
+// memory and are emptied by any restart, restore or not (G85).
+func TestRestoringABackupRevivesNothing(t *testing.T) {
 	w := newWorld(t, sfRand{rand.New(rand.NewSource(1))}, "restore")
 	by := func(name string) *sfBrowser {
 		for _, b := range append(w.browsers, w.kiosks...) {
@@ -140,7 +132,7 @@ func TestRestoringABackupRevivesWhatWasRevoked(t *testing.T) {
 	adminPost("/admin/break/1", "/admin/break/1/remint", url.Values{})
 	adminPost("/admin/totp", "/admin/totp/remove", url.Values{"email": {"ada@example.com"}})
 	adminPost("/admin/groups/"+sfList, "/admin/groups/"+sfList+"/members/delete", url.Values{"email": {"mo@partner.org"}})
-	if err := removeRoleAssignment(context.Background(), w.sql, "clinic", "user", "person", "mo@partner.org"); err != nil {
+	if err := removeRoleAssignment(context.Background(), w.srv.store, "clinic", "user", "person", "mo@partner.org"); err != nil {
 		t.Fatal(err)
 	}
 	w.srv.forgetRoles()
@@ -206,11 +198,12 @@ func TestRestoringABackupRevivesWhatWasRevoked(t *testing.T) {
 	revived["an accepted invitation"] = w.m.codes[inv.email] != nil && w.m.codes[inv.email].plain != ""
 
 	for what, back := range revived {
-		if !back {
-			t.Errorf("restoring the backup did not revive %s: G84 is out of date", what)
-		} else {
-			t.Logf("revived by the restore: %s", what)
+		if back {
+			t.Errorf("restoring the backup revived %s (G84, G87)", what)
 		}
+	}
+	if ev, err := w.sql.ListAdminEvents(context.Background(), 1, 0); err != nil || len(ev) != 1 || ev[0].Actor != restoreguard.ActorRestoreDetected {
+		t.Errorf("the restore is not in the admin log: %v %+v", err, ev)
 	}
 	// Not revived: what was made after the backup.
 	if verifyWith(moAfter, "apply") != http.StatusFound {

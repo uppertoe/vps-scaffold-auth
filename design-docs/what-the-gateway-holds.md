@@ -50,7 +50,15 @@ only a hash of each session's token.
 ## Backups and the server's logs
 
 The database file belongs in the server's own backups, encrypted and kept off
-the server.
+the server. The restore guard's volume does not: the gateway keeps there a
+generation that it compares with the database's at each start, and a record
+of every removal of a passkey, card, authenticator, role or list membership.
+When the gateway finds that its database has been restored from a backup, it
+signs everyone out, cancels every code and open invitation, repeats the
+removals made since the backup, and emails the administrators. The record's
+lines are sealed, and the platform copies them off the server with its logs,
+so that a rebuilt host can repeat them too; the email says how far the copy
+reached, and asks the administrators to repeat any removal made after then.
 
 The gateway writes no codes, cookies, card codes or invitation links to its
 own log. The server's access log never records the session cookie, and it

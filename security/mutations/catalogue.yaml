@@ -1352,3 +1352,644 @@
     			return
     		}
     		renewed := false
+# Restore detection and the revocation ledger (G87)
+
+- id: SM90
+  control: "A database whose generation is behind the guard's is taken for a restore."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestJudge
+    - TestRestoreIsDetected
+  find: |
+    	case row.Gen < st.Gen:
+  replace: |
+    	case false && row.Gen < st.Gen:
+
+
+- id: SM91
+  control: "An ordinary restart, at the guard's own generation, is not a restore."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestJudge
+    - TestFreshInstallAndRestartsAreNotRestores
+  find: |
+    	case row.Gen < st.Gen:
+  replace: |
+    	case row.Gen <= st.Gen:
+
+
+- id: SM92
+  control: "A database of another lineage, as after a host rebuild, is taken for a restore."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestJudge
+    - TestHostRebuildIsDetected
+  find: |
+    	case row.Lineage != st.Lineage:
+  replace: |
+    	case false:
+
+
+- id: SM93
+  control: "Every removal recorded from the restored database's generation on is made again."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestSelectEntries
+    - TestLedgerIsReplayedAfterARestore
+  find: |
+    		case v.All || e.Gen >= v.From:
+  replace: |
+    		case v.All || e.Gen > v.From:
+
+
+- id: SM94
+  control: "A restore ends every session."
+  row: G87
+  asvs: V7.4.1
+  file: internal/server/restore.go
+  package: ./internal/server
+  tests:
+    - TestRestoreSignsEveryoneOut
+  find: |
+    	err := s.revokeAnd(ctx, []string{everyoneKey, restoreKey}, func(*store.Session) bool { return true }, now, func() error {
+  replace: |
+    	err := s.revokeAnd(ctx, []string{everyoneKey, restoreKey}, func(*store.Session) bool { return false }, now, func() error {
+
+# The review's fixes to the restore guard (G87)
+
+- id: SM111
+  control: "A start that stopped after setting up the directory, before the database's guard was written, is not a restore."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestJudge
+    - TestCrashBetweenTheFirstWritesIsNotARestore
+  find: |
+    	case st.Gen == 0 && (row == nil || row.Lineage == ""):
+  replace: |
+    	case false && st.Gen == 0 && (row == nil || row.Lineage == ""):
+
+- id: SM112
+  control: "The directory is set up before the database is given a guard, so a failed write never signs everyone out."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestFirstDirectoryWriteFailureIsNotARestore
+  find: |
+    	if g.st == nil {
+    		if err := writeStateFile(g.dir, st); err != nil {
+  replace: |
+    	if false && g.st == nil {
+    		if err := writeStateFile(g.dir, st); err != nil {
+
+- id: SM113
+  control: "-totp-remove records the removal outside the backups."
+  row: G87
+  asvs: V7.4.1
+  file: main.go
+  package: ./
+  tests:
+    - TestTOTPCommandsRecordInTheLedger
+  find: |
+    	if err := guard.Wrap(st).DeleteTOTPSecret(ctx, emailAddr); err != nil {
+  replace: |
+    	if err := st.DeleteTOTPSecret(ctx, emailAddr); err != nil || guard == nil {
+
+- id: SM114
+  control: "The minute's check waits for a removal in progress."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestRevokeHoldsTheGeneration
+  find: |
+    func (g *Guard) Tick(ctx context.Context) (Verdict, error) {
+    	g.mu.Lock()
+    	defer g.mu.Unlock()
+    	defer g.fileLock()()
+  replace: |
+    func (g *Guard) Tick(ctx context.Context) (Verdict, error) {
+
+- id: SM115
+  control: "Every removal through the store is recorded in the ledger."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestLedgerIsReplayedAfterARestore
+  find: |
+    	recorded := g.usable() && ok
+  replace: |
+    	recorded := false && g.usable() && ok
+
+- id: SM116
+  control: "A replay removes only the authenticator that was removed or replaced, never a newer one."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/replay.go
+  package: ./internal/restoreguard
+  tests:
+    - TestReplayRemovesOnlyTheReplacedAuthenticator
+  find: |
+    		if err != nil || !ok || g.idOf(cur) != a[1] {
+  replace: |
+    		if err != nil || !ok || cur == "" {
+
+- id: SM117
+  control: "A replayed end date only ever narrows a role."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/replay.go
+  package: ./internal/restoreguard
+  tests:
+    - TestReplayOnlyNarrows
+  find: |
+    			if keyOf(c) != (roleKey{a[0], a[1], a[2], a[3]}) || !narrows(c.Until, until) {
+  replace: |
+    			if keyOf(c) != (roleKey{a[0], a[1], a[2], a[3]}) {
+
+- id: SM118
+  control: "A RESTORE_GUARD_DIR that is not a mount point is refused."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestGuardRefusesADirectoryThatIsNotAMount
+  find: |
+    	if RequireMountPoint && !isMountPoint(dir) {
+    		err = errNotMounted
+  replace: |
+    	if false {
+    		err = errNotMounted
+
+- id: SM119
+  control: "A replayed guest deletion keeps the lists the deletion kept."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/replay.go
+  package: ./internal/restoreguard
+  tests:
+    - TestReplayOfAGuestDeletionKeepsFedLists
+  find: |
+    		_, err := db.DeleteGuestAccount(ctx, a[0], func(g string) bool { return !slices.Contains(lists, g) })
+  replace: |
+    		_, err := db.DeleteGuestAccount(ctx, a[0], func(g string) bool { return false && !slices.Contains(lists, g) })
+
+# The ledger off the server, for a rebuilt host (G87)
+
+- id: SM130
+  control: "With the gateway's keys set, a ledger line in clear is refused."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/journal.go
+  package: ./internal/restoreguard
+  tests:
+    - TestForgedLedgerLinesAreRefused
+  find: |
+    			if open != nil {
+    				bad++
+    				continue
+    			}
+    			out = append(out, e)
+  replace: |
+    			if false {
+    				bad++
+    				continue
+    			}
+    			out = append(out, e)
+
+- id: SM131
+  control: "A sealed ledger line moved in clear to another lineage, generation or time is refused, and only its sealed values are used."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/journal.go
+  package: ./internal/restoreguard
+  tests:
+    - TestForgedLedgerLinesAreRefused
+  find: |
+    			b.Lineage != e.Lineage || b.Seq != e.Seq || b.Gen != e.Gen || b.At != e.At {
+    			bad++
+    			continue
+    		}
+    		out = append(out, Entry{Lineage: b.Lineage, Seq: b.Seq, Gen: b.Gen, At: b.At, Kind: b.Kind, Args: b.Args})
+  replace: |
+    			false {
+    			bad++
+    			continue
+    		}
+    		out = append(out, Entry{Lineage: e.Lineage, Seq: e.Seq, Gen: e.Gen, At: e.At, Kind: b.Kind, Args: b.Args})
+
+- id: SM132
+  control: "The removals made again are chosen by the restored database's own guard, whatever the directory holds."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestRebuiltHostReplaysTheCopiedLedger
+  find: |
+    		case row != nil && row.Lineage != "":
+    			v.Known, v.Lineage, v.From = true, row.Lineage, row.Gen
+  replace: |
+    		case false:
+    			v.Known, v.Lineage, v.From = true, row.Lineage, row.Gen
+
+- id: SM133
+  control: "A ledger put back from elsewhere is reported as reaching only to its newest record."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestRebuiltHostReplaysTheCopiedLedger
+    - TestRebuiltHostWithAnOlderCopy
+  find: |
+    	v.Partial = g.st == nil || g.st.Lineage != v.Lineage || !v.Since.IsZero()
+  replace: |
+    	v.Partial = false
+
+- id: SM134
+  control: "A checkpoint is never made again as a removal."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestRebuiltHostReplaysTheCopiedLedger
+  find: |
+    		if e.Kind == KindCheckpoint || e.Kind == KindVoid || e.Lineage != v.Lineage || voided[key{e.Seq, e.Gen, e.Kind}] {
+  replace: |
+    		if e.Kind == KindVoid || e.Lineage != v.Lineage || voided[key{e.Seq, e.Gen, e.Kind}] {
+
+- id: SM135
+  control: "Every ledger line is sealed, so its copy off the server reveals no address, credential or token."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestSealedLedgerRevealsNothing
+  find: |
+    	if g.seal != nil {
+    		var err error
+  replace: |
+    	if false {
+    		var err error
+
+- id: SM136
+  control: "A checkpoint is written every hour."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestCheckpointEveryHour
+  find: |
+    	if g.now().Sub(g.checkpointed) >= checkpointEvery {
+  replace: |
+    	if false {
+
+# The second review's fixes to the restore guard (G87)
+
+- id: SM137
+  control: "A key rotation seals the ledger again under the new key before the old one is retired."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/journal.go
+  package: ./internal/restoreguard
+  tests:
+    - TestRotationKeepsTheLedgerReadable
+  find: |
+    			if plain, current, err := openWhich(e.Sealed); err == nil && !current {
+  replace: |
+    			if plain, current, err := openWhich(e.Sealed); err == nil && !current && false {
+
+- id: SM138
+  control: "A ledger with a line that cannot be read or opened is partial, never whole."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestBadLinesMakeTheRecordPartial
+  find: |
+    	v.Partial = g.st == nil || g.st.Lineage != v.Lineage || !v.Since.IsZero() || gap || bad > 0
+  replace: |
+    	v.Partial = g.st == nil || g.st.Lineage != v.Lineage || !v.Since.IsZero() || gap
+
+- id: SM139
+  control: "-check-revocations fails on a line the gateway's keys cannot open."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/inspect.go
+  package: ./internal/restoreguard
+  tests:
+    - TestBadLinesMakeTheRecordPartial
+  find: |
+    	r.Holds = (dir == "" || usable) && !v.Restored && unapplied == 0 && bad == 0 && !gaps &&
+  replace: |
+    	r.Holds = (dir == "" || usable) && !v.Restored && unapplied == 0 && !gaps &&
+
+- id: SM140
+  control: "A removal is recorded under the database's generation as it is, read under the lock."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestRemovalRecordedUnderTheDatabasesGeneration
+  find: |
+    		g.row != nil && db.Lineage == g.row.Lineage && db.Gen >= g.row.Gen {
+  replace: |
+    		false {
+
+- id: SM141
+  control: "A removal that fails is voided in the ledger."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestFailedRemovalIsNotRecorded
+  find: |
+    		g.voidLocked(written)
+    		if partial == nil || partial.Err != nil {
+  replace: |
+    		_ = written
+    		if partial == nil || partial.Err != nil {
+
+- id: SM143
+  control: "A voided removal is never made again."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestFailedRemovalIsNotRecorded
+  find: |
+    		if e.Kind == KindCheckpoint || e.Kind == KindVoid || e.Lineage != v.Lineage || voided[key{e.Seq, e.Gen, e.Kind}] {
+  replace: |
+    		if e.Kind == KindCheckpoint || e.Kind == KindVoid || e.Lineage != v.Lineage {
+
+- id: SM144
+  control: "A ledger missing a line reaches only to the line before the gap."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestGapMakesTheRecordPartial
+  find: |
+    	return time.Unix(have[last].At, 0), last, highest > last
+  replace: |
+    	return time.Unix(have[last].At, 0), last, false
+
+- id: SM145
+  control: "A database without a guard takes entries from one lineage only."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestNoGuardRowAcceptsOneLineageOnly
+  find: |
+    		if ev, err := g.db.ListAdminEvents(ctx, 1, 0); err == nil && len(ev) == 1 && len(lineages) == 1 {
+  replace: |
+    		if ev, err := g.db.ListAdminEvents(ctx, 1, 0); err == nil && len(ev) == 1 && len(lineages) >= 1 {
+
+- id: SM146
+  control: "A database without a guard takes the entries written at or after its newest admin log entry."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestNoGuardRowAcceptsOneLineageOnly
+  find: |
+    			if e.At >= v.Since.Unix() {
+  replace: |
+    			if e.At > v.Since.Unix() {
+
+- id: SM147
+  control: "A sealed line renumbered in clear is refused, so it cannot close a gap."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/journal.go
+  package: ./internal/restoreguard
+  tests:
+    - TestRenumberedLineDoesNotCloseAGap
+  find: |
+    			b.Lineage != e.Lineage || b.Seq != e.Seq || b.Gen != e.Gen || b.At != e.At {
+    			bad++
+    			continue
+    		}
+    		out = append(out, Entry{Lineage: b.Lineage, Seq: b.Seq, Gen: b.Gen, At: b.At, Kind: b.Kind, Args: b.Args})
+  replace: |
+    			b.Lineage != e.Lineage || b.Gen != e.Gen || b.At != e.At {
+    			bad++
+    			continue
+    		}
+    		out = append(out, Entry{Lineage: b.Lineage, Seq: e.Seq, Gen: b.Gen, At: b.At, Kind: b.Kind, Args: b.Args})
+
+- id: SM148
+  control: "-totp-enroll and -totp-remove refuse an unusable guard without -force-unrecorded."
+  row: G87
+  asvs: V7.4.1
+  file: restore_cmds.go
+  package: ./
+  tests:
+    - TestTOTPCommandsRefuseAnUnusableGuard
+  find: |
+    	if err := g.Problem(); err != nil && !*forceUnrecorded {
+  replace: |
+    	if err := g.Problem(); false && err != nil && !*forceUnrecorded {
+
+- id: SM149
+  control: "A lineage's lines are numbered without a gap, across processes."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestRemovalRecordedUnderTheDatabasesGeneration
+  find: |
+    	e.Seq = g.lastSeq[e.Lineage] + 1
+  replace: |
+    	e.Seq = g.lastSeq[e.Lineage] + 2
+
+- id: SM150
+  control: "Every process on the guard directory takes the ledger's file lock, so one number is never given twice."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestOtherProcessWaitsForARemoval
+    - TestTwoProcessesNumberOneRun
+  find: |
+    		err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+  replace: |
+    		err := error(nil)
+
+- id: SM151
+  control: "A void cancels only the intent of its number, generation and kind."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestVoidCancelsOnlyItsOwnIntent
+  find: |
+    				voided[key{n, gen, e.Args[2]}] = true
+  replace: |
+    				voided[key{n, gen, e.Args[2]}] = true
+    				for _, x := range entries {
+    					if x.Seq == n {
+    						voided[key{x.Seq, x.Gen, x.Kind}] = true
+    					}
+    				}
+
+- id: SM152
+  control: "A removal is made even when its record cannot be written."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestUnrecordedRemovalIsMadeAndMarked
+  find: |
+    		g.markIncompleteLocked(ctx, gen)
+    	}
+  replace: |
+    		g.markIncompleteLocked(ctx, gen)
+    		return errors.New("unrecorded")
+    	}
+
+- id: SM153
+  control: "A removal made unrecorded marks the record incomplete."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestUnrecordedRemovalIsMadeAndMarked
+  find: |
+    		g.markIncompleteLocked(ctx, gen)
+    	}
+  replace: |
+    		_ = gen
+    	}
+
+- id: SM154
+  control: "A restore of a database from before an unrecorded removal reports a partial record."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestUnrecordedRemovalIsMadeAndMarked
+  find: |
+    	if g.inc.IncSince != 0 && (row == nil || row.Gen <= g.inc.IncGen) {
+  replace: |
+    	if false {
+
+- id: SM155
+  control: "A partial record counts as recorded only the removals before its gap."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestUpToCountsOnlyBeforeTheGap
+  find: |
+    		if e.Seq <= v.ReachSeq && e.At <= v.ReachesTo.Unix() {
+  replace: |
+    		if e.Seq >= 0 {
+
+- id: SM156
+  control: "Removing a person's passkeys removes only those recorded, never one added meanwhile."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/wrap.go
+  package: ./internal/restoreguard
+  tests:
+    - TestRemovingAllPasskeysSparesOneAddedMeanwhile
+  find: |
+    		for i, p := range listed {
+    			ok, err := r.Store.DeletePasskey(ctx, email, p.ID)
+  replace: |
+    		listed, _ = r.Store.ListPasskeys(ctx, email)
+    		done = make([]bool, len(listed))
+    		for i, p := range listed {
+    			ok, err := r.Store.DeletePasskey(ctx, email, p.ID)
+
+- id: SM157
+  control: "The cached highest number is read again once another process has written the ledger."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestTwoProcessesNumberOneRun
+  find: |
+    	case g.lastSeq == nil || fi.Size() != g.cachedSize || !fi.ModTime().Equal(g.cachedMod):
+  replace: |
+    	case g.lastSeq == nil || fi == nil:
+
+- id: SM158
+  control: "A change that failed part-way voids only the intents of the removals it did not make."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestPartialPasskeyRemovalVoidsOnlyTheRest
+  find: |
+    				if i >= len(partial.Done) || !partial.Done[i] {
+  replace: |
+    				if i >= 0 {
+
+- id: SM159
+  control: "A held file lock holds a removal up for no longer than its bound."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestHeldFileLockIsBounded
+  find: |
+    		if !errors.Is(err, syscall.EWOULDBLOCK) || time.Now().After(deadline) {
+  replace: |
+    		if !errors.Is(err, syscall.EWOULDBLOCK) || deadline.IsZero() {
+
+- id: SM160
+  control: "The access review's removals are recorded, and the grants it kept are voided."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/wrap.go
+  package: ./internal/restoreguard
+  tests:
+    - TestAccessReviewRemovalIsReplayed
+  find: |
+    				if keyOf(x) == keyOf(a) && x.CreatedAt.Equal(a.CreatedAt) {
+  replace: |
+    				if keyOf(x) == keyOf(a) || a.Ref != "" {

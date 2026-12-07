@@ -338,6 +338,12 @@ type Config struct {
 
 	SQLitePath string
 	ListenAddr string
+
+	// RestoreGuardDir is a directory the backups leave out, where the
+	// gateway keeps its copy of the restore guard and the ledger of removals
+	// (internal/restoreguard). Empty: a restore is detected only when the
+	// restore runs -after-restore.
+	RestoreGuardDir string
 }
 
 // Load reads configuration from the environment and validates it. The
@@ -370,6 +376,7 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 		TOTPSetupCode:   strings.TrimSpace(getenv("TOTP_SETUP_CODE", "")),
 		SQLitePath:      getenv("SQLITE_PATH", "/data/auth.db"),
 		ListenAddr:      getenv("LISTEN_ADDR", ":8080"),
+		RestoreGuardDir: strings.TrimSpace(getenv("RESTORE_GUARD_DIR", "")),
 	}
 
 	var err error

@@ -122,6 +122,7 @@ func (m *Manager) pkCookie(register bool) (name, typ string) {
 // register is true, for adding a passkey.
 func (m *Manager) SetPasskeyChallenge(w http.ResponseWriter, register bool, c PasskeyChallenge, ttl time.Duration, now time.Time) error {
 	name, typ := m.pkCookie(register)
+	c.Minted = now.Unix()
 	tok, err := m.encode(typ, c, now.Add(ttl))
 	if err != nil {
 		return err

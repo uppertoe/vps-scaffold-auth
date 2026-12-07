@@ -1,0 +1,161 @@
+package restoreguard
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/uppertoe/vps-scaffold-auth/internal/logsafe"
+	"github.com/uppertoe/vps-scaffold-auth/internal/store"
+)
+
+// Replayed counts what Replay made again.
+type Replayed struct {
+	Entries        int // entries given
+	UpTo           int // of them, those a partial record reaches to (UpTo); set by the caller
+	Failed         int // entries that could not be made again
+	CardsLost      int // cards withdrawn because their replacement was lost
+	Authenticators int // authenticators removed again
+}
+
+// Replay makes each entry's removal again, in order, on the database
+// itself (not through Wrap, so nothing is recorded twice). Each removal is
+// idempotent: one already made, or of something the restored database does
+// not hold, changes nothing. A removal that fails is logged and counted, and
+// the rest carry on.
+func (g *Guard) Replay(ctx context.Context, entries []Entry) Replayed {
+	out := Replayed{Entries: len(entries)}
+	for _, e := range entries {
+		if err := g.replayOne(ctx, e, &out); err != nil {
+			out.Failed++
+			args := make([]string, len(e.Args))
+			for i, a := range e.Args {
+				args[i] = logsafe.Value(a)
+			}
+			slog.Error(LogReplayFailed, "kind", logsafe.Value(e.Kind), "args", args, "err", logsafe.Err(err))
+		}
+	}
+	return out
+}
+
+func (g *Guard) replayOne(ctx context.Context, e Entry, out *Replayed) error {
+	db := g.db
+	want := map[string]int{
+		KindPasskey: 1, KindCard: 1, KindCardReplaced: 1, KindAuthenticator: 2, KindMember: 2,
+		KindGroup: 1, KindInclude: 2, KindDomain: 2, KindRole: 4, KindRoleUntil: 5, KindReader: 2,
+	}
+	n, known := want[e.Kind]
+	var bad bool
+	switch {
+	case e.Kind == KindSync:
+		bad = len(e.Args) < 2
+	case e.Kind == KindGuest:
+		bad = len(e.Args) < 1
+	case !known:
+		bad = true
+	default:
+		bad = len(e.Args) != n
+	}
+	if bad {
+		return fmt.Errorf("an entry of kind %q with %d arguments", e.Kind, len(e.Args))
+	}
+	a := e.Args
+	switch e.Kind {
+	case KindPasskey:
+		id, err := base64.RawURLEncoding.DecodeString(a[0])
+		if err != nil {
+			return err
+		}
+		p, ok, err := db.PasskeyByCredentialID(ctx, id)
+		if err != nil || !ok {
+			return err
+		}
+		_, err = db.DeletePasskey(ctx, p.Email, p.ID)
+		return err
+	case KindCard, KindCardReplaced:
+		c, ok, err := db.LookupBreakGlassByTokenHash(ctx, a[0])
+		if err != nil || !ok || c.Status != store.BreakGlassActive {
+			return err
+		}
+		if err := db.RevokeBreakGlassCode(ctx, c.ID); err != nil {
+			return err
+		}
+		if e.Kind == KindCardReplaced {
+			out.CardsLost++
+		}
+		return nil
+	case KindAuthenticator:
+		// Only the secret that was replaced or removed: a newer one, set up
+		// before the backup was taken, stays.
+		cur, ok, err := db.GetTOTPSecret(ctx, a[0])
+		if err != nil || !ok || g.idOf(cur) != a[1] {
+			return err
+		}
+		if err := db.DeleteTOTPSecret(ctx, a[0]); err != nil {
+			return err
+		}
+		out.Authenticators++
+		return nil
+	case KindMember:
+		return db.RemoveGroupMember(ctx, a[0], a[1])
+	case KindSync:
+		for _, addr := range a[1:] {
+			if err := db.RemoveGroupMember(ctx, a[0], addr); err != nil {
+				return err
+			}
+		}
+		return nil
+	case KindGroup:
+		err := db.DeleteGroup(ctx, a[0])
+		if errors.Is(err, store.ErrGroupHoldsRoles) {
+			// A role given to the group before the backup and taken after
+			// it is recorded (and made again) before the deletion; one
+			// still held was given after the deletion's entry, so the
+			// group stays.
+			return nil
+		}
+		return err
+	case KindInclude:
+		return db.RemoveGroupInclude(ctx, a[0], a[1])
+	case KindDomain:
+		return db.RemoveGroupDomain(ctx, a[0], a[1])
+	case KindRole:
+		return db.ApplyRoleChanges(ctx, nil, []store.RoleAssignment{{App: a[0], Role: a[1], Kind: a[2], Ref: a[3]}}, nil)
+	case KindRoleUntil:
+		// Only ever an earlier end: an assignment that ends sooner already,
+		// or is not there, is left alone.
+		n, err := strconv.ParseInt(a[4], 10, 64)
+		if err != nil {
+			return err
+		}
+		until := time.Unix(n, 0)
+		cur, err := db.ListRoleAssignments(ctx, a[0])
+		if err != nil {
+			return err
+		}
+		for _, c := range cur {
+			if keyOf(c) != (roleKey{a[0], a[1], a[2], a[3]}) || !narrows(c.Until, until) {
+				continue
+			}
+			next := c
+			next.Until = until
+			return db.ApplyRoleChanges(ctx, []store.RoleAssignment{next}, []store.RoleAssignment{c}, nil)
+		}
+		return nil
+	case KindReader:
+		_, err := db.WithdrawMemberReader(ctx, a[0], a[1])
+		return err
+	case KindGuest:
+		// The lists the deletion took the guest off, and no other: a feed's
+		// list, which the deletion kept, stays.
+		lists := a[1:]
+		_, err := db.DeleteGuestAccount(ctx, a[0], func(g string) bool { return !slices.Contains(lists, g) })
+		return err
+	}
+	return nil
+}

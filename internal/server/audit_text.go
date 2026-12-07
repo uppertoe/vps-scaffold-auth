@@ -121,7 +121,7 @@ func (s *Server) auditText(w *rolesWorld, e store.AdminEvent) auditRow {
 		if size, ok := strings.CutPrefix(e.Detail, "size="); ok {
 			row.Detail = fmt.Sprintf(msgAuditPrinted, size)
 		}
-	case store.AdminActionSessionsEndAll:
+	case store.AdminActionSessionsEndAll, store.AdminActionRestoreDetected:
 		if n, err := strconv.Atoi(e.Detail); err == nil {
 			row.Detail = counted(n, msgAuditSession1, msgAuditSessions)
 		}

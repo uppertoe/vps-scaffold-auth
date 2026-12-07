@@ -48,6 +48,7 @@ setting, for the owner to decide.
 | `RATELIMIT_SENDS_PER_IP` | 60 code emails an hour per network | Yes | |
 | `ACCESS_REVIEW_UNUSED` | 180 days; a role given to one person and unused for that long is removed after a notice | Yes | From 30 to 365 days, or `off`. Nothing is removed until the period has passed since the upgrade, and only person grants are removed (G86) |
 | `ACCESS_REVIEW_NOTICE` | 14 days | Yes | At most half of `ACCESS_REVIEW_UNUSED`; a removal always waits the whole notice (G86) |
+| `RESTORE_GUARD_DIR` | Unset; a restore is detected only when the restore runs `-after-restore` | No | The reference compose file sets `/guard` on a volume of its own, which the backups must leave out (G87) |
 | `LOG_DECISIONS` | Off | Yes | The access log and the refusal log still record each person's admissions and refusals (G68, G76) |
 | `MEMBER_READERS_FILE` | Unset; no members endpoint | Yes | An app reads a group only once an administrator approves it (G22, G32) |
 | `MEMBER_READER_TOKEN_<APP>` | Unset; that app's reads are refused | Yes | Weak or shared tokens are refused (G32) |
