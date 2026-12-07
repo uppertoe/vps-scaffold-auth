@@ -1,0 +1,230 @@
+package server
+
+import (
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/uppertoe/vps-scaffold-auth/internal/config"
+	"github.com/uppertoe/vps-scaffold-auth/internal/ratelimit"
+	"github.com/uppertoe/vps-scaffold-auth/internal/store"
+)
+
+// Addresses for the per-client limits: two in one IPv6 /64, one in another
+// /64, two IPv4 addresses, and the first IPv4 address written as an
+// IPv4-mapped IPv6 address.
+const (
+	v6a       = "2001:db8:1:2::1"
+	v6aOther  = "2001:db8:1:2:abcd:ef01:2345:6789"
+	v6b       = "2001:db8:1:3::1"
+	v4a       = "203.0.113.7"
+	v4b       = "203.0.113.8"
+	v4aMapped = "::ffff:203.0.113.7"
+)
+
+func TestLimitKey(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{v4a, v4a},
+		{v4aMapped, v4a},
+		{v6a, "2001:db8:1:2::/64"},
+		{v6aOther, "2001:db8:1:2::/64"},
+		{v6b, "2001:db8:1:3::/64"},
+		{"fe80::1%eth0", "fe80::/64"},
+		{"not an address", "not an address"},
+	} {
+		if got := limitKey(c.in); got != c.want {
+			t.Errorf("limitKey(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}
+
+// postFrom posts form to path as the client at ip, as Caddy would forward
+// it, with cookies.
+func postFrom(h http.Handler, path, ip string, form url.Values, cookies []*http.Cookie) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("X-Forwarded-For", ip)
+	req.RemoteAddr = "10.0.0.1:1234"
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+// wantBuckets checks, for a limit of one, which clients share an allowance:
+// fresh starts a new gateway and returns try, which reports whether a
+// request from ip was refused. Two addresses in one IPv6 /64 share one, as
+// do an IPv4 address and its IPv4-mapped form; two /64s, or two IPv4
+// addresses, do not.
+func wantBuckets(t *testing.T, what string, fresh func() func(ip string) bool) {
+	t.Helper()
+	for _, c := range []struct {
+		first, second string
+		shared        bool
+	}{
+		{v6a, v6aOther, true},
+		{v6a, v6b, false},
+		{v4a, v4b, false},
+		{v4a, v4aMapped, true},
+	} {
+		try := fresh()
+		if try(c.first) {
+			t.Fatalf("%s: the first request from %s was refused", what, c.first)
+		}
+		if got := try(c.second); got != c.shared {
+			t.Errorf("%s: after %s, a request from %s refused = %v, want %v", what, c.first, c.second, got, c.shared)
+		}
+	}
+}
+
+// /request's per-client limit is one allowance for an IPv6 /64, and one for
+// each IPv4 address.
+func TestRequestLimitKeyedByPrefix(t *testing.T) {
+	wantBuckets(t, "/request", func() func(string) bool {
+		srv, _ := testServerWith(t, func(c *config.Config) {
+			c.RateLimitPerIP = config.RateLimit{Count: 1, Window: time.Hour}
+		})
+		h := srv.Handler()
+		return func(ip string) bool {
+			return postFrom(h, "/request", ip, url.Values{"email": {"user@example.com"}}, nil).Code == http.StatusTooManyRequests
+		}
+	})
+}
+
+// codeState requests a code for addr from an address of its own and returns
+// the sign-in state cookies.
+func codeState(t *testing.T, h http.Handler, addr string) []*http.Cookie {
+	t.Helper()
+	rec := postFrom(h, "/request", "198.51.100.1", url.Values{"email": {addr}}, nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("/request answered %d", rec.Code)
+	}
+	return rec.Result().Cookies()
+}
+
+// The per-client limit on wrong codes is one allowance for an IPv6 /64.
+func TestWrongCodeLimitKeyedByPrefix(t *testing.T) {
+	wantBuckets(t, "/verify-code", func() func(string) bool {
+		srv, _ := testServerWith(t, func(c *config.Config) {
+			c.RateLimitWrongCodesPerIP = config.RateLimit{Count: 1, Window: time.Hour}
+			c.OTPMaxAttempts = 100
+		})
+		h := srv.Handler()
+		cookies := codeState(t, h, "user@example.com")
+		return func(ip string) bool {
+			return postFrom(h, "/verify-code", ip, url.Values{"code": {"nope"}}, cookies).Code == http.StatusTooManyRequests
+		}
+	})
+}
+
+// The cap on wrong guesses at one code from one client is kept for an IPv6
+// /64, so a host cannot reset it by picking new addresses in its own /64.
+func TestCodeAttemptCapKeyedByPrefix(t *testing.T) {
+	wantBuckets(t, "the attempt cap", func() func(string) bool {
+		srv, _ := testServerWith(t, func(c *config.Config) {
+			c.OTPMaxAttempts = 2 // the second wrong guess from one client reaches it
+			c.OTPMaxTotalAttempts = 100
+		})
+		h := srv.Handler()
+		cookies := codeState(t, h, "user@example.com")
+		return func(ip string) bool {
+			body := postFrom(h, "/verify-code", ip, url.Values{"code": {"nope"}}, cookies).Body.String()
+			return strings.Contains(body, "entered incorrectly too many times")
+		}
+	})
+}
+
+// The send allowance per address and client, and the per-client send cap,
+// are each one allowance for an IPv6 /64.
+func TestSendLimitsKeyedByPrefix(t *testing.T) {
+	ctx := context.Background()
+	wantBuckets(t, "the per-client send cap", func() func(string) bool {
+		srv, _ := testServerWith(t, func(c *config.Config) {
+			c.RateLimitSendsPerIP = config.RateLimit{Count: 1, Window: time.Hour}
+		})
+		n := 0
+		return func(ip string) bool {
+			n++
+			// A different address each time, so only the per-client cap is shared.
+			return !srv.allowSend(ctx, []string{"a@example.com", "b@example.com"}[n-1], ip, srv.now())
+		}
+	})
+	wantBuckets(t, "the send allowance per address and client", func() func(string) bool {
+		srv, _ := testServerWith(t, func(c *config.Config) {
+			c.RateLimitPerEmail = config.RateLimit{Count: 1, Window: time.Hour}
+			c.RateLimitSendsPerIP = config.RateLimit{Count: 100, Window: time.Hour}
+		})
+		return func(ip string) bool {
+			return !srv.allowSend(ctx, "a@example.com", ip, srv.now())
+		}
+	})
+}
+
+// Scanning a card's address is limited per client, one allowance for an IPv6
+// /64.
+func TestCardScanLimitKeyedByPrefix(t *testing.T) {
+	wantBuckets(t, "a card scan", func() func(string) bool {
+		srv, _ := testServerWith(t, func(c *config.Config) {
+			c.RateLimitBreakGlassPerIP = config.RateLimit{Count: 1, Window: time.Hour}
+		})
+		h := srv.Handler()
+		return func(ip string) bool {
+			req := httptest.NewRequest(http.MethodGet, "/break/no-such-card", nil)
+			req.Header.Set("X-Forwarded-For", ip)
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			return rec.Code == http.StatusTooManyRequests
+		}
+	})
+}
+
+// The members endpoint's limit on requests without a valid token is one
+// allowance for an IPv6 /64 of the private network.
+func TestMembersLimitKeyedByPrefix(t *testing.T) {
+	srv, h := membersServer(t)
+	srv.members.perIP = ratelimit.New(1, time.Hour)
+	call := func(ip string) int {
+		req := httptest.NewRequest(http.MethodGet, "/v1/groups/coordinators/members", nil)
+		req.RemoteAddr = "[" + ip + "]:41000"
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	if got := call("fd00:1:2:3::1"); got != http.StatusUnauthorized {
+		t.Fatalf("the first request answered %d, want 401", got)
+	}
+	if got := call("fd00:1:2:3::2"); got != http.StatusTooManyRequests {
+		t.Errorf("a second address in the same /64 answered %d, want 429", got)
+	}
+	if got := call("fd00:1:2:4::1"); got != http.StatusUnauthorized {
+		t.Errorf("an address in another /64 answered %d, want 401", got)
+	}
+}
+
+// The limits are keyed by the /64, but the sign-in record that the Audit page
+// shows keeps the client's full address.
+func TestAuditKeepsFullIPv6Address(t *testing.T) {
+	srv, _ := testServer(t)
+	h := srv.Handler()
+	cookies := codeState(t, h, "user@example.com")
+	postFrom(h, "/verify-code", v6aOther, url.Values{"code": {"nope"}}, cookies)
+	events, err := srv.store.ListAuthEventsFiltered(context.Background(), store.AccessFilter{}, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range events {
+		if e.Outcome == store.AuthOutcomeWrongCode {
+			if e.ClientIP != v6aOther {
+				t.Errorf("the wrong code is recorded from %q, want %q", e.ClientIP, v6aOther)
+			}
+			return
+		}
+	}
+	t.Fatalf("no wrong code recorded: %+v", events)
+}

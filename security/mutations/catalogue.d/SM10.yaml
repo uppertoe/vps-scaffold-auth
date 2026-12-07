@@ -9,6 +9,6 @@
   tests:
     - TestCodeRequestsLimitedPerAddress
   find: |
-    	if !s.ipLimiter.Allow(clientIP(r)) {
+    	if !s.ipLimiter.Allow(clientKey(r)) {
   replace: |
     	if false {

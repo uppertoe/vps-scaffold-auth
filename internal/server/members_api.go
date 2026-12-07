@@ -174,7 +174,7 @@ func (s *Server) handleGroupMembers(w http.ResponseWriter, r *http.Request) {
 	token, hasBearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	reader, next, ok := api.reader(strings.TrimSpace(token))
 	if !hasBearer || !ok {
-		if !api.perIP.Allow(ip) {
+		if !api.perIP.Allow(limitKey(ip)) {
 			membersError(w, http.StatusTooManyRequests, "too many requests")
 			return
 		}

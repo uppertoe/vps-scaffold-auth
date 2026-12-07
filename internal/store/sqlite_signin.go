@@ -105,6 +105,8 @@ func (s *SQLite) WrongCodesToday(ctx context.Context, email, day string) (int, e
 // email cannot delete a code the legitimate user still holds. The code is removed
 // only on a correct guess or expiry. clientIP is non-spoofable at this layer
 // (rightmost XFF + Caddy overwrites it), so the per-IP scoping cannot be rotated.
+// The server passes the client's rate-limit key (limitKey), which for IPv6 is
+// the /64, so a host cannot rotate it by picking new addresses in its own /64.
 //
 // The daily caps are checked first, inside the same transaction as the
 // counts, so that simultaneous guesses cannot all pass them (the pool holds

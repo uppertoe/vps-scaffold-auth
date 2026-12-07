@@ -1,0 +1,16 @@
+# An IPv4-mapped address keyed apart from its IPv4 address (internal/server/handlers.go)
+
+- id: SM197
+  control: "An IPv4-mapped IPv6 address shares the allowance of its IPv4 address."
+  row: C8
+  asvs: V2.4.1
+  file: internal/server/handlers.go
+  package: ./internal/server
+  tests:
+    - TestLimitKey
+    - TestRequestLimitKeyedByPrefix
+  find: |
+    	addr = addr.Unmap()
+    	if addr.Is4() {
+  replace: |
+    	if addr.Is4() {

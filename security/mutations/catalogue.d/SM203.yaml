@@ -1,0 +1,14 @@
+# Card scans limited by the whole client address (internal/server/card_scan.go)
+
+- id: SM203
+  control: "Scanning a card's address is limited per IPv6 /64."
+  row: C8
+  asvs: V2.4.1
+  file: internal/server/card_scan.go
+  package: ./internal/server
+  tests:
+    - TestCardScanLimitKeyedByPrefix
+  find: |
+    	if !s.viewLimiter.Allow(limitKey(ip)) {
+  replace: |
+    	if !s.viewLimiter.Allow(ip) {
