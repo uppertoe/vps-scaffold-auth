@@ -201,7 +201,7 @@ func (s *Server) checkAdminCode(r *http.Request, email, code string, now time.Ti
 		secret, ok, err := s.getTOTPSecret(r.Context(), email)
 		return secret, err == nil && ok
 	}
-	switch s.checkTOTPCode(r, email, code, stored, now) {
+	switch s.checkTOTPCode(r, email, code, stored, nil, now) {
 	case codeOK:
 		return "", http.StatusOK, true
 	case codeBusy:

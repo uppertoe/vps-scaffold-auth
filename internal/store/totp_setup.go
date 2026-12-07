@@ -81,6 +81,11 @@ type TOTPPending struct {
 	Source    string
 	CodeHash  string
 	ExpiresAt time.Time
+	// UsedStep is the time step of the code that confirmed the secret,
+	// saved with it by ConfirmTOTPPending as its last accepted step, so that
+	// code cannot pass the admin step again. It is not part of the pending
+	// row.
+	UsedStep int64
 }
 
 // SaveTOTPSetupCode stores a setup code, replacing any earlier code for the
@@ -251,8 +256,8 @@ func (s *SQLite) ConfirmTOTPPending(ctx context.Context, p TOTPPending, admins [
 		return ErrTOTPPendingGone
 	}
 	if _, err := tx.ExecContext(ctx, `
-INSERT INTO totp_secrets (email, secret) VALUES (?, ?)
-ON CONFLICT(email) DO UPDATE SET secret = excluded.secret`, p.Email, p.Secret); err != nil {
+INSERT INTO totp_secrets (email, secret, last_step) VALUES (?, ?, ?)
+ON CONFLICT(email) DO UPDATE SET secret = excluded.secret, last_step = excluded.last_step`, p.Email, p.Secret, p.UsedStep); err != nil {
 		return err
 	}
 	return tx.Commit()

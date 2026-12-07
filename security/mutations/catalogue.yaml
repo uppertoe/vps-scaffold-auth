@@ -867,3 +867,61 @@
     	return at > 1 && at <= now && now-at <= int64(adminStepMaxAge.Seconds())
   replace: |
     	return at > 1 && now-at <= int64(adminStepMaxAge.Seconds())
+
+# The stored authenticator step (internal/store/sqlite_signin.go,
+# internal/store/totp_setup.go, internal/server/totp_setup.go)
+
+- id: SM60
+  control: "An authenticator code of a step at or below the last one accepted is refused, after a restart too."
+  row: G6
+  asvs: V6.5.1
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestUseTOTPStep
+    - TestUseTOTPStepRace
+  find: |
+    	res, err := s.db.ExecContext(ctx, `UPDATE totp_secrets SET last_step = ? WHERE email = ? AND last_step < ?`, step, email, step)
+  replace: |
+    	res, err := s.db.ExecContext(ctx, `UPDATE totp_secrets SET last_step = ? WHERE email = ? AND last_step <= ?`, step, email, step)
+
+- id: SM61
+  control: "The gateway refuses a code whose step the database has already accepted."
+  row: G6
+  asvs: V6.5.1
+  file: internal/server/totp_setup.go
+  package: ./internal/server
+  tests:
+    - TestTOTPCodeRefusedAfterARestart
+    - TestTOTPCodeRacedOnTwoBrowsers
+  find: |
+    	} else if !fresh {
+  replace: |
+    	} else if !fresh && false {
+
+- id: SM62
+  control: "The step is recorded before the admin step is granted, so a failure to record it grants nothing."
+  row: G6
+  asvs: V6.5.1
+  file: internal/server/totp_setup.go
+  package: ./internal/server
+  tests:
+    - TestTOTPCodeStepUnrecordedGrantsNothing
+  find: |
+    		slog.Error("record totp step", "email", logValue(emailAddr), "err", logErr(err))
+    		return codeUnavailable
+  replace: |
+    		slog.Error("record totp step", "email", logValue(emailAddr), "err", logErr(err))
+
+- id: SM63
+  control: "A new authenticator is saved with the step of the code that confirmed it."
+  row: G6
+  asvs: V6.5.1
+  file: internal/store/totp_setup.go
+  package: ./internal/store
+  tests:
+    - TestConfirmTOTPPendingSavesTheStep
+  find: |
+    ON CONFLICT(email) DO UPDATE SET secret = excluded.secret, last_step = excluded.last_step`, p.Email, p.Secret, p.UsedStep); err != nil {
+  replace: |
+    ON CONFLICT(email) DO UPDATE SET secret = excluded.secret, last_step = excluded.last_step`, p.Email, p.Secret, 0); err != nil {

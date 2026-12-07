@@ -249,7 +249,16 @@ const (
 // per-network cap, the per-account cap (reserved before the check, so
 // concurrent submissions cannot pass it together) and the replay guard. The
 // secret is read only after the caps are passed.
-func (s *Server) checkTOTPCode(r *http.Request, emailAddr, code string, secret func() (string, bool), now time.Time) codeCheck {
+//
+// The replay guard is the stored step: a code checked against the stored
+// secret (pending nil) is accepted only once its time step has been recorded
+// in the database as later than the last one accepted (UseTOTPStep), before
+// anything is granted, so a restart cannot let it be used again and two
+// requests racing with it cannot both pass. A pending secret is not stored
+// yet: its code's step is written to *pending, and saved with the secret
+// (ConfirmTOTPPending). The memory guard (totpReplay) is kept as a fast
+// path in front of both.
+func (s *Server) checkTOTPCode(r *http.Request, emailAddr, code string, secret func() (string, bool), pending *int64, now time.Time) codeCheck {
 	ip := clientIP(r)
 	if !s.wrongCodes.Allow(ip) {
 		return codeBusy
@@ -264,11 +273,21 @@ func (s *Server) checkTOTPCode(r *http.Request, emailAddr, code string, secret f
 		return codeLocked
 	}
 	key, ok := secret()
-	if !ok || !totp.Validate(code, key) {
+	step, valid := totp.ValidateStep(code, key)
+	if !ok || !valid {
 		s.recordAuth(r, emailAddr, store.AuthEventTOTP, store.AuthOutcomeWrongCode)
 		return codeWrong
 	}
 	if !s.totpReplay.use(emailAddr, code) {
+		s.recordAuth(r, emailAddr, store.AuthEventTOTP, store.AuthOutcomeReplayed)
+		return codeReused
+	}
+	if pending != nil {
+		*pending = step
+	} else if fresh, err := s.store.UseTOTPStep(r.Context(), emailAddr, step); err != nil {
+		slog.Error("record totp step", "email", logValue(emailAddr), "err", logErr(err))
+		return codeUnavailable
+	} else if !fresh {
 		s.recordAuth(r, emailAddr, store.AuthEventTOTP, store.AuthOutcomeReplayed)
 		return codeReused
 	}
@@ -461,7 +480,7 @@ func (s *Server) handleTOTPSetupConfirm(w http.ResponseWriter, r *http.Request) 
 		s.renderSetup(w, r, id, rd, http.StatusInternalServerError, msgSetupFailed)
 		return
 	}
-	if c := s.checkTOTPCode(r, id.Email, strings.TrimSpace(r.PostFormValue("code")), func() (string, bool) { return secret, true }, now); c != codeOK {
+	if c := s.checkTOTPCode(r, id.Email, strings.TrimSpace(r.PostFormValue("code")), func() (string, bool) { return secret, true }, &p.UsedStep, now); c != codeOK {
 		msg, status := confirmMessage(c)
 		s.renderSetup(w, r, id, rd, status, msg)
 		return

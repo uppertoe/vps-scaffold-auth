@@ -95,6 +95,10 @@ type Store interface {
 	// record sequence would let every concurrent submission pass the check
 	// before any failure was recorded. A successful login clears the counter.
 	ReserveTOTPAttempt(ctx context.Context, email string, window time.Duration, now time.Time) (int, error)
+	// UseTOTPStep records the time step of an accepted authenticator code
+	// for the stored secret, refusing a step at or below the last one
+	// (SQLite.UseTOTPStep).
+	UseTOTPStep(ctx context.Context, email string, step int64) (bool, error)
 	// ClearTOTPFailures resets the counter after a success.
 	ClearTOTPFailures(ctx context.Context, email string) error
 	// DeleteTOTPSecret removes the TOTP secret for an admin email (no-op if

@@ -932,7 +932,11 @@
     - test FuzzStatefulSessions
     - row G83
     - row G85
-  note: "An emailed code is deleted when used, and an authenticator code is refused a second time, though a restart forgets the authenticator codes used (G85)."
+    - test TestTOTPCodeRefusedAfterARestart
+    - test TestTOTPCodeRacedOnTwoBrowsers
+    - mutation SM60
+    - mutation SM61
+  note: "An emailed code is deleted when used, and an authenticator code is refused a second time, also after a restart, since the last step accepted is kept in the database (G85)."
 - id: V6.5.2
   level: 2
   status: not-applicable

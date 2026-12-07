@@ -54,6 +54,23 @@ func TestValidateSkew(t *testing.T) {
 	}
 }
 
+// ValidateStep reports the step whose code was given, for each step accepted,
+// and refuses what Validate refuses.
+func TestValidateStep(t *testing.T) {
+	at := time.Unix(1_800_000_000, 0)
+	now := stepAt(at)
+	for d := -2; d <= 2; d++ {
+		code, _ := GenerateCode(rfcSecret, at.Add(time.Duration(d*period)*time.Second))
+		step, ok := validateStepAt(code, rfcSecret, at)
+		if want := d >= -1 && d <= 1; ok != want || (ok && step != now+int64(d)) {
+			t.Errorf("step %+d: %d, %v; want %d, %v", d, step, ok, now+int64(d), want)
+		}
+	}
+	if _, ok := validateStepAt("abcdef", rfcSecret, at); ok {
+		t.Error("a code that is not digits was accepted")
+	}
+}
+
 // An enrolled secret is 20 random bytes in unpadded base32, and its URL
 // carries the parameters in key order, escaped as a path is.
 func TestEnrollAndURL(t *testing.T) {

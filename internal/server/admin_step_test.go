@@ -31,7 +31,9 @@ func (d *doorCodes) next(t *testing.T) string {
 	if d.used == nil {
 		d.used = map[string]bool{}
 	}
-	for _, off := range []time.Duration{0, 30 * time.Second, -30 * time.Second} {
+	// In step order: the gateway refuses a code of a step at or below the
+	// last one it accepted.
+	for _, off := range []time.Duration{-30 * time.Second, 0, 30 * time.Second} {
 		code, _ := totp.GenerateCode(d.secret, time.Now().Add(off))
 		if !d.used[code] {
 			d.used[code] = true

@@ -40,7 +40,10 @@ func setupServer(t *testing.T, adjust func(*config.Config)) (*Server, *captureSe
 	secret := provisionTOTP(t, srv, "admin@example.com")
 	admin := newClient(t, srv.Handler())
 	loginAs(t, admin, sender, "admin@example.com", nil)
-	if rec := stepUp(t, admin, totpNow(t, secret, time.Now()), ""); rec.Code != http.StatusFound {
+	// A period early, so that a test can use the current period's code and
+	// the next one after it: the gateway refuses a code of a step at or
+	// below the last one it accepted.
+	if rec := stepUp(t, admin, totpNow(t, secret, time.Now().Add(-30*time.Second)), ""); rec.Code != http.StatusFound {
 		t.Fatalf("admin step = %d", rec.Code)
 	}
 	return srv, sender, admin
@@ -498,7 +501,7 @@ func TestReplaceOwnAuthenticator(t *testing.T) {
 	old, _ := storedSecret(t, srv, "admin@example.com")
 	stepped, plain := newClient(t, srv.Handler()), newClient(t, srv.Handler())
 	loginAs(t, stepped, sender, "admin@example.com", nil)
-	if rec := stepUp(t, stepped, totpNow(t, old, time.Now().Add(-30*time.Second)), ""); rec.Code != http.StatusFound {
+	if rec := stepUp(t, stepped, totpNow(t, old, time.Now()), ""); rec.Code != http.StatusFound {
 		t.Fatalf("second session's step = %d", rec.Code)
 	}
 	loginAs(t, plain, sender, "admin@example.com", nil)
@@ -780,7 +783,7 @@ func startOwn(t *testing.T, c *client, code string) *httptest.ResponseRecorder {
 func TestStolenTierCannotReplaceTheAuthenticator(t *testing.T) {
 	srv, _, admin := setupServer(t, nil)
 	old, _ := storedSecret(t, srv, "admin@example.com")
-	used := totpNow(t, old, time.Now()) // the step setupServer took
+	used := totpNow(t, old, time.Now().Add(-30*time.Second)) // the step setupServer took
 	for name, code := range map[string]string{"no code": "", "a wrong code": "000000", "a used code": used} {
 		rec := startOwn(t, admin, code)
 		if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "has not been replaced") {

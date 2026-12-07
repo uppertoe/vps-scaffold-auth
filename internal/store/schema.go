@@ -134,6 +134,9 @@ var laterColumns = []struct{ table, column, def string }{
 	// A domain group's expected address form (address_form.go in the
 	// server); NULL for no check.
 	{"groups", "address_form", "TEXT"},
+	// The time step of the last authenticator code accepted for the
+	// secret (UseTOTPStep); 0 for none.
+	{"totp_secrets", "last_step", "INTEGER NOT NULL DEFAULT 0"},
 }
 
 // addLaterColumns adds each of laterColumns that the database lacks.

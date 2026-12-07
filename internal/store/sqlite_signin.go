@@ -266,6 +266,21 @@ ON CONFLICT(email) DO UPDATE SET secret = excluded.secret`, email, secret)
 	return err
 }
 
+// UseTOTPStep records step as the last authenticator code accepted for the
+// address's stored secret, and reports false, recording nothing, when a code
+// of that step or a later one has already been accepted, or the address has
+// no secret. The comparison and the write are one statement, so of two
+// requests racing with one code only one is accepted, and a restart, which
+// empties the gateway's memory, forgets nothing.
+func (s *SQLite) UseTOTPStep(ctx context.Context, email string, step int64) (bool, error) {
+	res, err := s.db.ExecContext(ctx, `UPDATE totp_secrets SET last_step = ? WHERE email = ? AND last_step < ?`, step, email, step)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n == 1, err
+}
+
 // DeleteTOTPSecret removes the secret for an email (no-op if absent).
 func (s *SQLite) DeleteTOTPSecret(ctx context.Context, email string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM totp_secrets WHERE email = ?`, email)

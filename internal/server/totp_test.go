@@ -206,6 +206,109 @@ func TestTOTPCodeCannotBeReplayed(t *testing.T) {
 	}
 }
 
+// The replay guard is kept in the database: a code used at the admin door is
+// refused on another browser after a restart, which empties the gateway's
+// memory (G84). Before the fix, the restart let it through.
+func TestTOTPCodeRefusedAfterARestart(t *testing.T) {
+	srv, sender := testServer(t)
+	srv.cfg.TOTPEnabled = true
+	secret := provisionTOTP(t, srv, "admin@example.com")
+	code := totpNow(t, secret, time.Now())
+	first := newClient(t, srv.Handler())
+	loginAs(t, first, sender, "admin@example.com", nil)
+	if got := stepUp(t, first, code, "").Code; got != http.StatusFound {
+		t.Fatalf("first use = %d, want 302", got)
+	}
+	restarted, err := New(srv.cfg, srv.store, sender)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restarted.now = srv.now
+	again := newClient(t, restarted.Handler())
+	loginAs(t, again, sender, "admin@example.com", nil)
+	rec := stepUp(t, again, code, "")
+	if rec.Code != http.StatusUnauthorized || !strings.Contains(rec.Body.String(), "already been used") {
+		t.Fatalf("the code after a restart = %d, want 401 already used", rec.Code)
+	}
+	if again.get("/admin/break", nil).Code == http.StatusOK {
+		t.Fatal("the replayed code gave the admin tier")
+	}
+}
+
+// stepFails fails UseTOTPStep, as a database that cannot be written would.
+type stepFails struct{ store.Store }
+
+func (stepFails) UseTOTPStep(context.Context, string, int64) (bool, error) {
+	return false, errors.New("disk full")
+}
+
+// A code whose step cannot be recorded passes nothing: the step is written
+// before the admin step is granted, so a crash or a failed write cannot leave
+// a granted step whose code could be used again.
+func TestTOTPCodeStepUnrecordedGrantsNothing(t *testing.T) {
+	srv, sender := testServer(t)
+	srv.cfg.TOTPEnabled = true
+	secret := provisionTOTP(t, srv, "admin@example.com")
+	srv.store = stepFails{srv.store}
+	c := newClient(t, srv.Handler())
+	loginAs(t, c, sender, "admin@example.com", nil)
+	if rec := stepUp(t, c, totpNow(t, secret, time.Now()), ""); rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("a code whose step could not be recorded = %d, want 503", rec.Code)
+	}
+	if c.get("/admin/break", nil).Code == http.StatusOK {
+		t.Fatal("a code whose step could not be recorded gave the admin tier")
+	}
+}
+
+// Two browsers posting one code at the same moment: exactly one passes the
+// step, whatever the memory guard decides, since the stored step is written
+// in one statement.
+func TestTOTPCodeRacedOnTwoBrowsers(t *testing.T) {
+	srv, sender := testServer(t)
+	srv.cfg.TOTPEnabled = true
+	secret := provisionTOTP(t, srv, "admin@example.com")
+	code := totpNow(t, secret, time.Now())
+	for round := 0; round < 5; round++ {
+		// The memory guard is emptied each round, as a restart would, so
+		// only the stored step stands between the two.
+		srv.totpReplay = newTOTPReplay(func() time.Time { return srv.now() })
+		var forms [2]url.Values
+		var cs [2]*client
+		for i := range cs {
+			cs[i] = newClient(t, srv.Handler())
+			loginAs(t, cs[i], sender, "admin@example.com", nil)
+			page := cs[i].get("/totp", nil)
+			forms[i] = url.Values{"code": {code}, "csrf": {extractCSRF(t, page.Body.String())}}
+		}
+		var wg sync.WaitGroup
+		var codes [2]int
+		start := make(chan struct{})
+		for i := range cs {
+			wg.Add(1)
+			go func(i int) {
+				defer wg.Done()
+				<-start
+				codes[i] = cs[i].postForm("/totp", forms[i]).Code
+			}(i)
+		}
+		close(start)
+		wg.Wait()
+		passed := 0
+		for _, c := range codes {
+			if c == http.StatusFound {
+				passed++
+			}
+		}
+		want := 0
+		if round == 0 {
+			want = 1
+		}
+		if passed != want {
+			t.Fatalf("round %d: %d browsers passed the step with one code (%v), want %d", round, passed, codes, want)
+		}
+	}
+}
+
 // The door's form needs its CSRF token and the same-origin check, and a POST
 // with no session goes to sign in with the door as the destination.
 func TestAdminDoorNeedsTokenAndSession(t *testing.T) {
