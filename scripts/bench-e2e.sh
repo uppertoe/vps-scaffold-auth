@@ -90,6 +90,8 @@ EOF
   S "$DC up -d --wait"
   S "cat /root/tokens.txt" | G "cat > /root/tokens.txt"
   scp -F "$GEN_SSH_CONFIG" -q "$OUT/benchload" "$GEN_HOST:/root/benchload"
+  # The generator checks the server's certificates against Caddy's internal CA.
+  S "$DC exec -T caddy cat /data/caddy/pki/authorities/local/root.crt" | G "cat > /root/ca.pem"
 
   say "Starting the sampler and the codes server..."
   S "$STACK/daemons.sh start"
@@ -109,7 +111,7 @@ restart_auth() {
 step() {
   local label=$1; shift
   say "  $label"
-  G "/root/benchload e2e -addr $SUT_IP:443 -tokens /root/tokens.txt -codes http://$SUT_IP:9099 -d $STEP -label ${label}_ $*" \
+  G "/root/benchload e2e -ca /root/ca.pem -addr $SUT_IP:443 -tokens /root/tokens.txt -codes http://$SUT_IP:9099 -d $STEP -label ${label}_ $*" \
     | tee -a "$OUT/results.txt" > "$OUT/last.txt"
   echo "${label}_load=$(S 'cat /proc/loadavg' | cut -d' ' -f1)" >> "$OUT/results.txt"
 }

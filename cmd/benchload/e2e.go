@@ -13,6 +13,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/tls"
+	"crypto/x509"
 	"flag"
 	"fmt"
 	"html"
@@ -175,17 +176,29 @@ func e2eLoad(args []string) {
 	codesURL := fs.String("codes", "", "the codes server (benchload codes), for -mix real")
 	label := fs.String("label", "", "a prefix for every key printed")
 	prime := fs.Bool("prime", false, "first send one guarded request for each session, not counted")
+	caFile := fs.String("ca", "", "the PEM certificate of the CA that issued the server's certificates (Caddy's internal CA); required")
 	fs.Parse(args)
 
 	tokens := readTokens(*tokensFile, *nSessions)
+	if *caFile == "" {
+		fail("e2e: -ca is required: the server's certificates are checked against it")
+	}
+	caPEM, err := os.ReadFile(*caFile)
+	if err != nil {
+		fail("e2e: " + err.Error())
+	}
+	roots := x509.NewCertPool()
+	if !roots.AppendCertsFromPEM(caPEM) {
+		fail("e2e: " + *caFile + " holds no PEM certificate")
+	}
 	dialer := &net.Dialer{Timeout: 5 * time.Second, KeepAlive: 30 * time.Second}
 	tr := &http.Transport{
 		DialContext: func(ctx context.Context, network, _ string) (net.Conn, error) {
 			return dialer.DialContext(ctx, network, *addr)
 		},
-		// The CA is Caddy's own, so the certificate is not checked; the
-		// handshake costs the server the same.
-		TLSClientConfig: &tls.Config{InsecureSkipVerify: true, ClientSessionCache: tls.NewLRUClientSessionCache(4096)},
+		// The server's certificates come from Caddy's internal CA, whose
+		// root is given with -ca and checked like any other.
+		TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12, ClientSessionCache: tls.NewLRUClientSessionCache(4096)},
 		MaxIdleConns:    8 * *conns, MaxIdleConnsPerHost: *conns, MaxConnsPerHost: *conns,
 		IdleConnTimeout: 90 * time.Second, DisableCompression: true,
 	}
