@@ -107,6 +107,7 @@ func within(t *testing.T, d time.Duration, what string, f func()) {
 		defer close(done)
 		f()
 	}()
+	d *= raceSlowdown
 	select {
 	case <-done:
 	case <-time.After(d):
