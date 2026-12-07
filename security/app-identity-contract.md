@@ -50,6 +50,9 @@ client sends:
   `reader` claim (C14).
 - `Remote-Name`, `X-Reader`, `X-Auth-App`, `X-Auth-Role` and
   `X-Auth-Require` (C2, C4, C14).
+- `Remote-Assertion-ML-DSA-87`, reserved for the ML-DSA-87 assertion of a
+  later version of this contract. The provider does not send it yet, and the
+  proxy deletes a client's copy on every route, guarded and public (C2).
 
 `X-Reader` is a response header for the browser, not the app. The
 `role_gate` and `role_gate_person` guards set it to `person`, `network` or

@@ -31,10 +31,13 @@ func has(lines []string, want string) bool {
 // Every guard in the shipped catalogues passes the gateway's assertion to the
 // app wherever it passes Remote-User, and deletes a client's copy wherever it
 // deletes a client's identity: in strip_client_identity, in each guard's own
-// strips, and in strip_public. The e2e test proves the chain; this catches a
-// guard added later that misses a line.
+// strips, and in strip_public. A client's copy of the ML-DSA-87 assertion
+// (contract version 2) is deleted in the same places, whether or not the
+// gateway signs one. The e2e test proves the chain; this catches a guard
+// added later that misses a line.
 func TestCaddyCataloguesCarryTheAssertion(t *testing.T) {
 	const copyLine = "request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}"
+	stripped := []string{"Remote-Assertion", "Remote-Assertion-ML-DSA-87"}
 	for _, path := range []string{"deploy/auth.caddy", "deploy/standalone/Caddyfile"} {
 		raw, err := os.ReadFile(path)
 		if err != nil {
@@ -67,18 +70,24 @@ func TestCaddyCataloguesCarryTheAssertion(t *testing.T) {
 			case s == "request_header -X-Auth-App" && !inClient[i]:
 				// A guard's own strips, which only the guard snippets write.
 				strips++
-				if !has(lines[max(0, i-3):min(len(lines), i+4)], "request_header -Remote-Assertion") {
-					t.Errorf("%s:%d: a guard's own strips keep a client's Remote-Assertion", path, i+1)
+				for _, h := range stripped {
+					if !has(lines[max(0, i-3):min(len(lines), i+5)], "request_header -"+h) {
+						t.Errorf("%s:%d: a guard's own strips keep a client's %s", path, i+1, h)
+					}
 				}
 			case s == "(strip_client_identity) {":
 				sawClient = true
-				if !has(block(lines, i), "request_header -Remote-Assertion") {
-					t.Errorf("%s: strip_client_identity keeps a client's Remote-Assertion", path)
+				for _, h := range stripped {
+					if !has(block(lines, i), "request_header -"+h) {
+						t.Errorf("%s: strip_client_identity keeps a client's %s", path, h)
+					}
 				}
 			case s == "(strip_public) {":
 				sawPublic = true
-				if !has(block(lines, i), "header_up -Remote-Assertion") {
-					t.Errorf("%s: strip_public keeps a client's Remote-Assertion", path)
+				for _, h := range stripped {
+					if !has(block(lines, i), "header_up -"+h) {
+						t.Errorf("%s: strip_public keeps a client's %s", path, h)
+					}
 				}
 			}
 		}

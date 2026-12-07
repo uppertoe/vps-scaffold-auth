@@ -18,6 +18,22 @@ import (
 const forgedAssertion = "eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCIsImtpZCI6ImZvcmdlZCJ9." +
 	"eyJzdWIiOiJib3NzQGFkbWlucy5leGFtcGxlIiwicm9sZXMiOiJhZG1pbiJ9.Zm9yZ2Vk"
 
+// forgedMLDSAAssertion stands for a client's copy of the ML-DSA-87
+// assertion (contract version 2). The gateway in this run signs none, so any
+// Remote-Assertion-ML-DSA-87 an app receives is a client's, which every route
+// must delete.
+const forgedMLDSAAssertion = "eyJhbGciOiJNTC1EU0EtODciLCJ0eXAiOiJKV1QiLCJraWQiOiJmb3JnZWQifQ." +
+	"eyJzdWIiOiJib3NzQGFkbWlucy5leGFtcGxlIiwicm9sZXMiOiJhZG1pbiJ9.Zm9yZ2Vk"
+
+// appGotNoMLDSAAssertion checks that the app received no
+// Remote-Assertion-ML-DSA-87, on any route.
+func appGotNoMLDSAAssertion(t *testing.T, what string, h http.Header) {
+	t.Helper()
+	if v := h.Values("Remote-Assertion-ML-DSA-87"); len(v) != 0 {
+		t.Errorf("%s: the app received Remote-Assertion-ML-DSA-87 %q, want none", what, v)
+	}
+}
+
 // assertionCases reports whether the catalogue under test carries the
 // assertion (scripts/e2e.sh sets E2E_ASSERTION); a server's copy that does not
 // yet skips these checks.
@@ -31,6 +47,7 @@ func assertionCases() bool { return os.Getenv("E2E_ASSERTION") != "" }
 // guards do not pass to the app.
 func appGotAssertion(t *testing.T, what string, h http.Header, app, reader string) {
 	t.Helper()
+	appGotNoMLDSAAssertion(t, what, h)
 	if !assertionCases() {
 		return
 	}
@@ -81,6 +98,7 @@ func appGotAssertion(t *testing.T, what string, h http.Header, app, reader strin
 // when the client sent one.
 func appGotNoAssertion(t *testing.T, what string, h http.Header) {
 	t.Helper()
+	appGotNoMLDSAAssertion(t, what, h)
 	if assertionCases() && len(h.Values("Remote-Assertion")) != 0 {
 		t.Errorf("%s: the app received Remote-Assertion %q, want none", what, h.Values("Remote-Assertion"))
 	}
