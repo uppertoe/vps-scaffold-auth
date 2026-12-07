@@ -70,7 +70,7 @@ func FuzzSignInClientData(f *testing.F) {
 	key := a.SPKI()
 	head := a.Head(rp.ID, 0x05)
 	f.Fuzz(func(t *testing.T, cd []byte) {
-		if _, err := rp.VerifyAssertion(a.SignWith(head, cd), fuzzChallenge, key, 0); err == nil && !clientDataAcceptable(cd, "webauthn.get", fuzzChallenge) {
+		if _, err := rp.VerifyAssertion(a.SignWith(head, cd), fuzzChallenge, passkey.AlgES256, key, 0); err == nil && !clientDataAcceptable(cd, "webauthn.get", fuzzChallenge) {
 			t.Fatalf("accepted client data %q", cd)
 		}
 	})
@@ -85,7 +85,7 @@ func FuzzSignInAuthData(f *testing.F) {
 	key := a.SPKI()
 	cd := passkeytest.ClientData("webauthn.get", fuzzChallenge, rp.Origin)
 	f.Fuzz(func(t *testing.T, ad []byte, stored uint32) {
-		n, err := rp.VerifyAssertion(a.SignWith(ad, cd), fuzzChallenge, key, stored)
+		n, err := rp.VerifyAssertion(a.SignWith(ad, cd), fuzzChallenge, passkey.AlgES256, key, stored)
 		if err != nil {
 			return
 		}
@@ -110,7 +110,7 @@ func FuzzSignInSignature(f *testing.F) {
 	f.Fuzz(func(t *testing.T, sig []byte) {
 		as := good
 		as.Signature = sig
-		if _, err := rp.VerifyAssertion(as, fuzzChallenge, key, 0); err == nil && !ecdsa.VerifyASN1(&a.Key.PublicKey, digest[:], sig) {
+		if _, err := rp.VerifyAssertion(as, fuzzChallenge, passkey.AlgES256, key, 0); err == nil && !ecdsa.VerifyASN1(&a.Key.PublicKey, digest[:], sig) {
 			t.Fatalf("accepted signature %x", sig)
 		}
 	})
@@ -124,7 +124,7 @@ func FuzzSignInStoredKey(f *testing.F) {
 	f.Add(passkeytest.New().SPKI())
 	seeds(f, func(c corpusCase) { f.Add(c.StoredKey); f.Add(c.PublicKey) })
 	f.Fuzz(func(t *testing.T, key []byte) {
-		if _, err := rp.VerifyAssertion(good, fuzzChallenge, key, 0); err == nil && !bytes.Equal(key, a.SPKI()) {
+		if _, err := rp.VerifyAssertion(good, fuzzChallenge, passkey.AlgES256, key, 0); err == nil && !bytes.Equal(key, a.SPKI()) {
 			// Another encoding of the same key would be harmless; anything
 			// else is a forgery.
 			if !sameKey(key, a) {

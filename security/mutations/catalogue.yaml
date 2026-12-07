@@ -319,9 +319,9 @@
   tests:
     - TestSignInRefusals
   find: |
-    	if !ecdsa.VerifyASN1(pub, digest[:], a.Signature) {
+    		if !ecdsa.VerifyASN1(pub, digest[:], sig) {
   replace: |
-    	if !ecdsa.VerifyASN1(pub, digest[:], a.Signature) && false {
+    		if !ecdsa.VerifyASN1(pub, digest[:], sig) && false {
 
 # Cross-site requests (G3, G4)
 
@@ -977,3 +977,16 @@
     	if s.totpReplay.used(emailAddr, code) {
   replace: |
     	if !s.totpReplay.use(emailAddr, code) {
+
+- id: SM68
+  control: "A passkey whose stored algorithm the policy does not list is refused at sign-in."
+  row: G79
+  asvs: V11.2.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestSignInRefusesAnAlgorithmOutsideThePolicy
+  find: |
+    	if !Allowed(alg) {
+  replace: |
+    	if false {

@@ -7,3 +7,12 @@ func WithoutUserVerification(rp RelyingParty) RelyingParty {
 	rp.uvNotRequired = true
 	return rp
 }
+
+// SetPolicy replaces the algorithm policy with algs until restore is called,
+// as a later release that withdraws an algorithm would. It exists only in the
+// test binary.
+func SetPolicy(algs ...int) (restore func()) {
+	saved := allowedAlgs
+	allowedAlgs = algs
+	return func() { allowedAlgs = saved }
+}

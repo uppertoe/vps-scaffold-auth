@@ -17,14 +17,14 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/config` | 5 | 1292 | 879 |
 | `internal/netsplit` | 1 | 130 | 91 |
 | `internal/otp` | 1 | 56 | 36 |
-| `internal/passkey` | 1 | 409 | 273 |
+| `internal/passkey` | 1 | 471 | 301 |
 | `internal/ratelimit` | 1 | 105 | 76 |
 | `internal/roles` | 2 | 761 | 550 |
 | `internal/secretbox` | 1 | 184 | 113 |
 | `internal/session` | 3 | 859 | 504 |
 | `internal/totp` | 2 | 291 | 208 |
-| `internal/server` (38 of its 94 files, below) | 38 | 11214 | 7682 |
-| **Total** | **66** | **17781** | **12253** |
+| `internal/server` (38 of its 94 files, below) | 38 | 11230 | 7691 |
+| **Total** | **66** | **17859** | **12290** |
 
 The files of `internal/server` counted:
 
@@ -32,7 +32,7 @@ The files of `internal/server` counted:
 |---|---:|---:|
 | `account_delete.go` | 230 | 166 |
 | `admin.go` | 360 | 273 |
-| `admin_step.go` | 284 | 186 |
+| `admin_step.go` | 286 | 187 |
 | `admin_totp.go` | 406 | 334 |
 | `app_roles.go` | 609 | 420 |
 | `app_roles_signin.go` | 383 | 249 |
@@ -49,9 +49,9 @@ The files of `internal/server` counted:
 | `members_api.go` | 325 | 241 |
 | `new_browser.go` | 85 | 50 |
 | `own_sessions.go` | 387 | 311 |
-| `passkeys.go` | 469 | 252 |
-| `passkeys_register.go` | 303 | 240 |
-| `passkeys_signin.go` | 333 | 257 |
+| `passkeys.go` | 473 | 254 |
+| `passkeys_register.go` | 304 | 241 |
+| `passkeys_signin.go` | 342 | 262 |
 | `pow.go` | 245 | 164 |
 | `refusal_log.go` | 193 | 129 |
 | `render_slots.go` | 165 | 109 |

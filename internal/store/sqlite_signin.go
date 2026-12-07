@@ -322,13 +322,13 @@ func (s *SQLite) DeleteTOTPSecret(ctx context.Context, email string) error {
 // that started it, and renewal ends the session once that ID is gone. A
 // reused ID would let a new passkey keep an old, removed one's sessions alive.
 
-const passkeyCols = `id, email, credential_id, public_key, user_handle, sign_count, label, admin_grade, device, attachment, transports, created_at, last_used_at`
+const passkeyCols = `id, email, credential_id, alg, public_key, user_handle, sign_count, label, admin_grade, device, attachment, transports, created_at, last_used_at`
 
 func scanPasskey(sc interface{ Scan(...any) error }) (Passkey, error) {
 	var p Passkey
 	var grade int
 	var created, used int64
-	if err := sc.Scan(&p.ID, &p.Email, &p.CredentialID, &p.PublicKey, &p.UserHandle, &p.SignCount, &p.Label, &grade, &p.Device, &p.Attachment, &p.Transports, &created, &used); err != nil {
+	if err := sc.Scan(&p.ID, &p.Email, &p.CredentialID, &p.Alg, &p.PublicKey, &p.UserHandle, &p.SignCount, &p.Label, &grade, &p.Device, &p.Attachment, &p.Transports, &created, &used); err != nil {
 		return Passkey{}, err
 	}
 	p.AdminGrade = grade != 0
@@ -339,8 +339,12 @@ func scanPasskey(sc interface{ Scan(...any) error }) (Passkey, error) {
 	return p, nil
 }
 
-// CreatePasskey stores a verified passkey.
+// CreatePasskey stores a verified passkey. A passkey must name its COSE
+// algorithm: the store never assumes one.
 func (s *SQLite) CreatePasskey(ctx context.Context, p Passkey) (int64, error) {
+	if p.Alg == 0 {
+		return 0, errors.New("store: a passkey must name its COSE algorithm")
+	}
 	grade := 0
 	if p.AdminGrade {
 		grade = 1
@@ -350,8 +354,8 @@ func (s *SQLite) CreatePasskey(ctx context.Context, p Passkey) (int64, error) {
 		device = DevicePhone
 	}
 	res, err := s.db.ExecContext(ctx, `
-INSERT INTO passkeys (email, credential_id, public_key, user_handle, sign_count, label, admin_grade, device, attachment, transports, created_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, p.Email, p.CredentialID, p.PublicKey, p.UserHandle, p.SignCount, p.Label, grade, device, p.Attachment, p.Transports, p.CreatedAt.Unix())
+INSERT INTO passkeys (email, credential_id, alg, public_key, user_handle, sign_count, label, admin_grade, device, attachment, transports, created_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, p.Email, p.CredentialID, p.Alg, p.PublicKey, p.UserHandle, p.SignCount, p.Label, grade, device, p.Attachment, p.Transports, p.CreatedAt.Unix())
 	if err != nil {
 		return 0, err
 	}

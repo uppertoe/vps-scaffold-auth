@@ -210,3 +210,42 @@ func TestSetGroupAddressForm(t *testing.T) {
 		t.Errorf("no check stored as NULL = %v, %v", isNull, err)
 	}
 }
+
+// A database from before passkeys stored their algorithm, at schema version
+// 1 or unmarked, gains the column at open, and every passkey already stored
+// reads as ES256 (-7), which every one of them is. An earlier release's
+// insert, which does not name the column, also stores -7.
+func TestOldDatabaseGainsThePasskeyAlgorithm(t *testing.T) {
+	for _, version := range []int{0, SchemaVersion} {
+		path := openAltered(t,
+			`ALTER TABLE passkeys DROP COLUMN alg`,
+			`INSERT INTO passkeys (email, credential_id, public_key, user_handle, created_at) VALUES ('a@example.com', x'01', x'02', x'03', 1)`,
+			`PRAGMA user_version = `+strconv.Itoa(version))
+		s, err := OpenSQLite(path)
+		if err != nil {
+			t.Fatalf("version %d: %v", version, err)
+		}
+		if v := userVersion(t, s); v != SchemaVersion {
+			t.Errorf("version %d: now at %d, want %d", version, v, SchemaVersion)
+		}
+		ctx := context.Background()
+		p, ok, err := s.PasskeyByCredentialID(ctx, []byte{1})
+		if err != nil || !ok || p.Alg != -7 {
+			t.Fatalf("version %d: old passkey %+v, %v, %v; want alg -7", version, p, ok, err)
+		}
+		if _, err := s.db.Exec(`INSERT INTO passkeys (email, credential_id, public_key, user_handle, created_at) VALUES ('a@example.com', x'04', x'02', x'03', 2)`); err != nil {
+			t.Fatalf("version %d: an earlier release's insert: %v", version, err)
+		}
+		if p, _, _ := s.PasskeyByCredentialID(ctx, []byte{4}); p.Alg != -7 {
+			t.Errorf("version %d: an earlier release's passkey has alg %d", version, p.Alg)
+		}
+		s.Close()
+
+		// Reopening adds nothing twice.
+		s, err = OpenSQLite(path)
+		if err != nil {
+			t.Fatalf("version %d: reopen: %v", version, err)
+		}
+		s.Close()
+	}
+}

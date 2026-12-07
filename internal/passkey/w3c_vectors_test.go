@@ -148,7 +148,7 @@ func w3cVerdicts(rp passkey.RelyingParty, vectors []w3cVector, cs map[string]w3c
 		_, err := rp.VerifyRegistration(c.reg, v.Registration.Challenge)
 		signIn := "not run"
 		if c.signIn {
-			_, aerr := rp.VerifyAssertion(c.assertion, v.Authentication.Challenge, c.key, c.count)
+			_, aerr := rp.VerifyAssertion(c.assertion, v.Authentication.Challenge, passkey.AlgES256, c.key, c.count)
 			signIn = verdict(aerr)
 		}
 		got[v.Section] = [2]string{verdict(err), signIn}

@@ -121,6 +121,10 @@ const (
 	AuthOutcomeUnknownPasskey = "unknown_passkey"
 	AuthOutcomeBadPasskey     = "bad_passkey"
 	AuthOutcomePasskeyCounter = "passkey_counter"
+	// AuthOutcomePasskeyAlgorithm is a passkey refused because the algorithm
+	// policy no longer lists its algorithm. It is written to the operator
+	// log alone; the auth event records AuthOutcomeBadPasskey.
+	AuthOutcomePasskeyAlgorithm = "passkey_algorithm"
 )
 
 // Administrative action types, recorded in admin_events. Every privileged
@@ -239,11 +243,15 @@ type Passkey struct {
 	ID           int64
 	Email        string
 	CredentialID []byte
-	PublicKey    []byte
-	UserHandle   []byte
-	SignCount    uint32
-	Label        string
-	AdminGrade   bool
+	// Alg is the passkey's COSE algorithm (-7 for ES256), stored at
+	// registration and checked against the algorithm policy at each sign-in.
+	// CreatePasskey refuses a passkey without one.
+	Alg        int
+	PublicKey  []byte
+	UserHandle []byte
+	SignCount  uint32
+	Label      string
+	AdminGrade bool
 	// Device is the kind of device the passkey was added on: DevicePhone or
 	// DeviceComputer. Passkeys from before computers could hold one read as
 	// phones, which every one of them was.

@@ -14,7 +14,7 @@ func guestData(t *testing.T, s *SQLite, addr string) {
 	ctx := context.Background()
 	now := time.Now()
 	for i, who := range []string{addr, addr, "other@example.org"} {
-		if _, err := s.CreatePasskey(ctx, Passkey{Email: who, CredentialID: []byte{byte('a' + i)}, PublicKey: []byte("k"), UserHandle: []byte{byte('h' + i)}, CreatedAt: now}); err != nil {
+		if _, err := s.CreatePasskey(ctx, Passkey{Email: who, CredentialID: []byte{byte('a' + i)}, Alg: -7, PublicKey: []byte("k"), UserHandle: []byte{byte('h' + i)}, CreatedAt: now}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -447,7 +447,7 @@ func TestDatabaseUnavailable(t *testing.T) {
 func storePasskey(t *testing.T, srv *Server, email string) int64 {
 	t.Helper()
 	id, err := srv.store.CreatePasskey(context.Background(), store.Passkey{
-		Email: email, CredentialID: []byte("cred-" + email + strconv.Itoa(int(time.Now().UnixNano()))), PublicKey: []byte("key"), UserHandle: []byte("h"), Label: "Phone",
+		Email: email, CredentialID: []byte("cred-" + email + strconv.Itoa(int(time.Now().UnixNano()))), Alg: -7, PublicKey: []byte("key"), UserHandle: []byte("h"), Label: "Phone",
 	})
 	if err != nil {
 		t.Fatal(err)

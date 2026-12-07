@@ -11,7 +11,7 @@ func TestPasskeysStoreAndScope(t *testing.T) {
 	ctx := context.Background()
 	now := time.Unix(1_700_000_000, 0)
 	mk := func(email, cred string) int64 {
-		id, err := s.CreatePasskey(ctx, Passkey{Email: email, CredentialID: []byte(cred), PublicKey: []byte("k"), UserHandle: []byte("h"), Label: "x", CreatedAt: now})
+		id, err := s.CreatePasskey(ctx, Passkey{Email: email, CredentialID: []byte(cred), Alg: -7, PublicKey: []byte("k"), UserHandle: []byte("h"), Label: "x", CreatedAt: now})
 		if err != nil {
 			t.Fatalf("create %s: %v", cred, err)
 		}
@@ -21,7 +21,7 @@ func TestPasskeysStoreAndScope(t *testing.T) {
 	mk("a@example.com", "cred-a2")
 	b1 := mk("b@example.com", "cred-b1")
 
-	if _, err := s.CreatePasskey(ctx, Passkey{Email: "b@example.com", CredentialID: []byte("cred-a1"), PublicKey: []byte("k"), UserHandle: []byte("h"), CreatedAt: now}); err == nil {
+	if _, err := s.CreatePasskey(ctx, Passkey{Email: "b@example.com", CredentialID: []byte("cred-a1"), Alg: -7, PublicKey: []byte("k"), UserHandle: []byte("h"), CreatedAt: now}); err == nil {
 		t.Fatal("a credential ID already stored for someone else was accepted")
 	}
 	p, ok, err := s.PasskeyByCredentialID(ctx, []byte("cred-b1"))
@@ -55,7 +55,7 @@ func TestPasskeysStoreAndScope(t *testing.T) {
 func TestPasskeyIDsAreNeverReused(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
-	p := Passkey{Email: "a@example.com", PublicKey: []byte("k"), UserHandle: []byte("h"), CreatedAt: time.Unix(1, 0)}
+	p := Passkey{Email: "a@example.com", Alg: -7, PublicKey: []byte("k"), UserHandle: []byte("h"), CreatedAt: time.Unix(1, 0)}
 	p.CredentialID = []byte("one")
 	first, _ := s.CreatePasskey(ctx, p)
 	s.DeletePasskeys(ctx, "a@example.com")
@@ -73,12 +73,12 @@ func TestPasskeyDeviceIsRecorded(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
 	now := time.Unix(1_700_000_000, 0)
-	pc, err := s.CreatePasskey(ctx, Passkey{Email: "a@example.com", CredentialID: []byte("pc"), PublicKey: []byte("k"), UserHandle: []byte("h"),
+	pc, err := s.CreatePasskey(ctx, Passkey{Email: "a@example.com", CredentialID: []byte("pc"), Alg: -7, PublicKey: []byte("k"), UserHandle: []byte("h"),
 		Device: DeviceComputer, Attachment: "platform", Transports: "internal", CreatedAt: now})
 	if err != nil {
 		t.Fatal(err)
 	}
-	old, err := s.CreatePasskey(ctx, Passkey{Email: "a@example.com", CredentialID: []byte("old"), PublicKey: []byte("k"), UserHandle: []byte("h"), CreatedAt: now})
+	old, err := s.CreatePasskey(ctx, Passkey{Email: "a@example.com", CredentialID: []byte("old"), Alg: -7, PublicKey: []byte("k"), UserHandle: []byte("h"), CreatedAt: now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,5 +87,25 @@ func TestPasskeyDeviceIsRecorded(t *testing.T) {
 	}
 	if p, _, _ := s.GetPasskey(ctx, old); p.Device != DevicePhone {
 		t.Fatalf("a passkey with no kind reads as %q", p.Device)
+	}
+}
+
+// A passkey's algorithm is stored as given, and a passkey without one is
+// refused rather than taken to be ES256.
+func TestPasskeyAlgorithmIsStored(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	now := time.Unix(1, 0)
+	if _, err := s.CreatePasskey(ctx, Passkey{Email: "a@example.com", CredentialID: []byte("none"), PublicKey: []byte("k"), UserHandle: []byte("h"), CreatedAt: now}); err == nil {
+		t.Error("a passkey without an algorithm was stored")
+	}
+	for i, alg := range []int{-7, -8, -50} {
+		cred := []byte{byte(i)}
+		if _, err := s.CreatePasskey(ctx, Passkey{Email: "a@example.com", CredentialID: cred, Alg: alg, PublicKey: []byte("k"), UserHandle: []byte("h"), CreatedAt: now}); err != nil {
+			t.Fatal(err)
+		}
+		if p, _, err := s.PasskeyByCredentialID(ctx, cred); err != nil || p.Alg != alg {
+			t.Errorf("stored %d, read %d (%v)", alg, p.Alg, err)
+		}
 	}
 }
