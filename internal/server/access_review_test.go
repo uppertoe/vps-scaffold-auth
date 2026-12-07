@@ -445,8 +445,18 @@ func TestAccessSummary(t *testing.T) {
 	if strings.Contains(last.Text, "gone@metro.example · enquiries · Administrator · ") {
 		t.Errorf("the removed grant is listed as due:\n%s", last.Text)
 	}
-	// Another run in the same week sends nothing.
-	runAt(srv, base.Add(181*day+time.Hour))
+	// Another run in the same week sends nothing. The week is the display
+	// zone's ISO week; an hour later can fall in the next one (a Sunday
+	// at 23:xx), so the run then repeats at the same moment instead.
+	first, again := base.Add(181*day), base.Add(181*day+time.Hour)
+	if sameWeek := func(a, b time.Time) bool {
+		ay, aw := a.In(srv.tzloc()).ISOWeek()
+		by, bw := b.In(srv.tzloc()).ISOWeek()
+		return ay == by && aw == bw
+	}; !sameWeek(first, again) {
+		again = first
+	}
+	runAt(srv, again)
 	if n := len(summaries()); n != 4 {
 		t.Errorf("summaries after another run that week = %d, want 4", n)
 	}
