@@ -238,6 +238,15 @@ type disagreement struct {
 var byDesign = []disagreement{
 	// This package refuses what go-webauthn accepts.
 	{
+		name: "a client data member named twice is refused",
+		why: "A member named twice would be read last-wins, by both verifiers' JSON readers. A browser never " +
+			"writes one, so the gateway refuses the object rather than choose a reading; go-webauthn reads the " +
+			"last.",
+		applies: func(c corpusCase) bool {
+			return len(c.ClientDataJSON) > 0 && passkey.DuplicateMember(c.ClientDataJSON)
+		},
+	},
+	{
 		name: "the origin is compared exactly",
 		why: "The sign-in pages are served from one origin, and the browser writes it in one form. go-webauthn " +
 			"compares origins as URLs, ignoring case, a default port, a path and user information; the gateway " +
@@ -326,16 +335,6 @@ var byDesign = []disagreement{
 			_ = json.Unmarshal([]byte(v), &tb)
 			valid := tb.Status == "present" || tb.Status == "supported" || tb.Status == "not-supported"
 			return !valid && otherwiseAcceptable(c)
-		},
-	},
-	{
-		name:     "backup state without backup eligibility is not refused",
-		weAccept: true,
-		why: "WebAuthn says backup state without backup eligibility is invalid, and go-webauthn refuses it. The " +
-			"gateway reads only backup eligibility, to describe the passkey as synced, and grants nothing on " +
-			"either flag, so the combination is accepted and recorded as not synced.",
-		applies: func(c corpusCase) bool {
-			return len(c.AuthenticatorData) > 32 && c.AuthenticatorData[32]&0x18 == 0x10 && otherwiseAcceptable(c)
 		},
 	},
 	{

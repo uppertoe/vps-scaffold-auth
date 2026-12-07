@@ -1,0 +1,14 @@
+# Passkeys (internal/passkey, internal/server/passkeys.go)
+
+- id: SM401
+  control: "Client data that names a member twice is refused."
+  row: G17
+  asvs: V6.7.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestClientDataMemberNamedTwiceIsRefused
+  find: |
+    	if duplicateMember(raw) {
+  replace: |
+    	if false && duplicateMember(raw) {

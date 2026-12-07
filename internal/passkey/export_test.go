@@ -16,3 +16,6 @@ func SetPolicy(algs ...int) (restore func()) {
 	allowedAlgs = algs
 	return func() { allowedAlgs = saved }
 }
+
+// DuplicateMember is duplicateMember, for the differential test.
+var DuplicateMember = duplicateMember
