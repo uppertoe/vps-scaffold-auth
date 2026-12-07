@@ -1,0 +1,17 @@
+# The demonstration sign-in (G98)
+
+- id: SM273
+  control: "A workspace holds at most ten unused handoffs."
+  row: G98
+  asvs: V8.2.1
+  file: internal/store/personas_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestDemoHandoffLimits
+  find: |
+    	if n >= max {
+    		return false, ErrHandoffsFull
+  replace: |
+    	if false && n >= max {
+    		return false, ErrHandoffsFull

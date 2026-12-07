@@ -141,6 +141,7 @@ func TestCodeEmailSubjectUnchanged(t *testing.T) {
 // Every inserted value is escaped: a hostile brand name and user agent reach
 // the HTML only as text, and the user agent only as its bounded summary.
 func TestCodeEmailEscapesHostileValues(t *testing.T) {
+	standardOnly(t)
 	srv, sender, _ := codeEmailServer(t)
 	srv.cfg.BrandName = "<script>alert(\"x\")</script> 'Q'\nBcc: evil@example.org"
 	ua := "Mozilla/5.0 (Macintosh) <script>alert('ua')</script>\"\nX-Evil: 1 Firefox/120.0"

@@ -1,0 +1,11 @@
+{{define "title"}}{{.Demo.Title}}{{end}}
+{{define "content"}}
+<h1>{{.Demo.Title}}</h1>
+<p class="sub">{{.Demo.Body}}</p>
+<form method="post" action="/demo/switch">
+  <input type="hidden" name="csrf" value="{{.CSRF}}">
+  <button type="submit">{{.Demo.Button}}</button>
+</form>
+<div class="links"><a href="{{.Redirect}}">{{.Demo.Stay}}</a></div>
+{{template "demo-frame" .Demo}}
+{{end}}

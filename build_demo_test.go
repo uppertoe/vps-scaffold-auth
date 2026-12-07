@@ -22,14 +22,6 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
-// Until its sign-in, personas and capture transport are in place, a
-// demonstration build refuses to serve after its checks.
-func TestDemoBuildDoesNotServeYet(t *testing.T) {
-	if config.Build != "demo" || buildIncomplete() == nil {
-		t.Fatalf("build %q, incomplete %v", config.Build, buildIncomplete())
-	}
-}
-
 // -check-config makes the demonstration build's refusals: a production
 // setting, and a database the demonstration did not make.
 func TestCheckConfigRefusesProductionInTheDemoBuild(t *testing.T) {
@@ -60,6 +52,7 @@ func TestCheckConfigRefusesProductionInTheDemoBuild(t *testing.T) {
 	t.Setenv("DEMO_PERSONAS_SUBNET", "172.30.0.0/24")
 	t.Setenv("DEMO_PERSONAS_TOKEN_HASH", strings.Repeat("ab", 32))
 	t.Setenv("DEMO_PERSONA_ROLES_FILE", "/etc/vps-auth/persona-roles.tsv")
+	t.Setenv("DEMO_CAPTURE_SMTP", "172.30.0.3:2525")
 	// An unmarked database (a standard gateway's) is refused.
 	path := filepath.Join(dir, "auth.db")
 	db, err := sql.Open("sqlite", "file:"+path)
@@ -75,21 +68,23 @@ func TestCheckConfigRefusesProductionInTheDemoBuild(t *testing.T) {
 	}
 }
 
-// P14: Caddy's container cannot reach the personas listener. This runs from
-// the demonstration end-to-end stack, which the next step brings; until
-// then it is skipped, and the gateway does not serve.
-func TestCaddyCannotReachThePersonasListener(t *testing.T) {
-	if caddyCheckPending {
-		t.Skip("P14 runs in the demonstration end-to-end stack of the next step (the sign-in pages and the capture transport)")
-	}
-	t.Fatal("caddyCheckPending is off, but the end-to-end check is not wired here; run it from e2e")
-}
-
-// The gateway may not serve while the check that Caddy cannot reach the
-// personas listener is still pending.
+// The demonstration gateway serves only because the end-to-end check that
+// Caddy's container cannot reach the personas listener (P14) exists and CI
+// runs it: if the check or its CI step were removed, this fails.
 func TestServingWaitsForTheCaddyCheck(t *testing.T) {
-	if caddyCheckPending && buildIncomplete() == nil {
-		t.Fatal("buildIncomplete lets the demonstration gateway serve before P14 passes")
+	if buildIncomplete() != nil {
+		return // not serving: nothing to guard
+	}
+	if caddyCheckPending {
+		t.Fatal("buildIncomplete lets the demonstration gateway serve while the check that Caddy cannot reach the personas listener is pending")
+	}
+	src, err := os.ReadFile("e2e/demo/demo_test.go")
+	if err != nil || !strings.Contains(string(src), "func TestCaddyCannotReachThePersonasListener(") {
+		t.Fatal("the demonstration gateway serves, but e2e/demo has no TestCaddyCannotReachThePersonasListener")
+	}
+	ci, err := os.ReadFile(".github/workflows/ci.yml")
+	if err != nil || !strings.Contains(string(ci), "scripts/e2e-demo.sh") {
+		t.Fatal("the demonstration gateway serves, but CI does not run scripts/e2e-demo.sh")
 	}
 }
 

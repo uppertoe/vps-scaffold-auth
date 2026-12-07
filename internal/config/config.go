@@ -374,6 +374,9 @@ type Config struct {
 	DemoPersonaRolesFile    string
 	DemoWorkspaceMaxAge     time.Duration
 	DemoMaxWorkspaces       int
+	// DemoCaptureSMTP is the capture listener a demonstration build sends
+	// its mail to: one IP and port on the Front desk's network.
+	DemoCaptureSMTP string
 }
 
 // Load reads configuration from the environment and validates it. The

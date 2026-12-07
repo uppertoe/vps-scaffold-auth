@@ -71,6 +71,7 @@ func TestAppsShowsWhoCanReachWhat(t *testing.T) {
 }
 
 func TestAppsWithoutAccessFile(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)

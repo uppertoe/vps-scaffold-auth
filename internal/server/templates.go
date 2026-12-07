@@ -25,6 +25,9 @@ type pageData struct {
 	LogoURL  string
 	// LogoType is the logo's content type, for the page's icon link.
 	LogoType string
+	// Demo is a demonstration build's page view (signin_demo.go); nil in
+	// the standard build.
+	Demo any
 	// CodePlaceholder shows the email code's length in the code box (OTP_LENGTH
 	// zeros), filled in by render.
 	CodePlaceholder string
@@ -150,6 +153,7 @@ func (s *Server) pageScripts(data pageData) string {
 			srcs = append(srcs, s.powWorkerURL())
 		}
 	}
+	srcs = append(srcs, s.demoScripts(data)...)
 	return strings.Join(srcs, " ")
 }
 
@@ -176,6 +180,11 @@ func loadTemplates() (pages, error) {
 		out[name] = t
 	}
 	if err := addPages(out, base, publicInvitePages); err != nil {
+		return nil, err
+	}
+	// A demonstration build's pages (signin_demo.go); none in the standard
+	// build.
+	if err := loadDemoTemplates(out, base); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -220,6 +229,8 @@ func loadEmailTemplate() (*texttemplate.Template, error) {
 // render writes a page using the base layout. On error it falls back to a plain
 // 500 so a template bug never leaks a stack trace.
 func (s *Server) render(w http.ResponseWriter, status int, page string, data pageData) {
+	// A demonstration build draws its own code page (signin_demo.go).
+	page = s.demoPage(page, &data)
 	t, ok := s.pages[page]
 	if !ok {
 		http.Error(w, "internal error", http.StatusInternalServerError)

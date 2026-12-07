@@ -316,7 +316,10 @@ func (s *Server) routes() http.Handler {
 	// Catch-all (all methods) so it doesn't conflict with the /admin/ subtree
 	// pattern under the Go 1.22 mux precedence rules.
 	mux.HandleFunc("/", s.handleRoot)
-	return s.securityHeaders(limitBodies(mux))
+	// A demonstration build's own routes, and the routes it closes
+	// (signin_demo.go); nothing in the standard build.
+	s.demoRoutes(mux)
+	return s.securityHeaders(s.demoFilter(limitBodies(mux)))
 }
 
 // Request-body ceilings. A sign-in form is a few hundred bytes; the admin
@@ -393,7 +396,10 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("X-Frame-Options", "DENY")
+		// X-Frame-Options: DENY in the standard build; a demonstration build
+		// sends none and lets the Front desk frame its sign-in pages
+		// (frameHeaders, signin_demo.go).
+		w = s.frameHeaders(w, r)
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cache-Control", "no-store")
 		h.Set("Content-Security-Policy", s.csp)

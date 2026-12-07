@@ -14,6 +14,7 @@ import (
 // scheduled renewal; a role change is not a membership change. The list is
 // dropped at the guest's next request instead.
 func TestReviewOutsiderLosesAListThatBecomesStaffOnly(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServerWith(t, nil)
 	openToGuestsForTest(t, srv, "apply")
 	ctx := context.Background()

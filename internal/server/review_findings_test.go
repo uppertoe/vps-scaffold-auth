@@ -17,6 +17,7 @@ import (
 
 // P2: TOTP off; a staff member promoted to admin opens /admin directly.
 func TestReviewPromotedAdminWithTOTPOffAtAdminPages(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
@@ -104,6 +105,7 @@ func TestReviewGuestFilterFailsClosedWhileRolesUnread(t *testing.T) {
 
 // P5: a card use costs two break-glass limiter tokens (scan + post).
 func TestReviewBreakGlassChargesTwice(t *testing.T) {
+	standardOnly(t)
 	srv, _ := testServerWith(t, func(c *config.Config) {
 		c.RateLimitBreakGlassPerIP = config.RateLimit{Count: 2, Window: time.Hour}
 	})

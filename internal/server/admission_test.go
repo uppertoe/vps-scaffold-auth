@@ -54,6 +54,7 @@ func TestDecisionInputCarriesTheCardStatus(t *testing.T) {
 // case, which refuses it at every guard. A kind the switch does not know is
 // refused, never decided as a request with no session.
 func TestDecisionInputMapsEverySessionKind(t *testing.T) {
+	standardOnly(t)
 	fset := token.NewFileSet()
 	entries, err := os.ReadDir("../session")
 	if err != nil {

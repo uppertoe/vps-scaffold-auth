@@ -26,7 +26,6 @@ import (
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/assertion"
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
-	"github.com/uppertoe/vps-scaffold-auth/internal/email"
 	"github.com/uppertoe/vps-scaffold-auth/internal/netsplit"
 	"github.com/uppertoe/vps-scaffold-auth/internal/proclog"
 	"github.com/uppertoe/vps-scaffold-auth/internal/restoreguard"
@@ -136,15 +135,9 @@ func run() error {
 		return err
 	}
 
-	sender, err := email.New(email.Config{
-		Backend:      cfg.EmailBackend,
-		From:         cfg.EmailFrom,
-		SMTPHost:     cfg.SMTPHost,
-		SMTPPort:     cfg.SMTPPort,
-		SMTPUsername: cfg.SMTPUsername,
-		SMTPPassword: cfg.SMTPPassword,
-		ResendAPIKey: cfg.ResendAPIKey,
-	})
+	// The mail transport: the configured one in the standard build, the
+	// capture transport in a demonstration build (build_*.go).
+	sender, err := newSender(cfg, st)
 	if err != nil {
 		return fmt.Errorf("email: %w", err)
 	}

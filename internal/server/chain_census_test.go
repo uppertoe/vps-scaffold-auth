@@ -199,6 +199,7 @@ var signInForms = map[string]bool{"/request": true, "/verify-code": true, "/totp
 // cookie value or card token appears in it. Addresses may appear; secrets
 // may not.
 func TestSecretsNeverReachTheLog(t *testing.T) {
+	standardOnly(t)
 	buf := proclogtest.Capture(t)
 
 	srv, sender := testServer(t)

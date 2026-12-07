@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
+	"github.com/uppertoe/vps-scaffold-auth/internal/demo"
+	"github.com/uppertoe/vps-scaffold-auth/internal/email"
 	"github.com/uppertoe/vps-scaffold-auth/internal/netsplit"
 	"github.com/uppertoe/vps-scaffold-auth/internal/proclog"
 	"github.com/uppertoe/vps-scaffold-auth/internal/restoreguard"
@@ -26,15 +28,32 @@ import (
 // transport) brings. TestCaddyCannotReachThePersonasListener is skipped
 // while it is set, and TestServingWaitsForTheCaddyCheck fails if
 // buildIncomplete lets the gateway serve meanwhile.
-const caddyCheckPending = true
+const caddyCheckPending = false
 
-// buildIncomplete stops a demonstration build after its checks, before it
-// serves anything: its sign-in and its capture transport are not yet in
-// this build, so it must not serve. It may be removed only once each of
-// them is in place AND TestCaddyCannotReachThePersonasListener passes in CI
-// (caddyCheckPending false).
-func buildIncomplete() error {
-	return errors.New("the demonstration sign-in is not complete in this build, so the demonstration gateway does not serve")
+// buildIncomplete is nil: the sign-in, the capture transport and the
+// end-to-end check that Caddy cannot reach the personas listener
+// (TestCaddyCannotReachThePersonasListener, run by scripts/e2e-demo.sh in
+// CI) are all in place, so the demonstration gateway serves.
+func buildIncomplete() error { return nil }
+
+// newSender is the capture transport: mail goes only to the capture
+// listener, and only for a live persona.
+func newSender(cfg *config.Config, st *store.SQLite) (email.Sender, error) {
+	if cfg.EmailBackend != "capture" {
+		return nil, errors.New("EMAIL_BACKEND must be capture in the demonstration build")
+	}
+	return &demo.Capture{Addr: cfg.DemoCaptureSMTP, Live: func(ctx context.Context, address string) (string, bool, error) {
+		_, ws, ok, err := st.DemoPersonaByAddress(ctx, address)
+		return ws, ok, err
+	}}, nil
+}
+
+// checkSender is -check-config's check of the mail transport.
+func checkSender(cfg *config.Config) error {
+	if cfg.EmailBackend != "capture" {
+		return errors.New("EMAIL_BACKEND must be capture in the demonstration build")
+	}
+	return nil
 }
 
 // startDemo starts the personas API on its own listener, at the one address

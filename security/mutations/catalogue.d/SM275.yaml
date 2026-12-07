@@ -1,0 +1,15 @@
+# The demonstration sign-in (G98)
+
+- id: SM275
+  control: "The sign-in pages may be framed only by the Front desk origin."
+  row: G98
+  asvs: V8.2.1
+  file: internal/server/signin_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestDemoFraming
+  find: |
+    		h.Set("Content-Security-Policy", strings.ReplaceAll(csp, noFraming, "frame-ancestors "+f.origin))
+  replace: |
+    		h.Set("Content-Security-Policy", strings.ReplaceAll(csp, noFraming, "frame-ancestors *"))

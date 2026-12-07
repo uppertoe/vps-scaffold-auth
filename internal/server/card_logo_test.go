@@ -217,6 +217,7 @@ func (brandingUnreadable) GetBranding(context.Context) (store.Branding, bool, er
 // A pass prunes only from a complete list: while a design's logo cannot be
 // resolved (here the site logo cannot be read), nothing is deleted.
 func TestScanLogoPassPrunesOnlyFromACompleteList(t *testing.T) {
+	standardOnly(t)
 	srv, _, _ := cardsAdmin(t)
 	ctx := context.Background()
 	grace := scanLogoPruneGrace
@@ -283,6 +284,7 @@ func TestScanLogoPassRecordsALogoThatCannotBeDrawn(t *testing.T) {
 // for a year under its version and revalidates by ETag otherwise, and is
 // limited per client address.
 func TestCardLogo(t *testing.T) {
+	standardOnly(t)
 	srv, _ := testServer(t)
 	ctx := context.Background()
 	d := defaultDesign()

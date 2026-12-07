@@ -237,6 +237,11 @@ func (s *Server) readSession(r *http.Request, now time.Time) (*session.Identity,
 // that session is still live under the write lock, so a revocation that
 // lands after the handler read it cannot be outlived by its replacement.
 func (s *Server) startSession(w http.ResponseWriter, r *http.Request, id session.Identity, ttl time.Duration, now time.Time) error {
+	// A demonstration build's persona session belongs to its workspace
+	// (signin_demo.go); nothing changes in the standard build.
+	if err := s.sessionTenant(r.Context(), &id); err != nil {
+		return err
+	}
 	token, x, err := s.newSessionRow(r, id, ttl, now)
 	if err != nil {
 		return err

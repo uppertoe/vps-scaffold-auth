@@ -14,7 +14,7 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/assertion` | 3 | 646 | 436 |
 | `internal/authz` | 1 | 258 | 177 |
 | `internal/breakglass` | 9 | 1947 | 1464 |
-| `internal/config` | 7 | 1639 | 1109 |
+| `internal/config` | 7 | 1657 | 1121 |
 | `internal/netsplit` | 1 | 130 | 91 |
 | `internal/otp` | 1 | 56 | 36 |
 | `internal/passkey` | 1 | 553 | 355 |
@@ -24,8 +24,8 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/secretbox` | 1 | 184 | 113 |
 | `internal/session` | 3 | 871 | 508 |
 | `internal/totp` | 2 | 291 | 208 |
-| `internal/server` (39 of its 104 files, below) | 39 | 11534 | 7881 |
-| **Total** | **72** | **19772** | **13490** |
+| `internal/server` (39 of its 106 files, below) | 39 | 11545 | 7885 |
+| **Total** | **72** | **19801** | **13506** |
 
 The files of `internal/server` counted:
 
@@ -60,9 +60,9 @@ The files of `internal/server` counted:
 | `route_access.go` | 147 | 114 |
 | `sealed_reseal.go` | 68 | 47 |
 | `seen_browser.go` | 117 | 70 |
-| `server.go` | 408 | 287 |
+| `server.go` | 414 | 288 |
 | `session_legacy.go` | 239 | 131 |
-| `sessions.go` | 474 | 330 |
+| `sessions.go` | 479 | 333 |
 | `sessions_end.go` | 331 | 246 |
 | `signed_identity.go` | 181 | 123 |
 | `signed_out_mark.go` | 90 | 56 |
@@ -79,8 +79,8 @@ Versions are left out, so that an update changes nothing here.
 
 | | the gateway | tools only | tests only | not built | Total |
 |---|---:|---:|---:|---:|---:|
-| direct | 7 | 0 | 1 | 0 | 8 |
-| indirect | 10 | 0 | 7 | 2 | 19 |
+| direct | 8 | 0 | 1 | 0 | 9 |
+| indirect | 9 | 0 | 7 | 2 | 18 |
 
 | Module | go.mod | Built into |
 |---|---|---|
@@ -91,6 +91,7 @@ Versions are left out, so that an update changes nothing here.
 | `github.com/srwiley/oksvg` | direct | the gateway |
 | `github.com/srwiley/rasterx` | direct | the gateway |
 | `golang.org/x/image` | direct | the gateway |
+| `golang.org/x/net` | direct | the gateway |
 | `modernc.org/sqlite` | direct | the gateway |
 | `github.com/dustin/go-humanize` | indirect | the gateway |
 | `github.com/go-viper/mapstructure/v2` | indirect | tests only |
@@ -105,7 +106,6 @@ Versions are left out, so that an update changes nothing here.
 | `github.com/tinylib/msgp` | indirect | tests only |
 | `github.com/x448/float16` | indirect | the gateway |
 | `golang.org/x/crypto` | indirect | tests only |
-| `golang.org/x/net` | indirect | the gateway |
 | `golang.org/x/sys` | indirect | the gateway |
 | `golang.org/x/text` | indirect | the gateway |
 | `modernc.org/libc` | indirect | the gateway |
@@ -122,14 +122,20 @@ without a method answers every method.
 | public | 42 |
 | admin (behind requireAdmin) | 75 |
 | members listener | 2 |
-| **Total** | **123** |
+| **Total** | **129** |
 
 | Listener | Pattern | Handler |
 |---|---|---|
 | personas listener (demonstration build only) | `POST /v1/demo/workspaces` | `p.handleCreate` |
 | personas listener (demonstration build only) | `GET /v1/demo/workspaces/{id}` | `p.handleGet` |
 | personas listener (demonstration build only) | `POST /v1/demo/workspaces/{id}/revoke` | `p.handleRevoke` |
+| personas listener (demonstration build only) | `POST /v1/demo/workspaces/{id}/handoffs` | `p.handleHandoff` |
 | personas listener (demonstration build only) | `/` | `an inline function` |
+| public (demonstration build only) | `GET /demo/frame.js` | `s.handleDemoFrameJS` |
+| public (demonstration build only) | `POST /demo/start` | `s.handleDemoStart` |
+| public (demonstration build only) | `POST /demo/send` | `s.handleDemoSend` |
+| public (demonstration build only) | `POST /demo/switch` | `s.handleDemoSwitch` |
+| public (demonstration build only) | `GET /demo/code` | `s.handleDemoCode` |
 | public | `GET /verify` | `s.handleVerify` |
 | public | `GET /login` | `s.handleLogin` |
 | public | `POST /request` | `s.handleRequest` |
@@ -269,7 +275,7 @@ those two functions that calls either is a way in, and is listed here.
 The environment variables `internal/config` reads, found by its calls to `getenv`, `getbool`, `getint`,
 `getdur`, `gethexkey` and `getrate`, its rate-limit table, and `os.Getenv` and `os.LookupEnv`.
 
-67 settings are read by name, and 3 more are named after an app or a group.
+68 settings are read by name, and 3 more are named after an app or a group.
 
 | Setting |
 |---|
@@ -291,6 +297,7 @@ The environment variables `internal/config` reads, found by its calls to `getenv
 | `DATA_ENCRYPTION_KEY` |
 | `DATA_ENCRYPTION_KEY_PREVIOUS` |
 | `DEFAULT_REDIRECT` |
+| `DEMO_CAPTURE_SMTP` |
 | `DEMO_DOMAIN` |
 | `DEMO_FRAME_ORIGIN` |
 | `DEMO_MAX_WORKSPACES` |

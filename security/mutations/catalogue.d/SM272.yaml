@@ -1,0 +1,15 @@
+# The demonstration sign-in (G98)
+
+- id: SM272
+  control: "A handoff works once."
+  row: G98
+  asvs: V8.2.1
+  file: internal/store/personas_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestDemoHandoffSignIn
+  find: |
+    	err = tx.QueryRowContext(ctx, `DELETE FROM demo_handoffs WHERE hash = ? RETURNING workspace, uid, rd, expires_at`, hash).Scan(&h.Workspace, &h.UID, &h.Redirect, &exp)
+  replace: |
+    	err = tx.QueryRowContext(ctx, `SELECT workspace, uid, rd, expires_at FROM demo_handoffs WHERE hash = ?`, hash).Scan(&h.Workspace, &h.UID, &h.Redirect, &exp)

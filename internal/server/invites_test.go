@@ -589,6 +589,7 @@ func TestInvitationWaitingAWeek(t *testing.T) {
 }
 
 func TestRemindersSentOnce(t *testing.T) {
+	standardOnly(t)
 	srv, _, ml, _ := inviteAdmin(t)
 	now := time.Now()
 	srv.now = func() time.Time { return now }

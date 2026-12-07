@@ -1,0 +1,12 @@
+{{define "title"}}{{.Demo.Title}}{{end}}
+{{define "content"}}
+<h1>{{.Demo.Title}}</h1>
+<p class="sub">{{.Demo.Label}}</p>
+<p class="sub"><strong>{{.Email}}</strong></p>
+<form method="post" action="/demo/send">
+  {{template "pow-send" .PoW}}
+  <button type="submit">{{.Demo.Button}}</button>
+</form>
+<p class="sub">{{.Demo.Note}}</p>
+{{template "demo-frame" .Demo}}
+{{end}}

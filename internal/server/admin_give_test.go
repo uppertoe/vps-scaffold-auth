@@ -673,6 +673,7 @@ func (failingMembers) GroupMembersResolved(context.Context, string) ([]string, b
 // The hand-kept-list rule fails closed: when the list's members cannot be
 // read, a role other than User is refused.
 func TestGiveRefusalFailsClosedOnStoreError(t *testing.T) {
+	standardOnly(t)
 	srv, _, _ := giveServer(t)
 	ctx := context.Background()
 	w, err := srv.loadRolesWorld(ctx)

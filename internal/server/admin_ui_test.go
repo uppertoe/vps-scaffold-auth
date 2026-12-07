@@ -170,6 +170,7 @@ func TestNoticeCookieAttributesWithTLS(t *testing.T) {
 }
 
 func TestLogoutClearsNotice(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)

@@ -76,6 +76,7 @@ func roleReadServer(t *testing.T) (*Server, *groupReadCounter, []roleReadKind) {
 // the read that every other address takes, so the time /request takes does
 // not tell them apart (G11).
 func TestSignInReadsListsForEveryAddress(t *testing.T) {
+	standardOnly(t)
 	srv, counter, kinds := roleReadServer(t)
 	base := time.Now()
 	for _, k := range kinds {
@@ -185,6 +186,7 @@ func answeredBeforeAlertBuilt(t *testing.T, srv *Server, step func()) {
 // A code alert's messages are built after the response, on the send's own
 // goroutine, for /verify-code and for /request.
 func TestCodeAlertBuiltAfterTheResponse(t *testing.T) {
+	standardOnly(t)
 	t.Run("verify-code", func(t *testing.T) {
 		srv, _ := testServerWith(t, func(c *config.Config) { c.OTPMaxDailyWrong = 1 })
 		c := newClient(t, srv.Handler())

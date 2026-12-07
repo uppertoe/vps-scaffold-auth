@@ -154,6 +154,7 @@ func TestUserCardBehavesAsBefore(t *testing.T) {
 // A named person with an ordinary role, and a visitor on a network given
 // the User role, both reach a card role's paths.
 func TestOrdinaryRolesReachCardRolePaths(t *testing.T) {
+	standardOnly(t)
 	srv, sender, _ := cardRolesAdmin(t, "RDH=10.0.0.0/8")
 	mustAssign(t, srv, store.RoleAssignment{App: "warehouse", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
 
@@ -486,6 +487,7 @@ func TestCardRoleWidestAccess(t *testing.T) {
 // nobody in: its link is not recognised, and the address may not sign in
 // by it.
 func TestCardRoleInvitationGivesNothing(t *testing.T) {
+	standardOnly(t)
 	srv, _, _ := cardRolesAdmin(t, "")
 	ctx := context.Background()
 	now := time.Now()
@@ -677,6 +679,7 @@ func TestCardRoleLeftoverRemindersAndSentences(t *testing.T) {
 // At start, the gateway warns about each card role that still has
 // assignments or open invitations, with their count.
 func TestCardRoleAssignmentsWarnedAtStart(t *testing.T) {
+	standardOnly(t)
 	srv, _, _ := cardRolesAdmin(t, "")
 	ctx := context.Background()
 	if err := srv.store.CreateGroupOfKind(ctx, "exec", "Executive", store.GroupKindList); err != nil {

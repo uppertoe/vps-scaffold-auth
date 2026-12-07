@@ -25,6 +25,7 @@ func (refusingRelay) Send(context.Context, email.Message) error {
 // line of its own or reorder one (ASVS V16.4.1): the error from a refused
 // sign-in code, which wraps the relay's reply, is cleaned by logErr.
 func TestLogLinesCarryNoLineBreaks(t *testing.T) {
+	standardOnly(t)
 	logged := proclogtest.Capture(t)
 	srv, _ := testServer(t)
 	srv.sender = refusingRelay{}
@@ -57,6 +58,7 @@ func (saveCodeFails) SaveCode(context.Context, string, string, time.Time) error 
 // The line for a code that could not be saved ("send code to …") carries the
 // store's error cleaned, on one line.
 func TestSendCodeLogLineCarriesNoLineBreak(t *testing.T) {
+	standardOnly(t)
 	logged := proclogtest.Capture(t)
 	srv, _ := testServer(t)
 	srv.store = saveCodeFails{srv.store}

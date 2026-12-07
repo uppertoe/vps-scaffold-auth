@@ -142,6 +142,7 @@ func TestOwnSessionsPage(t *testing.T) {
 // One person can neither see nor end another's sessions, whatever row ID
 // they post; nor can they end their own current session as "another".
 func TestOwnSessionsAreOnlyThePersons(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	anyGuard(t, srv)
 	amy, bob := newClient(t, srv.Handler()), newClient(t, srv.Handler())
@@ -191,6 +192,7 @@ func TestOwnSessionsAreOnlyThePersons(t *testing.T) {
 
 // Every post needs the form token and a same-origin form.
 func TestOwnSessionsPostsNeedTheFormToken(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	anyGuard(t, srv)
 	phone, laptop := newClient(t, srv.Handler()), newClient(t, srv.Handler())
@@ -230,6 +232,7 @@ func TestOwnSessionsPostsNeedTheFormToken(t *testing.T) {
 // and keeps this browser signed in, under a new token, so a copy of this
 // browser's cookie ends too. It is audited and emailed to the person.
 func TestOwnSignOutEveryOtherDevice(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	anyGuard(t, srv)
 	phone, tablet, laptop, bob := newClient(t, srv.Handler()), newClient(t, srv.Handler()), newClient(t, srv.Handler()), newClient(t, srv.Handler())
@@ -289,6 +292,7 @@ func TestOwnSignOutEveryOtherDevice(t *testing.T) {
 // A session ended while the person's own request was on its way ends
 // nothing: a stolen copy that has been signed out cannot sign its owner out.
 func TestOwnSessionEndedMeanwhileEndsNothing(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	phone, laptop := newClient(t, srv.Handler()), newClient(t, srv.Handler())
 	loginOnPhone(t, phone, sender, "amy@example.com")
@@ -310,6 +314,7 @@ func TestOwnSessionEndedMeanwhileEndsNothing(t *testing.T) {
 // through it; a guest's and a member's have the page. A guest ends only its
 // own sessions: a card's session is never one of them.
 func TestOwnSessionsRefuseCardsAndGuests(t *testing.T) {
+	standardOnly(t)
 	srv, sender := guestServer(t)
 	anyGuard(t, srv)
 	srv.store.CreateGroup(context.Background(), "warehouse", "")
@@ -368,6 +373,7 @@ func TestOwnSessionsRefuseCardsAndGuests(t *testing.T) {
 // person's bare address: it is not listed, and neither "Sign out" nor "every
 // other device" ends it.
 func TestOwnSessionsNeverIncludeACardSession(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	amy := newClient(t, srv.Handler())
 	loginAs(t, amy, sender, "amy@example.com", nil)

@@ -14,6 +14,7 @@ import (
 // A completed login records a login/ok event, and a wrong code records a
 // verify/wrong_code attempt — the "attempted and successful logins" trail.
 func TestLoginEventsRecorded(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	c.postForm("/request", url.Values{"email": {"user@example.com"}})
@@ -49,6 +50,7 @@ func TestLoginEventsRecorded(t *testing.T) {
 // /verify records app access, deduplicated within the hour: many hits to the same
 // app collapse to a single row.
 func TestAppAccessRecordedAndDeduped(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	c.postForm("/request", url.Values{"email": {"user@example.com"}})

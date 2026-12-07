@@ -25,6 +25,7 @@ func adminCSRF(t *testing.T, c *client, page string) string {
 // "Sign out on every device" on the sign-out page ends the person's sessions
 // everywhere, and nobody else's; they can sign in again at once.
 func TestSignOutEverywhere(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	phone, laptop, other := newClient(t, srv.Handler()), newClient(t, srv.Handler()), newClient(t, srv.Handler())
 	loginAs(t, phone, sender, "amy@example.com", nil)
@@ -116,6 +117,7 @@ func TestAdminSignsAPersonOutEverywhere(t *testing.T) {
 
 // No session outlives SESSION_MAX_AGE from sign-in, however often it renews.
 func TestSessionMaxAge(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.SessionMaxAge = 48 * time.Hour
 	start := time.Now()
@@ -386,6 +388,7 @@ func TestNoticesHaveTheirOwnSlots(t *testing.T) {
 // time, so the flood (which only permitted addresses can cause) cannot be
 // seen, and through it the allow-list.
 func TestCodeRequestDuringAFloodCannotBeSeen(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	// The gateway's clock is held still: HasRecentCode compares whole
 	// seconds, so a run that crossed a second boundary between minExpiry and a

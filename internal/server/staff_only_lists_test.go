@@ -152,6 +152,7 @@ func TestOutsiderIsNeverAMemberOfAStaffOnlyList(t *testing.T) {
 // A member who stays signed in loses a list at the next request once the
 // list becomes staff only, and keeps the roles held another way.
 func TestMemberLosesAListAtTheNextRequestOnceItIsStaffOnly(t *testing.T) {
+	standardOnly(t)
 	srv, sender := staffOnlyListServer(t, nil)
 	openToGuestsForTest(t, srv, "apply")
 	ctx := context.Background()
@@ -180,6 +181,7 @@ func TestMemberLosesAListAtTheNextRequestOnceItIsStaffOnly(t *testing.T) {
 // not sign in, rather than signing the person in and ending the session at
 // once. An outsider on a list that holds only User still signs in as a member.
 func TestOutsiderWithOnlyAStaffOnlyListIsSentNoCode(t *testing.T) {
+	standardOnly(t)
 	srv, sender := staffOnlyListServer(t, nil)
 	ctx := context.Background()
 	const staffOnlyMember, anyAddressMember = "contractor@partner.org", "visitor@partner.org"

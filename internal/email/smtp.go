@@ -112,6 +112,11 @@ func (s *SMTPSender) Send(ctx context.Context, msg Message) error {
 	return client.Quit()
 }
 
+// BuildMIME is the message as SMTPSender writes it after DATA: headers,
+// sanitised, and the text and HTML parts. Another transport, such as a
+// demonstration build's capture transport, sends the same bytes.
+func BuildMIME(from string, msg Message) []byte { return buildMIME(from, msg) }
+
 // buildMIME assembles a minimal multipart/alternative message with text and
 // HTML parts. The boundary is random per message so a body that contains
 // attacker-controlled text -- e.g. the scanner User-Agent carried into a

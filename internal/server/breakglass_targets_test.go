@@ -176,6 +176,7 @@ func TestFeedGroupTakesNoHandAddedMember(t *testing.T) {
 // are worked out, so the app's guard refuses them. A member of staff in the
 // same included group keeps the role.
 func TestGuestCannotReachAppRoleThroughInclude(t *testing.T) {
+	standardOnly(t)
 	srv, sender := staffOnlyListServer(t, nil)
 	openToGuestsForTest(t, srv, "apply")
 	ctx := context.Background()

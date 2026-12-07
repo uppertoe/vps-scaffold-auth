@@ -10,6 +10,6 @@
   tests:
     - TestPersonasAPIRefusesWithoutTheToken
   find: |
-    	if r.ContentLength != 0 || len(r.TransferEncoding) > 0 {
+    	case r.ContentLength != 0 || len(r.TransferEncoding) > 0:
   replace: |
-    	if false {
+    	case false:

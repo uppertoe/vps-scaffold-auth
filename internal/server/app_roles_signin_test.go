@@ -30,6 +30,7 @@ func rolesServerWith(t *testing.T, adjust func(*config.Config)) (*Server, *captu
 // A person the allow-list refuses but who holds an app role may manage their
 // passkeys, as they may sign in; without the role they still may not.
 func TestPasskeyPageIsRoleAware(t *testing.T) {
+	standardOnly(t)
 	srv, sender := rolesServerWith(t, func(c *config.Config) { c.PasskeysEnabled = true })
 	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignPerson, Ref: "visitor@other.org", How: store.AssignedByAdmin})
 	c := newClient(t, srv.Handler())
@@ -50,6 +51,7 @@ func TestPasskeyPageIsRoleAware(t *testing.T) {
 // Code alerts are sent for an address that may sign in through an app role,
 // and still not for one that may not.
 func TestCodeAlertsAreRoleAware(t *testing.T) {
+	standardOnly(t)
 	srv, sender := rolesServerWith(t, func(c *config.Config) {
 		c.RateLimitPerEmailCeiling = config.RateLimit{Count: 100, Window: time.Hour}
 		c.RateLimitPerEmailDaily = config.RateLimit{Count: 1, Window: 24 * time.Hour}

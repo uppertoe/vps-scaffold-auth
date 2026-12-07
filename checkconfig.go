@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
-	"github.com/uppertoe/vps-scaffold-auth/internal/email"
 	"github.com/uppertoe/vps-scaffold-auth/internal/restoreguard"
 	"github.com/uppertoe/vps-scaffold-auth/internal/server"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
@@ -61,7 +60,7 @@ func runCheckConfig(stdout, stderr io.Writer) int {
 		}
 	} else {
 		logCookieDomain(cfg)
-		if _, err := email.New(email.Config{Backend: cfg.EmailBackend}); err != nil {
+		if err := checkSender(cfg); err != nil {
 			problem("email: %v", err)
 		}
 		guard, serverErr := server.CheckConfig(cfg, skipped)

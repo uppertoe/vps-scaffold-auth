@@ -33,7 +33,17 @@ CREATE INDEX IF NOT EXISTS idx_demo_personas_workspace ON demo_personas(workspac
 CREATE TABLE IF NOT EXISTS demo_tombstones (
 	address    TEXT PRIMARY KEY,
 	retired_at INTEGER NOT NULL
-);`
+);
+-- A handoff the Front desk gives a browser to start one persona's sign-in:
+-- single use, short-lived, and stored only as the SHA-256 of its token.
+CREATE TABLE IF NOT EXISTS demo_handoffs (
+	hash       BLOB PRIMARY KEY,
+	workspace  TEXT NOT NULL,
+	uid        TEXT NOT NULL,
+	rd         TEXT NOT NULL,
+	expires_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_demo_handoffs_workspace ON demo_handoffs(workspace);`
 
 // demoTables makes the demonstration's tables in the schema's transaction.
 func demoTables(tx *sql.Tx) error {
@@ -152,7 +162,8 @@ func (s *SQLite) DemoWorkspaceByID(ctx context.Context, id string) (DemoWorkspac
 
 // RetireDemoWorkspace retires a workspace's personas, in one transaction:
 // their codes, wrong-code counts and role assignments are deleted, their
-// rows are deleted, and a tombstone is kept for each address. It does not
+// rows are deleted, a tombstone is kept for each address, and the
+// workspace's handoffs are deleted. It does not
 // mark the workspace revoked (MarkDemoWorkspaceRevoked), which comes once
 // the sessions are ended. It is idempotent: a workspace already retired, or
 // never made, changes nothing. It returns the addresses it retired.
@@ -177,6 +188,9 @@ func (s *SQLite) RetireDemoWorkspace(ctx context.Context, id string, now time.Ti
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM demo_handoffs WHERE workspace = ?`, id); err != nil {
 		return nil, err
 	}
 	for _, a := range addrs {
@@ -246,5 +260,88 @@ func (s *SQLite) PruneDemoTombstones(ctx context.Context, cutoff time.Time) erro
 // keeps the first time.
 func (s *SQLite) MarkDemoWorkspaceRevoked(ctx context.Context, id string, now time.Time) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE demo_workspaces SET revoked_at = ? WHERE id = ? AND revoked_at = 0`, now.Unix(), id)
+	return err
+}
+
+// DemoHandoff is a handoff's record.
+type DemoHandoff struct {
+	Workspace string
+	UID       string
+	Redirect  string
+	Expires   time.Time
+}
+
+// ErrHandoffsFull refuses a handoff for a workspace that already holds max
+// unused ones.
+var ErrHandoffsFull = errors.New("the workspace holds as many unused handoffs as it may")
+
+// CreateDemoHandoff stores a handoff under the hash of its token, for a live
+// persona of a live workspace, refusing it with ErrHandoffsFull when the
+// workspace holds max unexpired ones. ok is false when the persona is not a
+// live persona of that workspace.
+func (s *SQLite) CreateDemoHandoff(ctx context.Context, hash []byte, h DemoHandoff, max int, now time.Time) (bool, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
+	var n int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM demo_personas p JOIN demo_workspaces w ON w.id = p.workspace
+		WHERE p.uid = ? AND p.workspace = ? AND w.revoked_at = 0 AND w.expires_at > ?`, h.UID, h.Workspace, now.Unix()).Scan(&n); err != nil {
+		return false, err
+	}
+	if n == 0 {
+		return false, nil
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM demo_handoffs WHERE workspace = ? AND expires_at > ?`, h.Workspace, now.Unix()).Scan(&n); err != nil {
+		return false, err
+	}
+	if n >= max {
+		return false, ErrHandoffsFull
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO demo_handoffs (hash, workspace, uid, rd, expires_at) VALUES (?, ?, ?, ?, ?)`,
+		hash, h.Workspace, h.UID, h.Redirect, h.Expires.Unix()); err != nil {
+		return false, err
+	}
+	return true, tx.Commit()
+}
+
+// ConsumeDemoHandoff deletes the handoff with this hash and returns it with
+// its persona, once: a second call, an expired handoff, or one whose
+// persona has been retired, finds nothing.
+func (s *SQLite) ConsumeDemoHandoff(ctx context.Context, hash []byte, now time.Time) (DemoHandoff, DemoPersona, bool, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return DemoHandoff{}, DemoPersona{}, false, err
+	}
+	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
+	var h DemoHandoff
+	var exp int64
+	err = tx.QueryRowContext(ctx, `DELETE FROM demo_handoffs WHERE hash = ? RETURNING workspace, uid, rd, expires_at`, hash).Scan(&h.Workspace, &h.UID, &h.Redirect, &exp)
+	if errors.Is(err, sql.ErrNoRows) {
+		return h, DemoPersona{}, false, nil
+	}
+	if err != nil {
+		return h, DemoPersona{}, false, err
+	}
+	h.Expires = time.Unix(exp, 0)
+	if err := tx.Commit(); err != nil {
+		return h, DemoPersona{}, false, err
+	}
+	if !now.Before(h.Expires) {
+		return h, DemoPersona{}, false, nil
+	}
+	var p DemoPersona
+	err = s.db.QueryRowContext(ctx, `SELECT p.uid, p.key, p.name, p.address FROM demo_personas p JOIN demo_workspaces w ON w.id = p.workspace
+		WHERE p.uid = ? AND p.workspace = ? AND w.revoked_at = 0`, h.UID, h.Workspace).Scan(&p.UID, &p.Key, &p.Name, &p.Address)
+	if errors.Is(err, sql.ErrNoRows) {
+		return h, p, false, nil
+	}
+	return h, p, err == nil, err
+}
+
+// PruneDemoHandoffs deletes the expired handoffs.
+func (s *SQLite) PruneDemoHandoffs(ctx context.Context, now time.Time) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM demo_handoffs WHERE expires_at <= ?`, now.Unix())
 	return err
 }
