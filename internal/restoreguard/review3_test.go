@@ -159,7 +159,7 @@ type passkeyAdder struct {
 func (p *passkeyAdder) ListPasskeys(ctx context.Context, email string) ([]store.Passkey, error) {
 	ps, err := p.Store.ListPasskeys(ctx, email)
 	p.once.Do(func() {
-		p.Store.CreatePasskey(ctx, store.Passkey{Email: "amy@example.com", CredentialID: []byte("added-meanwhile"), PublicKey: []byte{1}, UserHandle: []byte{2}, CreatedAt: time.Now()})
+		p.Store.CreatePasskey(ctx, store.Passkey{Email: "amy@example.com", CredentialID: []byte("added-meanwhile"), PublicKey: []byte{1}, UserHandle: []byte{2}, Alg: -7, CreatedAt: time.Now()})
 	})
 	return ps, err
 }

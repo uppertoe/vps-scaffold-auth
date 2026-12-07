@@ -981,8 +981,9 @@ func (g *Guard) Revoke(ctx context.Context, prepare func() ([]Removal, error), c
 		g.markIncompleteLocked(ctx, gen)
 	}
 	if err := change(); err != nil {
-		// A change that made some of its removals before failing says which
-		// (PartialError); only the intents of the others are voided.
+		// A change that made only some of its removals says which
+		// (PartialError); only the intents of the others are voided. With
+		// no error inside, the change succeeded, and goes on as one.
 		var partial *PartialError
 		if errors.As(err, &partial) {
 			var undone []Entry
@@ -994,7 +995,9 @@ func (g *Guard) Revoke(ctx context.Context, prepare func() ([]Removal, error), c
 			written = undone
 		}
 		g.voidLocked(written)
-		return err
+		if partial == nil || partial.Err != nil {
+			return err
+		}
 	}
 	if err := g.advanceLocked(ctx); err != nil && !errors.Is(err, ErrChanged) {
 		slog.Error(LogWrite, "err", logsafe.Err(err))
@@ -1002,15 +1005,22 @@ func (g *Guard) Revoke(ctx context.Context, prepare func() ([]Removal, error), c
 	return nil
 }
 
-// PartialError is a change's failure after it made some of its removals:
-// Done[i] reports whether the ith removal prepare named was made (or was
-// already gone), so that only the others' intents are voided.
+// PartialError is a change that made only some of its removals: Done[i]
+// reports whether the ith removal prepare named was made (or was already
+// gone), so that only the others' intents are voided. Err is its failure,
+// or nil when it succeeded and simply had nothing to do for the others (the
+// access review's removal of grants given again meanwhile).
 type PartialError struct {
 	Done []bool
 	Err  error
 }
 
-func (e *PartialError) Error() string { return e.Err.Error() }
+func (e *PartialError) Error() string {
+	if e.Err == nil {
+		return "some removals were not needed"
+	}
+	return e.Err.Error()
+}
 func (e *PartialError) Unwrap() error { return e.Err }
 
 // currentLocked is the lineage and generation a removal is recorded under:

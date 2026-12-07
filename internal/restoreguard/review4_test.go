@@ -34,7 +34,7 @@ func TestPartialPasskeyRemovalVoidsOnlyTheRest(t *testing.T) {
 	e := newEnv(t)
 	e.start()
 	for _, c := range []string{"one", "two", "three"} {
-		if _, err := e.st.CreatePasskey(ctx, store.Passkey{Email: "amy@example.com", CredentialID: []byte(c), PublicKey: []byte{1}, UserHandle: []byte{2}, CreatedAt: time.Now()}); err != nil {
+		if _, err := e.st.CreatePasskey(ctx, store.Passkey{Email: "amy@example.com", CredentialID: []byte(c), PublicKey: []byte{1}, UserHandle: []byte{2}, Alg: -7, CreatedAt: time.Now()}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -106,5 +106,43 @@ func TestHeldFileLockIsBounded(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("a held lock held the removal up past its bound")
+	}
+}
+
+// TestAccessReviewRemovalIsReplayed: a grant the access review takes away
+// after the backup is taken away again after the restore, and a grant it
+// found given again meanwhile, and kept, is not.
+func TestAccessReviewRemovalIsReplayed(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	e.start()
+	at := time.Now().Add(-200 * 24 * time.Hour).Truncate(time.Second)
+	mo := store.RoleAssignment{App: "clinic", Role: "user", Kind: store.AssignPerson, Ref: "mo@example.com", How: store.AssignedByAdmin, CreatedAt: at}
+	kim := mo
+	kim.Ref = "kim@example.com"
+	if err := e.st.ApplyRoleChanges(ctx, []store.RoleAssignment{mo, kim}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	path := e.backup()
+	// kim's grant as the review read it is older than the one held now
+	// (given again meanwhile), so it is kept; mo's is taken away.
+	staleKim := kim
+	staleKim.CreatedAt = at.Add(-time.Hour)
+	ev := func(ref string) store.AdminEvent {
+		return store.AdminEvent{Actor: "access review", Action: store.AdminActionRoleTake, Target: ref, CreatedAt: time.Now()}
+	}
+	removed, err := e.g.Wrap(e.st).RemoveUnusedGrants(ctx, []store.RoleAssignment{mo, staleKim}, []store.AdminEvent{ev(mo.Ref), ev(kim.Ref)})
+	if err != nil || len(removed) != 1 {
+		t.Fatalf("removed %+v: %v", removed, err)
+	}
+	e.putBack(path)
+	_, entries := e.start()
+	if len(entries) != 1 || entries[0].Args[3] != "mo@example.com" {
+		t.Fatalf("entries %+v, want mo's removal alone", entries)
+	}
+	e.g.Replay(ctx, entries)
+	roles, _ := e.st.ListRoleAssignments(ctx, "clinic")
+	if len(roles) != 1 || roles[0].Ref != "kim@example.com" {
+		t.Errorf("roles after the replay: %+v, want kim's alone", roles)
 	}
 }

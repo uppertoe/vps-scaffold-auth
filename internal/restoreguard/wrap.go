@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
@@ -237,4 +238,38 @@ func (r *recording) ApplyRoleChanges(ctx context.Context, give, take []store.Rol
 		}
 		return out, nil
 	}, func() error { return r.Store.ApplyRoleChanges(ctx, give, take, events) })
+}
+
+// RemoveUnusedGrants records each person grant the access review takes
+// away, and voids the intents of those it found given again meanwhile and
+// kept, so that an automatic removal is made again after a restore.
+func (r *recording) RemoveUnusedGrants(ctx context.Context, take []store.RoleAssignment, events []store.AdminEvent) ([]store.RoleAssignment, error) {
+	var removed []store.RoleAssignment
+	err := r.g.Revoke(ctx, func() ([]Removal, error) {
+		var out []Removal
+		for _, a := range take {
+			out = append(out, Removal{Kind: KindRole, Args: []string{a.App, a.Role, store.AssignPerson, strings.ToLower(a.Ref)}})
+		}
+		return out, nil
+	}, func() error {
+		var err error
+		if removed, err = r.Store.RemoveUnusedGrants(ctx, take, events); err != nil {
+			return err
+		}
+		done := make([]bool, len(take))
+		for i, a := range take {
+			for _, x := range removed {
+				if keyOf(x) == keyOf(a) && x.CreatedAt.Equal(a.CreatedAt) {
+					done[i] = true
+				}
+			}
+		}
+		for _, d := range done {
+			if !d {
+				return &PartialError{Done: done}
+			}
+		}
+		return nil
+	})
+	return removed, err
 }

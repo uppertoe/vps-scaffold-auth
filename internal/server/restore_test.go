@@ -166,7 +166,7 @@ func TestRestoreSignsEveryoneOut(t *testing.T) {
 		CreatedAt: time.Now(), SentAt: time.Now(), ExpiresAt: time.Now().Add(72 * time.Hour)}}, nil); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.srv.store.CreatePasskey(ctx, store.Passkey{Email: "amy@example.com", CredentialID: []byte("amy-phone"), PublicKey: []byte{1}, UserHandle: []byte{2}, CreatedAt: time.Now()}); err != nil {
+	if _, err := w.srv.store.CreatePasskey(ctx, store.Passkey{Email: "amy@example.com", CredentialID: []byte("amy-phone"), PublicKey: []byte{1}, UserHandle: []byte{2}, Alg: -7, CreatedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	minted := time.Now().Unix()

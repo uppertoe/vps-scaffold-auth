@@ -14,18 +14,17 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/assertion` | 1 | 281 | 201 |
 | `internal/authz` | 1 | 258 | 177 |
 | `internal/breakglass` | 9 | 1947 | 1464 |
-| `internal/config` | 5 | 1368 | 928 |
+| `internal/config` | 5 | 1375 | 930 |
 | `internal/netsplit` | 1 | 130 | 91 |
 | `internal/otp` | 1 | 56 | 36 |
 | `internal/passkey` | 1 | 471 | 301 |
-| `internal/policy` | 1 | 433 | 271 |
 | `internal/ratelimit` | 1 | 105 | 76 |
 | `internal/roles` | 2 | 808 | 577 |
 | `internal/secretbox` | 1 | 184 | 113 |
-| `internal/session` | 3 | 859 | 504 |
+| `internal/session` | 3 | 864 | 506 |
 | `internal/totp` | 2 | 291 | 208 |
-| `internal/server` (39 of its 98 files, below) | 39 | 11336 | 7771 |
-| **Total** | **68** | **18527** | **12718** |
+| `internal/server` (38 of its 98 files, below) | 38 | 11395 | 7805 |
+| **Total** | **66** | **18165** | **12485** |
 
 The files of `internal/server` counted:
 
@@ -35,13 +34,12 @@ The files of `internal/server` counted:
 | `admin.go` | 360 | 273 |
 | `admin_step.go` | 286 | 187 |
 | `admin_totp.go` | 406 | 334 |
-| `admission.go` | 161 | 120 |
-| `app_roles.go` | 421 | 285 |
-| `app_roles_signin.go` | 384 | 250 |
+| `app_roles.go` | 619 | 426 |
+| `app_roles_signin.go` | 383 | 249 |
 | `breakglass.go` | 280 | 174 |
 | `card_scan.go` | 581 | 447 |
 | `code_entry.go` | 99 | 67 |
-| `decision_log.go` | 354 | 254 |
+| `decision_log.go` | 353 | 253 |
 | `dot_segments.go` | 93 | 60 |
 | `fresh_auth.go` | 129 | 56 |
 | `handlers.go` | 520 | 295 |
@@ -69,7 +67,7 @@ The files of `internal/server` counted:
 | `signin_code.go` | 737 | 435 |
 | `totp_replay.go` | 75 | 46 |
 | `totp_setup.go` | 581 | 441 |
-| `verify.go` | 419 | 218 |
+| `verify.go` | 443 | 233 |
 
 ## Module dependencies
 
@@ -264,7 +262,7 @@ those two functions that calls either is a way in, and is listed here.
 The environment variables `internal/config` reads, found by its calls to `getenv`, `getbool`, `getint`,
 `getdur`, `gethexkey` and `getrate`, its rate-limit table, and `os.Getenv` and `os.LookupEnv`.
 
-56 settings are read by name, and 3 more are named after an app or a group.
+57 settings are read by name, and 3 more are named after an app or a group.
 
 | Setting |
 |---|
@@ -310,6 +308,7 @@ The environment variables `internal/config` reads, found by its calls to `getenv
 | `RATELIMIT_PER_IP` |
 | `RATELIMIT_SENDS_PER_IP` |
 | `RESEND_API_KEY` |
+| `RESTORE_GUARD_DIR` |
 | `ROUTE_ACCESS_FILE` |
 | `SESSION_MAX_AGE` |
 | `SESSION_REMEMBER_TTL` |

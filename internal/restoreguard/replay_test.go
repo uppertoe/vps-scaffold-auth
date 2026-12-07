@@ -22,7 +22,7 @@ func seed(t *testing.T, ctx context.Context, st store.Store) held {
 	var h held
 	h.cred = []byte("credential-of-amy")
 	var err error
-	if h.passkeyID, err = st.CreatePasskey(ctx, store.Passkey{Email: "amy@example.com", CredentialID: h.cred, PublicKey: []byte{1}, UserHandle: []byte{2}, CreatedAt: time.Now()}); err != nil {
+	if h.passkeyID, err = st.CreatePasskey(ctx, store.Passkey{Email: "amy@example.com", CredentialID: h.cred, PublicKey: []byte{1}, UserHandle: []byte{2}, Alg: -7, CreatedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []struct {

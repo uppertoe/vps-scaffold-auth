@@ -1732,10 +1732,10 @@
     - TestFailedRemovalIsNotRecorded
   find: |
     		g.voidLocked(written)
-    		return err
+    		if partial == nil || partial.Err != nil {
   replace: |
     		_ = written
-    		return err
+    		if partial == nil || partial.Err != nil {
 
 - id: SM143
   control: "A voided removal is never made again."
@@ -1980,3 +1980,16 @@
     		if !errors.Is(err, syscall.EWOULDBLOCK) || time.Now().After(deadline) {
   replace: |
     		if !errors.Is(err, syscall.EWOULDBLOCK) || deadline.IsZero() {
+
+- id: SM160
+  control: "The access review's removals are recorded, and the grants it kept are voided."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/wrap.go
+  package: ./internal/restoreguard
+  tests:
+    - TestAccessReviewRemovalIsReplayed
+  find: |
+    				if keyOf(x) == keyOf(a) && x.CreatedAt.Equal(a.CreatedAt) {
+  replace: |
+    				if keyOf(x) == keyOf(a) || a.Ref != "" {
