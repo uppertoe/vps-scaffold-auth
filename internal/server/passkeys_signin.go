@@ -39,7 +39,7 @@ func (s *Server) handlePasskeyLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ch, ok := s.sessions.ReadPasskeyChallenge(r, false, now)
-	if !ok || !s.passkeyChallenges.use(r.Context(), ch.Challenge) {
+	if !ok || !s.challengeAfterRestore(ch) || !s.passkeyChallenges.use(r.Context(), ch.Challenge) {
 		failed("")
 		return
 	}

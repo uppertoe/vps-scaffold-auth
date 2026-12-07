@@ -16,6 +16,7 @@ services:
     image: caddy:2-alpine@sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5
     environment:
       - DOMAIN=e2e.test
+      - RESTORE_GUARD_DIR=/guard
     ports:
       - "127.0.0.1:${E2E_PORT:-18443}:443"
     volumes:
@@ -41,6 +42,7 @@ services:
     tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
     volumes:
       - auth_data:/data
+      - auth_guard:/guard
       - ./app-roles.tsv:/etc/vps-auth/app-roles.tsv:ro
       - ./member-readers.tsv:/etc/vps-auth/member-readers.tsv:ro
       # The published key set, written by scripts/e2e.sh for this run's key.
@@ -128,3 +130,4 @@ networks:
 
 volumes:
   auth_data:
+  auth_guard:

@@ -94,7 +94,7 @@ func (s *Server) handlePasskeyRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ch, ok := s.sessions.ReadPasskeyChallenge(r, true, now)
-	if !ok || ch.Email != id.Email || !s.passkeyChallenges.use(r.Context(), ch.Challenge) {
+	if !ok || ch.Email != id.Email || !s.challengeAfterRestore(ch) || !s.passkeyChallenges.use(r.Context(), ch.Challenge) {
 		s.passkeyNotAdded(w, r, id.Email, rd)
 		return
 	}

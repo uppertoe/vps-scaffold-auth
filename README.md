@@ -495,6 +495,7 @@ for the annotated list. Key ones:
 | `ACCESS_REVIEW_NOTICE` | Optional. How many days before the removal the person is emailed; 14 when unset, and at most half of `ACCESS_REVIEW_UNUSED` |
 | `LOG_DECISIONS` | Optional. `all` writes one line to the process log for every `/verify` decision; unset, the log records refusals within an allowance and the access log records admissions by the hour. See [The process log](#the-process-log) |
 | `GUARD_CONTRACT` | Temporary. `warn` (the default in this release) or `enforce`: whether `-check-config` passes with a warning, or fails, when the manifest's guard contract is missing or older than the gateway needs. Any other value is logged as an error and read as `warn`. See [The guard contract](#the-guard-contract) |
+| `RESTORE_GUARD_DIR` | A directory on a volume of its own that the backups leave out, where the gateway keeps its restore guard and its record of removals; see [Backups and restores](#backups-and-restores) |
 | `DOMAIN` | The server domain (provided by the server `.env`) |
 
 The gateway refuses to start without `ADMIN_EMAILS` or `APP_ROLES_FILE`, with
@@ -747,6 +748,95 @@ the first start with the new key must be on a release that has it. Once the
 re-seal has finished, an earlier release opens every stored secret with the
 new key, so a rollback by pin keeps working as long as the settings keep the
 new key.
+
+#### Backups and restores
+
+Back up the database volume (`/data`), and never the restore guard's volume
+(`/guard`, set as `RESTORE_GUARD_DIR`). The reference compose file mounts
+both.
+
+A backup holds whatever had not yet been revoked when it was taken, so a
+restore would bring back sessions that were signed out, passkeys, cards and
+authenticators that were removed, roles and list memberships that were taken
+away, and codes and invitations that were used. To prevent this, the gateway
+keeps a generation both in the database and in the guard's volume, and moves
+it on every minute and after every removal. When the database is behind the
+guard, carries another guard, or has a guard that the volume lacks, the
+gateway treats it as restored at its next start, before it serves anything.
+It then signs everyone out, cancels every code, passkey sign-in and open
+invitation, repeats the removals made since the backup from the record it
+keeps in the guard's volume, and emails the administrators. An outage of any
+length, a restart and a fresh install are not treated as restores.
+
+When the platform restores the gateway, it stops the gateway, restores the
+volume, runs `-after-restore`, and starts the gateway again:
+
+```sh
+docker compose stop auth
+# restore /data from the backup
+docker compose run --rm --no-deps auth -after-restore
+docker compose up -d auth
+```
+
+`-after-restore` marks the database, so that the next start treats it as
+restored whatever the guard's volume holds. A restore found without it is
+answered in the same way.
+
+The record of removals is kept in the `ledger` directory of the guard's
+volume, each line sealed with `DATA_ENCRYPTION_KEY`, and the platform copies
+that directory, and only that directory, off the server with its logs. Each
+line shows only a random lineage, a number, a generation and a time; the
+gateway refuses a line it did not seal. Each removal is written as an intent
+before it is made, and voided if it fails, under a lock that the gateway and
+any command beside it share. A removal is never held back by its record: if
+the record cannot be written, the removal is made all the same, logged at
+ERROR, and the record is marked incomplete, so that a restore of a backup from
+before then reports it as partial and `-check-revocations` says so. The lines of a lineage are numbered without a gap, so a copy
+missing a line is reported as reaching only to the line before it. During a
+rotation of `DATA_ENCRYPTION_KEY`, the start seals the record again under the
+new key before it retires the old one. The gateway also writes a checkpoint there at each
+start and every hour, so that a copy says how far it reaches.
+
+After a host is rebuilt, its guard's volume starts empty. The platform puts
+the newest copy of `ledger/revocations.jsonl` back into it before the gateway
+starts on the restored database, and runs `-after-restore`. The gateway then
+signs everyone out, repeats the removals the copy holds from the backup on,
+and tells the administrators how far the copy reached, so that they can repeat
+any removal made after then. Without the copy, the email asks them to repeat
+every removal made since the backup.
+
+`RESTORE_GUARD_DIR` must be a mount point of its own, after any symbolic
+link is followed. The gateway refuses a directory that is not, logs the
+refusal at ERROR every hour, and relies on `-after-restore` alone, because a
+directory in the container's own layer is emptied by every recreate. A
+gateway installed without containers needs a dedicated mount, such as a small
+file system or a bind mount, for its guard. `-check-config` reports such a directory, or an
+unreadable guard, as a problem.
+
+The detection has these limits:
+
+- Restore the whole `/data` volume, or delete `auth.db-wal` and
+  `auth.db-shm` along with the database, so that a write-ahead log from after
+  the backup is not applied to it.
+- A database swapped in by renaming the file while the gateway runs is not
+  seen by the running gateway, which keeps its open file, and is found at the
+  next start.
+- A backup taken in the same generation as the restore is not told apart from
+  the live database: nothing was revoked between them, since every removal
+  and every minute moves the generation, but a crash in the minute before the
+  restore, with no removal since the backup, leaves only `-after-restore` to
+  find it.
+- A guard volume restored together with the database cannot be told apart
+  from the live pair, except by `-after-restore`.
+
+`-check-revocations` reports, without writing anything, whether a restore is
+pending and whether every removal the gateway has recorded holds in the
+database. It prints counts and times only, and exits 1 if not, so a restore
+drill can run it once the gateway has started:
+
+```sh
+docker compose run --rm --no-deps auth -check-revocations
+```
 
 #### Who is staff
 

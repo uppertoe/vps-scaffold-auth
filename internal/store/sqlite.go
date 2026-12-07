@@ -14,6 +14,8 @@ import (
 // concurrent reads/writes.
 type SQLite struct {
 	db *sql.DB
+	// created is set when this open made the database (Created).
+	created bool
 }
 
 // OpenSQLite opens (creating if necessary) the database at path and checks

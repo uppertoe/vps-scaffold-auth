@@ -65,6 +65,7 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/otp"
 	"github.com/uppertoe/vps-scaffold-auth/internal/passkey/passkeytest"
 	"github.com/uppertoe/vps-scaffold-auth/internal/proclog/proclogtest"
+	"github.com/uppertoe/vps-scaffold-auth/internal/restoreguard"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 	"github.com/uppertoe/vps-scaffold-auth/internal/totp"
@@ -202,6 +203,20 @@ type sfInvite struct {
 	token      string
 	accepted   bool
 	acceptedAt time.Time
+	withdrawn  bool // withdrawn by a restore (G87)
+}
+
+// sfRemoval is a removal the gateway records outside the backups (G87):
+// the action that made it, and what it does to a state taken back to a
+// backup.
+type sfRemoval struct {
+	step  int
+	apply func(*sfState)
+}
+
+// removed notes a removal the gateway records, made by this action.
+func (w *sfWorld) removed(apply func(*sfState)) {
+	w.removals = append(w.removals, sfRemoval{step: w.step, apply: apply})
 }
 
 // sfAssertion is a passkey sign-in as it was sent, kept to be sent again.
@@ -390,18 +405,26 @@ func (m *sfMail) unread() []email.Message {
 // sfWorld is one run: the gateway, its database, the people and their
 // browsers, and the model.
 type sfWorld struct {
-	t       testing.TB
-	src     sfSource
-	label   string
-	dir     string
-	dbPath  string
-	cfg     *config.Config
-	sql     *store.SQLite
-	st      *sfStore
-	srv     *Server
-	mail    *sfMail
-	clock   atomic.Int64
-	handler http.Handler
+	t      testing.TB
+	src    sfSource
+	label  string
+	dir    string
+	dbPath string
+	cfg    *config.Config
+	sql    *store.SQLite
+	st     *sfStore
+	// g is the restore guard (G87), over its own directory, which a
+	// restore leaves alone.
+	g        *restoreguard.Guard
+	guardDir string
+	// removals are the removals the gateway records outside the backups,
+	// each with the action that made it, so that a restore can make again
+	// those made after the backup, as the gateway does.
+	removals []sfRemoval
+	srv      *Server
+	mail     *sfMail
+	clock    atomic.Int64
+	handler  http.Handler
 
 	people   map[string]*sfPerson
 	browsers []*sfBrowser
@@ -535,6 +558,10 @@ func newWorld(t testing.TB, src sfSource, label string) *sfWorld {
 		},
 	}
 	w.clock.Store(time.Now().Truncate(time.Second).UnixNano())
+	w.guardDir = filepath.Join(dir, "guard")
+	if err := os.Mkdir(w.guardDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	w.handler = http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) { w.srv.Handler().ServeHTTP(rw, r) })
 	if w.sql, err = store.OpenSQLite(w.dbPath); err != nil {
 		t.Fatal(err)
@@ -580,7 +607,10 @@ func (w *sfWorld) wrap(sq *store.SQLite) *sfStore {
 // start builds a gateway on the store, as a start of the process would, on
 // the run's clock.
 func (w *sfWorld) start() {
-	srv, err := New(w.cfg, w.st, w.mail)
+	// The gateway's start (main): the store wrapped by the restore guard,
+	// and a restore answered before anything is served.
+	w.g = restoreguard.Open(w.guardDir, w.sql, w.now)
+	srv, err := New(w.cfg, w.g.Wrap(w.st), w.mail)
 	if err != nil {
 		w.t.Fatalf("%s: start: %v", w.label, err)
 	}
@@ -593,6 +623,9 @@ func (w *sfWorld) start() {
 		w.t.Fatalf("%s: sessions: %v", w.label, err)
 	}
 	w.srv = srv
+	if err := srv.GuardRestores(context.Background(), w.g); err != nil {
+		w.t.Fatalf("%s: restore guard: %v", w.label, err)
+	}
 }
 
 // seed puts the grants and credentials in the database.
@@ -1887,6 +1920,12 @@ func (w *sfWorld) actAdminRemovePasskeys() {
 		for _, p := range w.m.passkeys {
 			if p.email == target {
 				p.removed = true
+				id := p.id
+				w.removed(func(b *sfState) {
+					if q := b.passkeys[id]; q != nil {
+						q.removed = true
+					}
+				})
 			}
 		}
 	}
@@ -1906,6 +1945,13 @@ func (w *sfWorld) actAdminWithdrawCard() {
 	if ok, _, _ := w.adminPost(b, path, path+"/revoke", url.Values{}, false); ok {
 		w.killWhere("card withdrawn", func(x *sfSession) bool { return x.card == c.id && x.kind == session.KindBreakGlass })
 		c.withdrawn = true
+		// The replay withdraws the card that holds this token.
+		id, tok := c.id, c.token
+		w.removed(func(b *sfState) {
+			if b.cards[id].token == tok {
+				b.cards[id].withdrawn = true
+			}
+		})
 	}
 }
 
@@ -1934,6 +1980,14 @@ func (w *sfWorld) actAdminReplaceCard() {
 		return
 	}
 	w.killWhere("card replaced", func(x *sfSession) bool { return x.card == c.id && x.kind == session.KindBreakGlass })
+	// Restored to before this, the card holds the replaced token and the
+	// new one is lost, so the replay withdraws it.
+	id, tok := c.id, c.token
+	w.removed(func(b *sfState) {
+		if b.cards[id].token == tok {
+			b.cards[id].withdrawn = true
+		}
+	})
 	c.old = append(c.old, c.token)
 	c.token = token
 }
@@ -1943,8 +1997,17 @@ func (w *sfWorld) actAdminRemoveTOTP() {
 	target := []string{"admin@example.com", "ada@example.com"}[w.pick(2)]
 	if ok, _, _ := w.adminPost(b, "/admin/totp", "/admin/totp/remove", url.Values{"email": {target}}, false); ok {
 		w.killWhere("authenticator removed", func(x *sfSession) bool { return x.who == target && x.kind != session.KindBreakGlass })
+		old := w.m.totp[target]
 		w.m.totp[target] = ""
 		delete(w.m.totpStep, target)
+		if old != "" {
+			// Only the secret removed, never a newer one.
+			w.removed(func(b *sfState) {
+				if b.totp[target] == old {
+					b.totp[target] = ""
+				}
+			})
+		}
 	}
 }
 
@@ -2023,8 +2086,16 @@ func (w *sfWorld) replaceTOTPOn(b *sfBrowser) {
 		}
 		return false
 	})
+	old := w.m.totp[addr]
 	w.m.totp[addr] = secret
 	w.people[addr].secrets = append(w.people[addr].secrets, secret)
+	if old != "" {
+		w.removed(func(b *sfState) {
+			if b.totp[addr] == old {
+				b.totp[addr] = ""
+			}
+		})
+	}
 	w.count("authenticator replaced")
 }
 
@@ -2124,6 +2195,13 @@ func (w *sfWorld) actAdminList(add bool) {
 	}
 	if g.held != in {
 		g.held, g.changed = in, w.now()
+	}
+	if !add {
+		w.removed(func(b *sfState) {
+			if g := b.ward[target]; g != nil {
+				g.held = false
+			}
+		})
 	}
 }
 
@@ -2230,6 +2308,16 @@ func (w *sfWorld) actDeleteGuest() {
 			p.removed = true
 		}
 	}
+	w.removed(func(b *sfState) {
+		for _, p := range b.passkeys {
+			if p.email == "gus@guest.net" {
+				p.removed = true
+			}
+		}
+		if g := b.ward["gus@guest.net"]; g != nil {
+			g.held = false
+		}
+	})
 	if c := w.m.codes["gus@guest.net"]; c != nil {
 		c.used = true
 	}
@@ -2281,6 +2369,9 @@ func (w *sfWorld) actAcceptInvite() {
 	if inv.accepted && cur != saved {
 		w.fail("an accepted invitation sent a new code")
 	}
+	if inv.withdrawn && cur != saved {
+		w.fail("an invitation withdrawn by a restore sent a new code")
+	}
 	if rec.Code != http.StatusOK || cur == nil || cur == saved || cur.plain == "" {
 		w.learn(b, before, "the invitation's page", nil)
 		return
@@ -2291,6 +2382,9 @@ func (w *sfWorld) actAcceptInvite() {
 	s := w.learn(b, before, "an invitation", func(x *store.Session, _ *sfSession) error {
 		if was {
 			return fmt.Errorf("an accepted invitation signed someone in again")
+		}
+		if inv.withdrawn {
+			return fmt.Errorf("an invitation withdrawn by a restore signed someone in")
 		}
 		if x.Email != inv.email {
 			return fmt.Errorf("the invitation signed in %s", x.Email)
@@ -2356,10 +2450,18 @@ func (w *sfWorld) actOutage() {
 }
 
 func (w *sfWorld) actRestart() {
+	w.stopGateway()
 	w.start()
 	// The authenticator replay guard is held in memory.
 	w.totpUsed = map[string]time.Time{}
 	w.count("restart")
+}
+
+// stopGateway is an orderly stop: the restore guard moves its generation on.
+func (w *sfWorld) stopGateway() {
+	if err := w.g.Advance(context.Background()); err != nil {
+		w.fail("the restore guard at a stop: %v", err)
+	}
 }
 
 // actSnapshot takes a backup of the live database, as a nightly copy would:
@@ -2385,6 +2487,7 @@ func (w *sfWorld) actRestore() {
 	if w.snap == nil {
 		return
 	}
+	w.stopGateway()
 	if err := w.sql.Close(); err != nil {
 		w.t.Fatal(err)
 	}
@@ -2405,39 +2508,31 @@ func (w *sfWorld) actRestore() {
 	w.st = w.wrap(w.sql)
 	w.st.failing.Store(failing)
 	w.start()
+	// The run's clock stands still between actions; a real start takes more
+	// than an instant, so a sign-in is never in the same instant as the
+	// restore's cutoff.
+	w.advance(time.Second)
 	w.totpUsed = map[string]time.Time{}
 
 	back := w.snap.clone()
+	// What was made after the backup is lost with it.
 	for tok, s := range w.m.sessions {
-		old := back.sessions[tok]
-		if old == nil {
+		if back.sessions[tok] == nil {
 			cp := *s
 			cp.dead, cp.why = true, "not in the restored database"
 			back.sessions[tok] = &cp
-			continue
-		}
-		if s.dead && !old.dead && !w.definitelyDeadAs(old) {
-			w.revive(fmt.Sprintf("session of %s (%s)", s.who, s.why))
-			old.revived = true
 		}
 	}
 	for id, p := range w.m.passkeys {
-		old := back.passkeys[id]
-		if old == nil {
+		if back.passkeys[id] == nil {
 			cp := *p
 			cp.removed = true
 			back.passkeys[id] = &cp
-		} else if p.removed && !old.removed {
-			w.revive("passkey of " + p.email)
 		}
 	}
 	for id, c := range w.m.cards {
 		old := back.cards[id]
-		if c.withdrawn && !old.withdrawn {
-			w.revive("withdrawn card")
-		}
 		if old.token != c.token {
-			w.revive("replaced card's old token")
 			// The tokens issued after the backup are lost with it.
 			for _, t := range append(c.old, c.token) {
 				if t != old.token && !slices.Contains(old.old, t) {
@@ -2446,29 +2541,35 @@ func (w *sfWorld) actRestore() {
 			}
 		}
 	}
-	for addr, sec := range w.m.totp {
-		if back.totp[addr] != sec && back.totp[addr] != "" {
-			w.revive("authenticator of " + addr)
+	// The gateway finds the restore at its start (G87): everyone is signed
+	// out, every code and open invitation is made unusable, and the removals
+	// recorded since the backup are made again.
+	for _, s := range back.sessions {
+		if !s.dead {
+			s.dead, s.why = true, "signed out by the restore"
 		}
 	}
+	for _, c := range back.codes {
+		c.used = true
+	}
+	for _, v := range back.invites {
+		if !v.accepted {
+			v.withdrawn = true
+		}
+	}
+	for _, r := range w.removals {
+		if r.step > w.snapAt {
+			r.apply(back)
+		}
+	}
+	if ev, err := w.sql.ListAdminEvents(context.Background(), 1, 0); err != nil || len(ev) != 1 || ev[0].Action != store.AdminActionRestoreDetected {
+		w.fail("the restore was not detected: %v %+v", err, ev)
+	}
+	// A role taken away by hand in the database (actRoleChange) is not
+	// recorded, so the restore brings it back, and the model with it.
 	for addr, g := range w.m.clinic {
 		if old := back.clinic[addr]; old != nil && old.held && !g.held {
-			w.revive("clinic role of " + addr)
-		}
-	}
-	for addr, g := range w.m.ward {
-		if old := back.ward[addr]; old != nil && old.held && !g.held {
-			w.revive("list membership of " + addr)
-		}
-	}
-	for addr, c := range w.m.codes {
-		if old := back.codes[addr]; old != nil && c.used && !old.used && old.hash == c.hash && w.now().Unix() <= old.exp.Unix() {
-			w.revive("used code of " + addr)
-		}
-	}
-	for i, v := range w.m.invites {
-		if v.accepted && !back.invites[i].accepted {
-			w.revive("accepted invitation")
+			w.count("a role taken away by hand, back after a restore")
 		}
 	}
 	// A role restored is held again from the restore, which /verify reads
@@ -2484,16 +2585,12 @@ func (w *sfWorld) actRestore() {
 	w.count("backup restored")
 }
 
-func (w *sfWorld) definitelyDeadAs(s *sfSession) bool {
-	cp := *s
-	cp.dead = false
-	return w.definitelyDead(&cp)
-}
-
+// revive is a revocation brought back by a restore, which the restore guard
+// (G87) prevents: it fails the run.
 func (w *sfWorld) revive(what string) {
 	w.revived = append(w.revived, what)
 	w.count("revived by a restore")
-	w.note("REVIVED by the restore: %s", what)
+	w.fail("revived by the restore: %s", what)
 }
 
 // diffLines shows the lines of two digests that differ.
@@ -2570,7 +2667,7 @@ func TestStatefulSessions(t *testing.T) {
 	}
 	t.Logf("coverage:\n%s", strings.Join(lines, "\n"))
 	if len(revived) > 0 {
-		t.Logf("revived by a restore (G84): %d, for example %q", len(revived), revived[0])
+		t.Errorf("revived by a restore (G84, G87): %d, for example %q", len(revived), revived[0])
 	}
 }
 

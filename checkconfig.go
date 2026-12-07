@@ -11,6 +11,7 @@ import (
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
+	"github.com/uppertoe/vps-scaffold-auth/internal/restoreguard"
 	"github.com/uppertoe/vps-scaffold-auth/internal/server"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
@@ -68,6 +69,11 @@ func runCheckConfig(stdout, stderr io.Writer) int {
 			problem("server: %v", err)
 		case guard != "":
 			warn("%s; under GUARD_CONTRACT=enforce this check fails", guard)
+		}
+		if cfg.RestoreGuardDir == "" {
+			fmt.Fprintln(stdout, restoreguard.MsgConfigNoDir)
+		} else if err := restoreguard.CheckDir(cfg.RestoreGuardDir); err != nil {
+			problem("RESTORE_GUARD_DIR: %v", err)
 		}
 		if len(cfg.SigningKey) == 0 {
 			fmt.Fprintln(stdout, "AUTH_SIGNING_KEY is not set, so the gateway sends the apps no signed identity assertion (Remote-Assertion).")
