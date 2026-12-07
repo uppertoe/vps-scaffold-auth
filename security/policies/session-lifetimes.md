@@ -41,6 +41,11 @@ The lifetimes are the owner's decision, and they are offset by these controls:
   session's lifetime (G5).
 - A break-glass session lasts at most 12 hours and is never renewed (G7).
 - No session outlives `SESSION_MAX_AGE`, however often it renews.
+- A role given to one person that the person has not used for 180 days
+  (`ACCESS_REVIEW_UNUSED`) is removed after an emailed notice, and the
+  removal reaches a live session at its next request. Administrators are
+  sent a weekly summary of who holds each role, what was removed and what is
+  due, in place of a manual access review (G86).
 
 This rationale answers ASVS V7.1.1. A deployment that needs AAL2 must set an
 inactivity timeout of one hour and an overall limit of 24 hours.

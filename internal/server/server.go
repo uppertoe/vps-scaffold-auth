@@ -57,6 +57,7 @@ type Server struct {
 	// powUsed makes each proof-of-work challenge single-use (pow.go).
 	powUsed      *powGuard
 	access       *accessAudit
+	roleUse      *roleUseLog    // each person's last admission to each app (access_review.go)
 	members      *membersAPI    // the members endpoint (see members_api.go)
 	live         *liveSessions  // the signed-in sessions (see sessions.go)
 	mailSlots    chan struct{}  // emails being sent (see sendMail)
@@ -80,6 +81,9 @@ type Server struct {
 	// guestsReleasedAt is when the release that retired the allow-list first
 	// ran on this database (carriedOverAsGuest). Remove after 1 March 2027.
 	guestsReleasedAt time.Time
+	// reviewSince is when the access review first ran on this database; no
+	// grant's clock starts before it (access_review.go).
+	reviewSince time.Time
 	// lostApps are the apps the previous start's manifest declared and this
 	// one does not (guestsStranded).
 	lostApps map[string]bool
@@ -129,6 +133,7 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 		refusals:      newRefusalLog(),
 		inviteLimiter: limiter(cfg.RateLimitPerIP),
 		access:        newAccessAudit(st, cfg.AuditRetention),
+		roleUse:       newRoleUseLog(st),
 		members:       newMembersAPI(cfg.MemberReaders),
 		groupRecheck:  newGroupRecheck(),
 		live:          live,
@@ -170,6 +175,9 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 		return nil, fmt.Errorf("recording the declared apps: %w", err)
 	}
 	if s.guestsReleasedAt, err = st.FirstRun(context.Background(), guestsFromRolesRelease, time.Now()); err != nil {
+		return nil, fmt.Errorf("recording the release: %w", err)
+	}
+	if s.reviewSince, err = st.FirstRun(context.Background(), accessReviewRelease, time.Now()); err != nil {
 		return nil, fmt.Errorf("recording the release: %w", err)
 	}
 	s.logWhoSignsIn(context.Background())

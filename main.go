@@ -135,6 +135,7 @@ func run() error {
 	defer stop()
 	srv.StartFeeds(ctx)
 	srv.StartReminders(ctx)
+	srv.StartAccessReview(ctx)
 
 	errCh := make(chan error, 8)
 	// The members endpoint has its own listener, on a port Caddy never

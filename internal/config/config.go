@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/netip"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -307,6 +308,13 @@ type Config struct {
 	// kept before opportunistic pruning. Zero disables pruning (keep forever).
 	AuditRetention time.Duration
 
+	// AccessReviewUnused is how long a role given to one person may go
+	// unused before the gateway removes it (ACCESS_REVIEW_UNUSED, in days);
+	// zero when the setting is off. AccessReviewNotice is how long before
+	// the removal the person is emailed (ACCESS_REVIEW_NOTICE, in days).
+	AccessReviewUnused time.Duration
+	AccessReviewNotice time.Duration
+
 	// LogDecisions writes one line to the process log for every /verify
 	// decision (LOG_DECISIONS=all). It is off by default: at full load a
 	// small server makes tens of thousands of decisions a second.
@@ -447,6 +455,9 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 		}
 	}
 	c.AuditRetention = AuditRetention
+	if c.AccessReviewUnused, c.AccessReviewNotice, err = accessReview(getenv("ACCESS_REVIEW_UNUSED", ""), getenv("ACCESS_REVIEW_NOTICE", "")); err != nil {
+		return nil, err
+	}
 	switch v := strings.TrimSpace(getenv("LOG_DECISIONS", "")); v {
 	case "", "off":
 	case "all":
@@ -528,4 +539,42 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 		return nil, err
 	}
 	return c, nil
+}
+
+// The access review's defaults and bounds, in days.
+const (
+	DefaultAccessReviewUnused = 180
+	DefaultAccessReviewNotice = 14
+	minAccessReviewUnused     = 30
+	// maxAccessReviewUnused stays below a year, the time the access
+	// review's records of use are kept.
+	maxAccessReviewUnused = 365
+)
+
+// accessReview reads ACCESS_REVIEW_UNUSED and ACCESS_REVIEW_NOTICE, each a
+// whole number of days. The first may also be off, which turns removal off.
+// The notice must come at least a day before the removal and leave at least
+// as long again of recorded use before it.
+func accessReview(unusedV, noticeV string) (unused, notice time.Duration, err error) {
+	day := 24 * time.Hour
+	unusedV, noticeV = strings.TrimSpace(unusedV), strings.TrimSpace(noticeV)
+	u, n := DefaultAccessReviewUnused, DefaultAccessReviewNotice
+	switch unusedV {
+	case "":
+	case "off":
+		u = 0
+	default:
+		if u, err = strconv.Atoi(unusedV); err != nil || u < minAccessReviewUnused || u > maxAccessReviewUnused {
+			return 0, 0, fmt.Errorf("ACCESS_REVIEW_UNUSED is %q: set it to a number of days from %d to %d, or to off", unusedV, minAccessReviewUnused, maxAccessReviewUnused)
+		}
+	}
+	if noticeV != "" {
+		if n, err = strconv.Atoi(noticeV); err != nil || n < 1 {
+			return 0, 0, fmt.Errorf("ACCESS_REVIEW_NOTICE is %q: set it to a number of days, at least 1", noticeV)
+		}
+	}
+	if u > 0 && n*2 > u {
+		return 0, 0, fmt.Errorf("ACCESS_REVIEW_NOTICE is %d days, more than half of ACCESS_REVIEW_UNUSED (%d days): shorten the notice or lengthen the period", n, u)
+	}
+	return time.Duration(u) * day, time.Duration(n) * day, nil
 }

@@ -95,6 +95,20 @@ func emailSamples(t *testing.T) []emailSample {
 	for i, m := range srv.reminderEmails(store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignPerson, Ref: who, Until: now.Add(5 * 24 * time.Hour), CreatedBy: admin}) {
 		add([]string{"reminder-person", "reminder-admin"}[i], m)
 	}
+	srv.cfg.AccessReviewUnused, srv.cfg.AccessReviewNotice = 180*24*time.Hour, 14*24*time.Hour
+	unused := store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignPerson, Ref: who, How: store.AssignedByAdmin}
+	add("unused-notice", srv.unusedNoticeEmail(unused, now.Add(-166*24*time.Hour), now.Add(14*24*time.Hour), now))
+	mustAssign(t, srv, unused)
+	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignPerson, Ref: "k.lee@metro.example", How: store.AssignedByAdmin})
+	if err := srv.store.ApplyRoleChanges(context.Background(), nil, nil, []store.AdminEvent{{Actor: actorAccessReview, Action: store.AdminActionRoleTake,
+		Target: "enquiries:user", Detail: "person r.old@example.com", CreatedAt: now.Add(-2 * 24 * time.Hour)}}); err != nil {
+		t.Fatal(err)
+	}
+	summary, err := srv.accessSummaryEmail(context.Background(), admin, []reviewGrant{{a: unused, removeOn: now.Add(14 * 24 * time.Hour)}}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	add("access-summary", summary)
 	add("invitation", srv.invitationEmail(store.Invitation{
 		Email: "k.lee@metro.example", App: "enquiries", Role: "admin", CreatedBy: admin,
 		Message: "Hi Kim, this is for the 2027 fellowship round.\nThe first meeting is on Monday.",
@@ -244,7 +258,8 @@ var sampledBuilders = map[string]string{
 	"authenticatorSetUpEmail": "authenticator-set-up", "personalNotice": "passkey-added",
 	"codeAlertEmail": "alert-daily-ceiling", "codeAlertOverflowEmail": "alert-overflow", "sitePausedEmail": "alert-site-paused",
 	"adminAlert": "alert-overflow", "accessChangedEmail": "access-changed", "reminderEmails": "reminder-person",
-	"invitationEmail": "invitation", "breakGlassUseEmail": "break-glass-used",
+	"invitationEmail":   "invitation",
+	"unusedNoticeEmail": "unused-notice", "accessSummaryEmail": "access-summary", "breakGlassUseEmail": "break-glass-used",
 }
 
 // sampledChangeSubjects are the subjects emailOtherAdmins is called with,

@@ -627,3 +627,35 @@ func TestLogDecisionsSetting(t *testing.T) {
 		}
 	}
 }
+
+// ACCESS_REVIEW_UNUSED is 180 days unless set, off turns removal off, and a
+// value outside 30 to 365 days, or a notice longer than half the period,
+// refuses the start.
+func TestAccessReviewSettings(t *testing.T) {
+	setValid(t)
+	day := 24 * time.Hour
+	for _, c := range []struct {
+		unused, notice     string
+		wantUnused, wantNo time.Duration
+	}{
+		{"", "", 180 * day, 14 * day},
+		{"off", "", 0, 14 * day},
+		{" 90 ", "7", 90 * day, 7 * day},
+		{"365", "30", 365 * day, 30 * day},
+		{"30", "15", 30 * day, 15 * day},
+	} {
+		t.Setenv("ACCESS_REVIEW_UNUSED", c.unused)
+		t.Setenv("ACCESS_REVIEW_NOTICE", c.notice)
+		cfg, err := Load()
+		if err != nil || cfg.AccessReviewUnused != c.wantUnused || cfg.AccessReviewNotice != c.wantNo {
+			t.Errorf("%q, %q: %v, %v, %v; want %v, %v", c.unused, c.notice, cfg != nil && err == nil, err, cfg, c.wantUnused, c.wantNo)
+		}
+	}
+	for _, c := range [][2]string{{"29", ""}, {"366", ""}, {"180d", ""}, {"OFF", ""}, {"-1", ""}, {"", "0"}, {"", "two"}, {"30", "16"}} {
+		t.Setenv("ACCESS_REVIEW_UNUSED", c[0])
+		t.Setenv("ACCESS_REVIEW_NOTICE", c[1])
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "ACCESS_REVIEW_") {
+			t.Errorf("%q, %q: %v, want a refusal naming the setting", c[0], c[1], err)
+		}
+	}
+}
