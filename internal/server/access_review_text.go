@@ -50,8 +50,7 @@ const (
 	msgSummaryMoreHolders = "and %d more"
 )
 
-// PLACEHOLDER WORDING, NOT YET APPROVED (proposed 7 December 2026; the
-// coordinator will confirm the final text). The Give access check step's
+// Approved by the owner on 7 December 2026. The Give access check step's
 // headline when the person already holds the role as given but the access
 // review is due to remove it, so saving keeps it. Its %s are the person,
 // the role, the app, the date of removal, the person, the app and the

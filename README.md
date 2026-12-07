@@ -955,8 +955,9 @@ last use of the app, and the day this feature first ran on the database, so
 nothing is removed until `ACCESS_REVIEW_UNUSED` days after the upgrade.
 `ACCESS_REVIEW_NOTICE` days before the removal (14 by default), the person is
 emailed once with a link to the app; if they use the app before the date,
-the role stays and the clock starts again. An administrator who gives the role
-again in Give access also starts the clock again. The removal is recorded in the
+the role stays and the clock starts again. Any edit to a person's role, such as a
+new end date, restarts its 180 days, and an administrator who gives the
+role again in Give access also starts the clock again. The removal is recorded in the
 admin audit with the actor `access review`, and reaches a live session at its
 next request. Afterwards the person meets the usual refusal, and an
 administrator gives the role again.
