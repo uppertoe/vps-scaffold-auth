@@ -134,6 +134,21 @@ func TestStandardBuildRefusesATenantSession(t *testing.T) {
 			t.Fatalf("a row with a workspace was loaded: session %d", x.ID)
 		}
 	}
+	// The row is deleted, not merely left unloaded, so that Sign out
+	// everyone and a restore cannot miss it, and a later start (or an
+	// earlier release started on this database) finds none.
+	rows, err := srv.store.ListSessions(ctx, srv.now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range rows {
+		if x.Tenant != "" || x.Email == "demo@example.com" {
+			t.Fatalf("the row with a workspace is still stored: session %d", x.ID)
+		}
+	}
+	if again, err := loadSessions(ctx, srv.store, srv.now()); err != nil || again.tenantRows != 0 {
+		t.Fatalf("a second start found %d rows with a workspace (%v), want 0", again.tenantRows, err)
+	}
 
 	wantLogin(t, "the demonstration session's cookie", demo.get("/verify", roleGuard("caffeine", "")))
 	noTenantIn(t, "the session without a workspace", plain.get("/verify", roleGuard("caffeine", "")))
@@ -189,6 +204,46 @@ func TestAdmitSignsTheSessionTenant(t *testing.T) {
 			if v := rec.Result().Header.Values(h); len(v) != 0 {
 				t.Errorf("tenant %q: a refusal sent %s %q", bad, h, v)
 			}
+		}
+	}
+}
+
+// A new token for an existing session (Sign out other devices) keeps the
+// session's workspace: newSessionRow carries it from the identity, which
+// carries it from the row.
+func TestRotationKeepsTheTenant(t *testing.T) {
+	srv, sender := testServer(t)
+	fixedClock(srv)
+	ctx := context.Background()
+	c := newClient(t, srv.Handler())
+	loginAs(t, c, sender, "user@example.com", nil)
+	var row *store.Session
+	for _, x := range srv.live.byID {
+		row = x
+	}
+	if row == nil {
+		t.Fatal("no session")
+	}
+	row.Tenant = "wk4q7z" // as a demonstration build's sign-in would have stored it
+	id := identityOf(row)
+	if id.Tenant != "wk4q7z" {
+		t.Fatalf("identityOf dropped the tenant: %q", id.Tenant)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/sessions/end-others", nil)
+	rec := httptest.NewRecorder()
+	if _, live, err := srv.endOthersAndRotate(rec, req, id, srv.now(), func(*store.Session) bool { return true }); err != nil || !live {
+		t.Fatalf("rotate: live %v, %v", live, err)
+	}
+	rows, err := srv.store.ListSessions(ctx, srv.now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 1 || rows[0].ID == row.ID || rows[0].Tenant != "wk4q7z" {
+		t.Fatalf("after the rotation, rows %+v; want one new row with tenant wk4q7z", rows)
+	}
+	for _, x := range srv.live.byID {
+		if x.Tenant != "wk4q7z" {
+			t.Errorf("the rotated session in memory has tenant %q", x.Tenant)
 		}
 	}
 }

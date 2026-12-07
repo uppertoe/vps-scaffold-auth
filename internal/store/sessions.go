@@ -56,6 +56,9 @@ type SessionStore interface {
 	TouchSession(ctx context.Context, id int64, at time.Time) error
 	// DeleteSessions deletes the sessions with these IDs.
 	DeleteSessions(ctx context.Context, ids []int64) error
+	// DeleteTenantSessions deletes every session that has a workspace,
+	// which the standard build refuses.
+	DeleteTenantSessions(ctx context.Context) error
 	// ListSessions returns every session that has not expired at now.
 	ListSessions(ctx context.Context, now time.Time) ([]Session, error)
 	// ListMigratedSessions returns the converted old-format cookies whose
@@ -163,6 +166,13 @@ func (s *SQLite) DeleteSessions(ctx context.Context, ids []int64) error {
 		args[i] = id
 	}
 	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE id IN (?`+strings.Repeat(",?", len(ids)-1)+`)`, args...)
+	return err
+}
+
+// DeleteTenantSessions deletes every session with a workspace, in one
+// statement.
+func (s *SQLite) DeleteTenantSessions(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE tenant != ''`)
 	return err
 }
 

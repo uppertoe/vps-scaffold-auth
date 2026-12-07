@@ -110,6 +110,15 @@ func loadSessions(ctx context.Context, st store.Store, now time.Time) (*liveSess
 		}
 		l.byHash[string(x.Hash)], l.byID[x.ID] = &x, &x
 	}
+	if l.tenantRows > 0 {
+		// The rows are deleted too, in one statement, not merely left
+		// unloaded: Sign out everyone and a restore end only the sessions
+		// held in memory, and an earlier release started on this database
+		// would load them as ordinary sessions.
+		if err := st.DeleteTenantSessions(ctx); err != nil {
+			return nil, err
+		}
+	}
 	// A converted old cookie whose row is gone has ended.
 	for h, until := range migrated {
 		if l.byHash[h] == nil {
@@ -333,6 +342,8 @@ func (s *Server) newSessionRow(r *http.Request, id session.Identity, ttl time.Du
 		TOTP: id.TOTP, Step: id.Step, Passkey: id.PK, Card: id.Card,
 		SignedIn: signedIn, Renewed: renewed, TTL: ttl, Expires: s.expiry(signedIn, now, ttl),
 		LastSeen: now, Device: deviceSummary(r.UserAgent()),
+		// A new token for an existing session keeps its workspace.
+		Tenant: id.Tenant,
 	}, nil
 }
 

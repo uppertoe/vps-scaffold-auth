@@ -100,8 +100,8 @@ var badTenants = []string{
 	"0abc", "0100", "100", "1e2", "Abc", "aBc", "-a", "_a",
 	"a" + strings.Repeat("b", 64), // 65 bytes
 	"a b", "a\r\nX-Evil: 1", "a\x00", "a\n", "a.b", "a/b", "a:b", "a+b",
-	"аbc", // Cyrillic а
-	"abc​", "ａbc",
+	"\u0430bc", // Cyrillic а
+	"abc\u200b", "\uff41bc",
 	"{http.reverse_proxy.header.Remote-Tenant}",
 	" a", "a ",
 }
