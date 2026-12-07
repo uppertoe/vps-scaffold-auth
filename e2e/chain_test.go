@@ -166,6 +166,13 @@ func (b *browser) setCookie(host, name, value string) {
 	b.jar.SetCookies(u, []*http.Cookie{{Name: name, Value: value, Path: "/"}})
 }
 
+// oldCookieIssued is when the old-format cookies these tests mint claim to
+// have been issued: before the gateway's legacyCutoff (30 November 2026 12:00
+// UTC), since the gateway refuses an old cookie issued later as a forgery.
+// The gateway's SESSION_MAX_AGE in e2e/compose.yml reaches from then to now
+// until the conversion is removed after 1 March 2027.
+var oldCookieIssued = time.Date(2026, time.November, 29, 0, 0, 0, 0, time.UTC)
+
 var reHidden = regexp.MustCompile(`<input type="hidden" name="([^"]+)" value="([^"]*)">`)
 
 // hidden returns the hidden fields of the forms on a page, as a browser would
@@ -629,7 +636,7 @@ func TestChain(t *testing.T) {
 		// signed envelope. Upgrading must sign nobody out.
 		now := time.Now()
 		m := session.NewManager([]byte(os.Getenv("E2E_SESSION_SECRET")), 10*time.Minute, 3*time.Second, "."+domain, false)
-		old, err := m.EncodeLegacySession(session.Identity{Email: "alice@example.org", Groups: "user", Iat: now.Unix(), Auth: now.Add(-time.Hour).Unix(), TTL: 600}, now.Add(10*time.Minute))
+		old, err := m.EncodeLegacySession(session.Identity{Email: "alice@example.org", Groups: "user", Iat: oldCookieIssued.Unix(), Auth: oldCookieIssued.Add(-time.Hour).Unix(), TTL: 600}, now.Add(10*time.Minute))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -656,7 +663,7 @@ func TestChain(t *testing.T) {
 		// with the guests' role and nothing else.
 		now := time.Now()
 		m := session.NewManager([]byte(os.Getenv("E2E_SESSION_SECRET")), 10*time.Minute, 3*time.Second, "."+domain, false)
-		old, err := m.EncodeLegacySession(session.Identity{Email: "member.of.public@outside.example", Groups: "user", Iat: now.Unix(), Auth: now.Add(-time.Hour).Unix(), TTL: 600}, now.Add(10*time.Minute))
+		old, err := m.EncodeLegacySession(session.Identity{Email: "member.of.public@outside.example", Groups: "user", Iat: oldCookieIssued.Unix(), Auth: oldCookieIssued.Add(-time.Hour).Unix(), TTL: 600}, now.Add(10*time.Minute))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -907,10 +914,10 @@ func TestChain(t *testing.T) {
 			t.Fatalf("no form token on the app's page (%d)", page.status)
 		}
 		saved := boss.do(http.MethodPost, authHost+"/admin/apps/e2e/save", url.Values{
-			"csrf": {csrf}, "c": {"give|manager|person|alice@example.org|0"},
+			"csrf": {csrf}, "c": {"give|manager|person|alice@example.org|0", "give|manager|person|cara@example.org|0"},
 		}, map[string]string{"Origin": authHost, "Sec-Fetch-Site": "same-origin"})
 		if saved.status != http.StatusFound {
-			t.Fatalf("give alice the Manager role: %d: %.300s", saved.status, saved.body)
+			t.Fatalf("give alice and cara the Manager role: %d: %.300s", saved.status, saved.body)
 		}
 
 		h := appSees(t, alice.get("https://roles."+domain+"/", forged))

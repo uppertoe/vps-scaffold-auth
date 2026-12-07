@@ -203,14 +203,33 @@ func TestLoadSMTPRequiresHost(t *testing.T) {
 	}
 }
 
+// The built-in session lifetimes: one hour of inactivity, renewed after 30
+// minutes, 24 hours when kept signed in, and a cap of the longer of
+// SESSION_REMEMBER_TTL and seven days. The cap's default is unchanged
+// because two live servers rely on it.
 func TestSessionDefaults(t *testing.T) {
 	setValid(t)
+	for _, k := range []string{"SESSION_TTL", "SESSION_RENEW_AFTER", "SESSION_REMEMBER_TTL", "SESSION_MAX_AGE"} {
+		t.Setenv(k, "")
+	}
 	c, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.SessionTTL.Hours() != 2 || c.SessionRememberTTL.Hours() != 24 || c.SessionRenew.Hours() != 1 {
-		t.Errorf("session defaults: TTL=%v Remember=%v Renew=%v", c.SessionTTL, c.SessionRememberTTL, c.SessionRenew)
+	if c.SessionTTL != time.Hour || c.SessionRenew != 30*time.Minute || c.SessionRememberTTL != 24*time.Hour || c.SessionMaxAge != 7*24*time.Hour {
+		t.Errorf("session defaults: TTL=%v Renew=%v Remember=%v MaxAge=%v", c.SessionTTL, c.SessionRenew, c.SessionRememberTTL, c.SessionMaxAge)
+	}
+	// A server that sets only the longer lifetimes keeps starting: the
+	// default renewal stays below any SESSION_TTL above 30 minutes, and the
+	// default cap follows SESSION_REMEMBER_TTL.
+	t.Setenv("SESSION_TTL", "12h")
+	t.Setenv("SESSION_REMEMBER_TTL", "720h")
+	c, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.SessionRenew != 30*time.Minute || c.SessionMaxAge != 720*time.Hour {
+		t.Errorf("with longer lifetimes set: Renew=%v MaxAge=%v", c.SessionRenew, c.SessionMaxAge)
 	}
 }
 

@@ -55,6 +55,16 @@ func legacyCookie(t *testing.T, srv *Server, id session.Identity, exp time.Time)
 	return &http.Cookie{Name: session.SessionCookie, Value: v}
 }
 
+// beforeLegacyCutoff sets the server's clock to an hour before legacyCutoff,
+// while old-format cookies were still issued, and returns that time. A test
+// of the conversion runs there, so its cookies' sign-in and issue times,
+// taken from the clock, are ones a genuine old cookie could hold.
+func beforeLegacyCutoff(srv *Server) time.Time {
+	now := legacyCutoff.Add(-time.Hour)
+	srv.now = func() time.Time { return now }
+	return now
+}
+
 func clientWith(t *testing.T, srv *Server, ck *http.Cookie) *client {
 	c := newClient(t, srv.Handler())
 	c.cookies[ck.Name] = ck
@@ -93,7 +103,7 @@ func waitNotice(t *testing.T, sender *captureSender, to, subject string) email.M
 // still signed in, and one row is made, not one per request.
 func TestOldCookieIsConvertedWithoutSigningAnyoneOut(t *testing.T) {
 	srv, _ := testServerWith(t, func(c *config.Config) { c.SessionMaxAge = 30 * 24 * time.Hour })
-	now := srv.now()
+	now := beforeLegacyCutoff(srv)
 	guard := anyGuard(t, srv)
 	cases := []session.Identity{
 		{Email: "amy@example.com", Groups: "user", Iat: now.Add(-10 * time.Minute).Unix(), Auth: now.Add(-3 * 24 * time.Hour).Unix(), TTL: 3600},
@@ -138,7 +148,7 @@ func TestOldCookieIsConvertedWithoutSigningAnyoneOut(t *testing.T) {
 // converting it again.
 func TestConvertedOldCookieIsRevocable(t *testing.T) {
 	srv, sender := testServer(t)
-	now := srv.now()
+	now := beforeLegacyCutoff(srv)
 	guard := anyGuard(t, srv)
 	id := session.Identity{Email: "amy@example.com", Groups: "user", Iat: now.Add(-time.Minute).Unix(), Auth: now.Add(-time.Hour).Unix()}
 	ck := legacyCookie(t, srv, id, now.Add(time.Hour))
@@ -169,8 +179,7 @@ func TestConvertedOldCookieIsRevocable(t *testing.T) {
 // the row it reached is renewed through the new cookie.
 func TestOldCookieGainsNoTime(t *testing.T) {
 	srv, _ := testServer(t) // SESSION_TTL 1h, renewal after 30m
-	start := time.Now()
-	srv.now = func() time.Time { return start }
+	start := beforeLegacyCutoff(srv)
 	guard := anyGuard(t, srv)
 	ck := legacyCookie(t, srv, session.Identity{Email: "amy@example.com", Groups: "user", Iat: start.Unix(), Auth: start.Unix(), TTL: 3600}, start.Add(50*time.Minute))
 	browser := clientWith(t, srv, ck)
@@ -202,7 +211,7 @@ func TestOldCookieGainsNoTime(t *testing.T) {
 // the deploy reaches an old cookie that has not yet been seen.
 func TestOldCookieIsCheckedBeforeConversion(t *testing.T) {
 	srv, sender := testServerWith(t, func(c *config.Config) { c.SessionMaxAge = 7 * 24 * time.Hour })
-	now := srv.now()
+	now := beforeLegacyCutoff(srv)
 	guard := anyGuard(t, srv)
 	old := func(email string, auth time.Time) *client {
 		return clientWith(t, srv, legacyCookie(t, srv, session.Identity{Email: email, Groups: "user", Iat: now.Add(-time.Minute).Unix(), Auth: auth.Unix()}, now.Add(time.Hour)))
@@ -413,6 +422,7 @@ func TestSessionLifecycle(t *testing.T) {
 // data, which behaves as before.)
 func TestDatabaseUnavailable(t *testing.T) {
 	srv, sender := testServer(t)
+	beforeLegacyCutoff(srv)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "amy@example.com", nil)
 	guard := anyGuard(t, srv)
@@ -456,7 +466,7 @@ func readWith(srv *Server, ck *http.Cookie) (*session.Identity, bool) {
 // the admin step, and a plain staff session with the default lifetime.
 func TestOldCookieOfEveryKindConverts(t *testing.T) {
 	srv, _ := testServerWith(t, func(c *config.Config) { c.SessionMaxAge = 30 * 24 * time.Hour })
-	now := srv.now()
+	now := beforeLegacyCutoff(srv)
 	cases := []session.Identity{
 		{Email: "g@stranger.org", Groups: "guest", Kind: session.KindGuest, Iat: now.Add(-time.Minute).Unix(), Auth: now.Add(-time.Hour).Unix(), TTL: 3600},
 		{Email: "m@stranger.org", Groups: "user,list", Kind: session.KindMember, Iat: now.Add(-time.Minute).Unix(), Auth: now.Add(-time.Hour).Unix(), TTL: 7 * 24 * 3600},
@@ -498,7 +508,7 @@ func TestOldCookieOfEveryKindConverts(t *testing.T) {
 func TestOldCookieRefusals(t *testing.T) {
 	srv, _ := testServerWith(t, func(c *config.Config) { c.SessionMaxAge = 7 * 24 * time.Hour })
 	other, _ := testServerWith(t, func(c *config.Config) { c.SessionSecret = []byte("ffffffffffffffffffffffffffffffff") })
-	now := srv.now()
+	now := beforeLegacyCutoff(srv)
 	ctx := context.Background()
 	srv.store.EndSessionsBefore(ctx, passkeyKey(7), now.Add(-time.Minute))
 	srv.store.EndSessionsBefore(ctx, cardKey(5), now.Add(-time.Minute))
@@ -560,7 +570,7 @@ func (r *racingStore) ListSessionCutoffs(ctx context.Context) (map[string]int64,
 // the conversion's row survived it.
 func TestConversionRacingARevocation(t *testing.T) {
 	srv, _ := testServer(t)
-	now := srv.now()
+	now := beforeLegacyCutoff(srv)
 	rs := &racingStore{Store: srv.store}
 	srv.store = rs
 	done := make(chan error, 1)
@@ -758,7 +768,7 @@ func TestFailedLastSeenIsNotRetriedEveryRequest(t *testing.T) {
 // requires every refusal to come back at once.
 func TestRefusedOldCookieNeverTakesTheLock(t *testing.T) {
 	srv, sender := testServer(t)
-	now := srv.now()
+	now := beforeLegacyCutoff(srv)
 	ctx := context.Background()
 	old := func(id session.Identity) *http.Cookie {
 		id.Groups, id.Iat, id.Auth = "user", now.Unix(), now.Add(-time.Hour).Unix()

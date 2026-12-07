@@ -51,6 +51,7 @@ func runCheckConfig(stdout, stderr io.Writer) int {
 			}
 		}
 	} else {
+		logCookieDomain(cfg)
 		if _, err := email.New(email.Config{Backend: cfg.EmailBackend}); err != nil {
 			problem("email: %v", err)
 		}

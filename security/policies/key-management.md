@@ -31,7 +31,11 @@ Until the old session format is retired, `SESSION_SECRET` also signs the
 old-format session cookies that the gateway still converts into sessions
 (G38). A browser still holding an unconverted old cookie is signed out by a
 change, and anyone who held the secret could have signed such a cookie for
-any identity. A leaked `SESSION_SECRET` is therefore replaced at once and
+any identity. The gateway converts only an old cookie that claims a sign-in
+and issue time before 30 November 2026 12:00 UTC, when every server had long
+stopped issuing them, so a forged cookie ends at `SESSION_MAX_AGE` from that
+time like a genuine one: by 28 February 2027 12:00 UTC at the latest on the
+live servers. A leaked `SESSION_SECRET` is still replaced at once and
 followed by "Sign out everyone", as SECURITY.md describes.
 
 `DATA_ENCRYPTION_KEY` seals the two secrets the gateway must read back: the

@@ -14,9 +14,9 @@ import (
 // identity in a signed envelope and kept no record on the gateway. This file
 // goes, with session.ReadLegacySession, the cutoff writes in endSessions and
 // the session_cutoffs rows other than groupsKey, once SESSION_MAX_AGE has
-// passed since the release that added the sessions table: no old cookie can
-// be honoured after that, since none outlives SESSION_MAX_AGE from its
-// sign-in.
+// passed since legacyCutoff: no old cookie can be honoured after that, since
+// none outlives SESSION_MAX_AGE from its sign-in. The test
+// TestOldCookieConversionIsRemovedAfter1March2027 is the reminder.
 // signInEnded's check of the stored cutoffs, to the second, goes with them;
 // its check of cutoffAt, written in memory by every ending, stays.
 //
@@ -29,6 +29,32 @@ import (
 // same row. The conversion is recorded until the old cookie's own expiry, so
 // once the row is deleted the old cookie is refused rather than converted
 // again.
+
+// legacyCutoff is the latest sign-in an old-format cookie may claim and still
+// be converted. Every genuine old cookie was issued by a build from before the
+// sessions table (a718dd1, merged on 27 November 2026 and first released in
+// image revision 4a7862e; fe907f6, the release before, does not contain it).
+// Each live gateway had moved to a build including it by these times (UTC),
+// each the first successful deploy after the server's image pin moved:
+//
+//   - the first server: image 1d892d3f… (revision 4a7862e), deployed
+//     27 November 2026 12:21Z;
+//   - the second server: the same image, deployed 27 November 12:25Z;
+//   - the third server's first gateway: the same image pinned on 27 November
+//     12:26Z, but its deploy failed; the next successful deploy was on
+//     28 November 2026 11:42Z (image c7eeb619…, revision 06f5625);
+//   - the third server's second gateway: first pinned on 30 November 2026,
+//     to image c7eeb619… (revision 06f5625), so it never issued an old
+//     cookie.
+//
+// The latest of these, 28 November 11:42Z, plus two days for any deploy lag,
+// rounded up, is 30 November 2026 12:00Z. An old cookie whose sign-in or issue
+// time is not before it can only have been signed by someone holding
+// SESSION_SECRET, and is refused. A forged cookie must therefore claim a
+// sign-in before the cutoff, so SESSION_MAX_AGE ends it, and the route closes
+// by itself once SESSION_MAX_AGE has passed since the cutoff: at the latest on
+// 28 February 2027 12:00Z, with the longest cap on a live server (90 days).
+var legacyCutoff = time.Date(2026, time.November, 30, 12, 0, 0, 0, time.UTC)
 
 // everyoneKey is the cutoff "sign out everyone" writes. It has no "@", so it
 // is never a person's address.
@@ -117,10 +143,15 @@ func (s *Server) convertLegacy(r *http.Request, value, token string, now time.Ti
 	return &cp, nil
 }
 
-// legacyEnded reports whether an old-format session has ended: it is older
-// than SESSION_MAX_AGE, or a cutoff for its person, its passkey, its card or
+// legacyEnded reports whether an old-format session has ended: it claims a
+// sign-in or issue time at or after legacyCutoff, it is older than
+// SESSION_MAX_AGE, or a cutoff for its person, its passkey, its card or
 // everyone was written at or after its sign-in.
 func legacyEnded(id *session.Identity, cut map[string]int64, maxAge time.Duration, now time.Time) bool {
+	// No genuine old cookie was signed in or issued at or after the cutoff.
+	if id.Auth >= legacyCutoff.Unix() || id.Iat >= legacyCutoff.Unix() {
+		return true
+	}
 	// A session from before the sign-in time was recorded (Auth 0, or 1 once
 	// renewed) counts as signed in at the start of time: it is past any
 	// maximum age and before any cutoff, so it ends and the person signs in

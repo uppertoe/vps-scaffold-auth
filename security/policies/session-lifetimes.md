@@ -8,8 +8,8 @@ signed in".
 
 | Setting | Default | What it does |
 |---|---|---|
-| `SESSION_TTL` | 2 hours | A session ends this long after its last renewal, so it is the inactivity timeout |
-| `SESSION_RENEW_AFTER` | 1 hour | A session in use is renewed once this has passed |
+| `SESSION_TTL` | 1 hour | A session ends this long after its last renewal, so it is the inactivity timeout |
+| `SESSION_RENEW_AFTER` | 30 minutes | A session in use is renewed once this has passed |
 | `SESSION_REMEMBER_TTL` | 24 hours | The inactivity timeout when "Keep me signed in" is ticked |
 | `SESSION_MAX_AGE` | The longer of `SESSION_REMEMBER_TTL` and 7 days | No session lasts longer than this from sign-in |
 | Admin step | 12 hours | The admin pages need the second step again after this |
@@ -21,8 +21,10 @@ Each deployment sets its own values. The deployments' chosen caps range up to
 ## Against NIST SP 800-63B-4
 
 Section 2.2 says that an AAL2 session SHOULD end after at most 24 hours
-overall and one hour of inactivity. The defaults keep the inactivity timeout
-at two hours, and the deployments' chosen caps are longer than both limits.
+overall and one hour of inactivity. The default inactivity timeout of one hour
+meets that limit. The default overall cap of seven days does not, because two
+live servers rely on it, and the deployments' chosen caps are longer than both
+limits.
 The emailed code meets no NIST assurance level in any case (see
 [the NIST mapping](../nist/authentication-profiles.md)).
 

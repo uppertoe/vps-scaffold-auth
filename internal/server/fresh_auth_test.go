@@ -659,7 +659,9 @@ func TestFreshnessCannotBeClaimed(t *testing.T) {
 	}
 
 	// An old-format cookie keeps the sign-in time it was signed with, and one
-	// altered to claim a recent sign-in is no session at all.
+	// altered to claim a recent sign-in is no session at all. Old cookies
+	// were issued only before legacyCutoff, so the clock goes back there.
+	advance(clock, legacyCutoff.Add(-time.Hour).Sub(srv.now()))
 	now := srv.now()
 	old := session.Identity{Email: "amy@example.com", Groups: "user", Iat: now.Add(-time.Minute).Unix(), Auth: now.Add(-time.Hour).Unix(), TTL: 3600}
 	c := clientWith(t, srv, legacyCookie(t, srv, old, now.Add(time.Hour)))

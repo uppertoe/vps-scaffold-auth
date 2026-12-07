@@ -121,9 +121,12 @@ type Config struct {
 	// a real site behind this gateway (e.g. a gated path on a landing page).
 	AllowApexRedirect bool
 
-	SessionSecret  []byte
-	CookieDomain   string
-	CookieInsecure bool // dev only: drop the Secure attribute (no TLS)
+	SessionSecret []byte
+	CookieDomain  string
+	// CookieDomainDefaulted is true when COOKIE_DOMAIN was unset and
+	// CookieDomain is "." followed by DOMAIN, which the start log names.
+	CookieDomainDefaulted bool
+	CookieInsecure        bool // dev only: drop the Secure attribute (no TLS)
 
 	// DisplayTimezone is an IANA name (e.g. "Australia/Melbourne") used to render
 	// timestamps in the admin UI; empty means UTC. DisplayLocation is the parsed
@@ -358,13 +361,13 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 	if c.PasskeysEnabled, err = getbool("PASSKEYS_ENABLED", false); err != nil {
 		return nil, err
 	}
-	if c.SessionTTL, err = getdur("SESSION_TTL", 2*time.Hour); err != nil {
+	if c.SessionTTL, err = getdur("SESSION_TTL", time.Hour); err != nil {
 		return nil, err
 	}
 	// Must stay below SESSION_TTL, or a session expires before it is ever
 	// eligible for sliding renewal (which is also where policy revocation and
 	// group recomputation happen).
-	if c.SessionRenew, err = getdur("SESSION_RENEW_AFTER", time.Hour); err != nil {
+	if c.SessionRenew, err = getdur("SESSION_RENEW_AFTER", 30*time.Minute); err != nil {
 		return nil, err
 	}
 	if c.SessionRememberTTL, err = getdur("SESSION_REMEMBER_TTL", 24*time.Hour); err != nil {
@@ -457,6 +460,7 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 	// itself a subdomain to avoid over-scoping the session cookie.
 	if c.CookieDomain == "" && c.Domain != "" {
 		c.CookieDomain = "." + c.Domain
+		c.CookieDomainDefaulted = true
 	}
 
 	// The OTP email's wordmark defaults to the server domain when no explicit

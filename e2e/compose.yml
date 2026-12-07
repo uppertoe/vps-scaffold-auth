@@ -74,6 +74,10 @@ services:
       - SESSION_TTL=10m
       - SESSION_RENEW_AFTER=3s
       - SESSION_REMEMBER_TTL=1h
+      # The longest cap on a live server. An old-format cookie claims a
+      # sign-in before the gateway's legacyCutoff (30 November 2026), so the
+      # tests of its conversion need a cap that reaches from then to now.
+      - SESSION_MAX_AGE=2160h
       # Code requests per client IP; the last test spends the rest of it.
       - RATELIMIT_PER_IP=40/15m
       # One app reads group members over its own network, as on the servers.
