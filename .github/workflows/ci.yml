@@ -145,11 +145,19 @@ jobs:
     needs: [test, fuzz, mutations, e2e]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    # One publish at a time, never cancelled, so that two runs cannot
+    # interleave their pushes and copies and leave :latest naming different
+    # digests at the two paths.
+    concurrency:
+      group: publish
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4
@@ -242,20 +250,33 @@ jobs:
         run: |
           set -euo pipefail
           case " $IMAGE_PATHS " in *" $PRIMARY "*) ;; *) echo "$PRIMARY is not a platform path; nothing to copy"; exit 0 ;; esac
+          # The first of IMAGE_PATHS is the path the servers pin. While it is
+          # the primary, a missing token only skips the copy; once it is not
+          # (after the move), the servers' path depends on the copy, so a
+          # missing token fails the run rather than leave it silently stale.
+          pinned=${IMAGE_PATHS%% *}
           if [[ -z "$MIRROR_TOKEN" ]]; then
+            if [[ "$PRIMARY" != "$pinned" ]]; then
+              echo "::error::GHCR_MIRROR_TOKEN is not set, so ghcr.io/$pinned, which the servers pin, was not updated."
+              exit 1
+            fi
             echo "::warning::GHCR_MIRROR_TOKEN is not set, so the gateway was published at ghcr.io/$PRIMARY only."
             exit 0
           fi
           [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::the push gave no digest ('$DIGEST')"; exit 1; }
           command -v skopeo >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq skopeo; }
+          # Credentials go to skopeo through auth files, not its command line.
+          auth=$(mktemp -d); trap 'rm -rf "$auth"' EXIT
+          printf '%s' "$SRC_TOKEN" | skopeo login --authfile "$auth/src.json" -u "$GITHUB_ACTOR" --password-stdin ghcr.io >/dev/null
+          printf '%s' "$MIRROR_TOKEN" | skopeo login --authfile "$auth/dst.json" -u "$MIRROR_USER" --password-stdin ghcr.io >/dev/null
           src="docker://ghcr.io/$PRIMARY@$DIGEST"
           for p in $IMAGE_PATHS; do
             [[ "$p" == "$PRIMARY" ]] && continue
             for ref in $TAGS; do
               dst="docker://ghcr.io/$p:${ref##*:}"
               skopeo copy --all --preserve-digests --retry-times 3 \
-                --src-creds "$GITHUB_ACTOR:$SRC_TOKEN" --dest-creds "$MIRROR_USER:$MIRROR_TOKEN" "$src" "$dst"
-              got="sha256:$(skopeo inspect --raw --creds "$MIRROR_USER:$MIRROR_TOKEN" "$dst" | sha256sum | cut -d' ' -f1)"
+                --src-authfile "$auth/src.json" --dest-authfile "$auth/dst.json" "$src" "$dst"
+              got="sha256:$(skopeo inspect --raw --authfile "$auth/dst.json" "$dst" | sha256sum | cut -d' ' -f1)"
               [[ "$got" == "$DIGEST" ]] || { echo "::error::${dst#docker://} has digest $got, not $DIGEST"; exit 1; }
               echo "Copied ${dst#docker://} at $DIGEST" >> "$GITHUB_STEP_SUMMARY"
             done
