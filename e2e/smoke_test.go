@@ -77,12 +77,15 @@ func TestSmokeSession(t *testing.T) {
 		}
 	}
 
-	// The mint answers no request that comes through Caddy, from any host.
-	for _, target := range []string{a.PublicURL + "/smoke-session", "https://public." + domain + "/smoke-session"} {
-		r := newBrowser(t).do(http.MethodPost, target, nil, nil)
-		if r.status == http.StatusOK || strings.Contains(r.body, `"value"`) {
-			t.Errorf("POST %s through Caddy = %d %.200q, want refused", target, r.status, r.body)
-		}
+	// The mint answers no request that comes through Caddy. On the
+	// gateway's own host the answer is a refusal. A public app's host
+	// reaches only that app (an echo server here, which answers 200 to
+	// anything), so there the test is that no mint answer comes back.
+	if r := newBrowser(t).do(http.MethodPost, a.PublicURL+"/smoke-session", nil, nil); r.status == http.StatusOK || strings.Contains(r.body, `"value"`) {
+		t.Errorf("POST %s/smoke-session through Caddy = %d %.200q, want refused", a.PublicURL, r.status, r.body)
+	}
+	if r := newBrowser(t).do(http.MethodPost, "https://public."+domain+"/smoke-session", nil, nil); strings.Contains(r.body, `"value"`) || strings.Contains(r.body, `"cookie"`) {
+		t.Errorf("POST https://public.%s/smoke-session through Caddy returned a mint answer: %.200q", domain, r.body)
 	}
 	// Nor from Caddy's own container on the gateway's network.
 	if out := fetchFrom(t, "caddy", "http://auth:8080/smoke-session", "X-Probe: e2e"); strings.Contains(out, "HTTP/1.1 200") {
