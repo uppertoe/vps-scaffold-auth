@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
+	"github.com/uppertoe/vps-scaffold-auth/internal/policy"
 	"github.com/uppertoe/vps-scaffold-auth/internal/roles"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
@@ -104,7 +105,7 @@ func (s *Server) mayHoldRoleNow(ctx context.Context, email string, invitations b
 // (policyWithdrawn).
 func (s *Server) mayHoldRoleSnapshot(ctx context.Context, id *session.Identity) bool {
 	st := s.roleData(ctx)
-	return roles.MaySignIn(s.appRoles, id.Email, s.anyAddressListsOf(ctx, sessionLists(id)), st.assignments, s.roleEnv(st))
+	return roles.MaySignIn(s.appRoles, id.Email, s.anyAddressListsOf(ctx, policy.Lists(id.Groups)), st.assignments, s.roleEnv(st))
 }
 
 // anyAddressListsOf is lists without the staff-only ones, for an address that

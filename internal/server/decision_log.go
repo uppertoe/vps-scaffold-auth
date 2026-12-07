@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/policy"
 	"github.com/uppertoe/vps-scaffold-auth/internal/proclog"
 	"github.com/uppertoe/vps-scaffold-auth/internal/roles"
 	"github.com/uppertoe/vps-scaffold-auth/internal/safego"
@@ -64,18 +65,18 @@ const (
 // The reasons a decision gives. An admission is by a role the reader holds
 // or by the network the client is inside; a refusal names why.
 const (
-	reasonRole        = "role"         // admitted by a role the reader holds
-	reasonNetwork     = "network"      // admitted by a role given to the client's network
-	reasonSignIn      = "sign_in"      // no session, or one that has ended: sent to sign in
-	reasonNoRole      = "no_role"      // signed in, but no role admits them
-	reasonGuard       = "guard"        // a guard the app roles manifest does not allow
-	reasonDotSegment  = "dot_segment"  // a guarded path with a dot segment
-	reasonNoApp       = "no_app"       // a guard that names no app
-	reasonPersonOnly  = "person_only"  // a card at a guard that admits only a person
-	reasonUnknownKind = "unknown_kind" // a session of a kind this build does not know
-	reasonWithdrawn   = "withdrawn"    // the policy no longer admits the session's person
-	reasonUnavailable = "unavailable"  // the role data or the database cannot be read: 503
-	reasonNoAccess    = "no_access"    // sent to the denial page for another reason
+	reasonRole        = policy.ReasonRole        // admitted by a role the reader holds
+	reasonNetwork     = policy.ReasonNetwork     // admitted by a role given to the client's network
+	reasonSignIn      = policy.ReasonSignIn      // no session, or one that has ended: sent to sign in
+	reasonNoRole      = policy.ReasonNoRole      // signed in, but no role admits them
+	reasonGuard       = policy.ReasonGuard       // a guard the app roles manifest does not allow
+	reasonDotSegment  = policy.ReasonDotSegment  // a guarded path with a dot segment
+	reasonNoApp       = policy.ReasonNoApp       // a guard that names no app
+	reasonPersonOnly  = policy.ReasonPersonOnly  // a card at a guard that admits only a person
+	reasonUnknownKind = "unknown_kind"           // a session of a kind this build does not know
+	reasonWithdrawn   = "withdrawn"              // the policy no longer admits the session's person
+	reasonUnavailable = policy.ReasonUnavailable // the role data or the database cannot be read: 503
+	reasonNoAccess    = "no_access"              // sent to the denial page for another reason
 )
 
 // decision is one /verify decision as the writer needs it. The subject and

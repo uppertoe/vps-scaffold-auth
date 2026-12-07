@@ -3,11 +3,9 @@ package server
 import (
 	"context"
 	"log/slog"
-	"strings"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/roles"
-	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
@@ -120,18 +118,6 @@ func staffOnlyByRoles(as []store.RoleAssignment) map[string]bool {
 		}
 	}
 	return out
-}
-
-// guestGroupsNow returns a guest or member session's groups without any
-// list that has become staff only since the session's groups were worked out, so a role
-// change reaches the session at its next request.
-func (s *Server) guestGroupsNow(ctx context.Context, id *session.Identity) string {
-	groups := strings.Split(id.Groups, ",")
-	kept := s.withoutStaffOnlyListsForOutsider(ctx, id.Email, authz.RoleGuest, groups)
-	if len(kept) == len(groups) {
-		return id.Groups
-	}
-	return strings.Join(kept, ",")
 }
 
 // withoutStaffOnlyListsForOutsider removes every staff-only list from an address's

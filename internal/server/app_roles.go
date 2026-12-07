@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
+	"github.com/uppertoe/vps-scaffold-auth/internal/policy"
 	"github.com/uppertoe/vps-scaffold-auth/internal/proclog"
 	"github.com/uppertoe/vps-scaffold-auth/internal/roles"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
@@ -361,68 +361,14 @@ func wantsRoles(r *http.Request) bool {
 	return r.Header.Get(headerApp) != "" || r.Header.Get(headerRole) != ""
 }
 
-// roleRequest reads and checks the app and role a guard asks for. It logs and
-// returns ok=false for a guard that names an app or role the manifest does not declare, or that guards a host the
-// manifest does not give the app (see roleRequestProblem).
-func (s *Server) roleRequest(w http.ResponseWriter, r *http.Request) (app, role string, ok bool) {
-	app, role, problem := s.roleRequestProblem(r)
-	if problem != "" {
-		// Bounded, since every request through a guard can reach it: a
-		// flood of dot segments must not fill the disk. The path itself is
-		// never logged; it may carry an app's token.
-		kind, reason := refusedGuard, reasonGuard
-		if problem == problemDotSegment {
-			kind, reason = refusedDots, reasonDotSegment
-		}
-		noteReason(w, reason)
-		s.logRefusal(kind, r, "a guard the app roles manifest does not allow", "app", app, "role", role, "host", r.Header.Get("X-Forwarded-Host"), "problem", problem)
-		return "", "", false
-	}
-	return app, role, true
-}
-
-// cardForGuard reports whether a break-glass session's card names the app the
-// guard asks about. An unknown or unreadable card names no app.
-func (s *Server) cardForGuard(r *http.Request, id *session.Identity) bool {
-	app, _, problem := s.roleRequestProblem(r)
-	if problem != "" {
-		return false
-	}
-	c, ok := s.roleData(r.Context()).cards[id.Card]
-	return ok && c.App == app
-}
-
-// roleRequestProblem is roleRequest's check without the log: the app and
-// role asked for, and why the request is refused, or "" when it is not. A
-// guard's host must be one of the app's hosts in the manifest, so a guard
-// copied onto another site cannot borrow an app's roles.
+// roleRequestProblem is the app and role a guard asks for, the role
+// defaulting to user, and why the manifest does not allow the guard, or ""
+// when it does (policy.GuardProblem). A guard's host must be one of the
+// app's hosts in the manifest, so a guard copied onto another site cannot
+// borrow an app's roles.
 func (s *Server) roleRequestProblem(r *http.Request) (app, role, problem string) {
-	app = strings.TrimSpace(r.Header.Get(headerApp))
-	role = strings.TrimSpace(r.Header.Get(headerRole))
-	if role == "" {
-		role = roles.UserRole
-	}
-	switch {
-	case r.Header.Get("X-Auth-Policy") != "":
-		// Only an older guard sends a policy, and an older guard does not
-		// delete a client's X-Auth-App or X-Auth-Role, so the app and role on
-		// such a request may be the client's own. No server's auth.caddy
-		// defines an older guard any longer; the refusal stays so that one
-		// copied back by mistake fails closed.
-		return app, role, "the guard sends X-Auth-Policy, which only an older guard sends"
-	case !s.appRoles.Has(app, role):
-		return app, role, "not in the app roles manifest"
-	case !s.appRoles.Apps[app].ServesHost(forwardedHost(r)):
-		return app, role, "the host is not one of the app's hosts in the app roles manifest"
-	case hasDotSegment(r.Header.Get("X-Forwarded-Uri")):
-		return app, role, problemDotSegment
-	}
-	return app, role, ""
+	return policy.GuardProblem(s.appRoles, guardOf(r))
 }
-
-// problemDotSegment is roleRequestProblem's refusal of a path with a dot
-// segment.
-const problemDotSegment = "the path has a dot segment"
 
 // forwardedHost is the host the guard runs on, as Caddy sets it, lower-case
 // and without a port.
@@ -443,129 +389,10 @@ func clientAddr(r *http.Request) netip.Addr {
 	return a
 }
 
-// heldRoles returns the roles a session holds in app. Lists come from the
-// session's groups, which are kept current by renewal (see groupsStale).
-func (s *Server) heldRoles(r *http.Request, id *session.Identity, app string) []string {
-	st := s.roleData(r.Context())
-	sub := roles.Subject{
-		Session:    true,
-		Email:      id.Email,
-		Guest:      id.Kind == session.KindGuest,
-		BreakGlass: id.Kind == session.KindBreakGlass,
-		Lists:      sessionLists(id),
-		Addr:       clientAddr(r),
-	}
-	if requiresPerson(r) {
-		// A person guard admits a person by what they hold themselves: a
-		// role given to the network they are inside is left out, so a guest,
-		// or staff without the role, cannot borrow it from the network.
-		sub.Addr = netip.Addr{}
-	}
-	if sub.BreakGlass {
-		if c, ok := st.cards[id.Card]; ok && c.Status == store.BreakGlassActive {
-			sub.CardApp, sub.CardRole = c.App, c.Role
-		}
-	}
-	return s.declaredOnly(app, roles.Held(s.appRoles.Apps[app], sub, st.assignments, s.roleEnv(st)))
-}
-
 // declaredOnly is held without the roles the manifest no longer declares for
-// app. An assignment left behind for a retired role is kept in the store, and
-// still makes a list staff only (staffOnlyByRoles), but it neither admits a
-// request nor is sent to the app in Remote-Roles, so an app never acts on a
-// role the operator has retired.
+// app (policy.DeclaredOnly).
 func (s *Server) declaredOnly(app string, held []string) []string {
-	out := held[:0:0]
-	for _, r := range held {
-		if s.appRoles.Has(app, r) {
-			out = append(out, r)
-		}
-	}
-	return out
-}
-
-// sessionLists are the lists a session's person belongs to: its groups
-// without the tier token (user, admin or guest) and any other reserved name,
-// which BuildGroups never takes from a stored group, so a list assignment
-// matches real membership only.
-func sessionLists(id *session.Identity) map[string]bool {
-	out := map[string]bool{}
-	for _, g := range strings.Split(id.Groups, ",") {
-		if g = strings.TrimSpace(g); g != "" && !authz.IsReservedGroup(g) {
-			out[g] = true
-		}
-	}
-	return out
-}
-
-// verifyByRole decides a signed-in request whose guard names an app. A
-// refusal re-reads the person's groups once, in case an administrator has
-// just added them to a list.
-func (s *Server) verifyByRole(w http.ResponseWriter, r *http.Request, id *session.Identity, now time.Time, renewed bool) {
-	app, role, ok := s.roleRequest(w, r)
-	if !ok {
-		s.redirectToDenied(w, r)
-		return
-	}
-	if id.Kind == session.KindGuest || id.Kind == session.KindMember {
-		// A guest or a member is an outsider, so a list that has become
-		// staff only since the session's groups were worked out is dropped
-		// now.
-		id.Groups = s.guestGroupsNow(r.Context(), id)
-	}
-	held := s.heldRoles(r, id, app)
-	if !roles.Admits(s.appRoles.Apps[app], held, role) {
-		if renewed || (!personSession(id) && id.Kind != session.KindGuest) || s.groupRecheck.fresh(id.Email, id.Groups, now) {
-			s.refuseRole(w, r, id, app, role)
-			return
-		}
-		gen := s.groupRecheck.generation()
-		current, ok := s.currentGroups(r, id)
-		if !ok {
-			s.refuseRole(w, r, id, app, role)
-			return
-		}
-		if current == id.Groups {
-			s.groupRecheck.confirm(id.Email, id.Groups, now, gen)
-			s.refuseRole(w, r, id, app, role)
-			return
-		}
-		var groups *string
-		if current != "" {
-			groups = &current
-		}
-		if !s.renewSessionWith(w, r, id, now, groups) {
-			return
-		}
-		if held = s.heldRoles(r, id, app); !roles.Admits(s.appRoles.Apps[app], held, role) {
-			s.refuseRole(w, r, id, app, role)
-			return
-		}
-	}
-	s.access.record(r.Context(), id.Email, r.Header.Get("X-Forwarded-Host"), id.Kind, now)
-	// A person's admission keeps their roles in the app from being removed
-	// as unused (access_review.go). Any admission counts, not only one their
-	// own grant made: the review then errs towards keeping a role. A guest
-	// counts only while holding a grant in the app given to their address.
-	switch {
-	case personSession(id):
-		s.roleUse.record(r.Context(), id.Email, app, now, nil)
-	case id.Kind == session.KindGuest:
-		s.roleUse.record(r.Context(), id.Email, app, now, func() bool { return s.holdsPersonGrant(r.Context(), id.Email, app, now) })
-	}
-	reader := "person"
-	if id.Kind == session.KindBreakGlass {
-		reader = "card"
-	}
-	s.admit(w, app, id.Email, strings.Join(held, ","), reader, now)
-}
-
-// refuseRole sends a signed-in reader whose roles do not admit them to the
-// denial page, and logs the refusal (ASVS V16.3.2).
-func (s *Server) refuseRole(w http.ResponseWriter, r *http.Request, id *session.Identity, app, role string) {
-	noteReason(w, reasonNoRole)
-	s.logRefusal(refusedRole, r, "the reader holds no role in the app that admits them", "reader", readerKind(id), "email", id.Email, "app", app, "role", role, "host", r.Header.Get("X-Forwarded-Host"))
-	s.redirectToDenied(w, r)
+	return policy.DeclaredOnly(s.appRoles, app, held)
 }
 
 // readerKind names a session's kind for the log.
@@ -586,31 +413,6 @@ func blankIdentity(w http.ResponseWriter, names ...string) {
 	for _, n := range names {
 		w.Header()[n] = []string{""}
 	}
-}
-
-// verifyByNetwork admits a request with no session when its guard names an
-// app role that is given to a network the client is inside. It reports
-// whether it wrote a response; when it did not, the caller sends the request
-// to sign in as before.
-//
-// A guard naming an app or role the manifest does not declare, or guarding a host that is not the
-// app's, admits nobody through a network and is sent to sign in like any
-// other (see roleLoginHint), so a visitor with no session cannot tell
-// declared names from undeclared ones; once signed in, it is refused.
-func (s *Server) verifyByNetwork(w http.ResponseWriter, r *http.Request) bool {
-	app, role, ok := s.roleRequest(w, r)
-	if !ok {
-		return false
-	}
-	st := s.roleData(r.Context())
-	held := s.declaredOnly(app, roles.Held(s.appRoles.Apps[app], roles.Subject{Addr: clientAddr(r)}, st.assignments, s.roleEnv(st)))
-	if !roles.Admits(s.appRoles.Apps[app], held, role) {
-		return false
-	}
-	// No identity: the app sees an empty Remote-User and the roles the
-	// network holds.
-	s.admit(w, app, "", strings.Join(held, ","), "network", s.now())
-	return true
 }
 
 // logPrintf is proclog.Printf, for the start checks that take a
