@@ -22,7 +22,7 @@ const seedAllowValue = "lab"
 // administrators' authenticator secrets, through the checks the admin pages
 // make, and exits.
 //
-// It refuses unless SEED_ALLOW=lab is set (register row G79). Nothing else
+// It refuses unless SEED_ALLOW=lab is set (register row G80). Nothing else
 // reads that setting and no example .env or -init profile writes it, so a
 // production gateway's environment never carries it, and a lab keeps its
 // production-like settings (TLS, Secure cookies, a real mail backend). It

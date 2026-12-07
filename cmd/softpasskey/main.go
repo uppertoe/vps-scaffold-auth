@@ -13,6 +13,12 @@
 // page, signs in with the passkey in the credential file, and prints the
 // cookies the gateway set, one name=value a line, the session among them.
 //
+// -cookie puts the session on the command line, where other users of the
+// machine can read it in ps and the shell keeps it in its history; use it on
+// a lab machine only, and end the session afterwards. An http:// origin
+// sends the session and the ceremony unencrypted, and is for a lab on the
+// same machine only.
+//
 // -ca names a PEM file of root certificates to trust, for a lab whose TLS
 // certificate comes from its own authority.
 package main
@@ -40,12 +46,13 @@ func main() {
 // (a test's, which reaches an httptest gateway).
 func run(ctx context.Context, args []string, client *http.Client, stdout, stderr io.Writer) int {
 	if len(args) == 0 || (args[0] != "register" && args[0] != "login") {
-		fmt.Fprintln(stderr, "usage: softpasskey register|login -origin URL -credential FILE [flags]")
+		fmt.Fprint(stderr, usage)
 		return 2
 	}
 	verb := args[0]
 	fs := flag.NewFlagSet("softpasskey "+verb, flag.ContinueOnError)
 	fs.SetOutput(stderr)
+	fs.Usage = func() { fmt.Fprint(stderr, usage); fs.PrintDefaults() }
 	origin := fs.String("origin", "", "the gateway's origin, AUTH_PUBLIC_URL")
 	credPath := fs.String("credential", "", "the credential `file`: written by register, read by login")
 	cookie := fs.String("cookie", "", "register: the session cookie, as name=value")
@@ -83,6 +90,15 @@ func run(ctx context.Context, args []string, client *http.Client, stdout, stderr
 	return 0
 }
 
+const usage = `usage:
+  softpasskey register -origin URL -cookie NAME=VALUE -credential FILE [-computer] [-ca FILE]
+  softpasskey login -origin URL -credential FILE [-rd URL] [-ca FILE]
+
+-cookie puts the session on the command line, where ps shows it and the
+shell keeps it in its history: use it on a lab machine only.
+An http:// origin is for a local lab only; anywhere else, use https://.
+`
+
 func newClient(caFile string) (*http.Client, error) {
 	c := softauthn.NewClient()
 	c.Timeout = 15 * time.Second
@@ -104,11 +120,13 @@ func register(ctx context.Context, g *softauthn.Gateway, cookie, path string, co
 	if cookie == "" {
 		return errors.New("register needs -cookie")
 	}
-	if _, err := os.Stat(path); err == nil {
-		return fmt.Errorf("%s exists; register writes a new credential", path)
-	}
 	if err := g.SetCookie(cookie); err != nil {
 		return err
+	}
+	// The file is made first, exclusively, so a passkey is never registered
+	// that could not then be kept.
+	if err := softauthn.Reserve(path); err != nil {
+		return fmt.Errorf("the credential file: %w", err)
 	}
 	a := softauthn.New()
 	if computer {
@@ -117,13 +135,17 @@ func register(ctx context.Context, g *softauthn.Gateway, cookie, path string, co
 	}
 	rpID, err := g.RegisterHere(ctx, a, computer)
 	if err != nil {
+		os.Remove(path)
 		return err
 	}
 	cred, err := a.Credential(rpID, g.Origin)
-	if err != nil {
-		return err
+	if err == nil {
+		err = cred.Save(path)
 	}
-	return cred.Save(path)
+	if err != nil {
+		return fmt.Errorf("the passkey has been added to the gateway, but its key could not be saved to %s, so it cannot be used: %w; remove it on Your passkeys", path, err)
+	}
+	return nil
 }
 
 func login(ctx context.Context, g *softauthn.Gateway, path, rd string, stdout io.Writer) error {
@@ -135,6 +157,7 @@ func login(ctx context.Context, g *softauthn.Gateway, path, rd string, stdout io
 	if err != nil {
 		return err
 	}
+	g.RPID = cred.RPID
 	if a.Attachment == "platform" && len(a.Transports) == 1 && a.Transports[0] == "internal" {
 		g.UserAgent = softauthn.ComputerUserAgent
 	}

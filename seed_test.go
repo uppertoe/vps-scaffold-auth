@@ -38,7 +38,7 @@ func seedEnvGetter(allow string) func(string) string {
 }
 
 // -seed refuses without SEED_ALLOW=lab, before it reads the file or opens
-// the database (G79).
+// the database (G80).
 func TestSeedGuardrail(t *testing.T) {
 	file, db := seedEnv(t, mainSeed)
 	for _, allow := range []string{"", "true", "LAB", "lab "} {

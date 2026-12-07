@@ -34,6 +34,10 @@ type Gateway struct {
 	Client *http.Client
 	// UserAgent defaults to PhoneUserAgent.
 	UserAgent string
+	// RPID, when set, is the relying-party ID SignIn expects: a sign-in page
+	// that names another (data-rpid) is refused, so a credential is never
+	// used for a host it was not registered with.
+	RPID string
 }
 
 // NewClient makes a client with a cookie jar that does not follow
@@ -205,6 +209,9 @@ func (g *Gateway) SignIn(ctx context.Context, a *Authenticator, rd string) ([]*h
 	challenge, err := f.bytes("challenge")
 	if err != nil {
 		return nil, err
+	}
+	if g.RPID != "" && f.data["rpid"] != g.RPID {
+		return nil, fmt.Errorf("softauthn: the sign-in page names the relying party %q, but the credential was registered with %q", f.data["rpid"], g.RPID)
 	}
 	as := a.SignIn(f.data["rpid"], strings.TrimRight(g.Origin, "/"), challenge)
 	form := f.fields

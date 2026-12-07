@@ -232,6 +232,8 @@ func TestSeedRefusals(t *testing.T) {
 		{"a secret for someone not an admin", `{"admin_totp": [{"email": "amy@example.com", "secret": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"}]}`, "not in ADMIN_EMAILS"},
 		{"a secret that is not base32", `{"admin_totp": [{"email": "admin@example.com", "secret": "not-base32!"}]}`, "not base32"},
 		{"a short secret", `{"admin_totp": [{"email": "admin@example.com", "secret": "JBSWY3DP"}]}`, "not base32"},
+		{"a secret under 160 bits", `{"admin_totp": [{"email": "admin@example.com", "secret": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PX"}]}`, "at least 20 bytes"},
+		{"an administrator named twice", `{"admin_totp": [{"email": "admin@example.com", "secret": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"}, {"email": "Admin@Example.com", "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"}]}`, "named twice"},
 		// Refused as the grant is made: these leave earlier changes.
 		{"a domain group that does not exist", `{"grants": [{"app": "lab", "role": "user", "kind": "domain", "ref": "nowhere"}]}`, "there is no such holder"},
 		{"an outsider on a staff-only list (G34)", `{` + staff + `, "lists": [{"name": "eds", "members": ["vic@outside.test"]}], "grants": [` + staffGrant + `, {"app": "lab", "role": "editor", "kind": "list", "ref": "eds"}]}`,

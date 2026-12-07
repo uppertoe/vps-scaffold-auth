@@ -232,6 +232,17 @@ func TestRegisterThenSignIn(t *testing.T) {
 					t.Fatalf("Your passkeys with the printed session: %d", res.StatusCode)
 				}
 			}
+			// A credential is used only with the relying party it was
+			// registered with.
+			wrong := saved
+			wrong.RPID = "auth.other.example"
+			if err := wrong.Save(cred + ".wrong"); err != nil {
+				t.Fatal(err)
+			}
+			errOut.Reset()
+			if code := run(context.Background(), []string{"login", "-origin", origin, "-credential", cred + ".wrong"}, newClient(), &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "relying party") {
+				t.Fatalf("login with another relying party: %d: %q", code, errOut.String())
+			}
 			if computer {
 				// A counting authenticator's counter is kept between runs.
 				if after, _ := softauthn.LoadCredential(cred); after.Counter != saved.Counter+2 {
@@ -251,7 +262,30 @@ func TestRegisterNeedsASession(t *testing.T) {
 	if code != 1 || !strings.Contains(errOut.String(), "softpasskey:") {
 		t.Fatalf("code %d: %q", code, errOut.String())
 	}
-	if _, err := os.Stat(cred); !os.IsNotExist(err) {
+	if _, err := os.Lstat(cred); !os.IsNotExist(err) {
 		t.Fatal("a credential was written for a refused registration")
+	}
+}
+
+// register refuses a path that is already taken, a link among them, before
+// it adds a passkey.
+func TestRegisterRefusesATakenPath(t *testing.T) {
+	sent, newClient := gateway(t)
+	cookie := signInByCode(t, newClient(), sent, "amy@example.com")
+	dir := t.TempDir()
+	target := filepath.Join(dir, "elsewhere")
+	if err := os.WriteFile(target, []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "cred.json")
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	if code := run(context.Background(), []string{"register", "-origin", origin, "-cookie", cookie, "-credential", link}, newClient(), &out, &errOut); code != 1 || !strings.Contains(errOut.String(), "credential file") {
+		t.Fatalf("register over a link: %d: %q", code, errOut.String())
+	}
+	if b, _ := os.ReadFile(target); string(b) != "keep" {
+		t.Fatal("register wrote through the link")
 	}
 }

@@ -233,7 +233,7 @@ docker compose run --rm -e SEED_ALLOW=lab -v ./seed.json:/seed.json:ro auth -see
 docker compose start auth
 ```
 
-The seed refuses unless `SEED_ALLOW` is exactly `lab` (G79). Nothing else
+The seed refuses unless `SEED_ALLOW` is exactly `lab` (G80). Nothing else
 reads that setting, and no example `.env` or `-init` profile writes it, so a
 production server's environment never carries it. The seed also takes the
 gateway's database lock, so it refuses while a gateway serves from the same
@@ -261,7 +261,7 @@ The file is JSON with any of five sections:
     {"app": "wiki", "role": "user", "kind": "person", "ref": "carol@partner.example.net"}
   ],
   "admin_totp": [
-    {"email": "admin@lab.example.org", "secret": "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"}
+    {"email": "admin@lab.example.org", "secret": "<FRESH BASE32 SECRET>"}
   ]
 }
 ```
@@ -276,7 +276,10 @@ The file is JSON with any of five sections:
   `until`, the last day the role is held, in `DISPLAY_TIMEZONE`.
 - `admin_totp` gives an administrator in `ADMIN_EMAILS` an authenticator
   secret in base32, sealed with `DATA_ENCRYPTION_KEY` as `-totp-enroll` seals
-  it. Codes generated from the secret (RFC 6238, SHA-1, six digits, 30
+  it. Generate a fresh secret for every lab, for example with
+  `head -c 20 /dev/urandom | base32`. The seed refuses a secret shorter than
+  160 bits, the length `-totp-enroll` generates and RFC 4226 recommends, and
+  an administrator named twice. Codes generated from the secret (RFC 6238, SHA-1, six digits, 30
   seconds) pass the admin step at `/totp`, so the lab needs no
   `TOTP_SETUP_CODE`.
 
@@ -305,12 +308,19 @@ go run ./cmd/softpasskey login -origin https://auth.lab.example.org \
   -credential amy.json -rd https://wiki.lab.example.org/
 ```
 
+`-cookie` puts the session on the command line, where `ps` shows it and the
+shell keeps it in its history, so use it on a lab machine only. An `http://`
+origin is for a lab on the same machine only.
+
 `register` needs the session cookie of a sign-in made in the last 15
 minutes, from a browser or from a sign-in by code. An administrator whose
 sign-in is older passes `/passkeys/confirm` first. `-computer` adds a
 computer's passkey, as Windows Hello does, in place of a phone's. `login`
 prints the cookies the gateway set, one `name=value` a line, the session
-among them, and keeps a counting authenticator's counter in the file. `-ca`
+among them, and keeps a counting authenticator's counter in the file.
+`register` creates the credential file before it adds the passkey, and
+refuses a path that is already taken; `login` refuses a sign-in page whose
+relying party differs from the one the credential was registered with. `-ca`
 names a PEM file of root certificates for a lab with its own certificate
 authority. The relying-party ID is the host of `AUTH_PUBLIC_URL`, and a
 ceremony for any other host is refused. The credential file holds the

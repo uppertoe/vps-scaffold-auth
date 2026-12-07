@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 )
 
 // Credential is an authenticator as a file holds it, with the relying party
@@ -64,16 +65,54 @@ func (c Credential) Authenticator() (*Authenticator, error) {
 	return a, nil
 }
 
-// Save writes c to path, readable by its owner only.
+// Save writes c to path, readable by its owner only. It writes a new file
+// with mode 0600 beside path and renames it over path, so the key is never
+// written under a wider mode, and a symbolic link at path is replaced, not
+// followed.
 func (c Credential) Save(path string) error {
 	b, err := json.MarshalIndent(c, "", "  ")
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(path, append(b, '\n'), 0o600); err != nil {
+	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
+	if err != nil {
 		return err
 	}
-	return os.Chmod(path, 0o600)
+	done := false
+	defer func() {
+		if !done {
+			tmp.Close()
+			os.Remove(tmp.Name())
+		}
+	}()
+	if err := tmp.Chmod(0o600); err != nil {
+		return err
+	}
+	if _, err := tmp.Write(append(b, '\n')); err != nil {
+		return err
+	}
+	if err := tmp.Sync(); err != nil {
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp.Name(), path); err != nil {
+		return err
+	}
+	done = true
+	return nil
+}
+
+// Reserve creates path, empty and readable by its owner only, and fails if
+// anything is already there (O_EXCL), so a credential is never written over
+// another or through a link. Save then fills it.
+func Reserve(path string) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	return f.Close()
 }
 
 // LoadCredential reads a credential Save wrote.

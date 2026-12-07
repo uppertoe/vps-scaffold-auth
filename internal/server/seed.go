@@ -5,6 +5,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/base32"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +20,9 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 	"github.com/uppertoe/vps-scaffold-auth/internal/totp"
 )
+
+// seedTOTPMinBytes is the shortest authenticator secret the seed takes.
+const seedTOTPMinBytes = 20
 
 // SeedActor is the actor of every admin-log record the seed writes, so a
 // seeded deployment shows as seeded on the Audit page.
@@ -280,9 +284,18 @@ func (s *Server) planSeed(f *SeedFile) (*seedPlan, error) {
 		if !slices.Contains(s.cfg.AdminEmails, e) {
 			return nil, fmt.Errorf("%s: %q is not in ADMIN_EMAILS", where, t.Email)
 		}
+		if slices.ContainsFunc(p.totp, func(x SeedTOTP) bool { return x.Email == e }) {
+			return nil, fmt.Errorf("%s: %s is named twice", where, e)
+		}
 		secret := strings.ToUpper(strings.ReplaceAll(strings.TrimSpace(t.Secret), " ", ""))
+		// 160 bits, as RFC 4226 recommends and as -totp-enroll and the admin
+		// door generate; the admin step itself accepts a shorter key.
+		key, err := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(strings.TrimRight(secret, "="))
+		if err != nil || len(key) < seedTOTPMinBytes {
+			return nil, fmt.Errorf("%s: the secret is not base32 of at least %d bytes (160 bits)", where, seedTOTPMinBytes)
+		}
 		if _, err := totp.GenerateCode(secret, time.Now()); err != nil {
-			return nil, fmt.Errorf("%s: the secret is not base32 of at least 10 bytes", where)
+			return nil, fmt.Errorf("%s: the secret cannot make a code", where)
 		}
 		p.totp = append(p.totp, SeedTOTP{Email: e, Secret: secret})
 	}
