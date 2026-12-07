@@ -285,6 +285,11 @@ func (rp RelyingParty) checkClientData(raw []byte, typ string, challenge []byte)
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return ErrClientData
 	}
+	// A member named twice would be read last-wins, so an object that
+	// names any member twice is refused: a browser never writes one.
+	if duplicateMember(raw) {
+		return ErrClientData
+	}
 	var cd clientData
 	fields := map[string]any{
 		"type": &cd.Type, "challenge": &cd.Challenge, "origin": &cd.Origin,
@@ -332,6 +337,11 @@ func (rp RelyingParty) parseAuthData(b []byte) (authData, error) {
 	flags := b[32]
 	if flags&flagUP == 0 || (flags&flagUV == 0 && !rp.uvNotRequired) {
 		return authData{}, ErrNotVerified
+	}
+	// WebAuthn Level 3, sections 7.1 and 7.2: a credential that is not
+	// backup eligible cannot be backed up, so BS without BE is malformed.
+	if flags&flagBS != 0 && flags&flagBE == 0 {
+		return authData{}, ErrAuthData
 	}
 	return authData{flags: flags, signCount: binary.BigEndian.Uint32(b[33:37]), rest: b[37:]}, nil
 }
@@ -468,4 +478,30 @@ func mustEncMode(o cbor.EncOptions) cbor.EncMode {
 // AAGUIDString formats a provider identifier the usual way.
 func AAGUIDString(a [16]byte) string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", a[0:4], a[4:6], a[6:8], a[8:10], a[10:16])
+}
+
+// duplicateMember reports whether the top-level JSON object raw names any
+// member more than once. raw has already been decoded as an object.
+func duplicateMember(raw []byte) bool {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
+		return true
+	}
+	seen := map[string]bool{}
+	for dec.More() {
+		t, err := dec.Token()
+		if err != nil {
+			return true
+		}
+		name, ok := t.(string)
+		if !ok || seen[name] {
+			return true
+		}
+		seen[name] = true
+		var skip json.RawMessage
+		if err := dec.Decode(&skip); err != nil {
+			return true
+		}
+	}
+	return false
 }

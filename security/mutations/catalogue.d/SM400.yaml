@@ -1,0 +1,14 @@
+# Passkeys (internal/passkey, internal/server/passkeys.go)
+
+- id: SM400
+  control: "Authenticator data with the backed-up flag but not the backup-eligible flag is refused."
+  row: G17
+  asvs: V6.7.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestBackupStateNeedsBackupEligibility
+  find: |
+    	if flags&flagBS != 0 && flags&flagBE == 0 {
+  replace: |
+    	if false && flags&flagBS != 0 && flags&flagBE == 0 {
