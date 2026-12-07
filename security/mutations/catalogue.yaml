@@ -992,7 +992,7 @@
     	if false {
 # The access review (internal/server/access_review.go)
 
-- id: SM60
+- id: SM64
   control: "A role given to one person is due for removal only once it has gone unused for the whole period."
   row: G86
   asvs: V8.2.1
@@ -1006,7 +1006,7 @@
   replace: |
     	return now.Before(start.Add(unused))
 
-- id: SM61
+- id: SM65
   control: "A role given to one person is not due a moment before the period ends."
   row: G86
   asvs: V8.2.1
@@ -1020,7 +1020,7 @@
   replace: |
     	return !now.Before(start.Add(unused - time.Second))
 
-- id: SM62
+- id: SM66
   control: "Only a role given to one person is reviewed: a domain group's, a list's, a network's and the guests' are never removed."
   row: G86
   asvs: V8.2.1
@@ -1037,7 +1037,7 @@
     		return false
     	}
 
-- id: SM63
+- id: SM67
   control: "Every grant's clock starts no earlier than the review's first run, so nothing is removed for disuse before use was recorded."
   row: G86
   asvs: V8.2.1

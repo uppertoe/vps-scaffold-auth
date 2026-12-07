@@ -1277,10 +1277,10 @@
     - test TestOnlyPersonGrantsAreReviewed
     - test TestNothingRemovedAtTheUpgrade
     - row G86
-    - mutation SM60
-    - mutation SM61
-    - mutation SM62
-    - mutation SM63
+    - mutation SM64
+    - mutation SM65
+    - mutation SM66
+    - mutation SM67
   note: "Admin pages need the admin tier, and each app path admits only its declared role. A role given to one person and unused for 180 days is removed after a notice, so a person's explicit permissions do not outlast their use (G86). The mutation catalogue found two checks that no test held alone: the refusal of a guard naming an undeclared role, which the role check behind it also refuses (SM39), and the refusal to delete the account of an address added to ADMIN_EMAILS while it held a guest session (SM54). TestUndeclaredRoleGuardIsRefusedAsAGuard and a case of TestAccountDeleteChecksEachRefuseAlone now hold them."
 - id: V8.2.2
   level: 1
