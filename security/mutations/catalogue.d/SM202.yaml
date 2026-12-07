@@ -1,0 +1,14 @@
+# The send allowance per address kept per whole client address (internal/server/signin_code.go)
+
+- id: SM202
+  control: "The send allowance for one address is kept per IPv6 /64 of the client."
+  row: C8
+  asvs: V2.4.1
+  file: internal/server/signin_code.go
+  package: ./internal/server
+  tests:
+    - TestSendLimitsKeyedByPrefix
+  find: |
+    	if !s.emailLimiter.Allow(emailAddr + "|" + key) {
+  replace: |
+    	if !s.emailLimiter.Allow(emailAddr + "|" + ip) {

@@ -1,0 +1,15 @@
+# An IPv6 client keyed by its whole address (internal/server/handlers.go)
+
+- id: SM196
+  control: "IPv6 clients are limited by their /64, so a host cannot gain fresh allowances by picking new addresses in its own /64."
+  row: C8
+  asvs: V2.4.1
+  file: internal/server/handlers.go
+  package: ./internal/server
+  tests:
+    - TestLimitKey
+    - TestRequestLimitKeyedByPrefix
+  find: |
+    	return netip.PrefixFrom(addr.WithZone(""), ipv6LimitPrefix).Masked().String()
+  replace: |
+    	return addr.String()

@@ -55,7 +55,7 @@ func (s *Server) handleResendCode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := s.now()
-	if !s.ipLimiter.Allow(clientIP(r)) {
+	if !s.ipLimiter.Allow(clientKey(r)) {
 		s.render(w, http.StatusTooManyRequests, "message", pageData{
 			Title:   "Too many requests",
 			Message: "Please wait a little while and try again.",

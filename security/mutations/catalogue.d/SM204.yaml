@@ -1,0 +1,14 @@
+# The members endpoint limited by the whole client address (internal/server/members_api.go)
+
+- id: SM204
+  control: "Requests to the members endpoint without a valid token are limited per IPv6 /64."
+  row: C8
+  asvs: V2.4.1
+  file: internal/server/members_api.go
+  package: ./internal/server
+  tests:
+    - TestMembersLimitKeyedByPrefix
+  find: |
+    		if !api.perIP.Allow(limitKey(ip)) {
+  replace: |
+    		if !api.perIP.Allow(ip) {

@@ -173,7 +173,7 @@ func (s *Server) renderInvite(w http.ResponseWriter, status int, p *invitePage) 
 // handleInviteLink is the page the email's link opens. It shows the
 // invitation's state and, while it is open, a button that sends the code.
 func (s *Server) handleInviteLink(w http.ResponseWriter, r *http.Request) {
-	if !s.inviteLimiter.Allow(clientIP(r)) {
+	if !s.inviteLimiter.Allow(clientKey(r)) {
 		s.render(w, http.StatusTooManyRequests, "message", pageData{Title: "Too many requests", Message: "Please wait a little while and try again."})
 		return
 	}
@@ -251,7 +251,7 @@ func (s *Server) handleInviteSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := s.now()
-	if !s.ipLimiter.Allow(clientIP(r)) {
+	if !s.ipLimiter.Allow(clientKey(r)) {
 		s.render(w, http.StatusTooManyRequests, "message", pageData{Title: "Too many requests", Message: "Please wait a little while and try again."})
 		return
 	}

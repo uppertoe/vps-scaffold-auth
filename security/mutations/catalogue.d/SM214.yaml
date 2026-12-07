@@ -1,0 +1,16 @@
+# A card's activation limited by the whole client address (internal/server/breakglass.go)
+
+- id: SM214
+  control: "A card's activation is limited per IPv6 /64."
+  row: C8
+  asvs: V2.4.1
+  file: internal/server/breakglass.go
+  package: ./internal/server
+  tests:
+    - TestOtherLimitsKeyedByPrefix
+  find: |
+    	if !s.breakLimiter.Allow(limitKey(ip)) {
+    		s.render(w, http.StatusTooManyRequests
+  replace: |
+    	if !s.breakLimiter.Allow(ip) {
+    		s.render(w, http.StatusTooManyRequests

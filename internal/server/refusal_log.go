@@ -111,7 +111,7 @@ func (s *Server) FlushRefusals() {
 // passed through logValue, so a request cannot write a line of its own.
 func (s *Server) logRefusal(kind string, r *http.Request, msg string, attrs ...any) {
 	client := clientIP(r)
-	ok, dropped, since := s.refusals.allow(kind, client, s.now())
+	ok, dropped, since := s.refusals.allow(kind, limitKey(client), s.now())
 	if !ok {
 		return
 	}

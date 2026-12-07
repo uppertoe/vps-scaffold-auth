@@ -1,0 +1,14 @@
+# The invitation page limited by the whole client address (internal/server/invite_public.go)
+
+- id: SM211
+  control: "The invitation page is limited per IPv6 /64."
+  row: C8
+  asvs: V2.4.1
+  file: internal/server/invite_public.go
+  package: ./internal/server
+  tests:
+    - TestOtherLimitsKeyedByPrefix
+  find: |
+    	if !s.inviteLimiter.Allow(clientKey(r)) {
+  replace: |
+    	if !s.inviteLimiter.Allow(clientIP(r)) {

@@ -24,8 +24,8 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/secretbox` | 1 | 184 | 113 |
 | `internal/session` | 3 | 868 | 507 |
 | `internal/totp` | 2 | 291 | 208 |
-| `internal/server` (39 of its 100 files, below) | 39 | 11429 | 7824 |
-| **Total** | **70** | **18987** | **12995** |
+| `internal/server` (39 of its 100 files, below) | 39 | 11466 | 7841 |
+| **Total** | **70** | **19024** | **13012** |
 
 The files of `internal/server` counted:
 
@@ -44,7 +44,7 @@ The files of `internal/server` counted:
 | `decision_log.go` | 354 | 254 |
 | `dot_segments.go` | 93 | 60 |
 | `fresh_auth.go` | 129 | 56 |
-| `handlers.go` | 520 | 295 |
+| `handlers.go` | 555 | 311 |
 | `invite_public.go` | 378 | 297 |
 | `key_rotation.go` | 318 | 226 |
 | `known_device.go` | 111 | 75 |
@@ -66,7 +66,7 @@ The files of `internal/server` counted:
 | `sessions_end.go` | 327 | 243 |
 | `signed_identity.go` | 160 | 107 |
 | `signed_out_mark.go` | 90 | 56 |
-| `signin_code.go` | 737 | 435 |
+| `signin_code.go` | 739 | 436 |
 | `totp_replay.go` | 75 | 46 |
 | `totp_setup.go` | 581 | 441 |
 | `verify.go` | 419 | 218 |
