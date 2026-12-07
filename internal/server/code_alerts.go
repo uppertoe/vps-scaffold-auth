@@ -108,12 +108,12 @@ func (s *Server) alertAboutCodes(addr string, kind codeAlert, now time.Time) {
 		// work on the one they want unseen, so the first alert held back
 		// says that alerts have stopped, once a day.
 		if s.codeAlerts.due(overflowKey, now) {
-			s.sendCodeAlerts(func(to string) email.Message { return s.codeAlertOverflowEmail(to, now) })
+			s.sendCodeAlerts(func(to, origin string) email.Message { return s.codeAlertOverflowEmail(to, origin, now) })
 		}
 		return
 	}
 	slog.Info("code alert", "email", logValue(addr), "kind", kind)
-	s.sendCodeAlerts(func(to string) email.Message { return s.codeAlertEmail(to, addr, kind, now) })
+	s.sendCodeAlerts(func(to, origin string) email.Message { return s.codeAlertEmail(to, origin, addr, kind, now) })
 }
 
 // sitePausedKey marks the day's alert that the site's budget of wrong codes
@@ -130,13 +130,13 @@ func (s *Server) alertSitePaused(now time.Time) {
 		return
 	}
 	slog.Warn("code alert: the day's budget of wrong codes for all addresses is spent", "count", s.maxSiteDailyWrong())
-	s.sendCodeAlerts(func(to string) email.Message { return s.sitePausedEmail(to, now) })
+	s.sendCodeAlerts(func(to, origin string) email.Message { return s.sitePausedEmail(to, origin, now) })
 }
 
 // sitePausedEmail is the alert that the site's budget is spent.
-func (s *Server) sitePausedEmail(to string, now time.Time) email.Message {
+func (s *Server) sitePausedEmail(to, origin string, now time.Time) email.Message {
 	stamp := s.noticeStamp(now)
-	return s.adminAlert(to, "Sign-in codes are paused for new devices today", []string{
+	return s.adminAlert(to, origin, "Sign-in codes are paused for new devices today", []string{
 		fmt.Sprintf("On %s, the wrong sign-in codes for all addresses together reached the daily limit of %d. Until the end of the day, the gateway will send and check codes only for people on the organisation's network or on a device they have signed in from in the past 30 days. Passkeys still work.", stamp, s.maxSiteDailyWrong()),
 		"This may be a scripted attempt to guess codes for many addresses.",
 	}, s.cfg.PublicURL+"/admin/access", "", now)
@@ -149,8 +149,12 @@ const msgAccessLogLead = "The access log shows each attempt:"
 // adminAlert is an alert to one administrator: its paragraphs, the line
 // leading to the access log at link, and an optional quieter last line. The
 // plain text has the same sentences in the same order, the access log's
-// address after its lead.
-func (s *Server) adminAlert(to, subject string, paras []string, link, last string, now time.Time) email.Message {
+// address after its lead. It runs on the send's goroutine (sendCodeAlerts),
+// so it is given the gateway's origin rather than reading it.
+func (s *Server) adminAlert(to, origin, subject string, paras []string, link, last string, now time.Time) email.Message {
+	if s.alertBuilding != nil {
+		s.alertBuilding()
+	}
 	var text strings.Builder
 	blocks := make([]emailBlock, 0, len(paras)+2)
 	for _, p := range paras {
@@ -163,17 +167,25 @@ func (s *Server) adminAlert(to, subject string, paras []string, link, last strin
 		text.WriteString("\n" + last + "\n")
 		blocks = append(blocks, muted(last))
 	}
-	return email.Message{To: to, Subject: subject, Text: text.String(), HTML: s.renderNoticeHTML(subject, paras[0], blocks, now)}
+	return email.Message{To: to, Subject: subject, Text: text.String(), HTML: s.renderNoticeHTMLAt(origin, subject, paras[0], blocks, now)}
 }
 
 // overflowKey marks the day's "alerts have stopped" notice among the
 // addresses in codeAlerts. It has no "@", so it is never an address.
 const overflowKey = "overflow"
 
-func (s *Server) sendCodeAlerts(build func(to string) email.Message) {
+// sendCodeAlerts sends an alert to each administrator. build makes one
+// administrator's message from the gateway's origin, and runs on the send's
+// own goroutine, as sendCode builds its message: an alert can be raised while
+// /request, /resend-code or /verify-code is being answered, and building and
+// drawing a message takes tens of microseconds that would otherwise be added
+// to that response, for an address that may sign in only (G11).
+func (s *Server) sendCodeAlerts(build func(to, origin string) email.Message) {
+	origin := s.publicOrigin()
 	for _, to := range s.cfg.AdminEmails {
-		msg := build(to)
-		s.sendNotice("code alert to "+to, func(ctx context.Context) error { return s.sender.Send(ctx, msg) })
+		s.sendNotice("code alert to "+to, func(ctx context.Context) error {
+			return s.sender.Send(ctx, build(to, origin))
+		})
 	}
 }
 
@@ -188,7 +200,7 @@ func (k codeAlert) String() string {
 }
 
 // codeAlertEmail is the alert to one administrator.
-func (s *Server) codeAlertEmail(to, addr string, kind codeAlert, now time.Time) email.Message {
+func (s *Server) codeAlertEmail(to, origin, addr string, kind codeAlert, now time.Time) email.Message {
 	stamp := s.noticeStamp(now)
 	var subject, first string
 	switch kind {
@@ -203,15 +215,15 @@ func (s *Server) codeAlertEmail(to, addr string, kind codeAlert, now time.Time) 
 		first = fmt.Sprintf("On %s, %s reached the daily limit on sign-in codes. The gateway will send no more codes to this address today, except to a network it has recently signed in from.", stamp, addr)
 	}
 	link := s.cfg.PublicURL + "/admin/access?email=" + url.QueryEscape(addr)
-	return s.adminAlert(to, subject, []string{first,
+	return s.adminAlert(to, origin, subject, []string{first,
 		"If the person was not trying to sign in, someone else may be trying to guess their codes, and you may wish to ask them.",
 	}, link, "The gateway sends this alert at most once a day for each address.", now)
 }
 
 // codeAlertOverflowEmail tells an administrator that the day's alerts have
 // stopped.
-func (s *Server) codeAlertOverflowEmail(to string, now time.Time) email.Message {
-	return s.adminAlert(to, "Sign-in codes for many addresses have reached their limits", []string{
+func (s *Server) codeAlertOverflowEmail(to, origin string, now time.Time) email.Message {
+	return s.adminAlert(to, origin, "Sign-in codes for many addresses have reached their limits", []string{
 		fmt.Sprintf("More than %d addresses have reached the daily limit on sign-in codes, or had a code destroyed by wrong guesses, in the past day. The gateway will send no further alerts of this kind for up to a day. This may be a scripted attempt on many accounts.", maxCodeAlertsPerDay),
 	}, s.cfg.PublicURL+"/admin/access", "", now)
 }

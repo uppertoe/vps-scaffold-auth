@@ -63,11 +63,11 @@ func emailSamples(t *testing.T) []emailSample {
 	add("session-ended", srv.ownSessionsEndedEmail(who, []store.Session{{Device: "Firefox on Windows"}}, false, "Safari on iPhone", now))
 	add("account-deleted", srv.accountDeletedEmail(who, now))
 	add("authenticator-set-up", srv.authenticatorSetUpEmail(admin, now))
-	add("alert-daily-ceiling", srv.codeAlertEmail(admin, who, codeAlertDaily, now))
-	add("alert-code-destroyed", srv.codeAlertEmail(admin, who, codeAlertBurned, now))
-	add("alert-daily-wrong", srv.codeAlertEmail(admin, who, codeAlertDailyWrong, now))
-	add("alert-overflow", srv.codeAlertOverflowEmail(admin, now))
-	add("alert-site-paused", srv.sitePausedEmail(admin, now))
+	add("alert-daily-ceiling", srv.codeAlertEmail(admin, srv.publicOrigin(), who, codeAlertDaily, now))
+	add("alert-code-destroyed", srv.codeAlertEmail(admin, srv.publicOrigin(), who, codeAlertBurned, now))
+	add("alert-daily-wrong", srv.codeAlertEmail(admin, srv.publicOrigin(), who, codeAlertDailyWrong, now))
+	add("alert-overflow", srv.codeAlertOverflowEmail(admin, srv.publicOrigin(), now))
+	add("alert-site-paused", srv.sitePausedEmail(admin, srv.publicOrigin(), now))
 	// A restore with the ledger reaching back, and one without it.
 	add("restore-detected", srv.restoreEmail(admin,
 		restoreguard.Verdict{Restored: true, Known: true, BackupAt: now.Add(-50 * time.Minute)}, time.Time{},

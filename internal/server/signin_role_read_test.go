@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"net/url"
 	"strings"
 	"sync"
@@ -118,4 +119,93 @@ func TestCodeAlertReadsListsForEveryAddress(t *testing.T) {
 			t.Errorf("%s: a code alert read the lists %d times, want 1", k.name, n)
 		}
 	}
+}
+
+// groupReadFails is a store whose list reads fail.
+type groupReadFails struct{ store.Store }
+
+func (groupReadFails) GroupsForEmail(context.Context, string) ([]string, error) {
+	return nil, errors.New("disk I/O error")
+}
+
+// While the lists cannot be read, staff and administrators keep their roles,
+// since the read made for them is not used; an address that would be a
+// member through a list or a person assignment is refused, as before, and a
+// guest is still a guest.
+func TestRolesWhenListsCannotBeRead(t *testing.T) {
+	srv, counter, kinds := roleReadServer(t)
+	srv.store = groupReadFails{Store: counter.Store}
+	ctx := context.Background()
+	for _, k := range kinds {
+		wantLogin, wantCurrent := k.role, k.role
+		switch k.role {
+		case authz.RoleMember:
+			wantLogin, wantCurrent = authz.RoleDeny, authz.RoleDeny
+		case authz.RoleGuest:
+			wantCurrent = authz.RoleDeny
+		}
+		if got := srv.loginRole(ctx, k.addr, k.rd != ""); got != wantLogin {
+			t.Errorf("%s: loginRole = %q, want %q", k.name, got, wantLogin)
+		}
+		if got := srv.currentRole(ctx, k.addr); got != wantCurrent {
+			t.Errorf("%s: currentRole = %q, want %q", k.name, got, wantCurrent)
+		}
+	}
+}
+
+// answeredBeforeAlertBuilt runs step, which raises a code alert, while every
+// alert's build is held, and fails unless step returns while it is held and
+// an alert is built once it is released.
+func answeredBeforeAlertBuilt(t *testing.T, srv *Server, step func()) {
+	t.Helper()
+	entered, release := make(chan struct{}, 8), make(chan struct{})
+	srv.alertBuilding = func() {
+		entered <- struct{}{}
+		<-release
+	}
+	done := make(chan struct{})
+	go func() {
+		step()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		close(release)
+		t.Fatal("the response waited for the code alert to be built")
+	}
+	close(release)
+	select {
+	case <-entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no code alert was built")
+	}
+}
+
+// A code alert's messages are built after the response, on the send's own
+// goroutine, for /verify-code and for /request.
+func TestCodeAlertBuiltAfterTheResponse(t *testing.T) {
+	t.Run("verify-code", func(t *testing.T) {
+		srv, _ := testServerWith(t, func(c *config.Config) { c.OTPMaxDailyWrong = 1 })
+		c := newClient(t, srv.Handler())
+		c.postForm("/request", url.Values{"email": {"user@example.com"}})
+		answeredBeforeAlertBuilt(t, srv, func() {
+			c.postForm("/verify-code", url.Values{"code": {"nope"}})
+		})
+	})
+	t.Run("request", func(t *testing.T) {
+		srv, _ := testServerWith(t, func(c *config.Config) {
+			c.RateLimitPerEmailDaily = config.RateLimit{Count: 1, Window: 24 * time.Hour}
+			c.RateLimitPerEmailCeiling = config.RateLimit{Count: 100, Window: time.Hour}
+			c.RateLimitSendsPerIP = config.RateLimit{Count: 100, Window: time.Hour}
+		})
+		base := time.Now()
+		srv.now = func() time.Time { return base }
+		c := newClient(t, srv.Handler())
+		c.postForm("/request", url.Values{"email": {"user@example.com"}})
+		srv.now = func() time.Time { return base.Add(config.OTPResendCooldown + time.Second) }
+		answeredBeforeAlertBuilt(t, srv, func() {
+			c.postForm("/request", url.Values{"email": {"user@example.com"}})
+		})
+	})
 }

@@ -93,6 +93,9 @@ type Server struct {
 	// plainWebhookWarned is set once the warning about an http card-use
 	// webhook has been logged, so it is logged once per process start.
 	plainWebhookWarned atomic.Bool
+	// alertBuilding, when set (tests only), is called as each administrator's
+	// code alert is built (adminAlert).
+	alertBuilding func()
 }
 
 // New constructs a Server from its dependencies.
