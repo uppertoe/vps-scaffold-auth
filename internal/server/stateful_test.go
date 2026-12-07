@@ -1,6 +1,6 @@
 package server
 
-// Stateful, model-based testing of sessions and credentials (G79 to G82 in
+// Stateful, model-based testing of sessions and credentials (G81 to G85 in
 // docs/security-assumptions.md).
 //
 // A run is a long random sequence of real actions against a gateway in this
@@ -79,7 +79,7 @@ const (
 	sfCardTTL  = 4 * time.Hour
 )
 
-// The windows the register states (G61, G72, G80 and the admin step), written
+// The windows the register states (G61, G72, G82 and the admin step), written
 // out rather than read from the gateway's constants, so that a change to a
 // constant is a change the model notices.
 const (
@@ -2544,7 +2544,7 @@ func TestStatefulSessions(t *testing.T) {
 	}
 	t.Logf("coverage:\n%s", strings.Join(lines, "\n"))
 	if len(revived) > 0 {
-		t.Logf("revived by a restore (G82): %d, for example %q", len(revived), revived[0])
+		t.Logf("revived by a restore (G84): %d, for example %q", len(revived), revived[0])
 	}
 }
 

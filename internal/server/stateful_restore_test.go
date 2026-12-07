@@ -12,7 +12,7 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/totp"
 )
 
-// Finding G82: restoring a backup of the database brings back what was
+// Finding G84: restoring a backup of the database brings back what was
 // revoked after the backup was taken. Every revocation the gateway makes is a
 // change to the database (a deleted session row, a cutoff, a deleted
 // passkey, a card's new status or token, a deleted authenticator, a removed
@@ -207,7 +207,7 @@ func TestRestoringABackupRevivesWhatWasRevoked(t *testing.T) {
 
 	for what, back := range revived {
 		if !back {
-			t.Errorf("restoring the backup did not revive %s: G82 is out of date", what)
+			t.Errorf("restoring the backup did not revive %s: G84 is out of date", what)
 		} else {
 			t.Logf("revived by the restore: %s", what)
 		}
@@ -221,7 +221,7 @@ func TestRestoringABackupRevivesWhatWasRevoked(t *testing.T) {
 	}
 }
 
-// Finding G83: the authenticator replay guard (totpReplay) is held in memory,
+// Finding G85: the authenticator replay guard (totpReplay) is held in memory,
 // so a restart empties it, and a code used at the admin door can be used
 // again on another browser of the same administrator while it is still
 // within its window (up to 90 seconds). The other attempts it counts are in
@@ -255,6 +255,6 @@ func TestAuthenticatorCodeUsableAgainAfterARestart(t *testing.T) {
 	w.advance(time.Second)
 	w.actRestart()
 	if !step(phone) {
-		t.Error("after a restart the used code was refused: G83 is out of date")
+		t.Error("after a restart the used code was refused: G85 is out of date")
 	}
 }
