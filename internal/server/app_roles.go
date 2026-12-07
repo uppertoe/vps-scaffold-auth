@@ -547,8 +547,11 @@ func (s *Server) verifyByRole(w http.ResponseWriter, r *http.Request, id *sessio
 	// as unused (access_review.go). Any admission counts, not only one their
 	// own grant made: the review then errs towards keeping a role. A guest
 	// counts only while holding a grant in the app given to their address.
-	if personSession(id) || (id.Kind == session.KindGuest && s.holdsPersonGrant(r.Context(), id.Email, app, now)) {
-		s.roleUse.record(r.Context(), id.Email, app, now)
+	switch {
+	case personSession(id):
+		s.roleUse.record(r.Context(), id.Email, app, now, nil)
+	case id.Kind == session.KindGuest:
+		s.roleUse.record(r.Context(), id.Email, app, now, func() bool { return s.holdsPersonGrant(r.Context(), id.Email, app, now) })
 	}
 	reader := "person"
 	if id.Kind == session.KindBreakGlass {

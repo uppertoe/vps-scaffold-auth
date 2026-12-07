@@ -120,7 +120,7 @@ func TestAdmissionRecordsRoleUseOncePerDay(t *testing.T) {
 	}
 	// The next day is written again.
 	srv.now = func() time.Time { return base.Add(day) }
-	srv.roleUse.record(context.Background(), "p@metro.example", "enquiries", base.Add(day))
+	srv.roleUse.record(context.Background(), "p@metro.example", "enquiries", base.Add(day), nil)
 	if n := cs.writes.Load(); n != 2 {
 		t.Errorf("writes on the next day = %d, want 2", n)
 	}
@@ -505,6 +505,7 @@ func TestGivingAgainResetsTheClock(t *testing.T) {
 	// Not yet due: giving it again changes nothing.
 	g.CreatedAt = now.Add(-100 * day)
 	mustAssign(t, srv, g)
+	wantIn(t, givePage(t, c, q), "Check of a role not due", "so there is nothing to save.")
 	if res := giveSave(t, c, q); res.StatusCode != http.StatusBadRequest {
 		t.Fatalf("giving again a role not due = %d, want 400", res.StatusCode)
 	}
@@ -516,6 +517,12 @@ func TestGivingAgainResetsTheClock(t *testing.T) {
 	if n := len(reviewMail(ml, unusedNoticesTo(g.Ref))); n != 1 {
 		t.Fatalf("notices = %d, want 1", n)
 	}
+	// The check step says the role is due to be removed and that saving
+	// keeps it, and offers Save.
+	page := givePage(t, c, q)
+	head := fmt.Sprintf(msgSumPersonDue, g.Ref, "User", "Planka", srv.longDate(now.Add(14*day)), g.Ref, "Planka", g.Ref)
+	wantIn(t, page, "Check of a due role", head, msgGiveSave)
+	wantOut(t, page, "Check of a due role", "so there is nothing to save.")
 	if res := giveSave(t, c, q); res.StatusCode != http.StatusSeeOther && res.StatusCode != http.StatusFound {
 		t.Fatalf("giving again a role due for removal = %d, want a redirect", res.StatusCode)
 	}
@@ -714,5 +721,54 @@ func TestSummaryIsBounded(t *testing.T) {
 	if !strings.HasPrefix(first, "app00 · User · ") || !strings.HasSuffix(first, ", "+fmt.Sprintf(msgSummaryMoreHolders, 3)) ||
 		strings.Count(first, "@") != summaryHolders {
 		t.Errorf("the holders row is not cut at %d holders with its count: %q", summaryHolders, first)
+	}
+}
+
+// A grant that ends by itself before its removal is never due, so giving it
+// again as it is still saves nothing, as the review itself leaves it alone.
+func TestReviewDueKeepsTheReviewsExemption(t *testing.T) {
+	srv, _, _ := giveServer(t)
+	srv.cfg.AccessReviewUnused, srv.cfg.AccessReviewNotice = 180*day, 14*day
+	now := time.Now().Truncate(time.Second)
+	srv.reviewSince = now.Add(-300 * day)
+	g := personGrant("planka", "user", "amy@example.com")
+	g.CreatedAt = now.Add(-170 * day)
+	g.Until = now.Add(5 * day) // before the removal, 10 days away
+	mustAssign(t, srv, g)
+	world, err := srv.loadRolesWorld(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, due := srv.reviewDue(context.Background(), world, g); due {
+		t.Error("a grant ending before its removal is due")
+	}
+	g.Until = time.Time{}
+	mustAssign(t, srv, g)
+	if world, err = srv.loadRolesWorld(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, due := srv.reviewDue(context.Background(), world, g); !due {
+		t.Error("the same grant with no end is not due")
+	}
+}
+
+// A guest's admission asks whether the guest holds a person grant at most
+// once a day for each app.
+func TestRoleUseAsksOncePerDay(t *testing.T) {
+	srv, _, _, base := reviewServer(t, "")
+	asked := 0
+	counts := func() bool { asked++; return false }
+	for i := 0; i < 3; i++ {
+		srv.roleUse.record(context.Background(), "g@elsewhere.org", "enquiries", base.Add(time.Duration(i)*time.Minute), counts)
+	}
+	if asked != 1 {
+		t.Errorf("asked %d times in a day, want once", asked)
+	}
+	srv.roleUse.record(context.Background(), "g@elsewhere.org", "enquiries", base.Add(day), counts)
+	if asked != 2 {
+		t.Errorf("asked %d times by the next day, want twice", asked)
+	}
+	if uses, _ := srv.store.ListRoleUse(context.Background()); len(uses) != 0 {
+		t.Errorf("uses = %v, want none", uses)
 	}
 }

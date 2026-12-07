@@ -1086,6 +1086,6 @@
   tests:
     - TestGuestUseCountsOnlyThroughAPersonGrant
   find: |
-    	if personSession(id) || (id.Kind == session.KindGuest && s.holdsPersonGrant(r.Context(), id.Email, app, now)) {
+    		s.roleUse.record(r.Context(), id.Email, app, now, func() bool { return s.holdsPersonGrant(r.Context(), id.Email, app, now) })
   replace: |
-    	if personSession(id) || id.Kind == session.KindGuest {
+    		s.roleUse.record(r.Context(), id.Email, app, now, func() bool { return true })

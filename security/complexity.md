@@ -23,8 +23,8 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/secretbox` | 1 | 184 | 113 |
 | `internal/session` | 3 | 859 | 504 |
 | `internal/totp` | 2 | 268 | 195 |
-| `internal/server` (38 of its 96 files, below) | 38 | 11070 | 7630 |
-| **Total** | **66** | **17659** | **12221** |
+| `internal/server` (38 of its 96 files, below) | 38 | 11073 | 7633 |
+| **Total** | **66** | **17662** | **12224** |
 
 The files of `internal/server` counted:
 
@@ -34,7 +34,7 @@ The files of `internal/server` counted:
 | `admin.go` | 360 | 273 |
 | `admin_step.go` | 269 | 180 |
 | `admin_totp.go` | 406 | 334 |
-| `app_roles.go` | 616 | 423 |
+| `app_roles.go` | 619 | 426 |
 | `app_roles_signin.go` | 383 | 249 |
 | `breakglass.go` | 280 | 174 |
 | `card_scan.go` | 418 | 331 |

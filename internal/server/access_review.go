@@ -50,8 +50,10 @@ func newRoleUseLog(st store.Store) *roleUseLog {
 	return &roleUseLog{store: st, seen: map[store.RoleUseKey]struct{}{}}
 }
 
-// record notes that email was admitted to app at now.
-func (l *roleUseLog) record(ctx context.Context, email, app string, now time.Time) {
+// record notes that email was admitted to app at now. counts, when not nil,
+// decides whether the admission is use at all; it is asked only at the
+// first admission of the pair in the day, so its cost is paid once a day.
+func (l *roleUseLog) record(ctx context.Context, email, app string, now time.Time, counts func() bool) {
 	k := store.RoleUseKey{Email: strings.ToLower(email), App: app}
 	day := now.Unix() / 86400
 	l.mu.Lock()
@@ -65,6 +67,9 @@ func (l *roleUseLog) record(ctx context.Context, email, app string, now time.Tim
 	}
 	l.seen[k] = struct{}{}
 	l.mu.Unlock()
+	if counts != nil && !counts() {
+		return
+	}
 	if err := l.store.RecordRoleUse(ctx, k.Email, k.App, now); err != nil {
 		slog.Error("record role use", "email", logValue(k.Email), "app", logValue(app), "err", logErr(err))
 		// The next admission today tries again.
@@ -151,23 +156,42 @@ func (s *Server) grantStart(a store.RoleAssignment, lastUse time.Time) time.Time
 
 // reviewDue reports whether the person's grant of as's role, as the world
 // holds it, has reached the point where the review sends its notice, so an
-// administrator who gives it again is saving something.
-func (s *Server) reviewDue(ctx context.Context, w *rolesWorld, as store.RoleAssignment) bool {
-	unused := s.cfg.AccessReviewUnused
+// administrator who gives it again is saving something, and when the review
+// will remove it. It applies the review's own exemptions: a grant that ends
+// by itself before its removal is never due.
+func (s *Server) reviewDue(ctx context.Context, w *rolesWorld, as store.RoleAssignment) (time.Time, bool) {
+	unused, lead := s.cfg.AccessReviewUnused, s.cfg.AccessReviewNotice
 	if unused == 0 || as.Kind != store.AssignPerson {
-		return false
+		return time.Time{}, false
 	}
+	now := s.now()
 	for _, x := range w.assigned(as.App, as.Role) {
 		if x.Kind != store.AssignPerson || x.Ref != as.Ref || !s.reviewable(x) {
 			continue
 		}
 		last, err := s.store.LastRoleUse(ctx, x.Ref, x.App)
 		if err != nil {
-			return false
+			return time.Time{}, false
 		}
-		return unusedDue(s.grantStart(x, last), s.now(), unused-s.cfg.AccessReviewNotice)
+		start := s.grantStart(x, last)
+		if !unusedDue(start, now, unused-lead) || (!x.Until.IsZero() && !x.Until.After(start.Add(unused))) {
+			return time.Time{}, false
+		}
+		// The removal waits for a notice's whole lead: from the notice
+		// already sent for this start of the clock, or from now.
+		removeOn := latest(start.Add(unused), now.Add(lead))
+		notices, err := s.store.ListUnusedNotices(ctx)
+		if err != nil {
+			return time.Time{}, false
+		}
+		for _, n := range notices {
+			if n.App == x.App && n.Role == x.Role && n.Ref == x.Ref && n.Basis.Equal(start) {
+				removeOn = latest(start.Add(unused), n.SentAt.Add(lead))
+			}
+		}
+		return removeOn, true
 	}
-	return false
+	return time.Time{}, false
 }
 
 // unusedDue reports whether a grant whose clock started at start has gone
