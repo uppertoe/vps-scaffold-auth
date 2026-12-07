@@ -31,6 +31,20 @@ func reviewServer(t *testing.T, networks string) (*Server, *captureSender, *mail
 	return srv, sender, ml, base
 }
 
+// reviewMail returns the messages matching keep. The review sends its emails
+// itself, before it returns, so there is nothing to wait for.
+func reviewMail(ml *mailLog, keep func(email.Message) bool) []email.Message {
+	ml.mu.Lock()
+	defer ml.mu.Unlock()
+	var out []email.Message
+	for _, m := range ml.all {
+		if keep(m) {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
 // runAt runs the review with the clock at t.
 func runAt(srv *Server, t time.Time) {
 	srv.now = func() time.Time { return t }
@@ -140,12 +154,12 @@ func TestUnusedRoleNoticeThenRemoval(t *testing.T) {
 	mustAssign(t, srv, g)
 
 	runAt(srv, base.Add(166*day-time.Second))
-	if got := ml.waitFor(0, unusedNoticesTo("p@metro.example")); len(got) != 0 {
+	if got := reviewMail(ml, unusedNoticesTo("p@metro.example")); len(got) != 0 {
 		t.Fatalf("notice a second before it is due: %+v", got)
 	}
 	runAt(srv, base.Add(166*day))
 	runAt(srv, base.Add(167*day))
-	got := ml.waitFor(1, unusedNoticesTo("p@metro.example"))
+	got := reviewMail(ml, unusedNoticesTo("p@metro.example"))
 	if len(got) != 1 {
 		t.Fatalf("notices = %d, want 1", len(got))
 	}
@@ -162,7 +176,7 @@ func TestUnusedRoleNoticeThenRemoval(t *testing.T) {
 	}
 	again.reviewSince = srv.reviewSince
 	runAt(again, base.Add(170*day))
-	if got := ml.waitFor(0, unusedNoticesTo("p@metro.example")); len(got) != 1 {
+	if got := reviewMail(ml, unusedNoticesTo("p@metro.example")); len(got) != 1 {
 		t.Fatalf("notices after a restart = %d, want 1", len(got))
 	}
 
@@ -190,7 +204,7 @@ func TestUnusedRoleNoticeThenRemoval(t *testing.T) {
 	}
 	// Nothing more happens: no email at the removal, and no second entry.
 	runAt(srv, base.Add(181*day))
-	if got := ml.waitFor(0, unusedNoticesTo("p@metro.example")); len(got) != 1 {
+	if got := reviewMail(ml, unusedNoticesTo("p@metro.example")); len(got) != 1 {
 		t.Errorf("notices after the removal = %d, want 1", len(got))
 	}
 	if events, _ := srv.store.ListAdminEventsBy(context.Background(), actorAccessReview, base); len(events) != 1 {
@@ -205,7 +219,7 @@ func TestUseAfterNoticeResetsTheClock(t *testing.T) {
 	g := personGrant("enquiries", "user", "p@metro.example")
 	mustAssign(t, srv, g)
 	runAt(srv, base.Add(166*day))
-	if n := len(ml.waitFor(1, unusedNoticesTo("p@metro.example"))); n != 1 {
+	if n := len(reviewMail(ml, unusedNoticesTo("p@metro.example"))); n != 1 {
 		t.Fatalf("notices = %d, want 1", n)
 	}
 	// The person opens the app.
@@ -220,11 +234,11 @@ func TestUseAfterNoticeResetsTheClock(t *testing.T) {
 	if !holds(t, srv, g) {
 		t.Fatal("removed although used after the notice")
 	}
-	if n := len(ml.waitFor(0, unusedNoticesTo("p@metro.example"))); n != 1 {
+	if n := len(reviewMail(ml, unusedNoticesTo("p@metro.example"))); n != 1 {
 		t.Fatalf("notices before the new one is due = %d, want 1", n)
 	}
 	runAt(srv, used.Add(166*day))
-	if n := len(ml.waitFor(2, unusedNoticesTo("p@metro.example"))); n != 2 {
+	if n := len(reviewMail(ml, unusedNoticesTo("p@metro.example"))); n != 2 {
 		t.Fatalf("notices once the new one is due = %d, want 2", n)
 	}
 	runAt(srv, used.Add(180*day))
@@ -244,7 +258,7 @@ func TestRemovalWaitsForTheWholeNotice(t *testing.T) {
 	if !holds(t, srv, g) {
 		t.Fatal("removed without a notice")
 	}
-	got := ml.waitFor(1, unusedNoticesTo("p@metro.example"))
+	got := reviewMail(ml, unusedNoticesTo("p@metro.example"))
 	if len(got) != 1 || !strings.HasSuffix(got[0].Subject, srv.longDate(base.Add(264*day))) {
 		t.Fatalf("notice = %+v, want one naming 14 days ahead", got)
 	}
@@ -273,11 +287,11 @@ func TestNothingRemovedAtTheUpgrade(t *testing.T) {
 	if !holds(t, srv, g) {
 		t.Fatal("an old grant was removed after the upgrade")
 	}
-	if n := len(ml.waitFor(0, unusedNoticesTo("old@metro.example"))); n != 0 {
+	if n := len(reviewMail(ml, unusedNoticesTo("old@metro.example"))); n != 0 {
 		t.Fatalf("notices before 166 days after the upgrade = %d, want 0", n)
 	}
 	runAt(srv, upgrade.Add(166*day))
-	if n := len(ml.waitFor(1, unusedNoticesTo("old@metro.example"))); n != 1 {
+	if n := len(reviewMail(ml, unusedNoticesTo("old@metro.example"))); n != 1 {
 		t.Fatalf("notices 166 days after the upgrade = %d, want 1", n)
 	}
 	runAt(srv, upgrade.Add(180*day))
@@ -294,13 +308,16 @@ func TestReviewClockStartsAtTheFirstStart(t *testing.T) {
 	if first.IsZero() || time.Since(first) > time.Minute {
 		t.Fatalf("reviewSince = %v, want the first start", first)
 	}
-	time.Sleep(1100 * time.Millisecond)
 	again, err := New(srv.cfg, srv.store, newCaptureSender())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !again.reviewSince.Equal(first) {
 		t.Errorf("reviewSince after a restart = %v, want %v", again.reviewSince, first)
+	}
+	// A later start, at any time, keeps the first.
+	if got, err := srv.store.FirstRun(context.Background(), accessReviewRelease, first.Add(48*time.Hour)); err != nil || !got.Equal(first) {
+		t.Errorf("FirstRun two days later = %v, %v; want %v", got, err, first)
 	}
 }
 
@@ -330,7 +347,7 @@ func TestOnlyPersonGrantsAreReviewed(t *testing.T) {
 			t.Errorf("%s grant removed", a.Kind)
 		}
 	}
-	if n := len(ml.waitFor(0, func(m email.Message) bool { return strings.Contains(m.Subject, " will be removed on ") })); n != 0 {
+	if n := len(reviewMail(ml, func(m email.Message) bool { return strings.Contains(m.Subject, " will be removed on ") })); n != 0 {
 		t.Errorf("notices = %d, want none", n)
 	}
 	cards, err := srv.store.ListBreakGlassCodes(context.Background())
@@ -349,7 +366,7 @@ func TestGrantEndingFirstIsLeftToEnd(t *testing.T) {
 	g.Until = base.Add(175 * day)
 	mustAssign(t, srv, g)
 	runAt(srv, base.Add(170*day))
-	if n := len(ml.waitFor(0, unusedNoticesTo("p@metro.example"))); n != 0 {
+	if n := len(reviewMail(ml, unusedNoticesTo("p@metro.example"))); n != 0 {
 		t.Errorf("notices for a grant ending first = %d, want 0", n)
 	}
 }
@@ -365,10 +382,10 @@ func TestAccessReviewOff(t *testing.T) {
 	if !holds(t, srv, g) {
 		t.Error("removed with the review off")
 	}
-	if n := len(ml.waitFor(0, unusedNoticesTo("p@metro.example"))); n != 0 {
+	if n := len(reviewMail(ml, unusedNoticesTo("p@metro.example"))); n != 0 {
 		t.Errorf("notices with the review off = %d", n)
 	}
-	sum := ml.waitFor(1, func(m email.Message) bool { return strings.HasPrefix(m.Subject, "Access summary") })
+	sum := reviewMail(ml, func(m email.Message) bool { return strings.HasPrefix(m.Subject, "Access summary") })
 	if len(sum) != 1 || !strings.Contains(sum[0].Text, msgSummaryOff) || strings.Contains(sum[0].Text, "will be removed") {
 		t.Errorf("summary with the review off = %+v", sum)
 	}
@@ -394,11 +411,11 @@ func TestAccessSummary(t *testing.T) {
 	if holds(t, srv, gone) {
 		t.Fatal("not removed")
 	}
-	summaries := func(n int) []email.Message {
-		return ml.waitFor(n, func(m email.Message) bool { return strings.HasPrefix(m.Subject, "Access summary for the week to ") })
+	summaries := func() []email.Message {
+		return reviewMail(ml, func(m email.Message) bool { return strings.HasPrefix(m.Subject, "Access summary for the week to ") })
 	}
 	// One summary for each administrator in each of the two weeks.
-	got := summaries(4)
+	got := summaries()
 	if len(got) != 4 {
 		t.Fatalf("summaries = %d, want 4 (two administrators, two weeks)", len(got))
 	}
@@ -420,7 +437,7 @@ func TestAccessSummary(t *testing.T) {
 	}
 	// Another run in the same week sends nothing.
 	runAt(srv, base.Add(181*day+time.Hour))
-	if n := len(summaries(0)); n != 4 {
+	if n := len(summaries()); n != 4 {
 		t.Errorf("summaries after another run that week = %d, want 4", n)
 	}
 }
