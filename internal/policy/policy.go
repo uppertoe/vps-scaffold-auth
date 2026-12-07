@@ -58,6 +58,9 @@ const (
 	// Unknown is a session of a kind the handler does not map. It is
 	// refused at every guard, never decided as a request with no session.
 	Unknown
+	// Smoke is the deploy check's session. It is refused at every guard,
+	// before any grant is read.
+	Smoke
 )
 
 // CardState is the card a break-glass session was granted by, as the role
@@ -139,6 +142,7 @@ const (
 	ReasonPersonOnly  = "person_only"
 	ReasonUnavailable = "unavailable"
 	ReasonUnknownKind = "unknown_kind"
+	ReasonSmoke       = "smoke"
 )
 
 // The readers an admission names in Remote-Reader.
@@ -253,6 +257,13 @@ func Decide(in Input) Decision {
 	// depth.
 	if rd.Kind == Unknown {
 		return d.refuse(Denied, ReasonUnknownKind)
+	}
+	// The deploy check's session is refused next, before the role data,
+	// the guard or any grant is looked at: no grant, network, guest rule or
+	// assignment naming it can admit it, every guard gives it the same
+	// answer, and the refusal writes no refusal line and offers no recheck.
+	if rd.Kind == Smoke {
+		return d.refuse(Denied, ReasonSmoke)
 	}
 
 	if rd.Kind == NoSession {

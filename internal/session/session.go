@@ -120,10 +120,14 @@ const (
 // KindMember marks an email-OTP login for an address that is not staff but
 // may sign in because it holds an app role, or has just accepted an
 // invitation: a role guard decides it by its roles like any person's.
+// KindSmoke marks the deploy check's session (the server's smoke.go): it
+// names no address, is refused at every guard, is never renewed, and no page
+// sees it.
 const (
 	KindBreakGlass = "break_glass"
 	KindGuest      = "guest"
 	KindMember     = "member"
+	KindSmoke      = "smoke"
 )
 
 // Identity is the authenticated principal of a session, as the gateway keeps
@@ -552,7 +556,7 @@ func (m *Manager) EncodeLegacySession(id Identity, exp time.Time) (string, error
 // Break-glass sessions are never renewed: they must expire at their short,
 // absolute lifetime rather than being silently extended.
 func (m *Manager) NeedsRenew(id *Identity, now time.Time) bool {
-	if id.Kind == KindBreakGlass {
+	if id.Kind == KindBreakGlass || id.Kind == KindSmoke {
 		return false
 	}
 	return now.Unix() > id.Iat+int64(m.renew.Seconds())

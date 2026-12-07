@@ -332,7 +332,7 @@ func (s *Server) policyWithdrawn(id *session.Identity) bool {
 // normal login, a break-glass grant, or a guest. /verify refuses any other.
 func knownSessionKind(kind string) bool {
 	switch kind {
-	case "", session.KindBreakGlass, session.KindGuest, session.KindMember:
+	case "", session.KindBreakGlass, session.KindGuest, session.KindMember, session.KindSmoke:
 		return true
 	}
 	return false

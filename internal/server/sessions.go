@@ -194,11 +194,12 @@ func (s *Server) resolveSession(r *http.Request, now time.Time) (x *store.Sessio
 	return &cp, token, legacy, nil
 }
 
-// readSession is the only way the gateway reads a session: the session the
-// request's cookie names, if it is live.
+// readSession is the only way the gateway reads a session outside /verify:
+// the session the request's cookie names, if it is live. The deploy check's
+// smoke session is no session here, so no page sees it (smoke.go).
 func (s *Server) readSession(r *http.Request, now time.Time) (*session.Identity, bool) {
 	x, _, _, err := s.resolveSession(r, now)
-	if err != nil || x == nil {
+	if err != nil || x == nil || x.Kind == session.KindSmoke {
 		return nil, false
 	}
 	return identityOf(x), true

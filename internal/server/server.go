@@ -176,7 +176,7 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 	// session can match an old token. A page with no session binds to ""
 	// as before; break-glass activation refuses that case itself.
 	s.sessions.Subject = func(r *http.Request, now time.Time) string {
-		if x, _, _, err := s.resolveSession(r, now); err == nil && x != nil {
+		if x, _, _, err := s.resolveSession(r, now); err == nil && x != nil && x.Kind != session.KindSmoke {
 			return "session:" + strconv.FormatInt(x.ID, 10)
 		}
 		return ""
@@ -256,6 +256,9 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /logout", s.handleLogoutConfirm)
 	mux.HandleFunc("POST /logout", s.handleLogout)
 	mux.HandleFunc("GET /healthz", s.handleHealthz)
+	// The deploy check's session (smoke.go): every method, so that any
+	// request it refuses is answered 404, as an absent route is.
+	mux.HandleFunc("/smoke-session", s.handleSmokeSession)
 	mux.HandleFunc("GET /denied", s.handleDenied)
 	mux.HandleFunc("GET /welcome", s.handleWelcome)
 	mux.HandleFunc("GET "+signedInPath, s.handleSignedIn)
