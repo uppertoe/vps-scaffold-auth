@@ -1,0 +1,14 @@
+# The bound on a rate limiter's buckets (internal/ratelimit/ratelimit.go)
+
+- id: SM228
+  control: "A rate limiter that refuses new keys logs a warning at most once a minute, with its name and the count held back."
+  row: G28
+  asvs: V2.4.1
+  file: internal/ratelimit/ratelimit.go
+  package: ./internal/ratelimit
+  tests:
+    - TestAllSpentRefusesNewKeysAndLogs
+  find: |
+    	if !l.lastWarn.IsZero() && now.Sub(l.lastWarn) < refuseLogInterval {
+  replace: |
+    	if l.lastWarn.After(now) {

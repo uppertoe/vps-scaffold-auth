@@ -19,13 +19,13 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/otp` | 1 | 56 | 36 |
 | `internal/passkey` | 1 | 507 | 330 |
 | `internal/policy` | 1 | 457 | 281 |
-| `internal/ratelimit` | 1 | 105 | 76 |
+| `internal/ratelimit` | 1 | 398 | 254 |
 | `internal/roles` | 2 | 808 | 577 |
 | `internal/secretbox` | 1 | 184 | 113 |
 | `internal/session` | 3 | 871 | 508 |
 | `internal/totp` | 2 | 291 | 208 |
-| `internal/server` (39 of its 101 files, below) | 39 | 11511 | 7869 |
-| **Total** | **70** | **19164** | **13105** |
+| `internal/server` (39 of its 101 files, below) | 39 | 11522 | 7873 |
+| **Total** | **70** | **19468** | **13287** |
 
 The files of `internal/server` counted:
 
@@ -60,13 +60,13 @@ The files of `internal/server` counted:
 | `route_access.go` | 147 | 114 |
 | `sealed_reseal.go` | 68 | 47 |
 | `seen_browser.go` | 117 | 70 |
-| `server.go` | 396 | 282 |
+| `server.go` | 401 | 282 |
 | `session_legacy.go` | 239 | 131 |
 | `sessions.go` | 473 | 330 |
 | `sessions_end.go` | 327 | 243 |
 | `signed_identity.go` | 181 | 123 |
 | `signed_out_mark.go` | 90 | 56 |
-| `signin_code.go` | 739 | 436 |
+| `signin_code.go` | 745 | 440 |
 | `totp_replay.go` | 75 | 46 |
 | `totp_setup.go` | 581 | 441 |
 | `verify.go` | 419 | 218 |

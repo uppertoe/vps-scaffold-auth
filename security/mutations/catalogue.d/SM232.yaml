@@ -1,0 +1,16 @@
+# The bound on a rate limiter's buckets (internal/ratelimit/ratelimit.go)
+
+- id: SM232
+  control: "A key reads only its own deficit slot, so keys sharing a slot never take each other's deficit and a spray cannot push every slot to the limit."
+  row: G28
+  asvs: V2.4.1
+  file: internal/ratelimit/ratelimit.go
+  package: ./internal/ratelimit
+  tests:
+    - TestSlotCollisions
+  find: |
+    	if s.tag != h {
+    		return 0
+    	}
+  replace: |
+    	// removed

@@ -1,0 +1,14 @@
+# The bound on a rate limiter's buckets (internal/ratelimit/ratelimit.go)
+
+- id: SM235
+  control: "At the bound, a spent bucket that has regained a token behind a spent front is forgotten rather than the new key refused."
+  row: G28
+  asvs: V2.4.1
+  file: internal/ratelimit/ratelimit.go
+  package: ./internal/ratelimit
+  tests:
+    - TestEvictionLooksPastASpentFront
+  find: |
+    	for b, i := l.spent.front, 0; b != nil && i < maxScan; b, i = b.next, i+1 {
+  replace: |
+    	for b, i := l.spent.front, 0; b != nil && i < 1; b, i = b.next, i+1 {

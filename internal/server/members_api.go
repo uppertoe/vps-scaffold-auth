@@ -56,8 +56,8 @@ type membersAPI struct {
 
 func newMembersAPI(readers []config.MemberReader) *membersAPI {
 	api := &membersAPI{
-		perApp:      ratelimit.New(120, time.Minute),
-		perIP:       ratelimit.New(30, time.Minute),
+		perApp:      ratelimit.New(120, time.Minute, ratelimit.WithName("members_per_app")),
+		perIP:       ratelimit.New(30, time.Minute, ratelimit.WithName("members_per_ip")),
 		tokenLogged: map[tokenUse]time.Time{},
 	}
 	for _, r := range readers {

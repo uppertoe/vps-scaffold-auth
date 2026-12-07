@@ -1,0 +1,14 @@
+# The bound on a rate limiter's buckets (internal/ratelimit/ratelimit.go)
+
+- id: SM410
+  control: "A deficit slot's time follows the monotonic clock, so a step of the wall clock does not clear a recorded deficit."
+  row: G28
+  asvs: V2.4.1
+  file: internal/ratelimit/ratelimit.go
+  package: ./internal/ratelimit
+  tests:
+    - TestDeficitSurvivesAWallClockStep
+  find: |
+    	d := s.deficit - (now.Sub(l.epoch)-s.at).Seconds()*l.rate
+  replace: |
+    	d := s.deficit - (time.Duration(now.UnixNano()-l.epoch.UnixNano()) - s.at).Seconds()*l.rate

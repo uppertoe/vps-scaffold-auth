@@ -18,6 +18,7 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/otp"
+	"github.com/uppertoe/vps-scaffold-auth/internal/ratelimit"
 	"github.com/uppertoe/vps-scaffold-auth/internal/safego"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
@@ -311,11 +312,16 @@ func (s *Server) allowSend(ctx context.Context, emailAddr, ip string, now time.T
 	// drain an owner's ceiling.
 	if s.sendsPerIP.Allow(key) {
 		if s.emailCeiling.Allow(emailAddr) {
-			if s.emailDaily.Allow(emailAddr) {
+			out := s.emailDaily.Try(emailAddr)
+			if out == ratelimit.Allowed {
 				return true
 			}
 			s.emailCeiling.Refund(emailAddr)
-			s.alertAboutCodes(emailAddr, codeAlertDaily, now)
+			// Only an address at its own daily limit is reported, not one
+			// refused because the limiter is full (ratelimit.Full).
+			if out == ratelimit.OverLimit {
+				s.alertAboutCodes(emailAddr, codeAlertDaily, now)
+			}
 		}
 		s.sendsPerIP.Refund(key)
 	}

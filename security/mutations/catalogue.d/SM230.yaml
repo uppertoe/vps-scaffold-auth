@@ -1,0 +1,14 @@
+# The bound on a rate limiter's buckets (internal/ratelimit/ratelimit.go)
+
+- id: SM230
+  control: "A bucket forgotten at the bound records its deficit, so a spray cannot reset a key to full."
+  row: G28
+  asvs: V2.4.1
+  file: internal/ratelimit/ratelimit.go
+  package: ./internal/ratelimit
+  tests:
+    - TestForgottenKeyKeepsItsDeficit
+  find: |
+    		if s.tag == h || d > l.decayed(s, now) {
+  replace: |
+    		if false && (s.tag == h || d > l.decayed(s, now)) {

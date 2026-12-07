@@ -132,17 +132,17 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 		sessions:      session.NewManager(cfg.SessionSecret, cfg.SessionTTL, cfg.SessionRenew, cfg.CookieDomain, !cfg.CookieInsecure),
 		policy:        authz.NewPolicy(cfg.AdminEmails),
 		secrets:       p.secrets,
-		emailLimiter:  limiter(cfg.RateLimitPerEmail),
-		emailCeiling:  limiter(cfg.RateLimitPerEmailCeiling),
-		emailDaily:    limiter(cfg.RateLimitPerEmailDaily),
-		sendsPerIP:    limiter(cfg.RateLimitSendsPerIP),
-		ipLimiter:     limiter(cfg.RateLimitPerIP),
-		wrongCodes:    limiter(cfg.RateLimitWrongCodesPerIP),
-		breakLimiter:  limiter(cfg.RateLimitBreakGlassPerIP),
-		viewLimiter:   limiter(cfg.RateLimitBreakGlassPerIP),
-		logoLimiter:   limiter(cfg.RateLimitBreakGlassPerIP),
+		emailLimiter:  limiter("per_email", cfg.RateLimitPerEmail),
+		emailCeiling:  limiter("per_email_ceiling", cfg.RateLimitPerEmailCeiling),
+		emailDaily:    limiter("per_email_daily", cfg.RateLimitPerEmailDaily),
+		sendsPerIP:    limiter("sends_per_ip", cfg.RateLimitSendsPerIP),
+		ipLimiter:     limiter("per_ip", cfg.RateLimitPerIP),
+		wrongCodes:    limiter("wrong_codes_per_ip", cfg.RateLimitWrongCodesPerIP),
+		breakLimiter:  limiter("break_glass_per_ip", cfg.RateLimitBreakGlassPerIP),
+		viewLimiter:   limiter("card_view_per_ip", cfg.RateLimitBreakGlassPerIP),
+		logoLimiter:   limiter("card_logo_per_ip", cfg.RateLimitBreakGlassPerIP),
 		refusals:      newRefusalLog(),
-		inviteLimiter: limiter(cfg.RateLimitPerIP),
+		inviteLimiter: limiter("invite_per_ip", cfg.RateLimitPerIP),
 		access:        newAccessAudit(st, cfg.AuditRetention),
 		roleUse:       newRoleUseLog(st),
 		members:       newMembersAPI(cfg.MemberReaders),
@@ -231,10 +231,15 @@ func (s *Server) logRetiredSettings(logf func(string, ...any)) {
 	}
 }
 
-// limiter builds a limiter from a rate limit of the configuration
-// (config.FillRateLimits has given every one a value).
-func limiter(rl config.RateLimit) *ratelimit.Limiter {
-	return ratelimit.New(rl.Count, rl.Window)
+// limiter builds a limiter, named for its warnings, from a rate limit of the
+// configuration (config.FillRateLimits has given every one a value). Every
+// limiter holds at most ratelimit.DefaultMaxKeys buckets. Each is keyed by
+// something a client chooses without bound: an address it types, an address
+// with its client key (limitKey), or a client key alone, which over IPv6 is a
+// /64 that a holder of a larger prefix can vary freely. The bound, not the key
+// space, caps their memory.
+func limiter(name string, rl config.RateLimit) *ratelimit.Limiter {
+	return ratelimit.New(rl.Count, rl.Window, ratelimit.WithName(name))
 }
 
 // Handler returns the root http.Handler.
