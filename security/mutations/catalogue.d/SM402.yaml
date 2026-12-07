@@ -1,0 +1,14 @@
+# Passkeys (internal/passkey, internal/server/passkeys.go)
+
+- id: SM402
+  control: "Authenticator data with the extensions flag clear ends after the head (sign-in) or the COSE key (registration)."
+  row: G17
+  asvs: V6.7.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestAuthDataTailRefused
+  find: |
+    		if len(b) != 0 {
+  replace: |
+    		if false && len(b) != 0 {

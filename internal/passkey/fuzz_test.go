@@ -77,7 +77,8 @@ func FuzzSignInClientData(f *testing.F) {
 }
 
 // Authenticator data signed by the registered key: accepted only for this
-// host, with the person present and verified, and a counter that advances.
+// host, with the person present and verified, a counter that advances, and
+// nothing after the head but the extensions the flags announce.
 func FuzzSignInAuthData(f *testing.F) {
 	a := passkeytest.New()
 	f.Add(a.Head(rp.ID, 0x05), uint32(0))
@@ -89,7 +90,7 @@ func FuzzSignInAuthData(f *testing.F) {
 		if err != nil {
 			return
 		}
-		if !authDataAcceptable(ad) {
+		if !authDataAcceptable(ad) || !extensionsWellFormed(ad[32], ad[37:]) {
 			t.Fatalf("accepted authenticator data %x", ad)
 		}
 		if got := binary.BigEndian.Uint32(ad[33:37]); got != n || (n|stored != 0 && n <= stored) {
@@ -136,7 +137,8 @@ func FuzzSignInStoredKey(f *testing.F) {
 
 // The credential's COSE key inside otherwise genuine registration data:
 // accepted only when it is exactly the canonical ES256 key the browser
-// reports, followed by nothing unless the extensions flag is set.
+// reports, followed by nothing, or by one extension map when the extensions
+// flag is set.
 func FuzzRegistrationCOSEKey(f *testing.F) {
 	a := passkeytest.New()
 	f.Add(a.COSEKey(), false)
@@ -158,7 +160,7 @@ func FuzzRegistrationCOSEKey(f *testing.F) {
 			return
 		}
 		want := a.COSEKey()
-		if !bytes.HasPrefix(cose, want) || (!ext && len(cose) != len(want)) || !bytes.Equal(cred.PublicKey, a.SPKI()) {
+		if !bytes.HasPrefix(cose, want) || !extensionsWellFormed(ad[32], cose[len(want):]) || !bytes.Equal(cred.PublicKey, a.SPKI()) {
 			t.Fatalf("accepted COSE key %x (extensions %v)", cose, ext)
 		}
 	})
@@ -187,8 +189,8 @@ func FuzzRegistration(f *testing.F) {
 
 // coseMatchesSPKI reports whether the COSE key in registration data ad is
 // exactly the canonical ES256 encoding of the P-256 key in spki, followed by
-// nothing unless the extensions flag is set. It is written independently of
-// the verifier, from the CTAP2 layout.
+// what the flags announce (extensionsWellFormed). It is written independently
+// of the verifier, from the CTAP2 layout.
 func coseMatchesSPKI(ad, spki []byte) bool {
 	if len(ad) < 55 {
 		return false
@@ -213,7 +215,18 @@ func coseMatchesSPKI(ad, spki []byte) bool {
 	raw := e.Bytes()
 	want := append([]byte{0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20}, raw[1:33]...)
 	want = append(append(want, 0x22, 0x58, 0x20), raw[33:65]...)
-	return bytes.HasPrefix(cose, want) && (ad[32]&0x80 != 0 || len(cose) == len(want))
+	return bytes.HasPrefix(cose, want) && extensionsWellFormed(ad[32], cose[len(want):])
+}
+
+// extensionsWellFormed reports whether rest, what follows the head at sign-in
+// or the COSE key at registration, is what the flags announce (WebAuthn
+// §6.1): nothing with the extensions flag clear, and exactly one CBOR map
+// with it set.
+func extensionsWellFormed(flags byte, rest []byte) bool {
+	if flags&0x80 == 0 {
+		return len(rest) == 0
+	}
+	return oneCBORMap(rest)
 }
 
 func sameKey(spki []byte, a *passkeytest.Authenticator) bool {

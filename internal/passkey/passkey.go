@@ -23,6 +23,9 @@
 //     from getPublicKey()), which is the form stored.
 //   - at sign-in, an ECDSA signature (Go's crypto/ecdsa) over
 //     authenticatorData followed by the SHA-256 of clientDataJSON.
+//   - in both ceremonies, nothing after the head (sign-in) or the COSE key
+//     (registration) unless the extensions flag is set, and then exactly one
+//     CBOR map, whose contents are not read.
 //
 // Each passkey's COSE algorithm is stored with it, and the checks dispatch on
 // that algorithm under an explicit policy (allowedAlgs), which lists ES256
@@ -216,11 +219,15 @@ func (rp RelyingParty) VerifyRegistration(reg Registration, challenge []byte) (C
 	}
 	// The key must be the canonical encoding of the reported key, and its
 	// own algorithm (COSE label 3) the reported algorithm, so the algorithm
-	// stored is the one the key was checked under. Anything after the key is
-	// allowed only when the extensions flag says so.
+	// stored is the one the key was checked under. The decoder's byte count
+	// marks where the key ends; what follows must be the extensions, as the
+	// flags announce them.
 	alg, after, err := matchKey(reg.PublicKeyAlg, coseKey, reg.PublicKey)
-	if err != nil || alg != reg.PublicKeyAlg || (ad.flags&flagED == 0 && len(after) != 0) {
+	if err != nil || alg != reg.PublicKeyAlg {
 		return Credential{}, ErrKey
+	}
+	if err := checkExtensions(ad.flags, after); err != nil {
+		return Credential{}, err
 	}
 	return Credential{
 		ID:        append([]byte(nil), credID...),
@@ -249,6 +256,10 @@ func (rp RelyingParty) VerifyAssertion(a Assertion, challenge []byte, alg int, p
 	}
 	ad, err := rp.parseAuthData(a.AuthenticatorData)
 	if err != nil {
+		return 0, err
+	}
+	// At sign-in only the extensions may follow the head.
+	if err := checkExtensions(ad.flags, ad.rest); err != nil {
 		return 0, err
 	}
 	cdHash := sha256.Sum256(a.ClientDataJSON)
@@ -346,6 +357,32 @@ func (rp RelyingParty) parseAuthData(b []byte) (authData, error) {
 	return authData{flags: flags, signCount: binary.BigEndian.Uint32(b[33:37]), rest: b[37:]}, nil
 }
 
+// checkExtensions checks what follows the head of the authenticator data at
+// sign-in, or the COSE key at registration (WebAuthn §6.1). With the
+// extensions flag clear nothing may follow. With it set, exactly one CBOR map
+// keyed by extension identifiers must follow, read with the COSE key's strict
+// options (no duplicate keys, indefinite lengths or tags, and bounded depth
+// and size), and nothing after it. The extensions themselves are not read.
+func checkExtensions(flags byte, b []byte) error {
+	if flags&flagED == 0 {
+		if len(b) != 0 {
+			return ErrAuthData
+		}
+		return nil
+	}
+	// The major type is checked first, because CBOR null and undefined
+	// decode into a map without error.
+	if len(b) == 0 || b[0]>>5 != 5 {
+		return ErrAuthData
+	}
+	var exts map[string]any
+	rest, err := coseDecode.UnmarshalFirst(b, &exts)
+	if err != nil || len(rest) != 0 {
+		return ErrAuthData
+	}
+	return nil
+}
+
 // matchKey checks a registration's key for the algorithm alg: the COSE key at
 // the start of coseKey must be the key the browser reports (spki), and must
 // name alg as its own algorithm. It returns the COSE key's algorithm and what
@@ -410,7 +447,8 @@ const (
 )
 
 // coseDecode reads a COSE key strictly: no duplicate or unknown labels, no
-// indefinite lengths and no tags. coseEncode writes the canonical CBOR that
+// indefinite lengths and no tags. checkExtensions reads extension data with
+// the same options. coseEncode writes the canonical CBOR that
 // CTAP2 requires. matchCOSEKey applies both: the key must decode under these
 // options, and must re-encode to exactly the bytes received. Either alone
 // refuses each of those encodings; TestCOSEDecoderOptions pins the options,
