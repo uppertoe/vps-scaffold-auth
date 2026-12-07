@@ -22,3 +22,7 @@ e2e/.signing-keys-ml-dsa-87.pub
 
 # Reports written by scripts/zap.sh
 /zap-report/
+
+# Local test and drill output
+*.log
+.drill-test.log
