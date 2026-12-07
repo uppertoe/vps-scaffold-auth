@@ -16,7 +16,10 @@
 // TIMING_N sets the samples per address and step (default 400), and
 // TIMING_OUT names a file the results are appended to. The test fails when,
 // for any step and mail relay, a two-sample Kolmogorov-Smirnov test gives
-// p < 0.001 and the medians differ by more than 2 ms. TestTimingProbeDetects
+// p < 0.001 and the medians differ by more than the floor: 10 microseconds
+// by default, which is right for this in-process probe, or TIMING_FLOOR_US.
+// (A 2 ms floor, first agreed for a probe across a network, hid a real
+// 25 to 90 microsecond difference that this probe's statistics found.) TestTimingProbeDetects
 // runs the same probe against a deliberately broken variant that waits 20 ms
 // for an address that may sign in, and passes only if the probe notices.
 
@@ -44,7 +47,6 @@ import (
 const (
 	timingKnown  = "user@example.com"
 	timingDecoy  = "user@exbmple.com"
-	timingFloor  = 2 * time.Millisecond
 	timingAlpha  = 0.001
 	timingRelays = "fast,slow,failing"
 )
@@ -180,6 +182,14 @@ func median(xs []float64) float64 {
 	return (s[len(s)/2-1] + s[len(s)/2]) / 2
 }
 
+// timingFloor is the smallest difference of medians the probe acts on.
+func timingFloor() time.Duration {
+	if v, err := strconv.Atoi(os.Getenv("TIMING_FLOOR_US")); err == nil && v >= 0 {
+		return time.Duration(v) * time.Microsecond
+	}
+	return 10 * time.Microsecond
+}
+
 type timingResult struct {
 	relay, step        string
 	n                  int
@@ -227,7 +237,7 @@ func probe(t *testing.T, slowKnown time.Duration) []timingResult {
 			mk, md := median(known), median(decoy)
 			d, p := ks(append([]float64(nil), known...), append([]float64(nil), decoy...))
 			r := timingResult{relay: relay, step: step, n: n, d: d, p: p, medKnown: mk, medDecoy: md,
-				distinguishable: p < timingAlpha && math.Abs(mk-md) > float64(timingFloor)/float64(time.Millisecond)}
+				distinguishable: p < timingAlpha && math.Abs(mk-md) > float64(timingFloor())/float64(time.Millisecond)}
 			t.Log(r)
 			out = append(out, r)
 		}
