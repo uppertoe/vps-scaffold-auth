@@ -3,7 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
-	"fmt"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite" // pure-Go, CGO-free SQLite driver
@@ -31,9 +31,17 @@ func OpenSQLite(path string) (*SQLite, error) {
 	return s, nil
 }
 
+// fileURI is path as the path of an SQLite file URI. SQLite reads a query
+// after "?" and a fragment after "#", and decodes "%HH", so each of the three
+// is escaped: a DB_PATH holding one opens the file it names, not a file named
+// by the part before it.
+func fileURI(path string) string {
+	return "file:" + strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23").Replace(path)
+}
+
 // openDB opens the database file with the service's settings.
 func openDB(path string) (*sql.DB, error) {
-	dsn := fmt.Sprintf("file:%s?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)", path)
+	dsn := fileURI(path) + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err

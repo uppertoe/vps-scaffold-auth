@@ -867,3 +867,113 @@
     	return at > 1 && at <= now && now-at <= int64(adminStepMaxAge.Seconds())
   replace: |
     	return at > 1 && now-at <= int64(adminStepMaxAge.Seconds())
+
+# The stored authenticator step (internal/store/sqlite_signin.go,
+# internal/store/totp_setup.go, internal/server/totp_setup.go)
+
+- id: SM60
+  control: "An authenticator code of a step at or below the last one accepted is refused, after a restart too."
+  row: G6
+  asvs: V6.5.1
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestUseTOTPStep
+    - TestUseTOTPStepRace
+  find: |
+    	if last >= step && !ahead {
+  replace: |
+    	if last > step && !ahead {
+
+- id: SM61
+  control: "The gateway refuses a code whose step the database has already accepted."
+  row: G6
+  asvs: V6.5.1
+  file: internal/server/totp_setup.go
+  package: ./internal/server
+  tests:
+    - TestTOTPCodeRefusedAfterARestart
+    - TestTOTPCodeRacedOnTwoBrowsers
+  find: |
+    	} else if !fresh {
+  replace: |
+    	} else if !fresh && false {
+
+- id: SM62
+  control: "The step is recorded before the admin step is granted, so a failure to record it grants nothing."
+  row: G6
+  asvs: V6.5.1
+  file: internal/server/totp_setup.go
+  package: ./internal/server
+  tests:
+    - TestTOTPCodeStepUnrecordedGrantsNothing
+  find: |
+    		slog.Error("record totp step", "email", logValue(emailAddr), "err", logErr(err))
+    		return codeUnavailable
+  replace: |
+    		slog.Error("record totp step", "email", logValue(emailAddr), "err", logErr(err))
+
+- id: SM63
+  control: "A new authenticator is saved with the step of the code that confirmed it."
+  row: G6
+  asvs: V6.5.1
+  file: internal/store/totp_setup.go
+  package: ./internal/store
+  tests:
+    - TestConfirmTOTPPendingSavesTheStep
+  find: |
+    ON CONFLICT(email) DO UPDATE SET secret = excluded.secret, last_step = excluded.last_step`, p.Email, p.Secret, p.UsedStep); err != nil {
+  replace: |
+    ON CONFLICT(email) DO UPDATE SET secret = excluded.secret, last_step = excluded.last_step`, p.Email, p.Secret, 0); err != nil {
+
+- id: SM64
+  control: "A stored step is replaced only when it is beyond the ceiling a clock that ran ahead would leave."
+  row: G6
+  asvs: V6.5.1
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestUseTOTPStepAheadOfTheClock
+  find: |
+    	ahead = last > ceiling
+  replace: |
+    	ahead = last >= ceiling
+
+- id: SM65
+  control: "A stored step far ahead of the clock does not lock an administrator out."
+  row: G6
+  asvs: V6.5.1
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestUseTOTPStepAheadOfTheClock
+  find: |
+    	ahead = last > ceiling
+  replace: |
+    	ahead = false
+
+- id: SM66
+  control: "The step is written only for the secret the code was checked against."
+  row: G6
+  asvs: V6.5.1
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestUseTOTPStep
+  find: |
+    	err = tx.QueryRowContext(ctx, `SELECT last_step FROM totp_secrets WHERE email = ? AND secret = ?`, email, sealed).Scan(&last)
+  replace: |
+    	err = tx.QueryRowContext(ctx, `SELECT last_step FROM totp_secrets WHERE email = ? AND (secret = ? OR 1)`, email, sealed).Scan(&last)
+
+- id: SM67
+  control: "A code refused because its step could not be written is not remembered, so it can be entered again."
+  row: G6
+  asvs: V6.5.1
+  file: internal/server/totp_setup.go
+  package: ./internal/server
+  tests:
+    - TestTOTPCodeStepUnrecordedGrantsNothing
+  find: |
+    	if s.totpReplay.used(emailAddr, code) {
+  replace: |
+    	if !s.totpReplay.use(emailAddr, code) {

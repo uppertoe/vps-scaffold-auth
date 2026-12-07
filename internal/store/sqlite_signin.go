@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"database/sql"
+	"errors"
 	"time"
 )
 
@@ -262,8 +263,51 @@ func (s *SQLite) GetTOTPSecret(ctx context.Context, email string) (string, bool,
 func (s *SQLite) SetTOTPSecret(ctx context.Context, email, secret string) error {
 	_, err := s.db.ExecContext(ctx, `
 INSERT INTO totp_secrets (email, secret) VALUES (?, ?)
-ON CONFLICT(email) DO UPDATE SET secret = excluded.secret`, email, secret)
+ON CONFLICT(email) DO UPDATE SET secret = excluded.secret, last_step = 0`, email, secret)
 	return err
+}
+
+// UseTOTPStep records step as the last authenticator code accepted for the
+// address's secret, sealed being the stored value the code was checked
+// against, and reports whether it did. It records nothing, and reports
+// false, when a code of that step or a later one has already been accepted,
+// or the address's secret is no longer sealed (a secret replaced since it
+// was read). The one exception is a stored step beyond ceiling, which only a
+// clock that ran ahead could have written: it would refuse every code until
+// the clock caught up, so it is overwritten, and ahead reports it for the
+// caller to log. The read and the write are one transaction, and the write
+// is conditional on the step read, so of two requests racing with one code
+// only one is accepted, and a restart, which empties the gateway's memory,
+// forgets nothing.
+func (s *SQLite) UseTOTPStep(ctx context.Context, email, sealed string, step, ceiling int64) (ok, ahead bool, err error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return false, false, err
+	}
+	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
+	var last int64
+	err = tx.QueryRowContext(ctx, `SELECT last_step FROM totp_secrets WHERE email = ? AND secret = ?`, email, sealed).Scan(&last)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, false, nil
+	}
+	if err != nil {
+		return false, false, err
+	}
+	ahead = last > ceiling
+	if last >= step && !ahead {
+		return false, false, nil
+	}
+	// The transaction holds the database's one connection, so the row read
+	// above is the row written here; the last step is compared again all the
+	// same.
+	res, err := tx.ExecContext(ctx, `UPDATE totp_secrets SET last_step = ? WHERE email = ? AND last_step = ?`, step, email, last)
+	if err != nil {
+		return false, false, err
+	}
+	if n, err := res.RowsAffected(); err != nil || n != 1 {
+		return false, false, err
+	}
+	return true, ahead, tx.Commit()
 }
 
 // DeleteTOTPSecret removes the secret for an email (no-op if absent).

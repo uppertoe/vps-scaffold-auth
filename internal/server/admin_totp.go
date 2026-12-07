@@ -236,14 +236,14 @@ func (s *Server) handleAdminTOTPOwn(w http.ResponseWriter, r *http.Request) {
 		s.adminError(w, r)
 		return
 	}
-	current, has, err := s.getTOTPSecret(ctx, id.Email)
+	current, has, err := s.storedTOTPKey(ctx, id.Email)
 	if err != nil {
 		s.adminError(w, r)
 		return
 	}
 	if has {
 		code := strings.TrimSpace(r.PostFormValue("code"))
-		if c := s.checkTOTPCode(r, id.Email, code, func() (string, bool) { return current, true }, now); c != codeOK {
+		if c := s.checkTOTPCode(r, id.Email, code, func() (totpKey, bool) { return current, true }, nil, now); c != codeOK {
 			msg, status := ownStartMessage(c)
 			s.renderTOTPPage(w, r, status, msg, nil)
 			return
@@ -326,7 +326,7 @@ func (s *Server) handleAdminTOTPOwnConfirm(w http.ResponseWriter, r *http.Reques
 		s.adminError(w, r)
 		return
 	}
-	if c := s.checkTOTPCode(r, id.Email, strings.TrimSpace(r.PostFormValue("code")), func() (string, bool) { return secret, true }, now); c != codeOK {
+	if c := s.checkTOTPCode(r, id.Email, strings.TrimSpace(r.PostFormValue("code")), func() (totpKey, bool) { return totpKey{plain: secret}, true }, &p.UsedStep, now); c != codeOK {
 		msg, status := confirmMessage(c)
 		s.renderTOTPPage(w, r, status, msg, nil)
 		return

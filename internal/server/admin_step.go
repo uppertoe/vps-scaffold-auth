@@ -259,14 +259,26 @@ func (s *Server) stepUpURL(rd string) string {
 // gateway starts with such a value, which rotateSealed logs by column at
 // start; it is refused here, where it is used (G42, G77).
 func (s *Server) getTOTPSecret(ctx context.Context, emailAddr string) (string, bool, error) {
+	k, ok, err := s.storedTOTPKey(ctx, emailAddr)
+	return k.plain, ok, err
+}
+
+// totpKey is an authenticator secret as checkTOTPCode reads it: the secret,
+// and the sealed value it was read from, which binds the stored step's write
+// to that secret (UseTOTPStep). A pending secret, not yet stored, has no
+// sealed value.
+type totpKey struct{ plain, sealed string }
+
+// storedTOTPKey is getTOTPSecret, keeping the sealed value too.
+func (s *Server) storedTOTPKey(ctx context.Context, emailAddr string) (totpKey, bool, error) {
 	stored, ok, err := s.store.GetTOTPSecret(ctx, emailAddr)
 	if err != nil || !ok {
-		return "", ok, err
+		return totpKey{}, ok, err
 	}
 	plain, err := s.secrets.Open(stored)
 	if err != nil {
 		slog.Error("totp secret cannot be opened", "email", logValue(emailAddr), "err", logErr(err))
-		return "", false, err
+		return totpKey{}, false, err
 	}
-	return plain, true, nil
+	return totpKey{plain: plain, sealed: stored}, true, nil
 }

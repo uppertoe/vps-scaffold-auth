@@ -221,13 +221,11 @@ func TestRestoringABackupRevivesWhatWasRevoked(t *testing.T) {
 	}
 }
 
-// Finding G85: the authenticator replay guard (totpReplay) is held in memory,
-// so a restart empties it, and a code used at the admin door can be used
-// again on another browser of the same administrator while it is still
-// within its window (up to 90 seconds). The other attempts it counts are in
-// the database (ReserveTOTPAttempt) and survive. This test fails once the
-// guard survives a restart.
-func TestAuthenticatorCodeUsableAgainAfterARestart(t *testing.T) {
+// G85, fixed: a code used at the admin door is refused on another browser
+// of the same administrator after a restart, which empties the memory guard
+// (totpReplay), because the last step accepted is kept in the database
+// (totp_secrets.last_step, G6).
+func TestAuthenticatorCodeRefusedAgainAfterARestart(t *testing.T) {
 	w := newWorld(t, sfRand{rand.New(rand.NewSource(1))}, "replay")
 	secret := w.m.totp["admin@example.com"]
 	code, err := totp.GenerateCode(secret, time.Now())
@@ -254,7 +252,7 @@ func TestAuthenticatorCodeUsableAgainAfterARestart(t *testing.T) {
 	}
 	w.advance(time.Second)
 	w.actRestart()
-	if !step(phone) {
-		t.Error("after a restart the used code was refused: G85 is out of date")
+	if step(phone) {
+		t.Error("after a restart the used code passed the admin step again")
 	}
 }

@@ -245,11 +245,33 @@ const (
 	codeReused
 )
 
+// totpAheadSteps is how far (ten steps, five minutes) a stored step may be
+// beyond the latest step a code can have now before checkTOTPCode takes it
+// for one a clock that ran ahead wrote, and overwrites it.
+const totpAheadSteps = 10
+
 // checkTOTPCode checks an authenticator code against a secret, under the
 // per-network cap, the per-account cap (reserved before the check, so
 // concurrent submissions cannot pass it together) and the replay guard. The
 // secret is read only after the caps are passed.
-func (s *Server) checkTOTPCode(r *http.Request, emailAddr, code string, secret func() (string, bool), now time.Time) codeCheck {
+//
+// The replay guard is the stored step: a code checked against the stored
+// secret (pending nil) is accepted only once its time step has been recorded
+// in the database as later than the last one accepted (UseTOTPStep), before
+// anything is granted, so a restart cannot let it be used again and two
+// requests racing with it cannot both pass. A pending secret is not stored
+// yet: its code's step is written to *pending, and saved with the secret
+// (ConfirmTOTPPending). The memory guard (totpReplay) is kept as a fast
+// path in front of both; a code checked against the stored secret is
+// remembered there only once its step has been written, so a code refused
+// because the database could not be written can be entered again.
+//
+// The step's write names the sealed secret the code was checked against, so
+// a code from a secret replaced meanwhile is refused. A stored step more
+// than totpAheadSteps beyond the latest step a code can have now is taken to
+// have been written while the clock ran ahead, and is overwritten (logged at
+// WARN), rather than refusing every code until the clock catches up.
+func (s *Server) checkTOTPCode(r *http.Request, emailAddr, code string, secret func() (totpKey, bool), pending *int64, now time.Time) codeCheck {
 	ip := clientIP(r)
 	if !s.wrongCodes.Allow(ip) {
 		return codeBusy
@@ -264,14 +286,27 @@ func (s *Server) checkTOTPCode(r *http.Request, emailAddr, code string, secret f
 		return codeLocked
 	}
 	key, ok := secret()
-	if !ok || !totp.Validate(code, key) {
+	step, valid := totp.ValidateStep(code, key.plain)
+	if !ok || !valid {
 		s.recordAuth(r, emailAddr, store.AuthEventTOTP, store.AuthOutcomeWrongCode)
 		return codeWrong
 	}
-	if !s.totpReplay.use(emailAddr, code) {
+	if s.totpReplay.used(emailAddr, code) {
 		s.recordAuth(r, emailAddr, store.AuthEventTOTP, store.AuthOutcomeReplayed)
 		return codeReused
 	}
+	if pending != nil {
+		*pending = step
+	} else if fresh, ahead, err := s.store.UseTOTPStep(r.Context(), emailAddr, key.sealed, step, totp.MaxStep()+totpAheadSteps); err != nil {
+		slog.Error("record totp step", "email", logValue(emailAddr), "err", logErr(err))
+		return codeUnavailable
+	} else if !fresh {
+		s.recordAuth(r, emailAddr, store.AuthEventTOTP, store.AuthOutcomeReplayed)
+		return codeReused
+	} else if ahead {
+		slog.Warn("totp: the last step stored was ahead of the clock, as a clock that ran ahead would leave it; it has been replaced by this code's", "email", logValue(emailAddr))
+	}
+	s.totpReplay.remember(emailAddr, code)
 	s.wrongCodes.Refund(ip)
 	if err := s.store.ClearTOTPFailures(r.Context(), emailAddr); err != nil {
 		slog.Error("clear totp failures", "email", logValue(emailAddr), "err", logErr(err))
@@ -461,7 +496,7 @@ func (s *Server) handleTOTPSetupConfirm(w http.ResponseWriter, r *http.Request) 
 		s.renderSetup(w, r, id, rd, http.StatusInternalServerError, msgSetupFailed)
 		return
 	}
-	if c := s.checkTOTPCode(r, id.Email, strings.TrimSpace(r.PostFormValue("code")), func() (string, bool) { return secret, true }, now); c != codeOK {
+	if c := s.checkTOTPCode(r, id.Email, strings.TrimSpace(r.PostFormValue("code")), func() (totpKey, bool) { return totpKey{plain: secret}, true }, &p.UsedStep, now); c != codeOK {
 		msg, status := confirmMessage(c)
 		s.renderSetup(w, r, id, rd, status, msg)
 		return

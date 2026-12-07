@@ -267,7 +267,7 @@ func openReadOnly(path string) (*sql.DB, error) {
 	if _, err := os.Stat(path + "-wal"); errors.Is(err, fs.ErrNotExist) {
 		mode += "&immutable=1"
 	}
-	db, err := sql.Open("sqlite", fmt.Sprintf("file:%s?%s&_pragma=busy_timeout(5000)", path, mode))
+	db, err := sql.Open("sqlite", fmt.Sprintf("%s?%s&_pragma=busy_timeout(5000)", fileURI(path), mode))
 	if err != nil {
 		return nil, err
 	}

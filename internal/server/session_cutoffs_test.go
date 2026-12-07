@@ -236,7 +236,12 @@ func TestReplacingAnAuthenticatorEndsSessions(t *testing.T) {
 	// then fall in three different periods. Made from srv.now(), a second
 	// ahead, this code shared a period with the later one in the last
 	// seconds of a period, and the replay guard refused the later one.
-	setUp(admin, "", time.Now())
+	//
+	// The gateway refuses a code of a step at or below the last one it
+	// accepted (UseTOTPStep), so the three codes go in step order: the first
+	// authenticator's confirmation a period early, the other session's step
+	// now, and the replacement's current code a period late.
+	setUp(admin, "", time.Now().Add(-30*time.Second))
 	if rec := verifyAny(t, srv, elsewhere); rec.Code != http.StatusOK {
 		t.Fatalf("a first authenticator ended a session: %d", rec.Code)
 	}
@@ -245,7 +250,7 @@ func TestReplacingAnAuthenticatorEndsSessions(t *testing.T) {
 	// authenticator.
 	first, _ := storedSecret(t, srv, "admin@example.com")
 	srv.cfg.TOTPEnabled = true
-	if rec := stepUp(t, elsewhere, totpNow(t, first, time.Now().Add(-30*time.Second)), ""); rec.Code != http.StatusFound {
+	if rec := stepUp(t, elsewhere, totpNow(t, first, time.Now()), ""); rec.Code != http.StatusFound {
 		t.Fatalf("the other session's step = %d", rec.Code)
 	}
 	setUp(admin, totpNow(t, first, time.Now().Add(30*time.Second)), time.Now())

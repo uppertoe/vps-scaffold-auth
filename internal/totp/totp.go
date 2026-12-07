@@ -102,24 +102,47 @@ func Validate(code, secret string) bool {
 	return validateAt(code, secret, time.Now())
 }
 
-// validateAt is Validate at t. Every step accepted is checked, each in
-// constant time, so the time taken does not show which step matched.
+// validateAt is Validate at t.
 func validateAt(code, secret string, t time.Time) bool {
+	_, ok := validateStepAt(code, secret, t)
+	return ok
+}
+
+// ValidateStep is Validate, also reporting the step the code belongs to: the
+// latest of the accepted steps whose code it is. A replay guard keeps that
+// step, so the same code, or any code of an earlier step, is refused.
+func ValidateStep(code, secret string) (int64, bool) {
+	return validateStepAt(code, secret, time.Now())
+}
+
+// validateStepAt is ValidateStep at t. Every step accepted is checked, each in
+// constant time, so the time taken does not show which step matched.
+func validateStepAt(code, secret string, t time.Time) (int64, bool) {
 	code = strings.TrimSpace(code)
 	if len(code) != digits {
-		return false
+		return 0, false
 	}
 	key, ok := decodeSecret(secret)
 	if !ok {
-		return false
+		return 0, false
 	}
 	step := stepAt(t)
+	var at int64
 	match := 0
 	for d := int64(-skew); d <= skew; d++ {
-		match |= subtle.ConstantTimeCompare([]byte(hotp(key, uint64(step+d))), []byte(code))
+		m := subtle.ConstantTimeCompare([]byte(hotp(key, uint64(step+d))), []byte(code))
+		if m == 1 {
+			at = step + d
+		}
+		match |= m
 	}
-	return match == 1
+	return at, match == 1
 }
+
+// MaxStep is the latest step Validate accepts now: the current step and the
+// skew after it. A stored step far beyond it can only come from a clock that
+// ran ahead.
+func MaxStep() int64 { return stepAt(time.Now()) + skew }
 
 // GenerateCode returns the code for secret at t.
 func GenerateCode(secret string, t time.Time) (string, error) {
