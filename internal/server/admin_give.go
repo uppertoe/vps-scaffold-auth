@@ -359,7 +359,9 @@ func (s *Server) evalGive(ctx context.Context, w *rolesWorld, in giveInput) (*gi
 	}
 	f.long = true
 	f.reach = giveStepCheck + 1
-	f.same = heldAsIs(w, f.change.A)
+	// A role the access review has put on its way to removal can be given
+	// again as it is: saving starts its clock again (G86).
+	f.same = heldAsIs(w, f.change.A) && !s.reviewDue(ctx, w, f.change.A)
 	return f, nil
 }
 

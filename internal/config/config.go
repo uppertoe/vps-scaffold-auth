@@ -546,8 +546,8 @@ const (
 	DefaultAccessReviewUnused = 180
 	DefaultAccessReviewNotice = 14
 	minAccessReviewUnused     = 30
-	// maxAccessReviewUnused stays below a year, the time the access
-	// review's records of use are kept.
+	// maxAccessReviewUnused is a year; the review keeps its records of use
+	// for longer than the period and the notice together.
 	maxAccessReviewUnused = 365
 )
 

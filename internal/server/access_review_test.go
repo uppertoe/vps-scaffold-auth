@@ -2,8 +2,11 @@ package server
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -480,5 +483,187 @@ func TestFailedNoticeIsSentAgain(t *testing.T) {
 	runAt(srv, base.Add(205*day))
 	if holds(t, srv, g) {
 		t.Error("not removed 14 days after the delivered notice")
+	}
+}
+
+// An administrator who gives a role on its way to removal again, through
+// Give access, saves it: the role's clock starts again, so it is not
+// removed. A role not yet due is still "nothing to save".
+func TestGivingAgainResetsTheClock(t *testing.T) {
+	srv, _, c := giveServer(t)
+	ml := &mailLog{}
+	srv.sender = ml
+	srv.cfg.AccessReviewUnused, srv.cfg.AccessReviewNotice = 180*day, 14*day
+	now := time.Now().Truncate(time.Second)
+	srv.reviewSince = now.Add(-300 * day)
+	g := personGrant("planka", "user", "amy@example.com")
+	q := url.Values{"kind": {"person"}, "ref": {g.Ref}, "app": {"planka"}, "role": {"user"}, "end": {"none"}}
+
+	// Not yet due: giving it again changes nothing.
+	g.CreatedAt = now.Add(-100 * day)
+	mustAssign(t, srv, g)
+	if res := giveSave(t, c, q); res.StatusCode != http.StatusBadRequest {
+		t.Fatalf("giving again a role not due = %d, want 400", res.StatusCode)
+	}
+
+	// Due: noticed, then given again, then not removed.
+	g.CreatedAt = now.Add(-170 * day)
+	mustAssign(t, srv, g)
+	srv.runAccessReview(context.Background())
+	if n := len(reviewMail(ml, unusedNoticesTo(g.Ref))); n != 1 {
+		t.Fatalf("notices = %d, want 1", n)
+	}
+	if res := giveSave(t, c, q); res.StatusCode != http.StatusSeeOther && res.StatusCode != http.StatusFound {
+		t.Fatalf("giving again a role due for removal = %d, want a redirect", res.StatusCode)
+	}
+	got := assignmentsOf(t, srv)
+	var saved store.RoleAssignment
+	for _, a := range got {
+		if a.App == "planka" && a.Role == "user" && a.Ref == g.Ref {
+			saved = a
+		}
+	}
+	if saved.CreatedAt.Before(now) {
+		t.Fatalf("created_at after giving again = %v, want at least %v", saved.CreatedAt, now)
+	}
+	srv.now = func() time.Time { return now.Add(20 * day) }
+	srv.runAccessReview(context.Background())
+	if !holds(t, srv, g) {
+		t.Error("a role given again was removed")
+	}
+}
+
+// raceStore changes the grant while the review reads its last use, as an
+// administrator might between the review's reading and its removal: it
+// gives the grant again, or removes it and gives it anew.
+type raceStore struct {
+	store.Store
+	once       sync.Once
+	give, take []store.RoleAssignment
+}
+
+func (r *raceStore) LastRoleUse(ctx context.Context, email, app string) (time.Time, error) {
+	var err error
+	r.once.Do(func() {
+		if len(r.take) > 0 {
+			if err = r.Store.ApplyRoleChanges(ctx, nil, r.take, nil); err != nil {
+				return
+			}
+		}
+		err = r.Store.ApplyRoleChanges(ctx, r.give, nil, nil)
+	})
+	if err != nil {
+		return time.Time{}, err
+	}
+	return r.Store.LastRoleUse(ctx, email, app)
+}
+
+// A grant given again, or removed and given anew, while the review runs is
+// kept: the removal deletes only the grant as the review read it.
+func TestRemovalKeepsAGrantGivenDuringTheRun(t *testing.T) {
+	for _, removeFirst := range []bool{false, true} {
+		srv, _, ml, base := reviewServer(t, "")
+		g := personGrant("enquiries", "user", "p@metro.example")
+		mustAssign(t, srv, g)
+		runAt(srv, base.Add(166*day))
+		if n := len(reviewMail(ml, unusedNoticesTo(g.Ref))); n != 1 {
+			t.Fatalf("notices = %d, want 1", n)
+		}
+		again := g
+		again.CreatedAt = base.Add(179 * day)
+		rs := &raceStore{Store: srv.store, give: []store.RoleAssignment{again}}
+		if removeFirst {
+			rs.take = []store.RoleAssignment{g}
+		}
+		real := srv.store
+		srv.store = rs
+		runAt(srv, base.Add(180*day))
+		srv.store = real
+		if !holds(t, srv, g) {
+			t.Errorf("removeFirst=%v: the grant given during the run was removed", removeFirst)
+		}
+		if events, _ := srv.store.ListAdminEventsBy(context.Background(), actorAccessReview, base); len(events) != 0 {
+			t.Errorf("removeFirst=%v: audit entries = %+v, want none", removeFirst, events)
+		}
+	}
+}
+
+// A guest's admission counts as use only while the guest holds a grant in
+// the app given to their address; a stranger admitted through the guests'
+// grant writes nothing.
+func TestGuestUseCountsOnlyThroughAPersonGrant(t *testing.T) {
+	srv, sender := guestServer(t)
+	srv.cfg.AccessReviewUnused, srv.cfg.AccessReviewNotice = 180*day, 14*day
+	stranger, held := newClient(t, srv.Handler()), newClient(t, srv.Handler())
+	loginGuest(t, stranger, sender, "stranger@elsewhere.org")
+	loginGuest(t, held, sender, "kept@elsewhere.org")
+	mustAssign(t, srv, personGrant("apply", "user", "kept@elsewhere.org"))
+	for _, c := range []*client{stranger, held} {
+		if rec := c.get("/verify", roleGuard("apply", "")); rec.Code != http.StatusOK {
+			t.Fatalf("guest verify = %d, want 200", rec.Code)
+		}
+	}
+	if id := sessionOf(t, srv, held); id.Kind != "guest" {
+		t.Fatalf("the session is %q, want a guest's", id.Kind)
+	}
+	uses, err := srv.store.ListRoleUse(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := uses[store.RoleUseKey{Email: "kept@elsewhere.org", App: "apply"}]; !ok {
+		t.Error("the guest's use through a person grant was not recorded")
+	}
+	if _, ok := uses[store.RoleUseKey{Email: "stranger@elsewhere.org", App: "apply"}]; ok {
+		t.Error("a stranger's admission through the guests' grant was recorded")
+	}
+}
+
+// The summary is recorded only once built and sent: a week whose summary
+// reached nobody is tried again at the next run, and then sent once.
+func TestSummaryRetriedUntilSent(t *testing.T) {
+	srv, _, ml, base := reviewServer(t, "")
+	ml.mu.Lock()
+	ml.fail = "admin@example.com"
+	ml.mu.Unlock()
+	runAt(srv, base)
+	if sent, _ := srv.store.AccessSummarySent(context.Background(), srv.summaryWeek(base)); sent {
+		t.Fatal("a summary that reached nobody was recorded")
+	}
+	ml.mu.Lock()
+	ml.fail = ""
+	ml.mu.Unlock()
+	runAt(srv, base.Add(time.Hour))
+	runAt(srv, base.Add(2*time.Hour))
+	got := reviewMail(ml, func(m email.Message) bool { return strings.HasPrefix(m.Subject, "Access summary") })
+	// The failed attempt is in the log too.
+	if len(got) != 2 {
+		t.Errorf("summaries attempted = %d, want 2 (one failed, one sent)", len(got))
+	}
+}
+
+// A long summary is cut: at most summaryRows rows a section and
+// summaryHolders holders a role, each ended by a count of the rest.
+func TestSummaryIsBounded(t *testing.T) {
+	srv, _, ml, base := reviewServer(t, "")
+	for i := 0; i < summaryRows+5; i++ {
+		mustAssign(t, srv, personGrant("enquiries", "user", fmt.Sprintf("p%02d@metro.example", i)))
+	}
+	for i := 0; i < summaryHolders+3; i++ {
+		mustAssign(t, srv, personGrant("caffeine", "admin", fmt.Sprintf("c%02d@metro.example", i)))
+	}
+	runAt(srv, base.Add(166*day))
+	got := reviewMail(ml, func(m email.Message) bool { return strings.HasPrefix(m.Subject, "Access summary") })
+	if len(got) != 1 {
+		t.Fatalf("summaries = %d", len(got))
+	}
+	text := got[0].Text
+	if !strings.Contains(text, "- "+fmt.Sprintf(msgSummaryMoreRows, 5+summaryHolders+3)+"\n") {
+		t.Errorf("the due list is not cut with its count:\n%s", text)
+	}
+	if !strings.Contains(text, ", "+fmt.Sprintf(msgSummaryMoreHolders, 3)+"\n") {
+		t.Errorf("the holders row is not cut with its count:\n%s", text)
+	}
+	if n := strings.Count(text, "· removed\n") + strings.Count(text, "\n- "); n > 3*(summaryRows+1) {
+		t.Errorf("summary has %d rows", n)
 	}
 }

@@ -12,7 +12,7 @@ kept. The records in the database are described in more detail in
 | Access log (`app_access`) | Address, app host, kind of reader and hour of each admission | Database rows, one per combination an hour | The gateway's database | Administrators | One year |
 | Card scans (`break_glass_events`) | Card, network address, browser and time of each scan | Database rows | The gateway's database | Administrators | Indefinitely |
 | List reads (`member_reads`) | App, group, caller address and hour | Database rows | The gateway's database | Administrators, on App feeds | One year |
-| App use (`role_use`) | Address, app and the start of the latest day the person was admitted to it, for the access review (G86) | Database rows, one per person and app | The gateway's database | The gateway, which removes unused person grants | One year from the last use |
+| App use (`role_use`) | Address, app and the start of the latest day the person was admitted to it, for the access review (G86) | Database rows, one per person and app | The gateway's database | The gateway, which removes unused person grants | One year from the last use, or longer when `ACCESS_REVIEW_UNUSED` and `ACCESS_REVIEW_NOTICE` with 30 days come to more |
 | Admin audit (`admin_events`) | Actor, action, target, detail, network address, browser and time | Database rows | The gateway's database | Administrators | One year |
 
 The gateway writes to no other destination. No log holds an emailed code, a

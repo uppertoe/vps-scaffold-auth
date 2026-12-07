@@ -60,3 +60,36 @@ func TestUnusedNoticeOncePerBasis(t *testing.T) {
 		t.Error("the pruned week's summary is still recorded")
 	}
 }
+
+// RemoveUnusedGrants removes a grant only as it was read: a grant given
+// again since is kept, and its event is not recorded.
+func TestRemoveUnusedGrantsOnlyAsRead(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	t0 := time.Unix(1_800_000_000, 0)
+	a := RoleAssignment{App: "enquiries", Role: "user", Kind: AssignPerson, Ref: "p@metro.example", How: AssignedByAdmin, CreatedAt: t0}
+	b := RoleAssignment{App: "enquiries", Role: "user", Kind: AssignPerson, Ref: "q@metro.example", How: AssignedByAdmin, CreatedAt: t0}
+	if err := s.ApplyRoleChanges(ctx, []RoleAssignment{a, b}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	again := a
+	again.CreatedAt = t0.Add(time.Hour)
+	if err := s.ApplyRoleChanges(ctx, []RoleAssignment{again}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	ev := func(ref string) AdminEvent {
+		return AdminEvent{Actor: "access review", Action: AdminActionRoleTake, Target: "enquiries:user", Detail: "person " + ref, CreatedAt: t0}
+	}
+	removed, err := s.RemoveUnusedGrants(ctx, []RoleAssignment{a, b}, []AdminEvent{ev(a.Ref), ev(b.Ref)})
+	if err != nil || len(removed) != 1 || removed[0].Ref != b.Ref {
+		t.Fatalf("removed = %+v, %v; want only %s", removed, err, b.Ref)
+	}
+	as, _ := s.ListRoleAssignments(ctx, "enquiries")
+	if len(as) != 1 || as[0].Ref != a.Ref || !as[0].CreatedAt.Equal(again.CreatedAt) {
+		t.Errorf("left = %+v, want %s given again", as, a.Ref)
+	}
+	events, _ := s.ListAdminEventsBy(ctx, "access review", t0)
+	if len(events) != 1 || events[0].Detail != "person "+b.Ref {
+		t.Errorf("events = %+v, want only %s's", events, b.Ref)
+	}
+}

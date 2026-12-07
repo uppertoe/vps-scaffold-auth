@@ -350,6 +350,11 @@ type Store interface {
 	// ListAdminEventsBy returns actor's admin events at or after since,
 	// oldest first.
 	ListAdminEventsBy(ctx context.Context, actor string, since time.Time) ([]AdminEvent, error)
+	// RemoveUnusedGrants removes the person grants in take that are still
+	// as they were read, each with its event, and returns those removed.
+	RemoveUnusedGrants(ctx context.Context, take []RoleAssignment, events []AdminEvent) ([]RoleAssignment, error)
+	// AccessSummarySent reports whether a week's summary has been recorded.
+	AccessSummarySent(ctx context.Context, week string) (bool, error)
 	// PruneAccessReview deletes the access review's records older than
 	// before.
 	PruneAccessReview(ctx context.Context, before time.Time) error

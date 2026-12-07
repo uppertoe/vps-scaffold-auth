@@ -992,7 +992,7 @@
     	if false {
 # The access review (internal/server/access_review.go)
 
-- id: SM64
+- id: SM100
   control: "A role given to one person is due for removal only once it has gone unused for the whole period."
   row: G86
   asvs: V8.2.1
@@ -1006,7 +1006,7 @@
   replace: |
     	return now.Before(start.Add(unused))
 
-- id: SM65
+- id: SM101
   control: "A role given to one person is not due a moment before the period ends."
   row: G86
   asvs: V8.2.1
@@ -1020,7 +1020,7 @@
   replace: |
     	return !now.Before(start.Add(unused - time.Second))
 
-- id: SM66
+- id: SM102
   control: "Only a role given to one person is reviewed: a domain group's, a list's, a network's and the guests' are never removed."
   row: G86
   asvs: V8.2.1
@@ -1037,7 +1037,7 @@
     		return false
     	}
 
-- id: SM67
+- id: SM103
   control: "Every grant's clock starts no earlier than the review's first run, so nothing is removed for disuse before use was recorded."
   row: G86
   asvs: V8.2.1
@@ -1049,3 +1049,43 @@
     	for _, t := range []time.Time{s.reviewSince, lastUse} {
   replace: |
     	for _, t := range []time.Time{lastUse} {
+
+- id: SM104
+  control: "The access review removes a grant only as it read it, so a grant given again, or removed and given anew, during the run is kept."
+  row: G86
+  asvs: V8.2.1
+  file: internal/store/access_review.go
+  package: ./internal/server
+  tests:
+    - TestRemovalKeepsAGrantGivenDuringTheRun
+  find: |
+    			 WHERE app = ? AND role = ? AND kind = ? AND ref = ? AND created_at = ? AND until = ?`,
+  replace: |
+    			 WHERE app = ? AND role = ? AND kind = ? AND ref = ? AND ? > 0 AND ? >= 0`,
+
+- id: SM105
+  control: "Giving a held role again starts the access review's clock again."
+  row: G86
+  asvs: V8.2.1
+  file: internal/store/roles.go
+  package: ./internal/server
+  tests:
+    - TestGivingAgainResetsTheClock
+  find: |
+    		   until = excluded.until, how = excluded.how, created_by = excluded.created_by,
+    		   created_at = excluded.created_at`,
+  replace: |
+    		   until = excluded.until, how = excluded.how, created_by = excluded.created_by`,
+
+- id: SM106
+  control: "A guest's admission counts as use only through a grant given to the guest's address, so a stranger writes no record of use."
+  row: G86
+  asvs: V8.2.1
+  file: internal/server/app_roles.go
+  package: ./internal/server
+  tests:
+    - TestGuestUseCountsOnlyThroughAPersonGrant
+  find: |
+    	if personSession(id) || (id.Kind == session.KindGuest && s.holdsPersonGrant(r.Context(), id.Email, app, now)) {
+  replace: |
+    	if personSession(id) || id.Kind == session.KindGuest {

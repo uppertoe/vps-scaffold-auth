@@ -174,3 +174,53 @@ func (s *SQLite) PruneAccessReview(ctx context.Context, before time.Time) error 
 	}
 	return nil
 }
+
+// RemoveUnusedGrants removes each person grant in take only if it is still
+// exactly as the access review read it (the same created_at and until), and
+// records its event with it, in one transaction. A grant given again, or
+// removed and given anew, since it was read has a later created_at and is
+// kept. It returns the grants removed.
+func (s *SQLite) RemoveUnusedGrants(ctx context.Context, take []RoleAssignment, events []AdminEvent) ([]RoleAssignment, error) {
+	if len(take) != len(events) {
+		return nil, ErrInvalidAssignment
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
+	var removed []RoleAssignment
+	for i, a := range take {
+		var until int64
+		if !a.Until.IsZero() {
+			until = a.Until.Unix()
+		}
+		res, err := tx.ExecContext(ctx,
+			`DELETE FROM role_assignments
+			 WHERE app = ? AND role = ? AND kind = ? AND ref = ? AND created_at = ? AND until = ?`,
+			a.App, a.Role, AssignPerson, strings.ToLower(a.Ref), a.CreatedAt.Unix(), until)
+		if err != nil {
+			return nil, err
+		}
+		if n, err := res.RowsAffected(); err != nil {
+			return nil, err
+		} else if n == 0 {
+			continue
+		}
+		if err := insertAdminEvent(ctx, tx, events[i]); err != nil {
+			return nil, err
+		}
+		removed = append(removed, a)
+	}
+	return removed, tx.Commit()
+}
+
+// AccessSummarySent reports whether the week's summary has been recorded.
+func (s *SQLite) AccessSummarySent(ctx context.Context, week string) (bool, error) {
+	var one int
+	err := s.db.QueryRowContext(ctx, `SELECT 1 FROM access_summaries WHERE week = ?`, week).Scan(&one)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
+}

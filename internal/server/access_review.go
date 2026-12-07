@@ -76,6 +76,19 @@ func (l *roleUseLog) record(ctx context.Context, email, app string, now time.Tim
 	}
 }
 
+// holdsPersonGrant reports whether email holds a current grant of any role
+// in app given to them by address. A guest session counts as use only then,
+// so a stranger admitted through the guests' grant writes no row.
+func (s *Server) holdsPersonGrant(ctx context.Context, email, app string, now time.Time) bool {
+	email = strings.ToLower(email)
+	for _, a := range s.roleData(ctx).assignments {
+		if a.Kind == store.AssignPerson && a.App == app && a.Ref == email && (a.Until.IsZero() || now.Before(a.Until)) {
+			return true
+		}
+	}
+	return false
+}
+
 // StartAccessReview runs the review shortly after start and then every
 // reviewEvery, until ctx ends. Each run is idempotent, so a restart, which
 // runs it again, sends and removes nothing twice. Only one gateway process
@@ -136,10 +149,43 @@ func (s *Server) grantStart(a store.RoleAssignment, lastUse time.Time) time.Time
 	return start
 }
 
+// reviewDue reports whether the person's grant of as's role, as the world
+// holds it, has reached the point where the review sends its notice, so an
+// administrator who gives it again is saving something.
+func (s *Server) reviewDue(ctx context.Context, w *rolesWorld, as store.RoleAssignment) bool {
+	unused := s.cfg.AccessReviewUnused
+	if unused == 0 || as.Kind != store.AssignPerson {
+		return false
+	}
+	for _, x := range w.assigned(as.App, as.Role) {
+		if x.Kind != store.AssignPerson || x.Ref != as.Ref || !s.reviewable(x) {
+			continue
+		}
+		last, err := s.store.LastRoleUse(ctx, x.Ref, x.App)
+		if err != nil {
+			return false
+		}
+		return unusedDue(s.grantStart(x, last), s.now(), unused-s.cfg.AccessReviewNotice)
+	}
+	return false
+}
+
 // unusedDue reports whether a grant whose clock started at start has gone
 // unused for the whole period by now.
 func unusedDue(start, now time.Time, unused time.Duration) bool {
 	return !now.Before(start.Add(unused))
+}
+
+// reviewMargin is how much longer than the period and the notice together
+// the review's records are kept, at the least.
+const reviewMargin = 30 * 24 * time.Hour
+
+// reviewRetention is how long the records of use, the notices and the
+// summaries are kept: a year, or the period, the notice and reviewMargin
+// together when that is longer, so no use is forgotten while a grant's
+// clock or notice still needs it.
+func (s *Server) reviewRetention() time.Duration {
+	return max(365*24*time.Hour, s.cfg.AccessReviewUnused+s.cfg.AccessReviewNotice+reviewMargin)
 }
 
 // runAccessReview sends the notices that are due, removes the grants whose
@@ -147,7 +193,7 @@ func unusedDue(start, now time.Time, unused time.Duration) bool {
 // been sent. With ACCESS_REVIEW_UNUSED off it only sends the summary.
 func (s *Server) runAccessReview(ctx context.Context) {
 	now := s.now()
-	if err := s.store.PruneAccessReview(ctx, now.Add(-365*24*time.Hour)); err != nil {
+	if err := s.store.PruneAccessReview(ctx, now.Add(-s.reviewRetention())); err != nil {
 		slog.Error("access review: pruning", "err", logErr(err))
 	}
 	var due []reviewGrant
@@ -222,11 +268,12 @@ func (s *Server) reviewGrants(ctx context.Context, now time.Time) ([]reviewGrant
 	return pending, nil
 }
 
-// removeUnused removes the grants through the store path an administrator's
-// removal takes, with an audit entry each under the access review's name,
-// and drops the role cache so live sessions see the change at their next
-// request. Each person's last use is read again first, so an admission since
-// the run began keeps the grant.
+// removeUnused removes the grants, with an audit entry each under the
+// access review's name, and drops the role cache so live sessions see the
+// change at their next request. Each person's last use is read again first,
+// so an admission since the run began keeps the grant, and the store removes
+// a grant only while it is exactly as this run read it, so one given again,
+// or removed and given anew, meanwhile is kept.
 func (s *Server) removeUnused(ctx context.Context, now time.Time, gs []reviewGrant) {
 	var take []store.RoleAssignment
 	var events []store.AdminEvent
@@ -248,12 +295,16 @@ func (s *Server) removeUnused(ctx context.Context, now time.Time, gs []reviewGra
 	if len(take) == 0 {
 		return
 	}
-	if err := s.store.ApplyRoleChanges(ctx, nil, take, events); err != nil {
+	removed, err := s.store.RemoveUnusedGrants(ctx, take, events)
+	if err != nil {
 		slog.Error("access review: removing unused roles", "count", len(take), "err", logErr(err))
 		return
 	}
+	if len(removed) == 0 {
+		return
+	}
 	s.forgetRoles()
-	for _, a := range take {
+	for _, a := range removed {
 		slog.Info("access review: removed an unused role", "email", logValue(a.Ref), "app", logValue(a.App), "role", logValue(a.Role))
 	}
 }
@@ -309,30 +360,55 @@ func (s *Server) summaryWeek(now time.Time) string {
 }
 
 // sendAccessSummary sends the week's summary to every administrator, once a
-// week. The week is recorded first, so a summary that fails to send is
-// logged and not sent again.
+// week. The week is recorded only once every administrator's summary has
+// been built and at least one has been sent, so a summary that could not be
+// built, or reached nobody, is tried again at the next run. An
+// administrator whose copy failed while another's was sent is not sent it
+// again, so nobody is sent the week's summary twice.
 func (s *Server) sendAccessSummary(ctx context.Context, now time.Time, due []reviewGrant) {
-	first, err := s.store.MarkAccessSummary(ctx, s.summaryWeek(now), now)
+	week := s.summaryWeek(now)
+	done, err := s.store.AccessSummarySent(ctx, week)
 	if err != nil {
-		slog.Error("access review: recording the summary", "err", logErr(err))
+		slog.Error("access review: reading the summary's week", "err", logErr(err))
 		return
 	}
-	if !first {
+	if done {
 		return
 	}
+	var msgs []email.Message
 	for _, to := range s.cfg.AdminEmails {
 		msg, err := s.accessSummaryEmail(ctx, to, due, now)
 		if err != nil {
 			slog.Error("access review: building the summary", "err", logErr(err))
 			return
 		}
+		msgs = append(msgs, msg)
+	}
+	sent := 0
+	for _, msg := range msgs {
 		sendCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		if err := s.sender.Send(sendCtx, msg); err != nil {
-			slog.Error("access review: sending the summary", "to", logValue(to), "err", logErr(err))
+			slog.Error("access review: sending the summary", "to", logValue(msg.To), "err", logErr(err))
+		} else {
+			sent++
 		}
 		cancel()
 	}
+	if sent == 0 {
+		return
+	}
+	if _, err := s.store.MarkAccessSummary(ctx, week, now); err != nil {
+		slog.Error("access review: recording the summary", "err", logErr(err))
+	}
 }
+
+// The summary's bounds: a section lists at most summaryRows rows, and a
+// holders row names at most summaryHolders holders, each ended by a count
+// of the rest.
+const (
+	summaryRows    = 50
+	summaryHolders = 20
+)
 
 // accessSummaryEmail is the weekly summary: the roles the review removed in
 // the last seven days, the roles due for removal, and who holds each app's
@@ -360,6 +436,9 @@ func (s *Server) accessSummaryEmail(ctx context.Context, to string, due []review
 			blocks = append(blocks, para(none))
 			text.WriteString(none + "\n\n")
 			return
+		}
+		if len(lines) > summaryRows {
+			lines = append(lines[:summaryRows:summaryRows], fmt.Sprintf(msgSummaryMoreRows, len(lines)-summaryRows))
 		}
 		blocks = append(blocks, para(lead), emailBlock{Kind: blockList, Items: lines})
 		text.WriteString(lead + "\n")
@@ -424,6 +503,9 @@ func (s *Server) holderLines(world *rolesWorld, cells func(...string) string) []
 		app := s.appRoles.Apps[n]
 		for _, role := range app.RoleOrder {
 			if who := byRole[[2]string{n, role}]; len(who) > 0 {
+				if len(who) > summaryHolders {
+					who = append(who[:summaryHolders:summaryHolders], fmt.Sprintf(msgSummaryMoreHolders, len(who)-summaryHolders))
+				}
 				lines = append(lines, cells(app.Label, roleLabel(app, role), strings.Join(who, msgSummaryHoldersJoin)))
 			}
 		}

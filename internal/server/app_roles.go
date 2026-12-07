@@ -545,8 +545,9 @@ func (s *Server) verifyByRole(w http.ResponseWriter, r *http.Request, id *sessio
 	s.access.record(r.Context(), id.Email, r.Header.Get("X-Forwarded-Host"), id.Kind, now)
 	// A person's admission keeps their roles in the app from being removed
 	// as unused (access_review.go). Any admission counts, not only one their
-	// own grant made: the review then errs towards keeping a role.
-	if personSession(id) {
+	// own grant made: the review then errs towards keeping a role. A guest
+	// counts only while holding a grant in the app given to their address.
+	if personSession(id) || (id.Kind == session.KindGuest && s.holdsPersonGrant(r.Context(), id.Email, app, now)) {
 		s.roleUse.record(r.Context(), id.Email, app, now)
 	}
 	reader := "person"
