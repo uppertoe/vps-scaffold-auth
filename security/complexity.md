@@ -24,8 +24,8 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/secretbox` | 1 | 184 | 113 |
 | `internal/session` | 3 | 868 | 507 |
 | `internal/totp` | 2 | 291 | 208 |
-| `internal/server` (39 of its 100 files, below) | 39 | 11417 | 7821 |
-| **Total** | **70** | **18975** | **12992** |
+| `internal/server` (39 of its 100 files, below) | 39 | 11429 | 7824 |
+| **Total** | **70** | **18987** | **12995** |
 
 The files of `internal/server` counted:
 
@@ -37,7 +37,7 @@ The files of `internal/server` counted:
 | `admin_totp.go` | 406 | 334 |
 | `admission.go` | 167 | 124 |
 | `app_roles.go` | 421 | 285 |
-| `app_roles_signin.go` | 384 | 250 |
+| `app_roles_signin.go` | 393 | 252 |
 | `breakglass.go` | 280 | 174 |
 | `card_scan.go` | 581 | 447 |
 | `code_entry.go` | 99 | 67 |
@@ -60,7 +60,7 @@ The files of `internal/server` counted:
 | `route_access.go` | 147 | 114 |
 | `sealed_reseal.go` | 68 | 47 |
 | `seen_browser.go` | 117 | 70 |
-| `server.go` | 392 | 280 |
+| `server.go` | 395 | 281 |
 | `session_legacy.go` | 239 | 131 |
 | `sessions.go` | 450 | 319 |
 | `sessions_end.go` | 327 | 243 |
