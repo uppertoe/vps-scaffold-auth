@@ -7,15 +7,15 @@ import (
 )
 
 // guardContractMin is the oldest guard contract this gateway relies on: the
-// set of strip, header and cookie lines a server's Caddy catalogue must keep,
-// which the catalogue declares on its first line (# guard-contract: N) and
-// the scaffold's renderer copies into the manifest as @contract. Each
-// version's lines are listed in caddy_contract_test.go, which holds every
-// catalogue in this repository to the version it declares.
+// exact guard, gate and helper snippets a server's Caddy catalogue must
+// carry, which the catalogue declares on its first line (# guard-contract: N)
+// and the scaffold's renderer copies into the manifest as @contract. Version
+// N's snippets are testdata/guard-contract/N.caddy, and caddy_contract_test.go
+// holds every catalogue in this repository to the version it declares.
 //
 // Raise it only in a release after every server's catalogue declares the new
-// version, since -check-config under GUARD_CONTRACT=enforce then stops the
-// deploy of a server whose catalogue is older.
+// version, since -check-config under GUARD_CONTRACT=enforce then fails for a
+// server whose catalogue is older.
 const guardContractMin = 1
 
 // guardContractShortfall returns the operator's line when the manifest

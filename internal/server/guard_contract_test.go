@@ -120,7 +120,7 @@ func TestGuardContractWarnsAtStart(t *testing.T) {
 
 // The catalogues this repository ships declare at least the contract this
 // gateway needs, so that a server that copies them passes -check-config.
-// caddy_contract_test.go holds each catalogue to the lines of the version it
+// caddy_contract_test.go holds each catalogue to the snippets of the version it
 // declares.
 func TestShippedCataloguesMeetTheMinimum(t *testing.T) {
 	for _, path := range []string{"../../deploy/auth.caddy", "../../deploy/standalone/Caddyfile"} {

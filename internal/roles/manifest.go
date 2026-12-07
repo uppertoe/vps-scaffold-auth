@@ -44,9 +44,9 @@ import (
 //	                                      administrator gives the role
 //
 // One more keyword line names no app. It declares which guard contract the
-// Caddy catalogue the manifest was rendered beside keeps: the set of strip,
-// header and cookie lines the gateway relies on, which deploy/auth.caddy
-// defines for each version and caddy_contract_test.go holds it to:
+// Caddy catalogue the manifest was rendered beside keeps: the exact guard,
+// gate and helper snippets the gateway relies on, which
+// testdata/guard-contract/N.caddy defines for each version:
 //
 //	@contract<TAB>N                   the catalogue's guard contract
 //

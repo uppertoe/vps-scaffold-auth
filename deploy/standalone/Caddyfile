@@ -13,8 +13,10 @@
 # The guards below are copied from deploy/auth.caddy; see the comments there
 # and the README for the whole catalogue. A protected site imports ONE guard,
 # naming its app and role, which must be declared in app-roles.tsv; the LAST
-# argument is the app's upstream address.
+# argument is the app's upstream address. Each guarded site also names the
+# gateway its guard asks, as a literal address at the top of its block:
 #
+#   vars scaffold_gateway auth:8080
 #   import role "demo" "user" whoami:80
 #
 # Some routes need no login at all (a webhook receiver, a health check, a public
@@ -22,6 +24,7 @@
 # fallback handle protect the rest:
 #
 #   app.{$DOMAIN} {
+#       vars scaffold_gateway auth:8080
 #       @public path /webhooks/* /healthz
 #       handle @public {
 #           reverse_proxy app:3000 {

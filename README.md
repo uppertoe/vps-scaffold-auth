@@ -566,16 +566,26 @@ once the first is fixed; the manifest is still checked alongside it.
 #### The guard contract
 
 The guard snippets in `apps/auth/auth.caddy` are copied by hand from
-[`deploy/auth.caddy`](deploy/auth.caddy), and the gateway relies on the
-lines they keep. These include the client headers each guard deletes and the
-gate that asks `/verify`. They also cover what each admission matches and
-copies, the session cookie handling, and the auth host's own lines. The set
-of lines is numbered as the guard contract, which is a separate number from
-the [app identity contract](security/app-identity-contract.md).
-Guard contract 1 is listed in row G92 of the
-[security assumptions](docs/security-assumptions.md), and
-`caddy_contract_test.go` holds every catalogue in this repository to the
-lines of the version it declares.
+[`deploy/auth.caddy`](deploy/auth.caddy), and the gateway relies on them
+exactly as written. The guard contract numbers the exact text of the named
+guard, gate and helper snippets: `role`, `role_gate`, `role_gate_person`,
+`role_redir`, `auth_gate_role`, `auth_gate_static`, `auth_gate_person`,
+`strip_client_identity`, `strip_auth_cookie`, `strip_public` and
+`uncacheable_gated`. It also holds the auth host's site block to its security
+lines: the break-glass and invitation links kept out of the access log, the
+404 for `/verify` and `/healthz`, and the overwrite of `X-Forwarded-For`,
+each exactly once. The guard contract is a separate number from the
+[app identity contract](security/app-identity-contract.md).
+
+Version 1's snippets are in
+[`testdata/guard-contract/1.caddy`](testdata/guard-contract/1.caddy). A
+server's copy of each named snippet must be identical to that text, apart
+from comments, blank lines and spacing, so that copying `deploy/auth.caddy`
+whole is the way to keep it. A server's own additions, such as a snippet that
+serves icons without sign-in, belong in snippets with other names, which the
+contract leaves alone. `caddy_contract_test.go` holds every catalogue in this
+repository to the version it declares, and row G92 of the
+[security assumptions](docs/security-assumptions.md) records the rules.
 
 The catalogue declares its version on its first line, `# guard-contract: 1`.
 The gateway reads the number from the manifest's `@contract<TAB>1` line, and
