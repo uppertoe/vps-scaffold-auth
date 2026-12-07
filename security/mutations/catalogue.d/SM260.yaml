@@ -1,0 +1,16 @@
+# The demonstration personas API (G97)
+
+- id: SM260
+  control: "In the standard build, the personas' sign-in check allows every address, so grantStillValid is unchanged."
+  row: G97
+  asvs: V8.2.1
+  file: internal/server/build_standard.go
+  package: ./internal/server
+  tests:
+    - TestStandardBuildAllowsEverySignIn
+  find: |
+    	_ = s.personas
+    	return nil
+  replace: |
+    	_ = s.personas
+    	return errGrantGone

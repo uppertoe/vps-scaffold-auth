@@ -237,3 +237,10 @@ func (s *SQLite) DemoPersonaByAddress(ctx context.Context, address string) (Demo
 	}
 	return p, ws, err == nil, err
 }
+
+// PruneDemoTombstones deletes the tombstones of addresses retired before
+// cutoff.
+func (s *SQLite) PruneDemoTombstones(ctx context.Context, cutoff time.Time) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM demo_tombstones WHERE retired_at < ?`, cutoff.Unix())
+	return err
+}

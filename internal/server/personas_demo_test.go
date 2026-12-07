@@ -577,3 +577,54 @@ func TestPersonasLogNoAddressOrToken(t *testing.T) {
 		}
 	}
 }
+
+// Creation is limited per token per hour; each token of a rotation has its
+// own limit.
+func TestPersonasCreateRateLimit(t *testing.T) {
+	w := newPersonasWorld(t)
+	w.srv.cfg.DemoMaxWorkspaces = 100
+	w.srv.cfg.DemoPersonasTokenHashes = append(w.srv.cfg.DemoPersonasTokenHashes, hashOf(personasNextToken))
+	p, err := w.srv.NewPersonas(w.st, restoreguard.Open("", w.st, time.Now))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.p, w.h = p, p.Handler()
+	for i := range createsPerHour {
+		if rec := w.call(http.MethodPost, "/v1/demo/workspaces", personasToken); rec.Code != http.StatusCreated {
+			t.Fatalf("create %d: %d", i, rec.Code)
+		}
+	}
+	if rec := w.call(http.MethodPost, "/v1/demo/workspaces", personasToken); rec.Code != http.StatusTooManyRequests {
+		t.Fatalf("over the hourly limit: %d", rec.Code)
+	}
+	if rec := w.call(http.MethodPost, "/v1/demo/workspaces", personasNextToken); rec.Code != http.StatusCreated {
+		t.Errorf("the next token shares the limit: %d", rec.Code)
+	}
+}
+
+// Tombstones are pruned after a year; a younger one still refuses its
+// address.
+func TestPersonasTombstonesArePruned(t *testing.T) {
+	w := newPersonasWorld(t)
+	ctx := context.Background()
+	ws := w.create(t)
+	if err := w.p.Revoke(ctx, ws.ID); err != nil {
+		t.Fatal(err)
+	}
+	addr := ws.Personas[0].Address
+	start := w.srv.now()
+	w.srv.now = func() time.Time { return start.Add(tombstoneAge - time.Hour) }
+	if _, err := w.p.Sweep(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if dead, _ := w.st.DemoTombstoned(ctx, addr); !dead {
+		t.Fatal("a tombstone younger than a year was pruned")
+	}
+	w.srv.now = func() time.Time { return start.Add(tombstoneAge + time.Hour) }
+	if _, err := w.p.Sweep(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if dead, _ := w.st.DemoTombstoned(ctx, addr); dead {
+		t.Error("a tombstone older than a year was kept")
+	}
+}

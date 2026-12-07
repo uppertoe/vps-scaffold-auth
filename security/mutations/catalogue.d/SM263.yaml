@@ -1,0 +1,15 @@
+# The demonstration personas API (G97)
+
+- id: SM263
+  control: "A tombstone younger than a year keeps its address from being issued again."
+  row: G97
+  asvs: V8.2.1
+  file: internal/store/personas_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestPersonasTombstonesArePruned
+  find: |
+    	_, err := s.db.ExecContext(ctx, `DELETE FROM demo_tombstones WHERE retired_at < ?`, cutoff.Unix())
+  replace: |
+    	_, err := s.db.ExecContext(ctx, `DELETE FROM demo_tombstones WHERE retired_at < ? + 1000000000`, cutoff.Unix())

@@ -54,10 +54,16 @@ func NewWorkspaceID() string { return "w" + randomB32(26) }
 // NewPersonaID is "p" and 26 base-32 characters (130 bits), a persona's uid.
 func NewPersonaID() string { return "p" + randomB32(26) }
 
-// AddressSuffixLen is the length of the random part of a persona's address.
-const AddressSuffixLen = 6
+// AddressSuffixLen is the length of the random part of a persona's address:
+// ten base-32 characters, 2^50 values for each name, so that an address
+// drawn again after its tombstone is pruned (a year after retirement) is
+// negligible. A reuse would be harmless all the same: each visit has its own
+// tenant, its workspace and records end with it, and apps take the tenant
+// only from the verified claim, so a recycled address could never reach an
+// old visit's data.
+const AddressSuffixLen = 10
 
-// NewAddress is a persona's address: first.last, a dot, six base-32
+// NewAddress is a persona's address: first.last, a dot, ten base-32
 // characters from crypto/rand, at AddressDomain. The caller checks it
 // against every address ever issued and draws again on a collision.
 func NewAddress(p Persona) string {
@@ -67,7 +73,7 @@ func NewAddress(p Persona) string {
 var (
 	workspaceIDRule = regexp.MustCompile(`^w[a-z2-7]{26}$`)
 	personaIDRule   = regexp.MustCompile(`^p[a-z2-7]{26}$`)
-	addressRule     = regexp.MustCompile(`^[a-z]+\.[a-z]+\.[a-z2-7]{6}@demo\.example\.invalid$`)
+	addressRule     = regexp.MustCompile(`^[a-z]+\.[a-z]+\.[a-z2-7]{10}@demo\.example\.invalid$`)
 )
 
 // ValidWorkspaceID, ValidPersonaID and ValidAddress check the forms above.

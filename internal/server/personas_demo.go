@@ -11,6 +11,8 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,6 +25,7 @@ import (
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/demo"
+	"github.com/uppertoe/vps-scaffold-auth/internal/ratelimit"
 	"github.com/uppertoe/vps-scaffold-auth/internal/restoreguard"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
@@ -60,7 +63,12 @@ type Personas struct {
 	// newAddress draws an address; a test may replace it to force a
 	// collision.
 	newAddress func(demo.Persona) string
+	// creates limits the workspaces each token may make in an hour.
+	creates *ratelimit.Limiter
 }
+
+// createsPerHour is how many workspaces one token may make in an hour.
+const createsPerHour = 60
 
 // NewPersonas makes the personas API over the raw store st, recording each
 // revocation with g. The role map must give each persona only roles the
@@ -85,7 +93,8 @@ func (s *Server) NewPersonas(st *store.SQLite, g *restoreguard.Guard) (*Personas
 			}
 		}
 	}
-	p := &Personas{s: s, st: st, g: g, roles: rm, subnet: s.cfg.DemoPersonasSubnet, newAddress: demo.NewAddress}
+	p := &Personas{s: s, st: st, g: g, roles: rm, subnet: s.cfg.DemoPersonasSubnet, newAddress: demo.NewAddress,
+		creates: ratelimit.New(createsPerHour, time.Hour)}
 	for _, h := range s.cfg.DemoPersonasTokenHashes {
 		sum, err := demo.ParseTokenHash(h)
 		if err != nil {
@@ -196,6 +205,12 @@ func apiJSON(w http.ResponseWriter, status int, v any) {
 var errUnknownWorkspace = errors.New("no such workspace")
 
 func (p *Personas) handleCreate(w http.ResponseWriter, r *http.Request) {
+	// The limit is kept per token, by the token's hash, so a rotation's two
+	// tokens have one limit each.
+	if !p.creates.Allow(tokenKey(r)) {
+		apiError(w, http.StatusTooManyRequests, "too many workspaces made in the last hour")
+		return
+	}
 	ws, err := p.Create(r.Context())
 	switch {
 	case errors.Is(err, store.ErrWorkspacesFull):
@@ -325,6 +340,10 @@ func (p *Personas) Revoke(ctx context.Context, id string) error {
 // revoked is left for the next sweep, never dropped; the number left is
 // returned with the first error.
 func (p *Personas) Sweep(ctx context.Context) (int, error) {
+	// Tombstones older than tombstoneAge are pruned (store.PruneDemoTombstones).
+	if err := p.st.PruneDemoTombstones(ctx, p.s.now().Add(-tombstoneAge)); err != nil {
+		return 0, err
+	}
 	ids, err := p.st.ExpiredDemoWorkspaces(ctx, p.s.now())
 	if err != nil {
 		return 0, err
@@ -341,6 +360,14 @@ func (p *Personas) Sweep(ctx context.Context) (int, error) {
 	}
 	return left, first
 }
+
+// tombstoneAge is how long a retired address's tombstone is kept: a year.
+// Each visit retires three addresses, so tombstones kept for ever would
+// grow without bound. An address retired more than a year ago may in
+// principle be drawn again; each name's random part has 2^30 values, so
+// that is unlikely, and every draw is still checked against the tombstones
+// kept and every live persona.
+const tombstoneAge = 365 * 24 * time.Hour
 
 // workspaceSweepEvery is how often the sweeper looks for expired workspaces.
 const workspaceSweepEvery = time.Minute
@@ -382,4 +409,12 @@ func (s *Server) personaSignInAllowed(ctx context.Context, email string) error {
 		return errGrantGone
 	}
 	return nil
+}
+
+// tokenKey is the limiter's key for the request's token: its SHA-256, never
+// the token itself.
+func tokenKey(r *http.Request) string {
+	tok, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	sum := sha256.Sum256([]byte(tok))
+	return hex.EncodeToString(sum[:])
 }
