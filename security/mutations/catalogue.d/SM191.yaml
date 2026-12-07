@@ -1,0 +1,16 @@
+# The sign-in state cookie told apart by address (internal/server/signin_code.go)
+
+- id: SM191
+  control: "The sign-in state cookie has the same shape for an address that may sign in and a decoy."
+  row: G11
+  asvs: V6.3.8
+  file: internal/server/signin_code.go
+  package: ./internal/server
+  tests:
+    - TestEnumerationFullResponseMatchesForDecoy
+  find: |
+    	sent := now.Unix()
+    	if held {
+  replace: |
+    	sent := now.Unix()
+    	if held || !permitted {

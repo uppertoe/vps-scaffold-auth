@@ -890,6 +890,7 @@
     - test TestDisallowedEmailNoCodeButSameResponse
     - test TestDailyWrongCodeCapMatchesForDecoy
     - test TestPoWMatchesForDecoy
+    - test TestEnumerationFullResponseMatchesForDecoy
     - row G11
   note: "An address that may not sign in gets the same pages, statuses and cookies through the same code path, and the email is sent after the response."
 - id: V6.4.1
