@@ -80,8 +80,10 @@ func rankOf(rank map[string]int, d string) int {
 
 // mayHoldRoleNow reports whether email holds a role through a domain group,
 // a list or a current person assignment, reading its lists from the store.
-// It is asked only about an address that is not staff, so a staff-only list
-// gives no reason to sign in (anyAddressListsOf).
+// Sign-in asks it about every address, staff included, so that the time taken
+// is the same for each (G11), but its answer is used only for an address that
+// is not staff, so a staff-only list gives no reason to sign in
+// (anyAddressListsOf).
 // With invitations, an open invitation counts too; sign-in never passes it,
 // since an invitation lets its address in only through its own code step,
 // which accepts it (and so gives the role) before the session is made.
@@ -351,13 +353,17 @@ func (s *Server) guestHosts(st roleState) []string {
 // handlers refuse for now before asking (rolesUnavailable).
 func (s *Server) loginRole(ctx context.Context, email string, openHost bool) string {
 	role, ok := s.knownRoleChecked(ctx, email)
+	// The lists are read for every address, staff and administrators
+	// included, so that the time a sign-in takes does not tell a known
+	// address from any other (G11). Only a non-staff answer uses them.
+	member := s.mayHoldRoleNow(ctx, email, false)
 	if !ok {
 		return authz.RoleDeny
 	}
 	if role != authz.RoleDeny {
 		return role
 	}
-	if s.mayHoldRoleNow(ctx, email, false) {
+	if member {
 		return authz.RoleMember
 	}
 	if openHost && authz.GuestEligible(email) {
@@ -371,7 +377,10 @@ func (s *Server) loginRole(ctx context.Context, email string, openHost bool) str
 // assignment, or has an open invitation, is a member.
 func (s *Server) currentRole(ctx context.Context, email string) string {
 	role := s.knownRole(ctx, email)
-	if role == authz.RoleDeny && s.mayHoldRoleNow(ctx, email, true) {
+	// The lists are read for every address, as in loginRole, because a code
+	// alert asks this while /request is being answered (G11).
+	member := s.mayHoldRoleNow(ctx, email, true)
+	if role == authz.RoleDeny && member {
 		return authz.RoleMember
 	}
 	return role
