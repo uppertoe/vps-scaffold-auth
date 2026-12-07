@@ -1,0 +1,14 @@
+# The standard build and the demonstration build (G95)
+
+- id: SM246
+  control: "The standard build refuses and deletes a stored session with a workspace."
+  row: G94
+  asvs: V8.2.1
+  file: internal/server/build_standard.go
+  package: ./internal/server
+  tests:
+    - TestStandardBuildRefusesATenantSession
+  find: |
+    const tenantSessions = false
+  replace: |
+    const tenantSessions = true
