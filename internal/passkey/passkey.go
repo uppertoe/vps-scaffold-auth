@@ -115,6 +115,14 @@ var (
 	// an ErrKey, so a caller that shows one message needs no change, and a
 	// caller can tell it apart for its own log.
 	ErrAlgorithm = fmt.Errorf("%w: the algorithm is outside the policy", ErrKey)
+
+	// errTrailing and errExtensions are ErrAuthData, told apart in the
+	// operator log: bytes after the head or the key with the extensions flag
+	// clear, and extension data that is not exactly one CBOR map. A real
+	// authenticator refused by either would show here, not as a refusal for
+	// another host.
+	errTrailing   = fmt.Errorf("%w: bytes after the authenticator data without the extensions flag", ErrAuthData)
+	errExtensions = fmt.Errorf("%w: extension data is not exactly one CBOR map", ErrAuthData)
 )
 
 // RelyingParty is the sign-in host as WebAuthn sees it. ID is the host name
@@ -366,19 +374,19 @@ func (rp RelyingParty) parseAuthData(b []byte) (authData, error) {
 func checkExtensions(flags byte, b []byte) error {
 	if flags&flagED == 0 {
 		if len(b) != 0 {
-			return ErrAuthData
+			return errTrailing
 		}
 		return nil
 	}
 	// The major type is checked first, because CBOR null and undefined
 	// decode into a map without error.
 	if len(b) == 0 || b[0]>>5 != 5 {
-		return ErrAuthData
+		return errExtensions
 	}
 	var exts map[string]any
 	rest, err := coseDecode.UnmarshalFirst(b, &exts)
 	if err != nil || len(rest) != 0 {
-		return ErrAuthData
+		return errExtensions
 	}
 	return nil
 }

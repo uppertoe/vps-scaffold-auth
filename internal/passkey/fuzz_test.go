@@ -221,12 +221,13 @@ func coseMatchesSPKI(ad, spki []byte) bool {
 // extensionsWellFormed reports whether rest, what follows the head at sign-in
 // or the COSE key at registration, is what the flags announce (WebAuthn
 // §6.1): nothing with the extensions flag clear, and exactly one CBOR map
-// with it set.
+// with it set. The first byte must be a map's (major type 5), because a
+// generic decoder reads CBOR null and undefined into a map without error.
 func extensionsWellFormed(flags byte, rest []byte) bool {
 	if flags&0x80 == 0 {
 		return len(rest) == 0
 	}
-	return oneCBORMap(rest)
+	return len(rest) > 0 && rest[0]>>5 == 5 && oneCBORMap(rest)
 }
 
 func sameKey(spki []byte, a *passkeytest.Authenticator) bool {

@@ -2,7 +2,16 @@ package passkey_test
 
 import (
 	"bytes"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/binary"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,8 +23,10 @@ import (
 
 // What may follow the head of the authenticator data at sign-in, or the COSE
 // key at registration (WebAuthn §6.1): nothing when the extensions flag is
-// clear, and exactly one CBOR map when it is set. Other WebAuthn libraries
-// (go-webauthn, issues 762 and 848; fido2-net-lib) refuse the rest.
+// clear, and exactly one CBOR map when it is set. A real registration sends
+// one: Chrome with a YubiKey 5Ci writes {"credProtect": 2} after the COSE key
+// (Teleport issue 31187, go-webauthn issue 178), which TestYubiKeyCredProtect
+// runs.
 
 const flagED = 0x80
 
@@ -41,6 +52,15 @@ type tailCase struct {
 	name string
 	ed   bool
 	tail []byte
+}
+
+// logged is what the refusal's text must name, so that the operator log
+// tells a refused tail apart from a refusal for another host.
+func (c tailCase) logged() string {
+	if c.ed {
+		return "extension data"
+	}
+	return "without the extensions flag"
 }
 
 // acceptedTails are well formed: nothing with the flag clear, or one map of
@@ -138,8 +158,8 @@ func TestAuthDataTailRefused(t *testing.T) {
 		r, ch := registerWithTail(c)
 		start := time.Now()
 		_, err := rp.VerifyRegistration(r, ch)
-		if !errors.Is(err, passkey.ErrAuthData) {
-			t.Errorf("register, %s: %v, want ErrAuthData", c.name, err)
+		if !errors.Is(err, passkey.ErrAuthData) || !strings.Contains(fmt.Sprint(err), c.logged()) {
+			t.Errorf("register, %s: %v, want ErrAuthData naming %q", c.name, err, c.logged())
 		}
 		if d := time.Since(start); d > 250*time.Millisecond {
 			t.Errorf("register, %s: took %v", c.name, d)
@@ -147,11 +167,109 @@ func TestAuthDataTailRefused(t *testing.T) {
 		as, ch, key := signInWithTail(c)
 		start = time.Now()
 		_, err = rp.VerifyAssertion(as, ch, passkey.AlgES256, key, 0)
-		if !errors.Is(err, passkey.ErrAuthData) {
-			t.Errorf("sign-in, %s: %v, want ErrAuthData", c.name, err)
+		if !errors.Is(err, passkey.ErrAuthData) || !strings.Contains(fmt.Sprint(err), c.logged()) {
+			t.Errorf("sign-in, %s: %v, want ErrAuthData naming %q", c.name, err, c.logged())
 		}
 		if d := time.Since(start); d > 250*time.Millisecond {
 			t.Errorf("sign-in, %s: took %v", c.name, d)
+		}
+	}
+}
+
+// TestYubiKeyCredProtect runs a registration captured from Chrome with a
+// YubiKey 5Ci (testdata/teleport-31187.json; testdata/README.md gives its
+// source and licence). Its authenticator data sets the extensions flag and
+// writes {"credProtect": 2} after the COSE key, so the decoder's byte count
+// must end the key exactly where the extensions begin.
+func TestYubiKeyCredProtect(t *testing.T) {
+	b, err := os.ReadFile("testdata/teleport-31187.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var f struct {
+		RPID   string `json:"rpId"`
+		Origin string `json:"origin"`
+		Body   string `json:"body"`
+	}
+	if err := json.Unmarshal(b, &f); err != nil {
+		t.Fatal(err)
+	}
+	var body struct {
+		RawID    string `json:"rawId"`
+		Response struct {
+			ClientDataJSON    string `json:"clientDataJSON"`
+			AttestationObject string `json:"attestationObject"`
+		} `json:"response"`
+	}
+	if err := json.Unmarshal([]byte(f.Body), &body); err != nil {
+		t.Fatal(err)
+	}
+	dec := base64.RawURLEncoding.DecodeString
+	id, err1 := dec(body.RawID)
+	cd, err2 := dec(body.Response.ClientDataJSON)
+	aoRaw, err3 := dec(body.Response.AttestationObject)
+	if err := errors.Join(err1, err2, err3); err != nil {
+		t.Fatal(err)
+	}
+	var ao struct {
+		AuthData []byte `cbor:"authData"`
+	}
+	if err := cbor.Unmarshal(aoRaw, &ao); err != nil {
+		t.Fatal(err)
+	}
+	var cdm struct{ Challenge string }
+	if err := json.Unmarshal(cd, &cdm); err != nil {
+		t.Fatal(err)
+	}
+	ch, err := dec(cdm.Challenge)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ad := ao.AuthData
+	keyAt := 55 + int(binary.BigEndian.Uint16(ad[53:55]))
+	var k map[int64]any
+	tail, err := cbor.UnmarshalFirst(ad[keyAt:], &k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	x, _ := k[-2].([]byte)
+	y, _ := k[-3].([]byte)
+	pub, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), append(append([]byte{4}, x...), y...))
+	if err != nil {
+		t.Fatal(err)
+	}
+	spki, err := x509.MarshalPKIXPublicKey(pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ad[32] != 0xc5 || !bytes.Equal(tail, cborOf(t, map[string]any{"credProtect": 2})) {
+		t.Fatalf("the capture is not as recorded: flags %#x, extensions %x", ad[32], tail)
+	}
+	keyEnd := len(ad) - len(tail)
+	yrp := passkey.RelyingParty{ID: f.RPID, Origin: f.Origin}
+	for _, c := range []struct {
+		name  string
+		flags byte
+		ad    []byte
+		ok    bool
+	}{
+		{"as captured", 0xc5, ad, true},
+		{"extensions removed, flag clear", 0x45, ad[:keyEnd], true},
+		{"extensions removed, flag kept", 0xc5, ad[:keyEnd], false},
+		{"extensions kept, flag clear", 0x45, ad, false},
+		{"a byte after the extensions", 0xc5, append(bytes.Clone(ad), 0x00), false},
+		{"the extensions twice", 0xc5, append(bytes.Clone(ad), tail...), false},
+		{"the extensions cut short", 0xc5, ad[:len(ad)-1], false},
+	} {
+		r := passkey.Registration{CredentialID: id, ClientDataJSON: cd, AuthenticatorData: bytes.Clone(c.ad),
+			PublicKey: spki, PublicKeyAlg: passkey.AlgES256}
+		r.AuthenticatorData[32] = c.flags
+		_, err := yrp.VerifyRegistration(r, ch)
+		if c.ok && err != nil {
+			t.Errorf("%s: %v, want accepted", c.name, err)
+		}
+		if !c.ok && !errors.Is(err, passkey.ErrAuthData) {
+			t.Errorf("%s: %v, want ErrAuthData", c.name, err)
 		}
 	}
 }
