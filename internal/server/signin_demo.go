@@ -188,6 +188,20 @@ func (s *Server) handleDemoFrameJS(w http.ResponseWriter, r *http.Request) {
 // is sent: as long as a code.
 func (s *Server) demoStateTTL() time.Duration { return s.cfg.OTPTTL }
 
+// handoffStarted reports whether the sign-in state was begun by a handoff
+// the server recorded as used with the state's nonce, for the state's
+// address, within the life of a state.
+func (s *Server) handoffStarted(ctx context.Context, st *session.State, now time.Time) bool {
+	if s.personas == nil || st.Handoff == "" {
+		return false
+	}
+	ok, err := s.personas.st.DemoHandoffStarted(ctx, st.Handoff, st.Email, now.Add(-s.cfg.OTPTTL))
+	if err != nil {
+		slog.Error("demo: a handoff could not be checked", "err", logErr(err))
+	}
+	return ok && err == nil
+}
+
 // frontDeskOrigin reports whether the request came from the Front desk's
 // own page: an Origin header exactly equal to its origin. A missing Origin,
 // or Origin: null, is refused, which also refuses a sign-in a third site
@@ -219,7 +233,13 @@ func (s *Server) handleDemoStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sum := sha256.Sum256([]byte(tok))
-	h, p, ok, err := s.personas.st.ConsumeDemoHandoff(r.Context(), sum[:], now)
+	// The state names this handoff by a fresh nonce, recorded on the
+	// handoff as it is used, so /demo/send and the code page accept only a
+	// state this handoff began.
+	var raw [16]byte
+	rand.Read(raw[:])
+	nonce := base64.RawURLEncoding.EncodeToString(raw[:])
+	h, p, ok, err := s.personas.st.ConsumeDemoHandoff(r.Context(), sum[:], nonce, now)
 	switch {
 	case err != nil:
 		slog.Error("demo: a handoff could not be read", "err", logErr(err))
@@ -232,11 +252,7 @@ func (s *Server) handleDemoStart(w http.ResponseWriter, r *http.Request) {
 		s.demoRefusal(w, http.StatusGone, msgDemoVisitEndedTitle, msgDemoVisitEnded)
 		return
 	}
-	// The state names this handoff by a fresh nonce, so /demo/send and the
-	// code page accept only a sign-in that a handoff began.
-	var nonce [16]byte
-	rand.Read(nonce[:])
-	if err := s.sessions.SetState(w, session.State{Email: p.Address, Redirect: h.Redirect, Handoff: base64.RawURLEncoding.EncodeToString(nonce[:])}, s.demoStateTTL(), now); err != nil {
+	if err := s.sessions.SetState(w, session.State{Email: p.Address, Redirect: h.Redirect, Handoff: nonce}, s.demoStateTTL(), now); err != nil {
 		s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong"})
 		return
 	}
@@ -328,14 +344,17 @@ func (s *Server) demoSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	st, ok := s.sessions.ReadState(r, now)
-	if !ok || st.Handoff == "" || !demo.ValidAddress(st.Email) {
+	if !ok || !demo.ValidAddress(st.Email) || !s.handoffStarted(r.Context(), st, now) {
+		if ok && demo.ValidAddress(st.Email) && s.personaSignInAllowed(r.Context(), st.Email) != nil {
+			s.demoRefusal(w, http.StatusGone, msgDemoVisitEndedTitle, msgDemoVisitEnded)
+			return
+		}
 		s.demoRefusal(w, http.StatusGone, msgDemoHandoffGoneTitle, msgDemoHandoffGone)
 		return
 	}
-	if err := s.personaSignInAllowed(r.Context(), st.Email); err != nil {
-		s.demoRefusal(w, http.StatusGone, msgDemoVisitEndedTitle, msgDemoVisitEnded)
-		return
-	}
+	// A retired persona fails the handoff check above: retiring deletes
+	// the workspace's handoffs and the persona's row, which the check
+	// joins.
 	if err := s.store.DeleteExpiredCodes(r.Context(), now); err != nil {
 		slog.Error("prune expired codes", "err", logErr(err))
 	}
@@ -366,7 +385,7 @@ func (s *Server) handleDemoCode(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, authz.SafeRedirect(rd, s.cfg.Domain, s.cfg.DefaultRedirect), http.StatusSeeOther)
 		return
 	}
-	if !ok || st.Handoff == "" || !demo.ValidAddress(st.Email) {
+	if !ok || !demo.ValidAddress(st.Email) || !s.handoffStarted(r.Context(), st, now) {
 		s.demoRefusal(w, http.StatusGone, msgDemoHandoffGoneTitle, msgDemoHandoffGone)
 		return
 	}

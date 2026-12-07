@@ -10,14 +10,8 @@
   tests:
     - TestDemoStateNamesItsHandoff
   find: |
-    	if !ok || st.Handoff == "" || !demo.ValidAddress(st.Email) {
-    		s.demoRefusal(w, http.StatusGone, msgDemoHandoffGoneTitle, msgDemoHandoffGone)
-    		return
-    	}
-    	if err := s.personaSignInAllowed
+    	if !ok || !demo.ValidAddress(st.Email) || !s.handoffStarted(r.Context(), st, now) {
+    		if ok && demo.ValidAddress(st.Email)
   replace: |
-    	if !ok || !demo.ValidAddress(st.Email) {
-    		s.demoRefusal(w, http.StatusGone, msgDemoHandoffGoneTitle, msgDemoHandoffGone)
-    		return
-    	}
-    	if err := s.personaSignInAllowed
+    	if !ok || !demo.ValidAddress(st.Email) || st.Handoff == "" {
+    		if ok && demo.ValidAddress(st.Email)

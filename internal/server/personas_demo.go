@@ -386,7 +386,7 @@ func (p *Personas) Sweep(ctx context.Context) (int, error) {
 	if err := p.st.PruneDemoTombstones(ctx, p.s.now().Add(-tombstoneAge)); err != nil {
 		slog.Error("personas: old tombstones could not be pruned; the sweep goes on", "err", logErr(err))
 	}
-	if err := p.st.PruneDemoHandoffs(ctx, p.s.now()); err != nil {
+	if err := p.st.PruneDemoHandoffs(ctx, p.s.now(), p.s.now().Add(-p.s.cfg.OTPTTL)); err != nil {
 		slog.Error("personas: expired handoffs could not be pruned; the sweep goes on", "err", logErr(err))
 	}
 	ids, err := p.st.ExpiredDemoWorkspaces(ctx, p.s.now())

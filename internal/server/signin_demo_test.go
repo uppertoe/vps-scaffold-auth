@@ -5,6 +5,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"go/ast"
 	"go/parser"
@@ -250,7 +251,7 @@ func TestDemoHandoffLimits(t *testing.T) {
 		_ = h
 		// Spend every handoff, so that the workspace's cap of unused ones
 		// never answers for the hourly limit.
-		w2.st.PruneDemoHandoffs(context.Background(), w2.srv.now().Add(time.Hour))
+		w2.st.PruneDemoHandoffs(context.Background(), w2.srv.now().Add(time.Hour), w2.srv.now().Add(time.Hour))
 	}
 	if code, _ := w2.handoffFor(t, ws2, 0, testRD); code != http.StatusTooManyRequests || limited == 0 {
 		t.Errorf("past the hourly limit: %d", code)
@@ -409,13 +410,18 @@ func registeredRoutes(t *testing.T) []string {
 				if lit, ok := call.Args[0].(*ast.BasicLit); ok && lit.Kind == token.STRING {
 					v, _ := strconv.Unquote(lit.Value)
 					out = append(out, v)
-				} else if bin, ok := call.Args[0].(*ast.BinaryExpr); ok {
-					// "GET "+signedInPath
-					if lit, ok := bin.X.(*ast.BasicLit); ok {
-						v, _ := strconv.Unquote(lit.Value)
-						out = append(out, v+signedInPath)
+					return true
+				}
+				// The one pattern that is not a literal: "GET "+signedInPath.
+				if bin, ok := call.Args[0].(*ast.BinaryExpr); ok {
+					lit, lok := bin.X.(*ast.BasicLit)
+					id, iok := bin.Y.(*ast.Ident)
+					if lok && iok && lit.Value == `"GET "` && id.Name == "signedInPath" {
+						out = append(out, "GET "+signedInPath)
+						return true
 					}
 				}
+				t.Errorf("%s: a route whose pattern is not a string literal, which this check cannot read", fset.Position(call.Pos()))
 				return true
 			})
 		}
@@ -489,7 +495,11 @@ func TestDemoFraming(t *testing.T) {
 		}
 	}
 	js := string(demoFrameJS)
-	for _, bad := range []string{"window.top", "addEventListener", "location", "document.cookie", `"*"`} {
+	// "*" appears once, in the guard that refuses it as a target origin.
+	if strings.Count(js, `"*"`) != 1 || !strings.Contains(js, `origin === "*"`) {
+		t.Error(`frame.js uses "*" other than in its guard against it`)
+	}
+	for _, bad := range []string{"window.top", "addEventListener", "location", "document.cookie"} {
 		if strings.Contains(js, bad) {
 			t.Errorf("frame.js holds %q", bad)
 		}
@@ -577,6 +587,37 @@ func TestDemoStateNamesItsHandoff(t *testing.T) {
 	}
 	if got := w.ownPost(c, "/demo/send", nil); got.Code != http.StatusGone {
 		t.Errorf("/demo/send with a state that names no handoff: %d", got.Code)
+	}
+	// A state naming a nonce no used handoff carries.
+	rec = httptest.NewRecorder()
+	if err := w.srv.sessions.SetState(rec, session.State{Email: ws.Personas[0].Address, Redirect: testRD, Handoff: "made-up-nonce"}, time.Minute, w.srv.now()); err != nil {
+		t.Fatal(err)
+	}
+	for _, ck := range rec.Result().Cookies() {
+		c.cookies[ck.Name] = ck
+	}
+	if got := w.ownPost(c, "/demo/send", nil); got.Code != http.StatusGone {
+		t.Errorf("/demo/send with a state naming another nonce: %d", got.Code)
+	}
+	if got := c.get("/demo/code", nil); got.Code != http.StatusGone {
+		t.Errorf("/demo/code with a state naming another nonce: %d", got.Code)
+	}
+	// A used handoff's nonce names its own persona only.
+	_, h2 := w.handoffFor(t, ws, 0, testRD)
+	sum := sha256.Sum256([]byte(h2))
+	if _, _, ok, err := w.st.ConsumeDemoHandoff(context.Background(), sum[:], "nonce-for-alex", w.srv.now()); err != nil || !ok {
+		t.Fatalf("consume: %v %v", ok, err)
+	}
+	since := w.srv.now().Add(-time.Minute)
+	if ok, _ := w.st.DemoHandoffStarted(context.Background(), "nonce-for-alex", ws.Personas[0].Address, since); !ok {
+		t.Error("the nonce does not name its own persona")
+	}
+	if ok, _ := w.st.DemoHandoffStarted(context.Background(), "nonce-for-alex", ws.Personas[1].Address, since); ok {
+		t.Error("a nonce from Alex's handoff names Jamie")
+	}
+	// A used handoff cannot be used again, with any nonce.
+	if _, _, ok, _ := w.st.ConsumeDemoHandoff(context.Background(), sum[:], "another-nonce", w.srv.now()); ok {
+		t.Error("a used handoff was used again")
 	}
 	if got := c.get("/demo/code", nil); got.Code != http.StatusGone {
 		t.Errorf("/demo/code with a state that names no handoff: %d", got.Code)

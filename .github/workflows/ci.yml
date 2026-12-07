@@ -138,10 +138,6 @@ jobs:
     # The whole chain: the production Caddy with deploy/auth.caddy, the image
     # built from this commit, and an app that echoes what it receives. See
     # docs/security-assumptions.md for what each check proves.
-    # The demonstration's end-to-end job must pass first: the demonstration
-    # gateway serves only because its check that Caddy cannot reach the
-    # personas API runs, so a failing or skipped e2e-demo fails e2e too.
-    needs: [e2e-demo]
     runs-on: ubuntu-latest
     env:
       GOTOOLCHAIN: local
@@ -153,28 +149,18 @@ jobs:
           cache-dependency-path: go.sum
       - name: End-to-end security chain
         run: scripts/e2e.sh
-
-  e2e-demo:
-    # The demonstration build end to end: the demonstration image, the
-    # production Caddy and stand-ins for the Front desk and its capture
-    # listener. It proves that Caddy cannot reach the personas API (P14),
-    # which the demonstration gateway's serving depends on, and walks a
-    # persona's sign-in from a handoff to an app.
-    runs-on: ubuntu-latest
-    env:
-      GOTOOLCHAIN: local
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7
-        with:
-          go-version: "1.27.4"
-          cache-dependency-path: go.sum
       - name: Demonstration end to end
+        # The demonstration build: the demonstration image, the production
+        # Caddy and stand-ins for the Front desk and its capture listener.
+        # It proves Caddy cannot reach the personas API (P14), which the
+        # demonstration gateway's serving depends on, so it is a step of
+        # this required job rather than a job of its own (a skipped job
+        # counts as passing).
         run: scripts/e2e-demo.sh
 
   publish:
     # Build and push the image on pushes to main and on version tags.
-    needs: [test, fuzz, mutations, e2e, e2e-demo]
+    needs: [test, fuzz, mutations, e2e]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     # One publish at a time for each branch or tag, so that two runs on main

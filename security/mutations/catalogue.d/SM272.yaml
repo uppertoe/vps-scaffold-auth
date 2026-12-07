@@ -10,6 +10,6 @@
   tests:
     - TestDemoHandoffSignIn
   find: |
-    	err = tx.QueryRowContext(ctx, `DELETE FROM demo_handoffs WHERE hash = ? RETURNING workspace, uid, rd, expires_at`, hash).Scan(&h.Workspace, &h.UID, &h.Redirect, &exp)
+    	err = tx.QueryRowContext(ctx, `UPDATE demo_handoffs SET nonce = ?, consumed_at = ? WHERE hash = ? AND nonce = '' RETURNING workspace, uid, rd, expires_at`,
   replace: |
-    	err = tx.QueryRowContext(ctx, `SELECT workspace, uid, rd, expires_at FROM demo_handoffs WHERE hash = ?`, hash).Scan(&h.Workspace, &h.UID, &h.Redirect, &exp)
+    	err = tx.QueryRowContext(ctx, `UPDATE demo_handoffs SET nonce = ?, consumed_at = ? WHERE hash = ? RETURNING workspace, uid, rd, expires_at`,

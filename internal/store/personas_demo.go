@@ -37,11 +37,15 @@ CREATE TABLE IF NOT EXISTS demo_tombstones (
 -- A handoff the Front desk gives a browser to start one persona's sign-in:
 -- single use, short-lived, and stored only as the SHA-256 of its token.
 CREATE TABLE IF NOT EXISTS demo_handoffs (
-	hash       BLOB PRIMARY KEY,
-	workspace  TEXT NOT NULL,
-	uid        TEXT NOT NULL,
-	rd         TEXT NOT NULL,
-	expires_at INTEGER NOT NULL
+	hash        BLOB PRIMARY KEY,
+	workspace   TEXT NOT NULL,
+	uid         TEXT NOT NULL,
+	rd          TEXT NOT NULL,
+	expires_at  INTEGER NOT NULL,
+	-- Set when the handoff is used: the nonce the sign-in state carries,
+	-- and when. A used handoff is never used again.
+	nonce       TEXT NOT NULL DEFAULT '',
+	consumed_at INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_demo_handoffs_workspace ON demo_handoffs(workspace);`
 
@@ -293,7 +297,7 @@ func (s *SQLite) CreateDemoHandoff(ctx context.Context, hash []byte, h DemoHando
 	if n == 0 {
 		return false, nil
 	}
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM demo_handoffs WHERE workspace = ? AND expires_at > ?`, h.Workspace, now.Unix()).Scan(&n); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM demo_handoffs WHERE workspace = ? AND nonce = '' AND expires_at > ?`, h.Workspace, now.Unix()).Scan(&n); err != nil {
 		return false, err
 	}
 	if n >= max {
@@ -306,10 +310,11 @@ func (s *SQLite) CreateDemoHandoff(ctx context.Context, hash []byte, h DemoHando
 	return true, tx.Commit()
 }
 
-// ConsumeDemoHandoff deletes the handoff with this hash and returns it with
-// its persona, once: a second call, an expired handoff, or one whose
-// persona has been retired, finds nothing.
-func (s *SQLite) ConsumeDemoHandoff(ctx context.Context, hash []byte, now time.Time) (DemoHandoff, DemoPersona, bool, error) {
+// ConsumeDemoHandoff marks the handoff with this hash used, recording the
+// sign-in state's nonce on it, and returns it with its persona, once: a
+// second call, an expired handoff, or one whose persona has been retired,
+// finds nothing.
+func (s *SQLite) ConsumeDemoHandoff(ctx context.Context, hash []byte, nonce string, now time.Time) (DemoHandoff, DemoPersona, bool, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return DemoHandoff{}, DemoPersona{}, false, err
@@ -317,7 +322,8 @@ func (s *SQLite) ConsumeDemoHandoff(ctx context.Context, hash []byte, now time.T
 	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
 	var h DemoHandoff
 	var exp int64
-	err = tx.QueryRowContext(ctx, `DELETE FROM demo_handoffs WHERE hash = ? RETURNING workspace, uid, rd, expires_at`, hash).Scan(&h.Workspace, &h.UID, &h.Redirect, &exp)
+	err = tx.QueryRowContext(ctx, `UPDATE demo_handoffs SET nonce = ?, consumed_at = ? WHERE hash = ? AND nonce = '' RETURNING workspace, uid, rd, expires_at`,
+		nonce, now.Unix(), hash).Scan(&h.Workspace, &h.UID, &h.Redirect, &exp)
 	if errors.Is(err, sql.ErrNoRows) {
 		return h, DemoPersona{}, false, nil
 	}
@@ -340,8 +346,23 @@ func (s *SQLite) ConsumeDemoHandoff(ctx context.Context, hash []byte, now time.T
 	return h, p, err == nil, err
 }
 
-// PruneDemoHandoffs deletes the expired handoffs.
-func (s *SQLite) PruneDemoHandoffs(ctx context.Context, now time.Time) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM demo_handoffs WHERE expires_at <= ?`, now.Unix())
+// PruneDemoHandoffs deletes the unused handoffs that have expired at now,
+// and the used ones whose sign-in state could no longer be live at now
+// (used before stateCutoff).
+func (s *SQLite) PruneDemoHandoffs(ctx context.Context, now, stateCutoff time.Time) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM demo_handoffs WHERE (nonce = '' AND expires_at <= ?) OR (nonce != '' AND consumed_at < ?)`, now.Unix(), stateCutoff.Unix())
 	return err
+}
+
+// DemoHandoffStarted reports whether a used handoff carries nonce, for the
+// live persona holding address, used no earlier than since: the sign-in
+// state naming nonce is one that handoff began.
+func (s *SQLite) DemoHandoffStarted(ctx context.Context, nonce, address string, since time.Time) (bool, error) {
+	if nonce == "" {
+		return false, nil
+	}
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM demo_handoffs h JOIN demo_personas p ON p.uid = h.uid AND p.workspace = h.workspace
+		WHERE h.nonce = ? AND p.address = ? AND h.consumed_at >= ?`, nonce, address, since.Unix()).Scan(&n)
+	return n > 0, err
 }

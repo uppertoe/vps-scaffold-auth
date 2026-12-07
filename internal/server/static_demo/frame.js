@@ -10,7 +10,7 @@
   }
   var origin = me.getAttribute("data-origin");
   var title = me.getAttribute("data-title");
-  if (!origin) {
+  if (!origin || origin === "*") {
     return;
   }
   window.parent.postMessage({ type: "signing-in", title: title }, origin);

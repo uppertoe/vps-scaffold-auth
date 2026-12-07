@@ -56,8 +56,14 @@ go test -tags e2e -count=1 -v ./e2e/demo/
 # P14 check must fail. If it passes, it cannot see a reachable listener.
 echo "e2e-demo: negative control, Caddy on the Front desk's network"
 $E2E_COMPOSE -f "$ROOT/e2e/demo/caddy-on-frontdesk.yml" up -d --no-deps caddy
-if go test -tags e2e -count=1 -run '^TestCaddyCannotReachThePersonasListener$' ./e2e/demo/ >/dev/null 2>&1; then
-  echo "e2e-demo: the P14 check passed with Caddy on the Front desk's network; it cannot detect reachability" >&2
-  exit 1
-fi
-echo "e2e-demo: the P14 check failed under the negative control, as it must"
+control="$(go test -tags e2e -count=1 -run '^TestCaddyCannotReachThePersonasListener$' ./e2e/demo/ 2>&1 || true)"
+# The check must fail for the right reason: it saw Caddy reach both
+# listeners, not some other fault.
+for addr in 172.30.0.2:8082 172.30.0.3:2525; do
+  if ! printf '%s\n' "$control" | grep -q "Caddy's container reached $addr"; then
+    printf '%s\n' "$control" >&2
+    echo "e2e-demo: under the negative control the P14 check did not report Caddy reaching $addr; it cannot detect reachability" >&2
+    exit 1
+  fi
+done
+echo "e2e-demo: the P14 check saw Caddy reach both listeners under the negative control, as it must"
