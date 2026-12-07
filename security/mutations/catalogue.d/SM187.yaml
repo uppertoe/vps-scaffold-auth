@@ -1,0 +1,14 @@
+# The standard build and the demonstration build (G95)
+
+- id: SM187
+  control: "The standard build refuses every DEMO_ setting by name."
+  row: G95
+  asvs: V13.4.2
+  file: internal/config/build_standard.go
+  package: ./internal/config
+  tests:
+    - TestStandardBuildRefusesDemoSettings
+  find: |
+    		if strings.HasPrefix(name, "DEMO_") {
+  replace: |
+    		if false && strings.HasPrefix(name, "DEMO_") {

@@ -254,11 +254,13 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /resend-code", s.handleResendCode)
 	mux.HandleFunc("GET /code.js", s.handleCodeScript)
 	mux.HandleFunc("GET /pow-worker.js", s.handlePowWorker)
-	mux.HandleFunc("GET /totp", s.handleStepUp)
-	mux.HandleFunc("POST /totp", s.handleTOTP)
-	// Setting up an authenticator at the admin door (totp_setup.go).
-	mux.HandleFunc("POST /totp/setup", s.handleTOTPSetup)
-	mux.HandleFunc("POST /totp/setup/confirm", s.handleTOTPSetupConfirm)
+	if adminPages {
+		mux.HandleFunc("GET /totp", s.handleStepUp)
+		mux.HandleFunc("POST /totp", s.handleTOTP)
+		// Setting up an authenticator at the admin door (totp_setup.go).
+		mux.HandleFunc("POST /totp/setup", s.handleTOTPSetup)
+		mux.HandleFunc("POST /totp/setup/confirm", s.handleTOTPSetupConfirm)
+	}
 	mux.HandleFunc("GET /logout", s.handleLogoutConfirm)
 	mux.HandleFunc("POST /logout", s.handleLogout)
 	mux.HandleFunc("GET /healthz", s.handleHealthz)
@@ -298,13 +300,15 @@ func (s *Server) routes() http.Handler {
 
 	// Admin subtree: one gate wraps the whole /admin/ tree. The inner mux
 	// matches on the full path, so no prefix stripping is needed.
-	admin := http.NewServeMux()
-	s.adminRoutes(admin)
-	mux.Handle("/admin/", s.requireAdmin(admin))
-	// Bare /admin (no trailing slash) redirects into the gated subtree.
-	mux.HandleFunc("GET /admin", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/admin/", http.StatusFound)
-	})
+	if adminPages {
+		admin := http.NewServeMux()
+		s.adminRoutes(admin)
+		mux.Handle("/admin/", s.requireAdmin(admin))
+		// Bare /admin (no trailing slash) redirects into the gated subtree.
+		mux.HandleFunc("GET /admin", func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "/admin/", http.StatusFound)
+		})
+	}
 
 	// Catch-all (all methods) so it doesn't conflict with the /admin/ subtree
 	// pattern under the Go 1.22 mux precedence rules.

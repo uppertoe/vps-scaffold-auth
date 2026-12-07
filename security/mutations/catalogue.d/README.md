@@ -23,6 +23,7 @@ row      the assumption row it serves (docs/assumptions)
 asvs     the ASVS 5.0.0 requirement it serves (security/asvs/register.yaml)
 file     the non-test Go file to change
 package  the package whose tests must fail
+tags     optional: demo, to run the tests in the demonstration build
 tests    the top-level tests in that package, one per line
 find     the exact source to replace; it must occur once in the file
 replace  the mutation

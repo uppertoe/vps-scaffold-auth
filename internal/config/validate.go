@@ -102,15 +102,11 @@ func (c *Config) validate() error {
 			return fmt.Errorf("TOTP_SETUP_CODE looks low-entropy (%d distinct characters); generate one with: openssl rand -hex 16", n)
 		}
 	}
-	if len(c.AdminEmails) == 0 {
-		return fmt.Errorf("ADMIN_EMAILS must be set")
-	}
-	// Without TOTP the admin door asks for nothing more than the emailed
-	// code, so anyone who can read an administrator's inbox holds the admin
-	// pages. That is always refused.
-	if len(c.AdminEmails) > 0 && !c.TOTPEnabled {
-		return fmt.Errorf("TOTP_ENABLED is off, so an emailed code alone would open the admin pages for every address in ADMIN_EMAILS; " +
-			"set TOTP_ENABLED=true, and TOTP_SETUP_CODE for the first administrator (openssl rand -hex 16)")
+	// The administrators and the mail transport are the build's own checks
+	// (build_standard.go; a demonstration build has neither administrators
+	// nor real mail).
+	if err := c.checkBuild(); err != nil {
+		return err
 	}
 	if c.AppRolesFile == "" {
 		return fmt.Errorf("APP_ROLES_FILE must be set: staff, members and guests are decided by the app roles")
@@ -123,28 +119,6 @@ func (c *Config) validate() error {
 	}
 	if err := ValidPublicURL(c.PublicURL); err != nil {
 		return err
-	}
-	switch c.EmailBackend {
-	case "log":
-		// The log backend writes every OTP code to the process log (see
-		// email/log.go) -- anyone with log-read access could mint a session.
-		// It is dev/CI only, so refuse it unless the operator has also opted
-		// into the insecure-cookie dev mode. This keeps the config fail-closed:
-		// a production box (Secure cookies) that never set EMAIL_BACKEND, or set
-		// it to log by mistake, will not boot leaking codes.
-		if !c.CookieInsecure {
-			return fmt.Errorf("EMAIL_BACKEND=log writes OTP codes to the process log and is dev-only; set EMAIL_BACKEND=smtp or resend for production (or COOKIE_INSECURE=true for local dev)")
-		}
-	case "smtp":
-		if c.SMTPHost == "" || c.EmailFrom == "" {
-			return fmt.Errorf("EMAIL_BACKEND=smtp requires SMTP_HOST and EMAIL_FROM")
-		}
-	case "resend":
-		if c.ResendAPIKey == "" || c.EmailFrom == "" {
-			return fmt.Errorf("EMAIL_BACKEND=resend requires RESEND_API_KEY and EMAIL_FROM")
-		}
-	default:
-		return fmt.Errorf("EMAIL_BACKEND must be one of: log, smtp, resend (got %q)", c.EmailBackend)
 	}
 	// Floor of 6: a 4-digit code (10^4 keyspace) is brute-forceable within the
 	// attempt cap + resends over a code's lifetime. 6 digits (10^6) is the default.

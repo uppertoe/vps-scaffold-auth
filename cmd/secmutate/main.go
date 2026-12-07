@@ -118,11 +118,11 @@ func run(cataloguePath, only string, workers int, timeout time.Duration, summary
 
 	// The baseline: each distinct set of tests passes on the unchanged
 	// module, and each test it names runs and passes rather than skips.
-	type key struct{ pkg, run string }
+	type key struct{ pkg, run, tags string }
 	var keys []key
 	byKey := map[key][]mutations.Mutation{}
 	for _, m := range ms {
-		k := key{m.Package, m.Run()}
+		k := key{m.Package, m.Run(), m.Tags}
 		if _, ok := byKey[k]; !ok {
 			keys = append(keys, k)
 		}
@@ -132,7 +132,7 @@ func run(cataloguePath, only string, workers int, timeout time.Duration, summary
 	var mu sync.Mutex
 	var baseProblems []string
 	parallel(keys, copies, func(dir string, k key) {
-		out, err := goTest(dir, k.pkg, k.run, timeout)
+		out, err := goTest(dir, k.pkg, k.run, k.tags, timeout)
 		var problem string
 		switch {
 		case err != nil:
@@ -171,7 +171,7 @@ func run(cataloguePath, only string, workers int, timeout time.Duration, summary
 		if err := os.WriteFile(path, []byte(mutated), 0o644); err != nil {
 			r.outcome, r.detail = "ERROR", err.Error()
 		} else {
-			out, err := goTest(dir, m.Package, m.Run(), timeout)
+			out, err := goTest(dir, m.Package, m.Run(), m.Tags, timeout)
 			switch {
 			case err == nil:
 				r.outcome, r.detail = "SURVIVED", "the named tests still pass"
@@ -229,14 +229,14 @@ func parallel[T any](items []T, copies chan string, f func(dir string, item T)) 
 	wg.Wait()
 }
 
-// goTest runs the tests matching run in pkg inside dir, verbosely and
-// uncached. -trimpath keeps the build cache's keys free of the copy's path,
+// goTest runs the tests matching run in pkg inside dir, under the build
+// tags given (empty for the standard build), verbosely and uncached. -trimpath keeps the build cache's keys free of the copy's path,
 // so the copies share compiled packages with each other.
-func goTest(dir, pkg, run string, timeout time.Duration) (string, error) {
+func goTest(dir, pkg, run, tags string, timeout time.Duration) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout+time.Minute)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "go", "test", "-count=1", "-trimpath", "-vet=off", "-v",
-		"-timeout", timeout.String(), "-run", run, pkg)
+		"-tags", tags, "-timeout", timeout.String(), "-run", run, pkg)
 	cmd.Dir = dir
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out

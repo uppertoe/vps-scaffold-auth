@@ -37,6 +37,16 @@ jobs:
           go install honnef.co/go/tools/cmd/staticcheck@v0.8.2
           staticcheck ./...
       - run: go test -race -timeout 20m ./...
+      - name: The demonstration build
+        # The demo build tag compiles the demonstration sign-in; its own
+        # tests (and the standard build's refusals above) prove each build
+        # refuses the other's settings and database.
+        run: |
+          go vet -tags demo ./...
+          staticcheck -tags demo ./...
+          go test -tags demo -run '^Test(DemoBuild|DemoTag|DemoDoc|DomainsAre|UnderIs|CheckFrameOrigin|CheckConfigRefusesProduction|ImageBuild|VersionNames|StandardBuildHasNoDemoPackage)' ./internal/demo ./internal/config ./internal/store ./internal/server .
+      - name: The standard binary holds no demonstration code
+        run: scripts/check-no-demo.sh
       - name: Security complexity is current
         # security/complexity.md records the size of the security-critical
         # code, the dependencies, the endpoints, the ways in and the

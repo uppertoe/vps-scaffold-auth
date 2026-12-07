@@ -70,6 +70,11 @@ func (s *SQLite) openSchema() error {
 	if err := addLaterColumns(tx); err != nil {
 		return err
 	}
+	// A demonstration build marks its database; the standard build writes
+	// nothing here.
+	if err := markDemo(tx); err != nil {
+		return err
+	}
 	if err := seedDesign(tx); err != nil {
 		return err
 	}
@@ -95,6 +100,11 @@ func (s *SQLite) checkVersion() (int, error) {
 	}
 	var tables int
 	if err := s.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`).Scan(&tables); err != nil {
+		return v, err
+	}
+	// A demonstration database and a standard one are refused by the other
+	// build, before anything else is said about them (demo_marker.go).
+	if err := checkDemoMarker(s.db, tables == 0); err != nil {
 		return v, err
 	}
 	if v == SchemaVersion || tables > 0 {

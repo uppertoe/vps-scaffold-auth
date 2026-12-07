@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/netip"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -355,6 +356,12 @@ type Config struct {
 	// (internal/restoreguard). Empty: a restore is detected only when the
 	// restore runs -after-restore.
 	RestoreGuardDir string
+
+	// DemoDomain and DemoFrameOrigin are a demonstration build's DEMO_DOMAIN
+	// and DEMO_FRAME_ORIGIN (build_demo.go); empty in the standard build,
+	// which refuses both settings.
+	DemoDomain      string
+	DemoFrameOrigin string
 }
 
 // Load reads configuration from the environment and validates it. The
@@ -367,6 +374,11 @@ func Load() (*Config, error) {
 // LoadLogging is Load with the tolerated problems passed to logf instead of
 // the log, so that -check-config can list them.
 func LoadLogging(logf func(string, ...any)) (*Config, error) {
+	// Settings the build refuses by name come first, so that no other
+	// setting's problem hides them (build_standard.go, build_demo.go).
+	if err := refuseBuildSettings(os.Environ()); err != nil {
+		return nil, err
+	}
 	c := &Config{
 		PublicURL:       strings.TrimRight(getenv("AUTH_PUBLIC_URL", ""), "/"),
 		Domain:          strings.ToLower(getenv("DOMAIN", "")),
