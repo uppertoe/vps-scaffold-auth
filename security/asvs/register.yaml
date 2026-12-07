@@ -1095,6 +1095,7 @@
     - test TestUpstreamOrigins
     - test TestUpstreamCOSEEncodings
     - test TestUpstreamCounterRule
+    - test TestUpstreamRealDevices
     - row C15
     - row C16
     - doc design-docs/how-it-works.md

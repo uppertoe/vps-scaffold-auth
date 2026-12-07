@@ -1,0 +1,111 @@
+{
+ "source": "github.com/passwordless-lib/fido2-net-lib Tests/Fido2.Tests/TestFiles: recorded responses",
+ "commit": "c42427451437d19c2a98b39bf40265807176e575",
+ "licence": "MIT",
+ "copyright": "Copyright (c) .NET Foundation and Contributors",
+ "note": "Responses recorded from real authenticators in the project's tests, ES256 only, taken as data. 'device' is named from the AAGUID where a public list names it, and otherwise from the attestation format; the line is where the attestation object is written, and 'name' the test it sits in. Responses already in py_webauthn/ceremonies.json, Chrome's virtual authenticator and App Attest objects are left out. upstream_ok is not this verifier's verdict; the test derives that from this verifier's policy.",
+ "registrations": [
+  {
+   "file": "Tests/Fido2.Tests/TestFiles/attestationNoneResponse.json",
+   "line": 6,
+   "name": "attestationNoneResponse.json",
+   "device": "not stated (no attestation)",
+   "fmt": "none",
+   "aaguid": "00000000000000000000000000000000",
+   "rp_id": "localhost",
+   "origins": [
+    "https://localhost:44329"
+   ],
+   "challenge_b64url": "anCCIxFRyLEyIgoHHpkJoxUjx2axA9sWbRw3Tb7yWNfTfw4d2dPmwOzmpQ84RlXB3RRNZjDdxtMD8xY43RThMw",
+   "credential_id_b64url": "8Tx_CDyiKeC0A-iHNG78f5hTEDowkXVnOXrR2K-HBGGH75UxhWDzWhoqz32wHQa5afmr9OzzBz7PD3HohOhBIA",
+   "clientDataJSON_b64url": "eyJjaGFsbGVuZ2UiOiJhbkNDSXhGUnlMRXlJZ29ISHBrSm94VWp4MmF4QTlzV2JSdzNUYjd5V05mVGZ3NGQyZFBtd096bXBRODRSbFhCM1JSTlpqRGR4dE1EOHhZNDNSVGhNdyIsIm9yaWdpbiI6Imh0dHBzOi8vbG9jYWxob3N0OjQ0MzI5IiwidHlwZSI6IndlYmF1dGhuLmNyZWF0ZSJ9",
+   "attestationObject_b64url": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YVjESZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2NBAAAAAAAAAAAAAAAAAAAAAAAAAAAAQPE8fwg8oingtAPohzRu_H-YUxA6MJF1Zzl60divhwRhh--VMYVg81oaKs99sB0GuWn5q_Ts8wc-zw9x6IToQSClAQIDJiABIVggHWBE15KgDB47-VhaKEOS_fZPu3-OhjM4MKQwXU4sceMiWCBTPHuYgZn-qdrZJI4EvceGQNMDHm4AgX2Fw6IZySGFjQ",
+   "upstream_ok": true
+  },
+  {
+   "file": "Tests/Fido2.Tests/TestFiles/attestationResultsATKey.json",
+   "line": 6,
+   "name": "attestationResultsATKey.json",
+   "device": "ATKey.Pro",
+   "fmt": "packed",
+   "aaguid": "e1a9618350164f24b55be3ae23614cc6",
+   "rp_id": "localhost",
+   "origins": [
+    "https://localhost:44329"
+   ],
+   "challenge_b64url": "wsY7StCQ-R88dEf0_1QFRAaKVozFMPr0MKYdLvsYwvc",
+   "credential_id_b64url": "F8P0ResAgNcT53dA845wuwLd5II7UEQdffV_qMEMbD7s0pxCmUD6FlSabaOBPL0Us8khVMAWRQfbr8kNEGUg-dGZ0pzGc5x7GmORho9hefbioFPxCTy55dBtK_KVIYpK",
+   "clientDataJSON_b64url": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoid3NZN1N0Q1EtUjg4ZEVmMF8xUUZSQWFLVm96Rk1QcjBNS1lkTHZzWXd2YyIsIm9yaWdpbiI6Imh0dHBzOi8vbG9jYWxob3N0OjQ0MzI5IiwiY3Jvc3NPcmlnaW4iOmZhbHNlfQ",
+   "attestationObject_b64url": "o2NmbXRmcGFja2VkZ2F0dFN0bXSjY2FsZyZjc2lnWEcwRQIgJQqgE9K-R9dowj2fGNoa3-W8bEynvgZx0rbwJ27j4DQCIQDNGUY-M96nyKL_aaVTsouA_a4WH4ERfJtM8MR0l-ERZGN4NWOBWQIHMIICAzCCAaigAwIBAgIEAcAAADAKBggqhkjOPQQDAjBiMQswCQYDVQQGEwJTRTESMBAGA1UECgwJQVRLZXlDQTAwMSIwIAYDVQQLDBlBdXRoZW50aWNhdG9yIEF0dGVzdGF0aW9uMRswGQYDVQQDExJBdXRoZW50cmVuZCBDQSAwMDAwIBcNMjAwNTEyMTMzMzIwWhgPMjA2MDA1MDIxMzMzMjBaMGcxCzAJBgNVBAYTAlRXMRQwEgYDVQQKDAtBdXRoZW5UcmVuZDEiMCAGA1UECwwZQXV0aGVudGljYXRvciBBdHRlc3RhdGlvbjEeMBwGA1UEAwwVQVRLZXkuUHJvIFNOIDAxQzAwMDAwMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE02eZbXcVoWahCO1_zHaW8Qi6-QSAw4k3jUKvr8Fwxb75Pgc8PlujmUCfc1BfFY7Bj7Fw12kU7GViKbZT1omTIqNFMEMwEwYLKwYBBAGC5RwCAQEEBAQCBSAwIQYLKwYBBAGC5RwBAQQEEgQQ4alhg1AWTyS1W-OuI2FMxjAJBgNVHRMEAjAAMAoGCCqGSM49BAMCA0kAMEYCIQCJe3fgns8VFtgIN-pYASCq7ZYklqPjRol83P8oc5zqRgIhAK-yCOrHj6VCpKcTqdKQ7ZDjLctNg64SjPW093UhnfloaGF1dGhEYXRhWORJlg3liA6MaHQ0Fw9kdmBbj-SuuaKGMseZXPO6gx2XY0UAAAAM4alhg1AWTyS1W-OuI2FMxgBgF8P0ResAgNcT53dA845wuwLd5II7UEQdffV_qMEMbD7s0pxCmUD6FlSabaOBPL0Us8khVMAWRQfbr8kNEGUg-dGZ0pzGc5x7GmORho9hefbioFPxCTy55dBtK_KVIYpKpQECAyYgASFYIE0WPI6iGOJksBQoTDf1UnRyZrMzhkR8zhrrbG8ngxnDIlggke4wcl1L102tlHYd5Y1Uog1kLp5dWJOiTCWL3WDhdT4",
+   "upstream_ok": true
+  },
+  {
+   "file": "Tests/Fido2.Tests/TestFiles/json1.json",
+   "line": 6,
+   "name": "json1.json",
+   "device": "a U2F security key",
+   "fmt": "fido-u2f",
+   "aaguid": "00000000000000000000000000000000",
+   "rp_id": "localhost",
+   "origins": [
+    "https://localhost:44329"
+   ],
+   "challenge_b64url": "CBsfWRMr39ViLU9p8JLnvcXBIpP1TRWxWhI_or7UIIzxR8chyobvgfW-Vwz8eOnUOUHr6adHE6C_PHDgPNIpVw",
+   "credential_id_b64url": "pClAZoJeNWtJdU3Q_ac4fscfstngZ2FYBETxCzPjrI9x9ZD4VL_YBIEgBv0O2C1gQbHFdZO8z1-oIjvp2xOlag",
+   "clientDataJSON_b64url": "eyJjaGFsbGVuZ2UiOiJDQnNmV1JNcjM5VmlMVTlwOEpMbnZjWEJJcFAxVFJXeFdoSV9vcjdVSUl6eFI4Y2h5b2J2Z2ZXLVZ3ejhlT25VT1VIcjZhZEhFNkNfUEhEZ1BOSXBWdyIsImNsaWVudEV4dGVuc2lvbnMiOnt9LCJoYXNoQWxnb3JpdGhtIjoiU0hBLTI1NiIsIm9yaWdpbiI6Imh0dHBzOi8vbG9jYWxob3N0OjQ0MzI5IiwidHlwZSI6IndlYmF1dGhuLmNyZWF0ZSJ9",
+   "attestationObject_b64url": "o2NmbXRoZmlkby11MmZnYXR0U3RtdKJjc2lnWEYwRAIgK8AkHYknxw_MPhzjWvCDX0Mq2Q7jdw5IsDHzKBdTtSwCIGUdDp5ACPpzIdoXkdpAJHdOiqwzjwdQUItwlhzIGsoHY3g1Y4FZAsIwggK-MIIBpqADAgECAgR0hv3CMA0GCSqGSIb3DQEBCwUAMC4xLDAqBgNVBAMTI1l1YmljbyBVMkYgUm9vdCBDQSBTZXJpYWwgNDU3MjAwNjMxMCAXDTE0MDgwMTAwMDAwMFoYDzIwNTAwOTA0MDAwMDAwWjBvMQswCQYDVQQGEwJTRTESMBAGA1UECgwJWXViaWNvIEFCMSIwIAYDVQQLDBlBdXRoZW50aWNhdG9yIEF0dGVzdGF0aW9uMSgwJgYDVQQDDB9ZdWJpY28gVTJGIEVFIFNlcmlhbCAxOTU1MDAzODQyMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAElV3zrfckfTF17_2cxPMaToeOuuGBCVZhUPs4iy5fZSe_V0CapYGlDQrFLxhEXAoTVIoTU8ik5ZpwTlI7wE3r7aNsMGowIgYJKwYBBAGCxAoCBBUxLjMuNi4xLjQuMS40MTQ4Mi4xLjEwEwYLKwYBBAGC5RwCAQEEBAMCBSAwIQYLKwYBBAGC5RwBAQQEEgQQ-KAR84wKTRWABhcRH57cfTAMBgNVHRMBAf8EAjAAMA0GCSqGSIb3DQEBCwUAA4IBAQAxXEiA5ppSfjhmib1p_Qqob0nrnk6FRUFVb6rQCzoAih3cAflsdvZoNhqR4jLIEKecYwdMm256RusdtdhcREifhop2Q9IqXIYuwD8D5YSL44B9es1V-OGuHuITrHOrSyDj-9UmjLB7h4AnHR9L4OXdrHNNOliXvU1zun81fqIIyZ2KTSkC5gl6AFxNyQTcChgSDgr30Az8lpoohuWxsWHz7cvGd6Z41_tTA5zNoYa-NLpTMZUjQ51_2Upw8jBiG5PEzkJo0xdNlDvGrj_JN8LeQ9a0TiEVPfhQkl-VkGIuvEbg6xjGQfD-fm8qCamykHcZ9i5hNaGQMqITwJi3KDzuaGF1dGhEYXRhWMRJlg3liA6MaHQ0Fw9kdmBbj-SuuaKGMseZXPO6gx2XY0EAAAAAAAAAAAAAAAAAAAAAAAAAAABApClAZoJeNWtJdU3Q_ac4fscfstngZ2FYBETxCzPjrI9x9ZD4VL_YBIEgBv0O2C1gQbHFdZO8z1-oIjvp2xOlaqUBAgMmIAEhWCBJNREhcNbYwd2gmJg1-sW-UFCUO2wmmBBfcoQKWYbukyJYIJ-QIkY4-jGDk0cOJ35yUtyyWE5JSO_hJn7sHjRfaH-1",
+   "upstream_ok": true
+  },
+  {
+   "file": "Tests/Fido2.Tests/TestFiles/attestationResultsNone.json",
+   "line": 6,
+   "name": "attestationResultsNone.json",
+   "device": "not stated (no attestation)",
+   "fmt": "none",
+   "aaguid": "00000000000000000000000000000000",
+   "rp_id": "localhost",
+   "origins": [
+    "https://localhost:44329"
+   ],
+   "challenge_b64url": "-8OfJQc6LzKXCIdLZeD27v-ZLUhjTANxzqMjUNMlCmTKGYYK54hQ56AqAjlHotHll688d0ZRM6_L8lGOq3CZNw",
+   "credential_id_b64url": "_moyY7430QGxLlfKlmwAIpPkGcjNAQYjC8aS6Mx3EiHx2xFdQQ-Ca9uYrGQusa61qAPR28FH7zcc_bHOsEjLLA",
+   "clientDataJSON_b64url": "eyJjaGFsbGVuZ2UiOiItOE9mSlFjNkx6S1hDSWRMWmVEMjd2LVpMVWhqVEFOeHpxTWpVTk1sQ21US0dZWUs1NGhRNTZBcUFqbEhvdEhsbDY4OGQwWlJNNl9MOGxHT3EzQ1pOdyIsImNsaWVudEV4dGVuc2lvbnMiOnt9LCJoYXNoQWxnb3JpdGhtIjoiU0hBLTI1NiIsIm9yaWdpbiI6Imh0dHBzOi8vbG9jYWxob3N0OjQ0MzI5IiwidHlwZSI6IndlYmF1dGhuLmNyZWF0ZSJ9",
+   "attestationObject_b64url": "o2NmbXRkbm9uZWdhdHRTdG10oGhhdXRoRGF0YVjESZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2NBAAAAAAAAAAAAAAAAAAAAAAAAAAAAQP5qMmO-N9EBsS5XypZsACKT5BnIzQEGIwvGkujMdxIh8dsRXUEPgmvbmKxkLrGutagD0dvBR-83HP2xzrBIyyylAQIDJiABIVggptEJOFrHjlvwPRwuCHS-bbukC08qXy8RgkVlZVNPZygiWCBD4Qgq8xNbQGCTeaxHQliqs5e4hh3kQbROgwhdHGvg0A",
+   "upstream_ok": true
+  },
+  {
+   "file": "Tests/Fido2.Tests/TestFiles/json2.json",
+   "line": 6,
+   "name": "json2.json",
+   "device": "a security key or platform (packed)",
+   "fmt": "packed",
+   "aaguid": "42383245443733433846423445354132",
+   "rp_id": "webauthn.org",
+   "origins": [
+    "https://webauthn.org"
+   ],
+   "challenge_b64url": "uVX88IgRa0SSrMIRT_q7cRcdfgfRBxCgn_pkpUAnXJK2zOb307wd1OLXQ0AuNaMtBR3amk6HYzp-_VxJTPpwGw",
+   "credential_id_b64url": "sL39APyTmisrjh11vghaqNfuruLQmCfR0c1ryKtaQ81jkEhNa5u9xLTnkibvXC9YpzBLFwWEZ3k9CR_sxzm_pWYbBOtKxeZu9z2GT8b6QW4iQvRlyumCT3oENx_8401r",
+   "clientDataJSON_b64url": "eyJjaGFsbGVuZ2UiOiJ1Vlg4OElnUmEwU1NyTUlSVF9xN2NSY2RmZ2ZSQnhDZ25fcGtwVUFuWEpLMnpPYjMwN3dkMU9MWFEwQXVOYU10QlIzYW1rNkhZenAtX1Z4SlRQcHdHdyIsIm9yaWdpbiI6Imh0dHBzOi8vd2ViYXV0aG4ub3JnIiwidG9rZW5CaW5kaW5nIjp7InN0YXR1cyI6Im5vdC1zdXBwb3J0ZWQifSwidHlwZSI6IndlYmF1dGhuLmNyZWF0ZSJ9",
+   "attestationObject_b64url": "o2NmbXRmcGFja2VkZ2F0dFN0bXSjY2FsZyZjc2lnWEgwRgIhAIsK0Wr9tmud-waIYoQw20UWi7DL_gDx_PNG3PB57eHLAiEAtRyd-4JI2pCVX-dDz4mbHc_AkvC3d_4qnBBa3n2I_hVjeDVjg1kCRTCCAkEwggHooAMCAQICEBWfe8LNiRjxKGuTSPqfM-IwCgYIKoZIzj0EAwIwSTELMAkGA1UEBhMCQ04xHTAbBgNVBAoMFEZlaXRpYW4gVGVjaG5vbG9naWVzMRswGQYDVQQDDBJGZWl0aWFuIEZJRE8yIENBLTEwIBcNMTgwNDExMDAwMDAwWhgPMjAzMzA0MTAyMzU5NTlaMG8xCzAJBgNVBAYTAkNOMR0wGwYDVQQKDBRGZWl0aWFuIFRlY2hub2xvZ2llczEiMCAGA1UECwwZQXV0aGVudGljYXRvciBBdHRlc3RhdGlvbjEdMBsGA1UEAwwURlQgQmlvUGFzcyBGSURPMiBVU0IwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAASABnVcWfvJSbAVqNIKkliXvoMKsu_oLPiP7aCQlmPlSMcfEScFM7QkRnidTP7hAUOKlOmDPeIALC8qHddvTdtdo4GJMIGGMB0GA1UdDgQWBBR6VIJCgGLYiuevhJglxK-RqTSY8jAfBgNVHSMEGDAWgBRNO9jEZxUbuxPo84TYME-daRXAgzAMBgNVHRMBAf8EAjAAMBMGCysGAQQBguUcAgEBBAQDAgUgMCEGCysGAQQBguUcAQEEBBIEEEI4MkVENzNDOEZCNEU1QTIwCgYIKoZIzj0EAwIDRwAwRAIgJEtFo76I3LfgJaLGoxLP-4btvCdKIsEFLjFIUfDosIcCIDQav04cJPILGnPVPazCqfkVtBuyOmsBbx_v-ODn-JDAWQH_MIIB-zCCAaCgAwIBAgIQFZ97ws2JGPEoa5NI-p8z4TAKBggqhkjOPQQDAjBLMQswCQYDVQQGEwJDTjEdMBsGA1UECgwURmVpdGlhbiBUZWNobm9sb2dpZXMxHTAbBgNVBAMMFEZlaXRpYW4gRklETyBSb290IENBMCAXDTE4MDQxMDAwMDAwMFoYDzIwMzgwNDA5MjM1OTU5WjBJMQswCQYDVQQGEwJDTjEdMBsGA1UECgwURmVpdGlhbiBUZWNobm9sb2dpZXMxGzAZBgNVBAMMEkZlaXRpYW4gRklETzIgQ0EtMTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABI5-YAnswRZlzKD6w-lv5Qg7lW1XJRHrWzL01mc5V91n2LYXNR3_S7mA5gupuTO5mjQw8xfqIRMHVr1qB3TedY-jZjBkMB0GA1UdDgQWBBRNO9jEZxUbuxPo84TYME-daRXAgzAfBgNVHSMEGDAWgBTRoZhNgX_DuWv2B2e9UBL-kEXxVDASBgNVHRMBAf8ECDAGAQH_AgEAMA4GA1UdDwEB_wQEAwIBBjAKBggqhkjOPQQDAgNJADBGAiEA-3-j0kBHoRFQwnhWbSHMkBaY7KF_TztINFN5ymDkwmUCIQDrCkPBiMHXvYg-kSRgVsKwuVtYonRvC588qRwpLStZ7FkB3DCCAdgwggF-oAMCAQICEBWfe8LNiRjxKGuTSPqfM9YwCgYIKoZIzj0EAwIwSzELMAkGA1UEBhMCQ04xHTAbBgNVBAoMFEZlaXRpYW4gVGVjaG5vbG9naWVzMR0wGwYDVQQDDBRGZWl0aWFuIEZJRE8gUm9vdCBDQTAgFw0xODA0MDEwMDAwMDBaGA8yMDQ4MDMzMTIzNTk1OVowSzELMAkGA1UEBhMCQ04xHTAbBgNVBAoMFEZlaXRpYW4gVGVjaG5vbG9naWVzMR0wGwYDVQQDDBRGZWl0aWFuIEZJRE8gUm9vdCBDQTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJ3wCm47zF9RMtW-pPlkEHTVTLfSYBlsidz7zOAUiuV6k36PvtKAI_-LZ8MiC9BxQUfUrfpLY6klw344lwLq7POjQjBAMB0GA1UdDgQWBBTRoZhNgX_DuWv2B2e9UBL-kEXxVDAPBgNVHRMBAf8EBTADAQH_MA4GA1UdDwEB_wQEAwIBBjAKBggqhkjOPQQDAgNIADBFAiEAt7E9ZQYxnhfsSk6c1dSmFNnJGoU3eJiycs2DoWh7-IoCIA9iWJH8h-UOAaaPK66DtCLe6GIxdpIMv3kmd1PRpWqsaGF1dGhEYXRhWOSVaQiPHs7jIylUA129ENfK45EwWidRtVm7j9fLsim91EEAAAABQjgyRUQ3M0M4RkI0RTVBMgBgsL39APyTmisrjh11vghaqNfuruLQmCfR0c1ryKtaQ81jkEhNa5u9xLTnkibvXC9YpzBLFwWEZ3k9CR_sxzm_pWYbBOtKxeZu9z2GT8b6QW4iQvRlyumCT3oENx_8401rpQECAyYgASFYIFkdweEE6mWiIAYPDoKz3881Aoa4sn8zkTm0aPKKYBvdIlggtlG32lxrang8M0tojYJ36CL1VMv2pZSzqR_NfvG88bA",
+   "upstream_ok": true
+  },
+  {
+   "file": "Tests/Fido2.Tests/TestFiles/attestationResultTrustKeyT110.json",
+   "line": 6,
+   "name": "attestationResultTrustKeyT110.json",
+   "device": "TrustKey T110",
+   "fmt": "packed",
+   "aaguid": "da776f39f6c84a89b2521d86137a46ba",
+   "rp_id": "localhost",
+   "origins": [
+    "https://localhost:44329"
+   ],
+   "challenge_b64url": "o8oCrLEUQ9f8R1SgrTkIPO_RgxpE__Vy9OI2f1g2gpM",
+   "credential_id_b64url": "ZbD3cjKR8Yv-zlOnftHDmilWndf88zBE5pQXI6CJAGisocMcgrs308kyaVfTx6jipklFqro4McJTGKM-zoOeRMEyONInoFsHfQqwjHnfLkGFtbG1zZlFHF5pbw6hT9M56kbrOlqw8aRoIek2lT87Tl7tJJm7wgKMN1tBrEfd-i-ySoec09BgaLo85Mn8p95UVWcbDUmJjmRtU-_ACMlLJ_Es8kZiwiHEQxmbYXxuaGsObkcEqVSjzs7b1tnVjZYx",
+   "clientDataJSON_b64url": "eyJ0eXBlIjoid2ViYXV0aG4uY3JlYXRlIiwiY2hhbGxlbmdlIjoibzhvQ3JMRVVROWY4UjFTZ3JUa0lQT19SZ3hwRV9fVnk5T0kyZjFnMmdwTSIsIm9yaWdpbiI6Imh0dHBzOi8vbG9jYWxob3N0OjQ0MzI5IiwiY3Jvc3NPcmlnaW4iOmZhbHNlLCJvdGhlcl9rZXlzX2Nhbl9iZV9hZGRlZF9oZXJlIjoiZG8gbm90IGNvbXBhcmUgY2xpZW50RGF0YUpTT04gYWdhaW5zdCBhIHRlbXBsYXRlLiBTZWUgaHR0cHM6Ly9nb28uZ2wveWFiUGV4In0",
+   "attestationObject_b64url": "o2NmbXRmcGFja2VkZ2F0dFN0bXSjY2FsZyZjc2lnWEcwRQIhAOpgB9FhOuyj6OP6cET0tVeqgsQrNw33kY_CMWCCLnZiAiAkOJ60MrFZUZ8X292BD29OsM4qmx8mtxTa70PWxjXj9WN4NWOBWQLCMIICvjCCAmSgAwIBAgIUbSbI6s4Qx1-er2XBxzA8PTMCSNwwCgYIKoZIzj0EAwIwga8xCzAJBgNVBAYTAktSMREwDwYDVQQIDAhTZW91bC1TaTETMBEGA1UEBwwKR2FuZ25hbS1HdTEXMBUGA1UECgwOZVdCTSBDby4sIEx0ZC4xIjAgBgNVBAsMGUF1dGhlbnRpY2F0b3IgQXR0ZXN0YXRpb24xHDAaBgNVBAMME2VXQk0gQ0EgQ2VydGlmaWNhdGUxHTAbBgkqhkiG9w0BCQEWDmluZm9AZS13Ym0uY29tMB4XDTIwMDIwNDA3MzIyOFoXDTMwMDEzMTA3MzIyOFowgbExCzAJBgNVBAYTAktSMREwDwYDVQQIDAhTZW91bC1TaTETMBEGA1UEBwwKR2FuZ25hbS1HdTEXMBUGA1UECgwOZVdCTSBDby4sIEx0ZC4xIjAgBgNVBAsMGUF1dGhlbnRpY2F0b3IgQXR0ZXN0YXRpb24xHzAdBgNVBAMMFmVXQk0gRklETzIgQ2VydGlmaWNhdGUxHDAaBgkqhkiG9w0BCQEWDWluZm9AZXdibS5jb20wWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAQmqmSvgzKxMMv-ijqh76PWiIp56UXY5ryV_6jkqwWyPOiwOMS-PydoiOySfZiLjH3_xx-q4G4k5MbSwcK_H39to1owWDAJBgNVHRMEAjAAMB8GA1UdIwQYMBaAFLcn9_GIC_baKt0Gz3xI4OEXuRT-MB0GA1UdDgQWBBSGdqev0cXbCCX7KjeOPh-Z4LVcPjALBgNVHQ8EBAMCBeAwCgYIKoZIzj0EAwIDSAAwRQIhANtd7iRZz4NT7aibS9QlREwMv3WrKKo2dSxCJ1UmI64pAiA_Ft56DkDgV967YtwLl4Ay3iavuLx-bDXHvzOl4EKM_WhhdXRoRGF0YVkBREmWDeWIDoxodDQXD2R2YFuP5K65ooYyx5lc87qDHZdjRQAAAE_ad2859shKibJSHYYTeka6AMBlsPdyMpHxi_7OU6d-0cOaKVad1_zzMETmlBcjoIkAaKyhwxyCuzfTyTJpV9PHqOKmSUWqujgxwlMYoz7Og55EwTI40iegWwd9CrCMed8uQYW1sbXNmUUcXmlvDqFP0znqRus6WrDxpGgh6TaVPztOXu0kmbvCAow3W0GsR936L7JKh5zT0GBoujzkyfyn3lRVZxsNSYmOZG1T78AIyUsn8SzyRmLCIcRDGZthfG5oaw5uRwSpVKPOztvW2dWNljGlAQIDJiABIVggi2MvZHIrS214mLaZbs5su0L_gkXClDil7QMUDorTzo0iWCBOQQ7hUj0JQEed7sPdd5Psv7L_fAG2sERoeftYKoSCKA",
+   "upstream_ok": true
+  }
+ ]
+}
