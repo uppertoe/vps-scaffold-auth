@@ -2,6 +2,10 @@
 # The format is described at the top of internal/roles/manifest.go. Fields are
 # separated by one TAB. Phase 3 of the app-roles work renders this file from the
 # apps' Caddy snippets; until then it is written by hand.
+#
+# The @contract line is the guard contract of the catalogue beside it
+# (deploy/auth.caddy, whose first line declares it), as the renderer copies it.
+@contract	1
 
 caffeine	user	User	caffeine.{$DOMAIN}
 @label	caffeine	Caffeine

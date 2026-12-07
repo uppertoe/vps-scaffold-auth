@@ -16,6 +16,7 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -37,6 +38,7 @@ import (
 func main() {
 	healthcheck := flag.Bool("healthcheck", false, "probe the local /healthz endpoint and exit")
 	checkConfig := flag.Bool("check-config", false, "load and check the configuration as a start would, without listening, writing the database or sending mail, and exit")
+	checkGuards := flag.String("check-guards", "", "check the Caddy catalogue at `file` (apps/auth/auth.caddy) against the guard contract its first line declares, print any difference, and exit; it needs no settings")
 	totpEnroll := flag.String("totp-enroll", "", "provision a TOTP secret for an admin `email`, print the otpauth URL, and exit")
 	totpRemove := flag.String("totp-remove", "", "remove the stored TOTP secret for an admin `email`, and exit")
 	genSigningKey := flag.Bool("gen-signing-key", false, "print a new AUTH_SIGNING_KEY (hex) on the first line and its signing-keys.pub line on the second, and exit")
@@ -46,6 +48,12 @@ func main() {
 	flag.Parse()
 	// The process log is JSON lines with times in UTC (internal/proclog).
 	proclog.Setup(os.Stderr)
+	// A command flag given an empty value must stop here, not fall through
+	// to starting the gateway.
+	if empty := emptyCommandFlags(flag.CommandLine); len(empty) > 0 {
+		fmt.Fprintf(os.Stderr, "-%s needs a value\n", strings.Join(empty, ", -"))
+		os.Exit(2)
+	}
 
 	if *initPath != "" {
 		os.Exit(runInit(initOptions{path: *initPath, profile: *initProfile,
@@ -56,6 +64,9 @@ func main() {
 	}
 	if *genSigningKey {
 		os.Exit(runGenSigningKey(os.Stdout))
+	}
+	if *checkGuards != "" {
+		os.Exit(runCheckGuards(*checkGuards, os.Stdout, os.Stderr))
 	}
 	if *checkConfig {
 		os.Exit(runCheckConfig(os.Stdout, os.Stderr))
@@ -431,4 +442,21 @@ func namesEveryAddress(own []netip.Addr, local netsplit.LocalAddrs) bool {
 		}
 	}
 	return true
+}
+
+// commandFlags are the flags that take a value and run a command instead of
+// the gateway.
+var commandFlags = []string{"check-guards", "init", "seed", "totp-enroll", "totp-remove"}
+
+// emptyCommandFlags returns the command flags set on the command line with
+// an empty value, such as -check-guards "", which the checks in main would
+// otherwise read as not given.
+func emptyCommandFlags(fs *flag.FlagSet) []string {
+	var empty []string
+	fs.Visit(func(f *flag.Flag) {
+		if slices.Contains(commandFlags, f.Name) && strings.TrimSpace(f.Value.String()) == "" {
+			empty = append(empty, f.Name)
+		}
+	})
+	return empty
 }

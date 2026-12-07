@@ -99,6 +99,12 @@ func FillRateLimits(c *Config) {
 	}
 }
 
+// The values of GUARD_CONTRACT.
+const (
+	GuardContractWarn    = "warn"
+	GuardContractEnforce = "enforce"
+)
+
 // Config holds every runtime setting. All fields are derived from environment
 // variables documented in .env.example.
 type Config struct {
@@ -320,6 +326,16 @@ type Config struct {
 	// small server makes tens of thousands of decisions a second.
 	LogDecisions bool
 
+	// GuardContract is GUARD_CONTRACT: GuardContractWarn, the default in
+	// this release, or GuardContractEnforce. Any other value is logged as an
+	// error and read as warn. Under enforce, -check-config
+	// reports a manifest that declares an older guard contract than the
+	// gateway relies on as a problem, so a deploy that runs the check stops; under warn it
+	// reports it as a warning. A start only logs it, under either.
+	// Transitional: enforce becomes the default in a later release, and the
+	// setting is then removed (security/defaults.md).
+	GuardContract string
+
 	SQLitePath string
 	ListenAddr string
 }
@@ -457,6 +473,17 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 	c.AuditRetention = AuditRetention
 	if c.AccessReviewUnused, c.AccessReviewNotice, err = accessReview(getenv("ACCESS_REVIEW_UNUSED", ""), getenv("ACCESS_REVIEW_NOTICE", "")); err != nil {
 		return nil, err
+	}
+	switch v := strings.ToLower(strings.TrimSpace(getenv("GUARD_CONTRACT", ""))); v {
+	case "", GuardContractWarn:
+		c.GuardContract = GuardContractWarn
+	case GuardContractEnforce:
+		c.GuardContract = GuardContractEnforce
+	default:
+		// The guard contract never stops a start, so a value the gateway
+		// does not know is logged and read as warn.
+		logf("ERROR guard contract: GUARD_CONTRACT is %q, which is neither warn nor enforce; the gateway uses warn", v)
+		c.GuardContract = GuardContractWarn
 	}
 	switch v := strings.TrimSpace(getenv("LOG_DECISIONS", "")); v {
 	case "", "off":

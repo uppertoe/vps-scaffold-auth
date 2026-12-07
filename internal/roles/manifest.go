@@ -8,6 +8,7 @@ import (
 	"bufio"
 	"io"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -42,6 +43,18 @@ import (
 //	                                      person do, shown where an
 //	                                      administrator gives the role
 //
+// One more keyword line names no app. It declares which guard contract the
+// Caddy catalogue the manifest was rendered beside keeps: the exact guard,
+// gate and helper snippets the gateway relies on, which
+// internal/guardcontract/versions/N.caddy defines for each version:
+//
+//	@contract<TAB>N                   the catalogue's guard contract
+//
+// N is a whole number from 1. A malformed contract line is logged and
+// skipped. Only the first contract line is read, valid or not: every later
+// one is logged and skipped. A manifest without a valid first line declares
+// contract 0.
+//
 // A role note is plain text, at most MaxRoleNoteLen characters, with no
 // control characters; a longer or malformed note, a note for an undeclared
 // role or a card role, and a second note for one role are each logged and
@@ -74,7 +87,12 @@ const (
 	lineCardPage = "@card-page"
 	lineCardRole = "@card-role"
 	lineRoleNote = "@role-note"
+	lineContract = "@contract"
 )
+
+// maxContract is the largest guard contract a manifest may declare, so that
+// a mistyped number is refused rather than read as a contract far ahead.
+const maxContract = 1000
 
 // MaxRoleNoteLen is the longest role note, in characters.
 const MaxRoleNoteLen = 160
@@ -122,6 +140,9 @@ type CardPage struct {
 // Manifest is every app the gateway decides by role.
 type Manifest struct {
 	Apps map[string]*App
+	// Contract is the guard contract the @contract line declares; 0 when
+	// the manifest has none.
+	Contract int
 }
 
 // ServesHost reports whether host (lower-case, without a port) is one of
@@ -346,7 +367,17 @@ func ParseManifest(r io.Reader, domain string, logf func(format string, args ...
 	// Card pages are checked against the paths and the card roles, so they
 	// are read last.
 	var cards []keywordLine
+	contract, sawContract := 0, false
 	for _, k := range keywords {
+		if k.f[0] == lineContract {
+			if sawContract {
+				logf("app roles: line %d: a second %s line", k.n, k.f[0])
+				continue
+			}
+			sawContract = true
+			contract = parseContract(k, logf)
+			continue
+		}
 		if k.f[0] == lineCardPage {
 			cards = append(cards, k)
 			continue
@@ -356,7 +387,23 @@ func ParseManifest(r io.Reader, domain string, logf func(format string, args ...
 	for _, k := range cards {
 		parseKeyword(apps, k, logf)
 	}
-	return Manifest{Apps: apps}
+	return Manifest{Apps: apps, Contract: contract}
+}
+
+// parseContract reads a @contract line and returns the contract it declares,
+// or 0 when the line is malformed.
+func parseContract(k keywordLine, logf func(string, ...any)) int {
+	if len(k.f) != 2 {
+		logf("app roles: line %d: %s wants 2 tab-separated fields, got %d", k.n, k.f[0], len(k.f))
+		return 0
+	}
+	v := strings.TrimSpace(k.f[1])
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 1 || n > maxContract || v != strconv.Itoa(n) {
+		logf("app roles: line %d: %s needs a whole number from 1 to %d, not %q", k.n, k.f[0], maxContract, v)
+		return 0
+	}
+	return n
 }
 
 // keywordFields is how many fields each keyword line has.

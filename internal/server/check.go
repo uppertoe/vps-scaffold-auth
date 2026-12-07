@@ -83,15 +83,30 @@ func refuseAuthHostApps(publicURL string, m roles.Manifest) error {
 
 // CheckConfig makes the checks New makes on a loaded configuration without
 // reading or writing a store (see prepare). It returns the error that would
-// stop New, and passes each skipped manifest line to skipped.
-func CheckConfig(cfg *config.Config, skipped func(string, ...any)) error {
-	_, err := prepare(cfg, skipped)
-	return err
+// stop New, and passes each skipped manifest line to skipped. It also
+// compares the manifest's guard contract with the one the gateway needs:
+// under GUARD_CONTRACT=enforce an older one is an error, which stops a
+// deploy that runs the check, although a start only logs it; under warn, guard is the line a
+// start would log, or "".
+func CheckConfig(cfg *config.Config, skipped func(string, ...any)) (guard string, err error) {
+	p, err := prepare(cfg, skipped)
+	if err != nil {
+		return "", err
+	}
+	guard = guardContractShortfall(p.appRoles)
+	if guard != "" && cfg.GuardContract == config.GuardContractEnforce {
+		return "", fmt.Errorf("%s (GUARD_CONTRACT=enforce)", guard)
+	}
+	return guard, nil
 }
 
 // CheckManifest reads the app-roles manifest as New does, for -check-config
-// when the rest of the configuration did not load.
-func CheckManifest(path, domain string, skipped func(string, ...any)) error {
-	_, err := loadAppRoles(path, domain, skipped)
-	return err
+// when the rest of the configuration did not load. guard is as for
+// CheckConfig.
+func CheckManifest(path, domain string, skipped func(string, ...any)) (guard string, err error) {
+	m, err := loadAppRoles(path, domain, skipped)
+	if err != nil {
+		return "", err
+	}
+	return guardContractShortfall(m), nil
 }

@@ -87,8 +87,11 @@ Notes:
 - **Never publish the auth or app container's ports** — only Caddy may reach
   them; that header-trust boundary is the security model.
 - Remove the `whoami` service once you've confirmed the flow, and protect your
-  real apps by declaring their roles in `app-roles.tsv` and adding
-  `import role "<app>" "<role>" <upstream>` to their Caddy site blocks.
+  real apps by declaring their roles in `app-roles.tsv` and adding two lines
+  to each app's Caddy site block: `vars scaffold_gateway auth:8080`, which
+  names the gateway the guard asks, and
+  `import role "<app>" "<role>" <upstream>`. A site without the first line
+  admits nobody.
 - For running this inside an existing scaffold server repo (shared external
   `caddy` network) instead of standalone, use the compose in the parent
   [`deploy/`](../) directory.

@@ -1,4 +1,10 @@
-# Caddy config for the standalone example. {$DOMAIN} comes from the environment.
+# guard-contract: 1
+#
+# The guard contract of this catalogue; see the first line of
+# deploy/auth.caddy. It must stay the first line, and app-roles.tsv beside it
+# declares the same number as @contract.
+
+# Caddy config for the standalone example. DOMAIN comes from the environment.
 {
 	# Uncomment and set a contact address for Let's Encrypt:
 	# email you@example.com
@@ -7,15 +13,18 @@
 # The guards below are copied from deploy/auth.caddy; see the comments there
 # and the README for the whole catalogue. A protected site imports ONE guard,
 # naming its app and role, which must be declared in app-roles.tsv; the LAST
-# argument is the app's upstream address.
+# argument is the app's upstream address. Each guarded site also names the
+# gateway its guard asks, as a literal address at the top of its block:
 #
+#   vars scaffold_gateway auth:8080
 #   import role "demo" "user" whoami:80
 #
 # Some routes need no login at all (a webhook receiver, a health check, a public
 # landing page). Give those a plain reverse_proxy with strip_public, and let a
 # fallback handle protect the rest:
 #
-#   app.{$DOMAIN} {
+#   app.example.org {
+#       vars scaffold_gateway auth:8080
 #       @public path /webhooks/* /healthz
 #       handle @public {
 #           reverse_proxy app:3000 {
@@ -29,9 +38,10 @@
 
 # The gate for a role guard: it names the app and the role in X-Auth-App and
 # X-Auth-Role, and copies Remote-Roles, the roles the person holds in the app,
-# to the upstream. Args: app, role.
+# to the upstream. Args: app, role. The gateway to ask is the one the site
+# names (vars scaffold_gateway), as in deploy/auth.caddy.
 (auth_gate_role) {
-	reverse_proxy auth:8080 {
+	reverse_proxy {vars.scaffold_gateway} {
 		method GET
 		rewrite /verify
 		header_up X-Forwarded-Method {method}
@@ -166,6 +176,12 @@
 # (Caddy otherwise preserves inbound X-Forwarded-For). Caddy faces clients
 # directly here, so {remote_host} is the real client.
 auth.{$DOMAIN} {
+	# The break-glass token rides in the URL path (/break/<token>), and so does
+	# an invitation's (/invite/<token>): neither request is written to the
+	# access log.
+	@breakglass path /break /break/* /invite/*
+	log_skip @breakglass
+
 	# The guards ask the gateway at /verify, and the container's health check
 	# asks it at /healthz, both over the internal network; neither is for a
 	# browser, so the public host answers 404 for exactly these two paths.
@@ -177,9 +193,10 @@ auth.{$DOMAIN} {
 	}
 }
 
-# A protected demo app. Visit https://app.{$DOMAIN}: you'll be redirected to the
+# A protected demo app. Visit https://app.<DOMAIN>: you'll be redirected to the
 # login, and after signing in you'll see the Remote-* identity headers echoed.
 # The session cookie is stripped before whoami sees it (folded into the guard).
 app.{$DOMAIN} {
+	vars scaffold_gateway auth:8080
 	import role "demo" "user" whoami:80
 }

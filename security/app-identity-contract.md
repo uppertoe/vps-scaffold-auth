@@ -129,6 +129,16 @@ forged signature under a small-order key
 - When the provider does not sign, `Remote-Assertion` is sent empty, so the
   guard's copy is empty rather than absent.
 
+The proxy's side of these guarantees is written down separately as the
+**guard contract**, a number of its own that faces the operator, not the
+apps. Each Caddy catalogue declares its guard contract on its first line
+(`# guard-contract: 1`), and the gateway's `-check-config` compares it with
+the oldest guard contract the gateway relies on (G92). The two numbers move
+independently: a new guard contract adds lines to the catalogue and changes
+nothing an app reads, and a new version of this contract need not change the
+catalogue. Guard contract 1 is the catalogue that keeps the guarantees above
+for version 1 of this contract.
+
 ## What an app must check
 
 The apps' kit (v0.13 and later, `gateway/assertion.go`) is the reference

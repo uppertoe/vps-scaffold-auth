@@ -14,17 +14,17 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/assertion` | 1 | 281 | 201 |
 | `internal/authz` | 1 | 258 | 177 |
 | `internal/breakglass` | 9 | 1941 | 1463 |
-| `internal/config` | 5 | 1341 | 914 |
+| `internal/config` | 5 | 1368 | 928 |
 | `internal/netsplit` | 1 | 130 | 91 |
 | `internal/otp` | 1 | 56 | 36 |
 | `internal/passkey` | 1 | 471 | 301 |
 | `internal/ratelimit` | 1 | 105 | 76 |
-| `internal/roles` | 2 | 761 | 550 |
+| `internal/roles` | 2 | 808 | 577 |
 | `internal/secretbox` | 1 | 184 | 113 |
 | `internal/session` | 3 | 859 | 504 |
 | `internal/totp` | 2 | 291 | 208 |
-| `internal/server` (38 of its 96 files, below) | 38 | 11248 | 7703 |
-| **Total** | **66** | **17926** | **12337** |
+| `internal/server` (38 of its 97 files, below) | 38 | 11253 | 7706 |
+| **Total** | **66** | **18005** | **12381** |
 
 The files of `internal/server` counted:
 
@@ -58,7 +58,7 @@ The files of `internal/server` counted:
 | `route_access.go` | 147 | 114 |
 | `sealed_reseal.go` | 68 | 47 |
 | `seen_browser.go` | 117 | 70 |
-| `server.go` | 380 | 274 |
+| `server.go` | 385 | 277 |
 | `session_legacy.go` | 239 | 131 |
 | `sessions.go` | 449 | 319 |
 | `sessions_end.go` | 326 | 243 |
@@ -262,7 +262,7 @@ those two functions that calls either is a way in, and is listed here.
 The environment variables `internal/config` reads, found by its calls to `getenv`, `getbool`, `getint`,
 `getdur`, `gethexkey` and `getrate`, its rate-limit table, and `os.Getenv` and `os.LookupEnv`.
 
-55 settings are read by name, and 3 more are named after an app or a group.
+56 settings are read by name, and 3 more are named after an app or a group.
 
 | Setting |
 |---|
@@ -291,6 +291,7 @@ The environment variables `internal/config` reads, found by its calls to `getenv
 | `GROUP_FEED_ALERT_URL` |
 | `GROUP_FEED_AUTO_APPLY_AFTER` |
 | `GROUP_FEED_ROTATING` |
+| `GUARD_CONTRACT` |
 | `LISTEN_ADDR` |
 | `LOGIN_NOTICE` |
 | `LOG_DECISIONS` |
