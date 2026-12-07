@@ -266,7 +266,7 @@ func TestCheckConfigBad(t *testing.T) {
 	}{
 		{"bad duration", func(t *testing.T, _ string) { t.Setenv("SESSION_TTL", "two hours") },
 			[]string{"problem: config: SESSION_TTL"}},
-		{"bad network range", func(t *testing.T, _ string) { t.Setenv("NETWORK_RANGES", "rch=10.0.0.0/33") },
+		{"bad network range", func(t *testing.T, _ string) { t.Setenv("NETWORK_RANGES", "ward=10.0.0.0/33") },
 			[]string{"problem: config: NETWORK_RANGES", `"10.0.0.0/33"`}},
 		{"no at-rest key", func(t *testing.T, _ string) { t.Setenv("DATA_ENCRYPTION_KEY", "") },
 			[]string{"problem: config: DATA_ENCRYPTION_KEY is required", "openssl rand -hex 32"}},
