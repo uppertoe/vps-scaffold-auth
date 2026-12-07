@@ -17,7 +17,7 @@ import "strings"
 // ("%2e%2e;", or "%252e%252e;" for an app that decodes twice). No page a
 // browser asks for has such a segment, since a browser removes dot segments
 // before it sends a request, so the gateway refuses them all, as it refuses a
-// request for an app or role the manifest does not declare (roleRequest).
+// request for an app or role the manifest does not declare (policy.GuardProblem).
 func hasDotSegment(uri string) bool {
 	path := uri
 	if i := strings.IndexByte(path, '?'); i >= 0 {

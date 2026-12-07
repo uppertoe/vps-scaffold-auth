@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
+	"github.com/uppertoe/vps-scaffold-auth/internal/policy"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
@@ -139,7 +140,7 @@ func TestListAssignmentIgnoresTierToken(t *testing.T) {
 	srv.roleCache.state, srv.roleCache.at, srv.roleCache.ok = st, srv.now(), true
 	srv.roleCache.mu.Unlock()
 	wantDenied(t, "a list assignment named after the tier", c.get("/verify", roleGuard("enquiries", "")))
-	if got := sessionLists(&session.Identity{Groups: "guest,fellows,user,admin"}); len(got) != 1 || !got["fellows"] {
-		t.Errorf("sessionLists = %v, want fellows only", got)
+	if got := policy.Lists("guest,fellows,user,admin"); len(got) != 1 || !got["fellows"] {
+		t.Errorf("policy.Lists = %v, want fellows only", got)
 	}
 }

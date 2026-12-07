@@ -156,7 +156,7 @@ func TestAssertionForAPersonAndANetwork(t *testing.T) {
 
 // A break-glass card is a card in its own app; a person guard refuses it.
 // (In another app inside its network it is admitted as a network reader,
-// through verifyByNetwork and admit, which TestAssertionForAPersonAndANetwork
+// by policy.Decide and admit, which TestAssertionForAPersonAndANetwork
 // covers.)
 func TestAssertionForACard(t *testing.T) {
 	srv, _, admin := cardRolesAdmin(t, "RDH=10.0.0.0/8")

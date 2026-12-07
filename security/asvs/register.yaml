@@ -1275,11 +1275,14 @@
     - test TestUndeclaredRoleGuardIsRefusedAsAGuard
     - test TestUndeclaredRoleNeitherAdmitsNorIsSent
     - test TestAccountDeleteChecksEachRefuseAlone
+    - test TestDecideExhaustively
+    - test TestWithdrawnCardIsNeverAdmittedAsACard
     - row G5
     - row G48
     - row C10
     - row G43
     - row G63
+    - row G89
     - mutation SM39
     - mutation SM41
     - mutation SM54
@@ -1296,6 +1299,12 @@
     - mutation SM106
     - test TestGivingAgainResetsTheClock
     - test TestRemovalKeepsAGrantGivenDuringTheRun
+    - mutation SM71
+    - mutation SM73
+    - mutation SM74
+    - mutation SM75
+    - mutation SM76
+    - mutation SM77
   note: "Admin pages need the admin tier, and each app path admits only its declared role. A role given to one person and unused for 180 days is removed after a notice, so a person's explicit permissions do not outlast their use (G86). The mutation catalogue found two checks that no test held alone: the refusal of a guard naming an undeclared role, which the role check behind it also refuses (SM39), and the refusal to delete the account of an address added to ADMIN_EMAILS while it held a guest session (SM54). TestUndeclaredRoleGuardIsRefusedAsAGuard and a case of TestAccountDeleteChecksEachRefuseAlone now hold them."
 - id: V8.2.2
   level: 1
@@ -2338,6 +2347,8 @@
     - test TestRoleDataNeverLoaded
     - row G61
     - mutation SM47
+    - mutation SM72
+    - mutation SM79
   note: "When the database or role data cannot be read, the gateway keeps existing sessions for a bounded time and then refuses."
 - id: V16.5.3
   level: 2

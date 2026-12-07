@@ -567,13 +567,13 @@
   control: "A guard asking for a role the manifest does not declare is refused."
   row: C10
   asvs: V8.2.1
-  file: internal/server/app_roles.go
+  file: internal/policy/policy.go
   package: ./internal/server
   tests:
     - TestRoleGuardRefusesMisconfiguredGuards
     - TestUndeclaredRoleGuardIsRefusedAsAGuard
   find: |
-    	case !s.appRoles.Has(app, role):
+    	case !m.Has(app, role):
   replace: |
     	case false:
 
@@ -594,12 +594,12 @@
   control: "An assignment for a role the manifest no longer declares neither admits nor is sent."
   row: G43
   asvs: V8.2.1
-  file: internal/server/app_roles.go
+  file: internal/policy/policy.go
   package: ./internal/server
   tests:
     - TestUndeclaredRoleNeitherAdmitsNorIsSent
   find: |
-    		if s.appRoles.Has(app, r) {
+    		if m.Has(app, r) {
     			out = append(out, r)
   replace: |
     		if true {
@@ -1081,14 +1081,14 @@
   control: "A guest's admission counts as use only through a grant given to the guest's address, so a stranger writes no record of use."
   row: G86
   asvs: V8.2.1
-  file: internal/server/app_roles.go
+  file: internal/server/admission.go
   package: ./internal/server
   tests:
     - TestGuestUseCountsOnlyThroughAPersonGrant
   find: |
-    		s.roleUse.record(r.Context(), id.Email, app, now, func() bool { return s.holdsPersonGrant(r.Context(), id.Email, app, now) })
+    			s.roleUse.record(r.Context(), id.Email, d.App, now, func() bool { return s.holdsPersonGrant(r.Context(), id.Email, d.App, now) })
   replace: |
-    		s.roleUse.record(r.Context(), id.Email, app, now, func() bool { return true })
+    			s.roleUse.record(r.Context(), id.Email, d.App, now, func() bool { return true })
 
 # The guard contract (internal/roles/manifest.go, internal/server, internal/config)
 
@@ -1226,3 +1226,129 @@
     	if !complete || ctx.Err() != nil {
   replace: |
     	if (!complete && false) || ctx.Err() != nil {
+
+# The admission step (internal/policy/policy.go)
+
+- id: SM71
+  control: "A withdrawn card is never admitted as a card."
+  row: G89
+  asvs: V8.2.1
+  file: internal/policy/policy.go
+  package: ./internal/policy
+  tests:
+    - TestDecideExhaustively
+    - TestWithdrawnCardIsNeverAdmittedAsACard
+  find: |
+    	return problem == "" && c != nil && c.Active && c.App == app
+  replace: |
+    	return problem == "" && c != nil && c.App == app
+
+- id: SM72
+  control: "Decide admits no session while the role data is unavailable (defence in depth: /verify answers 503 before renewal, SM79)."
+  row: G89
+  asvs: V16.5.2
+  file: internal/policy/policy.go
+  package: ./internal/policy
+  tests:
+    - TestDecideExhaustively
+  find: |
+    	if in.RoleDataUnavailable {
+    		return d.unavailable()
+    	}
+    	if !g.Named {
+  replace: |
+    	if false {
+    		return d.unavailable()
+    	}
+    	if !g.Named {
+
+- id: SM73
+  control: "At a person guard the client's network gives a session nothing."
+  row: G89
+  asvs: V8.2.1
+  file: internal/policy/policy.go
+  package: ./internal/policy
+  tests:
+    - TestDecideExhaustively
+    - TestDecideReferenceTable
+  find: |
+    		sub.Addr = netip.Addr{}
+  replace: |
+    		sub.Addr = rd.Addr
+
+- id: SM74
+  control: "A person guard never admits a request with no session, even from a network."
+  row: G89
+  asvs: V8.2.1
+  file: internal/policy/policy.go
+  package: ./internal/policy
+  tests:
+    - TestDecideExhaustively
+    - TestDecideReferenceTable
+  find: |
+    		if !g.Named || g.Person {
+  replace: |
+    		if !g.Named {
+
+- id: SM75
+  control: "A guest or member is decided without the lists that have become staff only."
+  row: G89
+  asvs: V8.2.1
+  file: internal/policy/policy.go
+  package: ./internal/policy
+  tests:
+    - TestDecideExhaustively
+    - TestDecideReferenceTable
+  find: |
+    		d.Groups = withoutStaffOnly(rd.Groups, in.Grants.StaffOnly)
+  replace: |
+    		d.Groups = rd.Groups
+
+- id: SM76
+  control: "A refusal is decided again only for a person or a guest whose groups a fresh read could change."
+  row: G89
+  asvs: V8.2.1
+  file: internal/policy/policy.go
+  package: ./internal/policy
+  tests:
+    - TestDecideExhaustively
+    - TestDecideReferenceTable
+  find: |
+    	d.MayRecheck = !rd.Renewed && rd.Kind != Card
+  replace: |
+    	d.MayRecheck = true
+
+- id: SM77
+  control: "A card outside its own app is answered as an anonymous visitor at its address, never as the card."
+  row: G89
+  asvs: V8.2.1
+  file: internal/policy/policy.go
+  package: ./internal/policy
+  tests:
+    - TestDecideExhaustively
+    - TestDecideReferenceTable
+  find: |
+    	if rd.Kind == Card && !cardForGuard(in) && d.byNetwork(in) {
+  replace: |
+    	if false {
+
+- id: SM79
+  control: "While the role data is unavailable, /verify answers a session 503 before renewal and decides nothing from memory."
+  row: G61
+  asvs: V16.5.2
+  file: internal/server/verify.go
+  package: ./internal/server
+  tests:
+    - TestOutageCeiling
+  find: |
+    		if s.rolesUnavailable(r.Context()) {
+    			s.renderUnavailable(w, s.reconstructOriginalURL(r))
+    			return
+    		}
+    		renewed := false
+  replace: |
+    		if false {
+    			s.renderUnavailable(w, s.reconstructOriginalURL(r))
+    			return
+    		}
+    		renewed := false

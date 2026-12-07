@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
+	"github.com/uppertoe/vps-scaffold-auth/internal/policy"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 )
 
@@ -172,36 +173,12 @@ func (s *Server) verify(w http.ResponseWriter, r *http.Request, now time.Time) (
 			}
 			renewed = true
 		}
-		// Per-app authorization, by app roles (app_roles.go). Every guard names
-		// its app in X-Auth-App; a request that names none is refused, since
-		// it comes from a hand-rolled or misconfigured guard. An authenticated
-		// but unallowed principal is sent to a denial page, not back to login:
-		// they are already signed in, and their cookie is left untouched, so
-		// access to the apps they are allowed on keeps working.
-		if !wantsRoles(r) {
-			s.logRefusal(refusedGuard, r, "a guard that names no app", "host", r.Header.Get("X-Forwarded-Host"))
-			noteReason(w, reasonNoApp)
-			s.redirectToDenied(w, r)
-			return
-		}
-		// A guard that asks for a person admits only someone signed in as
-		// themselves. A break-glass card is sent to the denial page, which
-		// names the page its card opens and offers sign-in, so the holder is
-		// told what to do rather than sent round to sign in again.
-		if requiresPerson(r) && id.Kind == session.KindBreakGlass {
-			s.logRefusal(refusedRole, r, "a card at a guard that admits only a person", "card", id.Email, "host", r.Header.Get("X-Forwarded-Host"))
-			noteReason(w, reasonPersonOnly)
-			s.redirectToDeniedPerson(w, r)
-			return
-		}
-		// A break-glass card is the card's app's business only. In any other
-		// app its session is answered as an anonymous visitor at the same
-		// address would be: admitted only by a network the app gives a role
-		// to, and with no identity, so the app never sees the card's label.
-		if id.Kind == session.KindBreakGlass && !s.cardForGuard(r, id) && s.verifyByNetwork(w, r) {
-			return
-		}
-		s.verifyByRole(w, r, id, now, renewed)
+		// The admission step (admission.go): the guard, the card and network
+		// routing, and the roles held, decided by policy.Decide. A signed-in
+		// reader who is not admitted is sent to a denial page, not back to
+		// login, and their cookie is left untouched, so access to the apps
+		// they are allowed on keeps working.
+		s.admitSession(w, r, id, now, renewed)
 		return
 	}
 
@@ -222,15 +199,14 @@ func (s *Server) verify(w http.ResponseWriter, r *http.Request, now time.Time) (
 	// the role data cannot be relied on (rolesUnavailable: never read, or
 	// past outageCeiling), no network is admitted from memory, and the
 	// request is answered 503, as a session's would be.
-	if wantsRoles(r) && !requiresPerson(r) {
-		if s.rolesUnavailable(r.Context()) {
-			s.renderUnavailable(w, s.reconstructOriginalURL(r))
-			return
-		}
-		if s.verifyByNetwork(w, r) {
-			return
-		}
+	g := guardOf(r)
+	d := policy.Decide(s.decisionInput(r, nil, false, g.Named && !g.Person && s.rolesUnavailable(r.Context())))
+	if d.Outcome != policy.SignIn {
+		s.carryOut(w, r, nil, d, now)
+		return
 	}
+	s.logRefusals(r, nil, d)
+	noteReason(w, d.Reason)
 	if s.sessions.HasOneSessionCookie(r) {
 		s.sessions.ClearSession(w)
 	}
