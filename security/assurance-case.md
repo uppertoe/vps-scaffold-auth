@@ -31,7 +31,8 @@ silently fall behind the code.
 | Passkey vectors and differential test | `TestW3CVectors`, `TestDifferentialAgainstGoWebAuthn`, `FuzzDifferentialSignIn` | The verifier accepts the W3C specification's vectors, and agrees with go-webauthn except in the four documented ways that grant nothing |
 | ZAP scan | [scripts/zap.sh](../scripts/zap.sh), [zap.yml](../.github/workflows/zap.yml), [security/zap/rules.tsv](zap/rules.tsv) | A weekly passive and active scan of the sign-in host, the admin pages and a guarded app, which fails on any High alert and any untriaged Medium alert |
 | OpenSSF Scorecard | [scorecard.yml](../.github/workflows/scorecard.yml) | A weekly check of the repository's own practices |
-| Benchmarks | [docs/benchmarks.md](../docs/benchmarks.md) | What the gateway costs to run under the production limits |
+| Benchmarks | [docs/benchmarks.md](../docs/benchmarks.md) | What the gateway costs to run under the production limits, and what one small server answers through Caddy and over TLS |
+| Scaling decision | [docs/scaling.md](../docs/scaling.md) | Why each organisation has one gateway, and how it grows |
 | Policies | [key management](policies/key-management.md), [cryptographic inventory](policies/crypto-inventory.md), [session lifetimes](policies/session-lifetimes.md), [log inventory](policies/log-inventory.md), [vulnerability remediation](policies/vulnerability-remediation.md) | How keys, algorithms, lifetimes, logs and vulnerabilities are managed |
 | Defaults | [security/defaults.md](defaults.md) | Each security setting's default, whether it is conservative, and how each failure is handled |
 | App identity contract | [security/app-identity-contract.md](app-identity-contract.md) | What an app receives and must check |
@@ -363,3 +364,6 @@ investigation needs, and the server protects it.
   repository cannot prove.
 - It does not cover the apps, beyond what the
   [app identity contract](app-identity-contract.md) requires of them.
+- It does not claim high availability. Each organisation has one gateway,
+  and recovery on another host signs everyone out
+  ([scaling](../docs/scaling.md)).

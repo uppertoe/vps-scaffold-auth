@@ -3,7 +3,10 @@
 This page records what the gateway costs to run: the time and memory of its
 hot paths in process, and the image under the production limits in
 `deploy/docker-compose.yml` (128 MiB of memory, 128 processes, a read-only
-root, no capabilities, the nonroot user).
+root, no capabilities, the nonroot user). It also records the whole chain's
+capacity on a small server, measured through Caddy and over TLS from a second
+machine ([End to end through Caddy](#end-to-end-through-caddy)), on which
+[scaling](scaling.md) rests.
 
 ## The finding that matters
 
@@ -210,3 +213,192 @@ about four fifths of its time signing.
 
 The size of the answer grows by the note, about 6.5 KB per admission; Caddy
 copies it to the app on the internal network.
+
+## End to end through Caddy
+
+Measured on 7 December 2026, between 12:28 and 13:10 UTC, on two Hetzner
+drill boxes in Helsinki (hel1), both deleted afterwards. The gateway was
+built from `main` at 3f612e9.
+
+| | Server under test | Load generator |
+|---|---|---|
+| Type | `cpx12`: 1 shared AMD vCPU, 2 GB, like the smallest production server | `cpx22`: 2 shared AMD vCPUs, 4 GB |
+| Software | Ubuntu, kernel 6.8, Docker 29.1.3, Caddy 2.11.7, the gateway's image | `benchload e2e` |
+
+### Method
+
+The server ran Caddy, the gateway and an app (`traefik/whoami`, which echoes
+the request) in Docker, from `scripts/bench-e2e/compose.yml`. Caddy loaded
+the production `deploy/auth.caddy` unchanged, and each of five sites
+imported the `role` guard for an app of its own. Every site, the gateway's
+own included, carried the preamble the scaffold's route renderer writes on
+the servers: compression, the JSON access log to a rolled file with its token
+filter and user attribution, and the security headers. TLS used Caddy's
+internal CA. The gateway ran under the production limits (128 MiB, 128
+processes, a read-only root, no capabilities) with an Ed25519 signing key and
+its key set, and, in one scenario, an ML-DSA-87 key as well. It used the log
+mail backend so the load could read each code, which the gateway allows only
+with `COOKIE_INSECURE=true`; that changes the cookies' names and attributes
+and nothing else. The limits per client address were raised, because every
+sign-in came from the one generator.
+
+The database held 10,000 sessions for people at a staff domain that held
+the User role of all five apps. Each had been renewed at a random moment in
+the half hour before and last seen in the five minutes before, so that
+renewals and last-seen writes fell due at a steady rate rather than all at
+once. Before the first step at each session count, the generator sent one
+request for every session, not counted, so that each session's first
+last-seen write fell outside the counted load.
+
+The generator sent HTTPS over HTTP/1.1 to the server's public address, with
+at most 64 connections to each site, and 2% of requests closed their
+connection, so that the next opened a new one (with TLS resumption, as a
+browser would). Each request named a session and an app at random, which is
+the worst case for anything cached per person and app. Each step ran for
+5 seconds uncounted and 20 seconds counted. In the stepped runs the
+generator sent requests at a fixed rate whether or not earlier ones had been
+answered, and counted each latency from when the request was due, so a
+server that falls behind is charged for its queue. The flat-out runs kept 32
+or 128 requests in flight. A sampler on the server read the CPU time of each
+container's cgroup, the machine's CPU counters, the load average and the
+gateway's RSS every second.
+
+A first attempt allowed 2,000 connections to each site. When the server
+briefly fell behind, the generator opened hundreds of new TLS connections at
+once, Caddy's RSS reached 238 MiB (its production limit is 256 MiB), and the
+tail latencies measured the storm of handshakes rather than the server. That
+attempt is not reported.
+
+### Scenario A: guarded requests
+
+Each request is a guarded page of one of the five apps, with a valid session.
+The highest rate at which p99 stayed under 50 ms, and the most answered
+flat out, were as follows.
+
+| Sessions | Rate held | p50 | p95 | p99 | CPU busy | First rate tried above it | Flat out, 32 in flight | Flat out, 128 in flight |
+|---|---|---|---|---|---|---|---|---|
+| 500 | 400/s | 2.0 ms | 3.6 ms | 9.7 ms | 49% | 600/s: p99 219 ms | 1,072/s, p99 70 ms | 1,073/s, p99 192 ms |
+| 2,000 | 400/s | 2.2 ms | 11.9 ms | 34 ms | 58% | 450/s: p99 216 ms | 888/s, p99 84 ms | 861/s, p99 241 ms |
+| 10,000 | 300/s | 3.9 ms | 13.9 ms | 34 ms | 53% | 400/s: p99 601 ms | 556/s, p99 326 ms | 736/s, p99 657 ms |
+
+The 10,000-session figure at 300 a second comes from the collector's run
+below, with the collector's trace on; at 200 a second in the main run the
+p99 was 31 ms. No request failed in any step of scenario A.
+
+The limiting resource is the one CPU, and Caddy uses the largest share of it. Flat out at
+500 sessions, Caddy used 53% of the CPU, the app 24%, and the gateway 18%,
+about 0.49 ms, 0.22 ms and 0.17 ms of CPU a request. At 10,000 sessions the
+gateway's share rose to 26%, about 0.47 ms a request, and Caddy's and the
+app's costs a request rose by about a third as well. The garbage collector
+is not the cause (see below), and nothing on the gateway's `/verify` path
+scans the sessions, so the cause is not established. The gateway's RSS stayed
+between 52 and 77 MiB with the Ed25519 key alone.
+
+Above the rates held, the median stayed near 2 ms while p99 rose to several
+hundred milliseconds, and not steadily: at 2,000 sessions, 450, 500 and 550
+a second gave p99s of 216, 524 and 90 ms. The tail comes from stalls of up to
+about a second, not from a server that is simply full. One source is the
+access log, which at these rates reached its 20 MiB roll every 30 to 40
+seconds and was then compressed on the same CPU. Another was not attributed:
+for several seconds at a time, CPU time outside the three containers rose to
+between 35% and 50%, most of it system time.
+
+### Caddy's access log
+
+With the access log removed from the preamble, at 2,000 sessions:
+
+| | Log on | Log off |
+|---|---|---|
+| 400/s: p50, p99 | 2.2 ms, 34 ms | 2.0 ms, 7.7 ms |
+| 400/s: CPU busy | 58% | 48% |
+| 600/s: p99 | 117 ms | 573 ms |
+| Flat out, 32 in flight | 888/s, p99 84 ms | 1,350/s, p99 55 ms |
+
+The production access log costs about a third of the server's capacity for
+guarded requests. The stalls above 450 a second remain without it.
+
+### New connections and TLS
+
+Flat out at 2,000 sessions with 64 requests in flight:
+
+| Requests on a new connection | Answered | p99 | Caddy's CPU | Soft interrupts |
+|---|---|---|---|---|
+| None | 867/s | 143 ms | 52% | 11.5% |
+| 2% | 1,048/s | 121 ms | 54% | 11.7% |
+| All (with TLS resumption) | 550/s | 204 ms | 67% | 20.8% |
+
+A new connection for every request halves the capacity. The first two rows
+differ by less than consecutive runs of the same step did in this session
+(1,072 and 888 a second, flat out, at 500 and 2,000 sessions), so they show
+no effect of the 2% of new connections.
+
+### ML-DSA-87
+
+At 2,000 sessions with both keys, the server held 200 a second at a p99 of
+77 ms (p50 5.8 ms, p95 39 ms), and fell far behind at 400. Flat out it
+answered 365 a second with 32 in flight and 392 with 128, about 40% of the
+Ed25519 figure. The gateway used 42% to 45% of the CPU, and its RSS reached
+103 MiB of the container's 128 MiB. The note cache holds 1,024 notes, and
+2,000 people across five apps make 10,000 sets of claims, so at this spread
+most admissions signed a new note. A person's requests usually come in bursts
+on one app, which the cache serves, so this is the worst case.
+
+### The garbage collector
+
+With `GODEBUG=gctrace=1` at 300 a second, the gateway collected 7 times in 25
+seconds at 500 sessions and 13 times at 10,000, with 15 to 22 MB live and a
+goal near 30 MB, at well under 1% of the CPU. With `GOMEMLIMIT` off, the
+10,000-session run gave the same results as with it (200 a second at a p99
+of 34 ms; flat out 602 and 771 a second).
+
+### Scenario B: a realistic mix
+
+At 10,000 sessions, 98% guarded requests, 0.75% the sign-in page, 0.75% the
+page of your own sessions, and 0.25% the start of a sign-in by code, which is
+two requests: the code request and the code.
+
+| Rate | p50 | p95 | p99 | CPU busy | Code request p50 | Code p50 | Failures |
+|---|---|---|---|---|---|---|---|
+| 200/s | 4.4 ms | 8.4 ms | 20 ms | 47% | 4.1 ms | 12 ms | none |
+| 400/s | 4.3 ms | 38 ms | 91 ms | 66% | 7.5 ms | 16 ms | none |
+| 600/s | 1.2 s | 2.7 s | 9.2 s | 89% | 1.8 s | 7.2 s | 12 of 33 sign-ins |
+| Flat out, 32 in flight: 692/s | 34 ms | 139 ms | 243 ms | 94% | 78 ms | 157 ms | none |
+
+The mix holds a p99 under 50 ms at 200 a second and not at 400. Each sign-in
+writes to the database several times, and the page of your own sessions
+copies every live session to find the person's own, so both cost more than
+a guarded request.
+
+### Scenario C: the cold start
+
+With about 10,100 sessions stored, the time from `docker compose start auth`
+to the first 200 for a guarded request through Caddy was 748, 539 and 477 ms
+in three runs.
+
+### What skews these numbers
+
+- The app shared the one CPU, and used about a quarter of it at saturation.
+  A real app may cost more or less.
+- The generator used at most 42% of one of its two CPUs, and 94% of one in
+  the step where every request opened a new connection, so it did not limit
+  the server.
+- The vCPUs are shared. The kernel reported no steal time. The server's
+  one-minute load average stayed between 0.7 and 3.8.
+- Browsers use HTTP/2 or HTTP/3, and hold one connection each. The generator
+  used HTTP/1.1 and at most 64 connections to each site.
+- The sessions and apps were chosen uniformly at random, which is the worst
+  case for the note cache and the best case for spreading writes.
+- Each step was short, and consecutive runs of the same load differed by up
+  to a fifth.
+
+### How to reproduce
+
+```sh
+SUT_SSH_CONFIG=... SUT_HOST=... SUT_IP=... GEN_SSH_CONFIG=... GEN_HOST=... \
+  scripts/bench-e2e.sh OUTDIR
+python3 scripts/bench-e2e/summarise.py OUTDIR
+```
+
+The script's header lists its phases and settings. It needs two fresh,
+disposable Ubuntu machines reachable as root over SSH; this run used two of
+the platform's drill boxes (vps-base-template's `scripts/drillbox`), held for 42 minutes at a cost of US$0.06.

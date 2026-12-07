@@ -1,0 +1,82 @@
+# The end-to-end benchmark's stack (scripts/bench-e2e.sh): Caddy with the
+# production guard snippets, the gateway built from this repository under the
+# production limits of deploy/docker-compose.yml, and an app. It follows
+# e2e/compose.yml, with the gateway's production defaults in place of the
+# test's short sessions and decision log. scripts/bench-e2e.sh writes .env.
+services:
+  caddy:
+    image: caddy:2.11.7-alpine
+    environment:
+      - DOMAIN=bench.test
+    ports:
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./.auth.caddy:/etc/caddy/auth.caddy:ro
+      - caddy_log:/var/log/caddy
+    depends_on:
+      auth:
+        condition: service_healthy
+      whoami:
+        condition: service_started
+
+  auth:
+    build:
+      context: ../..
+    image: interlock-bench:local
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
+    mem_limit: 128m
+    pids_limit: 128
+    volumes:
+      - auth_data:/data
+      - auth_guard:/guard
+      - ./app-roles.tsv:/etc/vps-auth/app-roles.tsv:ro
+      - ./.signing-keys.pub:/etc/vps-auth/signing-keys.pub:ro
+      - ./.signing-keys-ml-dsa-87.pub:/etc/vps-auth/signing-keys-ml-dsa-87.pub:ro
+    environment:
+      - DOMAIN=bench.test
+      - AUTH_PUBLIC_URL=https://auth.bench.test
+      - ADMIN_EMAILS=admin@example.org
+      - RESTORE_GUARD_DIR=/guard
+      - TOTP_SETUP_CODE=${BENCH_TOTP_SETUP_CODE:?}
+      - SESSION_SECRET=${BENCH_SESSION_SECRET:?}
+      - DATA_ENCRYPTION_KEY=${BENCH_DATA_KEY:?}
+      - AUTH_SIGNING_KEY=${BENCH_SIGNING_KEY:?}
+      - AUTH_SIGNING_KEYS_FILE=/etc/vps-auth/signing-keys.pub
+      # Empty in the Ed25519 runs; the ML-DSA-87 runs set both.
+      - AUTH_SIGNING_KEY_ML_DSA_87=${BENCH_SIGNING_KEY_ML_DSA_87:-}
+      - AUTH_SIGNING_KEYS_FILE_ML_DSA_87=${BENCH_SIGNING_KEYS_FILE_ML_DSA_87:-}
+      # The log mail backend, so the load can read each code; the gateway
+      # allows it only with insecure cookies, which changes the cookies'
+      # names and attributes and nothing else.
+      - EMAIL_BACKEND=log
+      - COOKIE_INSECURE=true
+      - TOTP_ENABLED=true
+      - PASSKEYS_ENABLED=true
+      - APP_ROLES_FILE=/etc/vps-auth/app-roles.tsv
+      # Every sign-in comes from the one load generator, so the limits per
+      # client address are raised far above any real person's.
+      - RATELIMIT_PER_IP=1000000/15m
+      - RATELIMIT_SENDS_PER_IP=1000000/1h
+      # The image's own memory ceiling, which the gc phase of
+      # scripts/bench-e2e.sh raises to see what the collector costs, and the
+      # collector's trace, which it turns on.
+      - GOMEMLIMIT=${BENCH_GOMEMLIMIT:-100MiB}
+      - GODEBUG=${BENCH_GODEBUG:-}
+    healthcheck:
+      test: ["CMD", "/app", "-healthcheck"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  whoami:
+    image: traefik/whoami@sha256:c4717a8d1f0134a7444e24f881160e033991f23027c6c5a9a3f8fd22e70d1d44
+
+volumes:
+  auth_data:
+  auth_guard:
+  caddy_log:

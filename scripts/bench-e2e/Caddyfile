@@ -1,0 +1,68 @@
+# The end-to-end benchmark's sites (scripts/bench-e2e.sh). Each site carries
+# the preamble the scaffold's route renderer injects into every site on the
+# servers (vps-base-template docker/render-caddy-routes.sh): compression, the
+# JSON access log with its token filter and user attribution, and the
+# security headers. Five apps are guarded by the role guard from the
+# production deploy/auth.caddy, mounted unchanged apart from the preamble
+# added to its auth site by the script. Keep comments free of braces.
+{
+	admin off
+	local_certs
+	skip_install_trust
+	auto_https disable_redirects
+}
+
+# The access log as the renderer writes it. The nolog phase of
+# scripts/bench-e2e.sh comments out its import, to measure its cost.
+(access_log) {
+	log {
+		output file /var/log/caddy/access.log {
+			roll_size 20MiB
+			roll_keep 12
+			roll_keep_for 2160h
+		}
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp ([/=]|%2[Ff]|%3[Dd])(?:[A-Za-z0-9_-]{16,}([/?&]|%2[Ff]|%3[Ff]|%26|$)|[A-Za-z0-9_-]{32,}(\.[A-Za-z0-9]{1,8}(?:[/?&]|%2[Ff]|%3[Ff]|%26|$))) ${1}REDACTED${2}${3}
+				request>headers>Referer regexp ([/=]|%2[Ff]|%3[Dd])(?:[A-Za-z0-9_-]{16,}([/?&]|%2[Ff]|%3[Ff]|%26|$)|[A-Za-z0-9_-]{32,}(\.[A-Za-z0-9]{1,8}(?:[/?&]|%2[Ff]|%3[Ff]|%26|$))) ${1}REDACTED${2}${3}
+				request>headers>Hx-Current-Url regexp ([/=]|%2[Ff]|%3[Dd])(?:[A-Za-z0-9_-]{16,}([/?&]|%2[Ff]|%3[Ff]|%26|$)|[A-Za-z0-9_-]{32,}(\.[A-Za-z0-9]{1,8}(?:[/?&]|%2[Ff]|%3[Ff]|%26|$))) ${1}REDACTED${2}${3}
+				resp_headers>Location regexp ([/=]|%2[Ff]|%3[Dd])(?:[A-Za-z0-9_-]{16,}([/?&]|%2[Ff]|%3[Ff]|%26|$)|[A-Za-z0-9_-]{32,}(\.[A-Za-z0-9]{1,8}(?:[/?&]|%2[Ff]|%3[Ff]|%26|$))) ${1}REDACTED${2}${3}
+			}
+		}
+	}
+	log_append user {http.request.header.Remote-User}
+}
+
+(preamble) {
+	encode zstd gzip
+	vars scaffold_gateway auth:8080
+	import access_log
+	header ?Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	header ?X-Content-Type-Options nosniff
+	header ?Referrer-Policy strict-origin-when-cross-origin
+	header ?X-Frame-Options DENY
+}
+
+import /etc/caddy/auth.caddy
+
+app1.{$DOMAIN} {
+	import preamble
+	import role "bench1" "user" whoami:80
+}
+app2.{$DOMAIN} {
+	import preamble
+	import role "bench2" "user" whoami:80
+}
+app3.{$DOMAIN} {
+	import preamble
+	import role "bench3" "user" whoami:80
+}
+app4.{$DOMAIN} {
+	import preamble
+	import role "bench4" "user" whoami:80
+}
+app5.{$DOMAIN} {
+	import preamble
+	import role "bench5" "user" whoami:80
+}
