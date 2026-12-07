@@ -65,6 +65,11 @@ var legacyCutoff = time.Date(2026, time.November, 30, 12, 0, 0, 0, time.UTC)
 // 30 December 2026 12:00Z, and none is converted after that.
 const legacyLongestTTL = 720 * time.Hour
 
+// legacyLongestCardTTL is the longest a break-glass card's old cookie could
+// last: the build before the sessions table capped a card's session at 12
+// hours on every path (maxBreakGlassTTL, from the setting or the database).
+const legacyLongestCardTTL = 12 * time.Hour
+
 // legacyForged reports whether an old cookie holds what no build before the
 // sessions table could have written, and so was signed by someone holding
 // SESSION_SECRET. That build set Iat to the moment it issued the cookie, its
@@ -76,6 +81,16 @@ const legacyLongestTTL = 720 * time.Hour
 func legacyForged(id *session.Identity, exp time.Time) bool {
 	cut := legacyCutoff.Unix()
 	if id.Step > id.Iat || id.Step >= cut {
+		return true
+	}
+	// The sign-in time was the issue time at sign-in, and was carried
+	// unchanged through each renewal, so it is never after Iat.
+	if id.Auth > id.Iat {
+		return true
+	}
+	// A card's session always carried its lifetime, capped on every path
+	// at legacyLongestCardTTL, and was never renewed.
+	if id.Kind == session.KindBreakGlass && (id.TTL <= 0 || id.TTL > int64(legacyLongestCardTTL.Seconds())) {
 		return true
 	}
 	if id.TTL < 0 || id.TTL > int64(legacyLongestTTL.Seconds()) {

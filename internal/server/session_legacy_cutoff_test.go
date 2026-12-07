@@ -83,6 +83,9 @@ func TestForgedOldCookieAfterTheCutoffIsRefused(t *testing.T) {
 		"the review's forgery":                   withExp(review, far),
 		"an expiry after its issue plus its TTL": withExp(plain, time.Unix(plain.Iat+plain.TTL+2, 0)),
 		"an expiry after the cutoff plus 720h":   withExp(func() session.Identity { p := plain; p.TTL = 0; return p }(), legacyCutoff.Add(legacyLongestTTL+time.Second)),
+		"signed in after its issue":              admin(at(-time.Hour), at(-2*time.Hour), at(-2*time.Hour)),
+		"a card session longer than 12h":         withExp(session.Identity{Email: "breakglass:W", Groups: "bg", Kind: session.KindBreakGlass, Card: 5, Auth: at(-time.Minute), Iat: at(-time.Minute), TTL: 12*3600 + 1}, time.Unix(at(-time.Minute)+12*3600+1, 0)),
+		"a card session with no lifetime":        withExp(session.Identity{Email: "breakglass:W", Groups: "bg", Kind: session.KindBreakGlass, Card: 5, Auth: at(-time.Minute), Iat: at(-time.Minute)}, now.Add(time.Hour)),
 		"a lifetime longer than 720h":            withExp(func() session.Identity { p := plain; p.TTL += 1; return p }(), time.Unix(plain.Iat+plain.TTL, 0)),
 		"a member signed in after the cutoff":    withExp(session.Identity{Email: "m@stranger.org", Groups: "user", Kind: session.KindMember, Auth: at(time.Second), Iat: at(time.Second)}, now.Add(time.Hour)),
 		"a break-glass grant after the cutoff":   withExp(session.Identity{Email: "breakglass:W", Groups: "bg", Kind: session.KindBreakGlass, Card: 5, Auth: at(time.Second), Iat: at(time.Second), TTL: 900}, time.Unix(at(time.Second)+900, 0)),
@@ -205,5 +208,38 @@ func TestConvertedOldCookieLifetimeIsCapped(t *testing.T) {
 	}
 	if rows := srv.liveSessionsNow("amy@example.com", now); len(rows) != 1 || rows[0].TTL != legacyLongestTTL {
 		t.Fatalf("rows = %+v, want the lifetime capped at %v", rows, legacyLongestTTL)
+	}
+}
+
+// legacyForged on its own: a genuine staff cookie and a genuine card cookie
+// pass, and each one-field change a forger could make is refused.
+func TestLegacyForgedFields(t *testing.T) {
+	iat := legacyCutoff.Add(-time.Hour).Unix()
+	staff := session.Identity{Email: "a@example.com", Groups: "user", Auth: iat - 3600, Iat: iat, TTL: 24 * 3600}
+	card := session.Identity{Email: "breakglass:W", Groups: "bg", Kind: session.KindBreakGlass, Card: 5, Auth: iat, Iat: iat, TTL: 12 * 3600}
+	expOf := func(id session.Identity) time.Time { return time.Unix(id.Iat+id.TTL, 0) }
+	for name, id := range map[string]session.Identity{"staff": staff, "card at 12h": card} {
+		if legacyForged(&id, expOf(id)) {
+			t.Errorf("%s: a genuine old cookie counts as forged", name)
+		}
+	}
+	forged := map[string]session.Identity{}
+	f := staff
+	f.Auth = f.Iat + 1
+	forged["signed in a second after its issue"] = f
+	f = card
+	f.TTL = 12*3600 + 1
+	forged["a card session a second over 12h"] = f
+	f = card
+	f.TTL = 0
+	forged["a card session with no lifetime"] = f
+	for name, id := range forged {
+		exp := expOf(id)
+		if id.TTL == 0 {
+			exp = time.Unix(id.Iat+3600, 0)
+		}
+		if !legacyForged(&id, exp) {
+			t.Errorf("%s: not refused", name)
+		}
 	}
 }
