@@ -297,7 +297,10 @@ func (s *SQLite) UseTOTPStep(ctx context.Context, email, sealed string, step, ce
 	if last >= step && !ahead {
 		return false, false, nil
 	}
-	res, err := tx.ExecContext(ctx, `UPDATE totp_secrets SET last_step = ? WHERE email = ? AND secret = ? AND last_step = ?`, step, email, sealed, last)
+	// The transaction holds the database's one connection, so the row read
+	// above is the row written here; the last step is compared again all the
+	// same.
+	res, err := tx.ExecContext(ctx, `UPDATE totp_secrets SET last_step = ? WHERE email = ? AND last_step = ?`, step, email, last)
 	if err != nil {
 		return false, false, err
 	}

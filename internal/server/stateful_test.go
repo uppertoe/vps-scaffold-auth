@@ -225,13 +225,17 @@ type sfState struct {
 	// totpTries are the authenticator attempts counted towards the lockout
 	// (ReserveTOTPAttempt), by address.
 	totpTries map[string][]time.Time
+	// totpStep is each address's last accepted authenticator step, kept
+	// beside its secret (totp_secrets.last_step, G6): a code of a step at or
+	// below it is refused, after a restart too.
+	totpStep map[string]int64
 }
 
 func (s *sfState) clone() *sfState {
 	c := &sfState{
 		sessions: map[string]*sfSession{}, codes: map[string]*sfCode{}, passkeys: map[int64]*sfPasskey{},
 		cards: map[int64]*sfCard{}, clinic: map[string]*sfGrant{}, ward: map[string]*sfGrant{},
-		totp: map[string]string{}, totpTries: map[string][]time.Time{},
+		totp: map[string]string{}, totpTries: map[string][]time.Time{}, totpStep: map[string]int64{},
 	}
 	for k, v := range s.sessions {
 		x := *v
@@ -260,6 +264,9 @@ func (s *sfState) clone() *sfState {
 	}
 	for k, v := range s.totp {
 		c.totp[k] = v
+	}
+	for k, v := range s.totpStep {
+		c.totpStep[k] = v
 	}
 	for k, v := range s.totpTries {
 		c.totpTries[k] = slices.Clone(v)
@@ -524,7 +531,7 @@ func newWorld(t testing.TB, src sfSource, label string) *sfWorld {
 		m: &sfState{
 			sessions: map[string]*sfSession{}, codes: map[string]*sfCode{}, passkeys: map[int64]*sfPasskey{},
 			cards: map[int64]*sfCard{}, clinic: map[string]*sfGrant{}, ward: map[string]*sfGrant{},
-			totp: map[string]string{}, totpTries: map[string][]time.Time{},
+			totp: map[string]string{}, totpTries: map[string][]time.Time{}, totpStep: map[string]int64{},
 		},
 	}
 	w.clock.Store(time.Now().Truncate(time.Second).UnixNano())
@@ -652,6 +659,7 @@ func (w *sfWorld) enrol(addr string) {
 		w.t.Fatal(err)
 	}
 	w.m.totp[addr] = en.Secret
+	w.m.totpStep[addr] = 0 // SetTOTPSecret starts a new secret from no step
 	p := w.people[addr]
 	p.secrets = append(p.secrets, en.Secret)
 }
@@ -1691,6 +1699,29 @@ func (w *sfWorld) actStepUp() {
 	}
 }
 
+// pickCode is the first authenticator code for secret, in step order, among
+// the three a code can be accepted at now, that the gateway has not used:
+// not in its memory guard and, for the stored secret, of a step beyond the
+// last one accepted. code is empty when there is none.
+func (w *sfWorld) pickCode(addr, secret string, stored bool) (code string, step int64) {
+	for _, off := range []time.Duration{-30 * time.Second, 0, 30 * time.Second} {
+		at := time.Now().Add(off)
+		c, err := totp.GenerateCode(secret, at)
+		if err != nil {
+			w.t.Fatal(err)
+		}
+		st := at.Unix() / 30
+		if stored && st <= w.m.totpStep[addr] {
+			continue
+		}
+		if used, ok := w.totpUsed[addr+"|"+c]; ok && w.now().Sub(used) <= sfReplayWindow {
+			continue
+		}
+		return c, st
+	}
+	return "", 0
+}
+
 func (w *sfWorld) stepUp(b *sfBrowser) {
 	tok := b.token()
 	page := w.do(b, http.MethodGet, "/totp?rd="+url.QueryEscape("https://auth.example.com/admin/"), nil, nil)
@@ -1709,17 +1740,7 @@ func (w *sfWorld) stepUp(b *sfBrowser) {
 	if w.pick(4) == 0 {
 		secret = secrets[w.pick(len(secrets))]
 	}
-	code := ""
-	for _, off := range []time.Duration{0, -30 * time.Second, 30 * time.Second} {
-		c, err := totp.GenerateCode(secret, time.Now().Add(off))
-		if err != nil {
-			w.t.Fatal(err)
-		}
-		if at, used := w.totpUsed[b.who.email+"|"+c]; !used || w.now().Sub(at) > sfReplayWindow {
-			code = c
-			break
-		}
-	}
+	code, step := w.pickCode(b.who.email, secret, true)
 	if code == "" {
 		return
 	}
@@ -1734,6 +1755,7 @@ func (w *sfWorld) stepUp(b *sfBrowser) {
 	right := secret == w.m.totp[addr] && b.who.admin
 	at, reused := w.totpUsed[addr+"|"+code]
 	reused = reused && now.Sub(at) <= sfReplayWindow
+	behind := step <= w.m.totpStep[addr]
 	w.do(b, http.MethodPost, "/totp", url.Values{"code": {code}, "rd": {"https://auth.example.com/admin/"}, "csrf": {csrf}}, nil)
 	got := w.learn(b, tok, "the admin step", func(x *store.Session, _ *sfSession) error {
 		switch {
@@ -1743,6 +1765,8 @@ func (w *sfWorld) stepUp(b *sfBrowser) {
 			return fmt.Errorf("the admin step was passed by %s with an authenticator that is not theirs now", addr)
 		case reused:
 			return fmt.Errorf("an authenticator code of %s was used twice within %s", addr, sfReplayWindow)
+		case behind:
+			return fmt.Errorf("an authenticator code of %s at step %d passed, at or below the last step accepted, %d", addr, step, w.m.totpStep[addr])
 		case len(tries) >= w.cfg.OTPMaxAttempts:
 			return fmt.Errorf("the admin step was passed by %s while locked out", addr)
 		case x.Email != addr || !x.TOTP || x.Step != now.Unix() || !x.SignedIn.Equal(s.signedIn):
@@ -1755,6 +1779,7 @@ func (w *sfWorld) stepUp(b *sfBrowser) {
 	}
 	if got != nil {
 		w.totpUsed[addr+"|"+code] = now
+		w.m.totpStep[addr] = step
 		w.count("admin step passed")
 		tries = nil
 	}
@@ -1919,6 +1944,7 @@ func (w *sfWorld) actAdminRemoveTOTP() {
 	if ok, _, _ := w.adminPost(b, "/admin/totp", "/admin/totp/remove", url.Values{"email": {target}}, false); ok {
 		w.killWhere("authenticator removed", func(x *sfSession) bool { return x.who == target && x.kind != session.KindBreakGlass })
 		w.m.totp[target] = ""
+		delete(w.m.totpStep, target)
 	}
 }
 
@@ -1950,11 +1976,8 @@ func (w *sfWorld) replaceTOTPOn(b *sfBrowser) {
 	if cur == "" || !b.who.admin {
 		return
 	}
-	code, err := totp.GenerateCode(cur, time.Now())
-	if err != nil {
-		w.t.Fatal(err)
-	}
-	if at, used := w.totpUsed[addr+"|"+code]; used && w.now().Sub(at) <= sfReplayWindow {
+	code, step := w.pickCode(addr, cur, true)
+	if code == "" {
 		return
 	}
 	ok, actor, _ := w.adminPost(b, "/admin/totp", "/admin/totp/own", url.Values{"code": {code}}, false)
@@ -1962,6 +1985,7 @@ func (w *sfWorld) replaceTOTPOn(b *sfBrowser) {
 		return
 	}
 	w.totpUsed[addr+"|"+code] = w.now()
+	w.m.totpStep[addr] = step
 	tok := b.token()
 	page := w.do(b, http.MethodGet, "/admin/totp", nil, nil).Body.String()
 	m := reSetupKey.FindStringSubmatch(page)
@@ -1971,9 +1995,9 @@ func (w *sfWorld) replaceTOTPOn(b *sfBrowser) {
 		return
 	}
 	secret := strings.ReplaceAll(m[1], " ", "")
-	next, err := totp.GenerateCode(secret, time.Now())
-	if err != nil {
-		w.t.Fatal(err)
+	next, nextStep := w.pickCode(addr, secret, false)
+	if next == "" {
+		return
 	}
 	digest := w.digest()
 	res := w.do(b, http.MethodPost, "/admin/totp/own/confirm", url.Values{"csrf": {csrf}, "code": {next}}, nil)
@@ -1990,6 +2014,8 @@ func (w *sfWorld) replaceTOTPOn(b *sfBrowser) {
 		return
 	}
 	w.totpUsed[addr+"|"+next] = w.now()
+	// The new secret is saved with its confirming code's step.
+	w.m.totpStep[addr] = nextStep
 	w.killWhere("authenticator replaced", func(x *sfSession) bool {
 		if x != got && x != actor && x.who == addr && x.kind == "" && x.totp {
 			w.count("authenticator replaced: another stepped session ended")
