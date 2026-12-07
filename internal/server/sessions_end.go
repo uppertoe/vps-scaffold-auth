@@ -24,6 +24,10 @@ var errGrantGone = errors.New("the passkey or card has been removed")
 // grantStillValid reports whether the passkey or card a session is being
 // started with still stands. Called under l.write.
 func (s *Server) grantStillValid(ctx context.Context, id session.Identity) error {
+	// A demonstration build's persona must still be live (build files).
+	if err := s.personaSignInAllowed(ctx, id.Email); err != nil {
+		return err
+	}
 	if id.PK != 0 {
 		p, ok, err := s.store.GetPasskey(ctx, id.PK)
 		if err != nil {

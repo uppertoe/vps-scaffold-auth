@@ -1,0 +1,15 @@
+# The demonstration personas API (G97)
+
+- id: SM251
+  control: "The personas API answers only the network it shares with the Front desk."
+  row: G97
+  asvs: V8.2.1
+  file: internal/server/personas_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestPersonasAPIRefusesWithoutTheToken
+  find: |
+    	if err != nil || !p.subnet.Contains(ap.Addr().Unmap()) {
+  replace: |
+    	if err != nil || false && !p.subnet.Contains(ap.Addr().Unmap()) {

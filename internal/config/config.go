@@ -362,6 +362,18 @@ type Config struct {
 	// which refuses both settings.
 	DemoDomain      string
 	DemoFrameOrigin string
+
+	// The personas API of a demonstration build (build_demo.go): the one
+	// address it listens on, the private network it answers, the hashes of
+	// the bearer tokens it accepts (the current one, and the next during a
+	// rotation), the role map, and a workspace's lifetime and number.
+	// Empty in the standard build.
+	DemoPersonasListen      string
+	DemoPersonasSubnet      netip.Prefix
+	DemoPersonasTokenHashes []string
+	DemoPersonaRolesFile    string
+	DemoWorkspaceMaxAge     time.Duration
+	DemoMaxWorkspaces       int
 }
 
 // Load reads configuration from the environment and validates it. The

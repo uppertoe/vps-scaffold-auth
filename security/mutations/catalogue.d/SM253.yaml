@@ -1,0 +1,22 @@
+# The demonstration personas API (G97)
+
+- id: SM253
+  control: "A sign-in for an address in the personas' domain starts a session only for a live persona."
+  row: G97
+  asvs: V8.2.1
+  file: internal/server/personas_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestPersonasRevocationRacesASignIn
+    - TestPersonasRevocation
+  find: |
+    	if !ok {
+    		return errGrantGone
+    	}
+    	return nil
+    }
+  replace: |
+    	_ = ok
+    	return nil
+    }

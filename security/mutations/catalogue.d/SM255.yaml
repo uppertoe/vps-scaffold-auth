@@ -1,0 +1,15 @@
+# The demonstration personas API (G97)
+
+- id: SM255
+  control: "A retired persona's address keeps a tombstone and is never issued again."
+  row: G97
+  asvs: V8.2.1
+  file: internal/store/personas_demo.go
+  package: ./internal/store
+  tags: demo
+  tests:
+    - TestDemoWorkspaceRetire
+  find: |
+    		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO demo_tombstones (address, retired_at) VALUES (?, ?)`, a, now.Unix()); err != nil {
+  replace: |
+    		if _, err := tx.ExecContext(ctx, `SELECT ?, ?`, a, now.Unix()); err != nil {

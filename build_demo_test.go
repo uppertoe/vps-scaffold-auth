@@ -46,6 +46,10 @@ func TestCheckConfigRefusesProductionInTheDemoBuild(t *testing.T) {
 	t.Setenv("AUTH_PUBLIC_URL", "https://auth.demo.test")
 	t.Setenv("DOMAIN", "demo.test")
 	t.Setenv("EMAIL_BACKEND", "capture")
+	t.Setenv("DEMO_PERSONAS_LISTEN", "172.30.0.2:8082")
+	t.Setenv("DEMO_PERSONAS_SUBNET", "172.30.0.0/24")
+	t.Setenv("DEMO_PERSONAS_TOKEN_HASH", strings.Repeat("ab", 32))
+	t.Setenv("DEMO_PERSONA_ROLES_FILE", "/etc/vps-auth/persona-roles.tsv")
 	// An unmarked database (a standard gateway's) is refused.
 	path := filepath.Join(dir, "auth.db")
 	db, err := sql.Open("sqlite", "file:"+path)

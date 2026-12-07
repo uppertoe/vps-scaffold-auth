@@ -1,0 +1,15 @@
+# The demonstration personas API (G97)
+
+- id: SM258
+  control: "The personas API never listens on a wildcard address."
+  row: G97
+  asvs: V8.2.1
+  file: internal/config/build_demo.go
+  package: ./internal/config
+  tags: demo
+  tests:
+    - TestDemoBuildPersonasAPISettings
+  find: |
+    	if err != nil || aerr != nil || perr != nil || pn < 1 || pn > 65535 || addr.IsUnspecified() || addr.Zone() != "" {
+  replace: |
+    	if err != nil || aerr != nil || perr != nil || pn < 1 || pn > 65535 || addr.Zone() != "" {

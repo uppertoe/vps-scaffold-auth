@@ -63,6 +63,9 @@ func markDemo(tx *sql.Tx) error {
 	if _, err := tx.Exec(demoMarkerSchema); err != nil {
 		return err
 	}
-	_, err := tx.Exec(`INSERT OR IGNORE INTO demo_marker (id, created_at) VALUES (1, ?)`, time.Now().Unix())
-	return err
+	if _, err := tx.Exec(`INSERT OR IGNORE INTO demo_marker (id, created_at) VALUES (1, ?)`, time.Now().Unix()); err != nil {
+		return err
+	}
+	// The demonstration's own tables (personas_demo.go).
+	return demoTables(tx)
 }

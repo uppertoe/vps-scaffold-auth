@@ -1,0 +1,15 @@
+# The demonstration personas API (G97)
+
+- id: SM252
+  control: "The personas API admits only a bearer token whose hash it holds."
+  row: G97
+  asvs: V8.2.1
+  file: internal/server/personas_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestPersonasAPIRefusesWithoutTheToken
+  find: |
+    	if !ok || !p.tokens.Accepts(tok) {
+  replace: |
+    	if _ = tok; !ok {

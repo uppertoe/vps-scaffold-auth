@@ -55,11 +55,14 @@ type Server struct {
 	// passkeyChallenges makes each passkey challenge single-use (passkeys.go).
 	passkeyChallenges *challengeGuard
 	// powUsed makes each proof-of-work challenge single-use (pow.go).
-	powUsed      *powGuard
-	access       *accessAudit
-	roleUse      *roleUseLog    // each person's last admission to each app (access_review.go)
-	members      *membersAPI    // the members endpoint (see members_api.go)
-	live         *liveSessions  // the signed-in sessions (see sessions.go)
+	powUsed *powGuard
+	access  *accessAudit
+	roleUse *roleUseLog   // each person's last admission to each app (access_review.go)
+	members *membersAPI   // the members endpoint (see members_api.go)
+	live    *liveSessions // the signed-in sessions (see sessions.go)
+	// personas is a demonstration build's personas API (personas_demo.go);
+	// an empty struct in the standard build.
+	personas     personasField
 	mailSlots    chan struct{}  // emails being sent (see sendMail)
 	noticeSlots  chan struct{}  // security notices being sent (see sendNotice)
 	renders      *renderLimiter // drawing slots, renderSlots outside tests (render_slots.go)

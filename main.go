@@ -217,6 +217,13 @@ func run() error {
 		return net.DefaultResolver.LookupNetIP(ctx, "ip", h)
 	}
 	publicLn, membersLns := splitMembers(ctx, cfg, publicLn, resolve, net.InterfaceAddrs, net.Listen)
+	// A demonstration build's personas API (build_demo.go); nothing in the
+	// standard build.
+	publicLn, stopDemo, err := startDemo(ctx, cfg, srv, st, guard, publicLn, errCh)
+	if err != nil {
+		return fmt.Errorf("demonstration: %w", err)
+	}
+	defer stopDemo(context.Background())
 	var membersServer *http.Server
 	if len(membersLns) > 0 {
 		membersServer = &http.Server{

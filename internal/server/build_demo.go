@@ -12,3 +12,7 @@ const adminPages = false
 // a visit's workspace: they are loaded as any other session, and never
 // deleted at load.
 const tenantSessions = true
+
+// personasField is the personas API, set by NewPersonas, which a sign-in
+// consults (personaSignInAllowed).
+type personasField = *Personas

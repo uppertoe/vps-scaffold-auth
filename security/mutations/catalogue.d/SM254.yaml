@@ -1,0 +1,15 @@
+# The demonstration personas API (G97)
+
+- id: SM254
+  control: "Revoking a workspace ends its personas' sessions under the sign-in lock."
+  row: G97
+  asvs: V8.2.1
+  file: internal/server/personas_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestPersonasRevocation
+  find: |
+    	err = p.s.revokeAnd(ctx, addrs, func(x *store.Session) bool { return set[x.Email] || x.Tenant == id }, p.s.now(), func() error {
+  replace: |
+    	err = p.s.revokeAnd(ctx, nil, func(x *store.Session) bool { return false }, p.s.now(), func() error {

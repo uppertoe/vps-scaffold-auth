@@ -11,10 +11,14 @@ package config
 
 import (
 	"fmt"
+	"net"
+	"net/netip"
 	"net/url"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/demo"
 )
@@ -98,6 +102,66 @@ func (c *Config) checkBuild() error {
 	}
 	if c.EmailBackend != "capture" {
 		return fmt.Errorf("EMAIL_BACKEND must be capture: a demonstration gateway sends mail only to its capture mailbox")
+	}
+	return c.checkPersonasAPI()
+}
+
+// The bounds of a workspace's lifetime and of the number of live
+// workspaces.
+const (
+	defaultWorkspaceMaxAge = 2 * time.Hour
+	maxWorkspaceMaxAge     = 24 * time.Hour
+	defaultMaxWorkspaces   = 30
+	maxMaxWorkspaces       = 100
+)
+
+// checkPersonasAPI reads the personas API's settings. The listener must
+// name one address on the private network shared with the Front desk, never
+// a wildcard: the gateway's container is on Caddy's network too, and a
+// wildcard would answer there. The network is given, and every request
+// must come from inside it.
+func (c *Config) checkPersonasAPI() error {
+	c.DemoPersonasListen = strings.TrimSpace(os.Getenv("DEMO_PERSONAS_LISTEN"))
+	host, port, err := net.SplitHostPort(c.DemoPersonasListen)
+	addr, aerr := netip.ParseAddr(host)
+	pn, perr := strconv.Atoi(port)
+	if err != nil || aerr != nil || perr != nil || pn < 1 || pn > 65535 || addr.IsUnspecified() || addr.Zone() != "" {
+		return fmt.Errorf("DEMO_PERSONAS_LISTEN must be one IP address and a port on the network shared with the Front desk, such as 172.30.0.2:8082, never 0.0.0.0, :: or an empty host")
+	}
+	subnet, err := netip.ParsePrefix(strings.TrimSpace(os.Getenv("DEMO_PERSONAS_SUBNET")))
+	if err != nil || subnet != subnet.Masked() || !addr.IsPrivate() || !subnet.Addr().IsPrivate() || !subnet.Contains(addr) || subnet.Bits() < 8 {
+		return fmt.Errorf("DEMO_PERSONAS_SUBNET must be the private network shared with the Front desk, in CIDR form such as 172.30.0.0/24, holding the address of DEMO_PERSONAS_LISTEN")
+	}
+	c.DemoPersonasSubnet = subnet
+	c.DemoPersonasTokenHashes = nil
+	for _, k := range []string{"DEMO_PERSONAS_TOKEN_HASH", "DEMO_PERSONAS_TOKEN_HASH_NEXT"} {
+		v := strings.TrimSpace(os.Getenv(k))
+		if v == "" && k == "DEMO_PERSONAS_TOKEN_HASH_NEXT" {
+			continue
+		}
+		if _, err := demo.ParseTokenHash(v); err != nil {
+			return fmt.Errorf("%s %v; make the token with openssl rand -hex 32 and its hash with sha256sum", k, err)
+		}
+		c.DemoPersonasTokenHashes = append(c.DemoPersonasTokenHashes, v)
+	}
+	if len(c.DemoPersonasTokenHashes) == 2 && c.DemoPersonasTokenHashes[0] == c.DemoPersonasTokenHashes[1] {
+		return fmt.Errorf("DEMO_PERSONAS_TOKEN_HASH_NEXT is the same as DEMO_PERSONAS_TOKEN_HASH")
+	}
+	c.DemoPersonaRolesFile = strings.TrimSpace(os.Getenv("DEMO_PERSONA_ROLES_FILE"))
+	if c.DemoPersonaRolesFile == "" {
+		return fmt.Errorf("DEMO_PERSONA_ROLES_FILE must name the file of the roles each persona is given")
+	}
+	c.DemoWorkspaceMaxAge = defaultWorkspaceMaxAge
+	if v := strings.TrimSpace(os.Getenv("DEMO_WORKSPACE_MAX_AGE")); v != "" {
+		if c.DemoWorkspaceMaxAge, err = time.ParseDuration(v); err != nil || c.DemoWorkspaceMaxAge < time.Minute || c.DemoWorkspaceMaxAge > maxWorkspaceMaxAge {
+			return fmt.Errorf("DEMO_WORKSPACE_MAX_AGE must be a duration from 1m to %s", maxWorkspaceMaxAge)
+		}
+	}
+	c.DemoMaxWorkspaces = defaultMaxWorkspaces
+	if v := strings.TrimSpace(os.Getenv("DEMO_MAX_WORKSPACES")); v != "" {
+		if c.DemoMaxWorkspaces, err = strconv.Atoi(v); err != nil || c.DemoMaxWorkspaces < 1 || c.DemoMaxWorkspaces > maxMaxWorkspaces {
+			return fmt.Errorf("DEMO_MAX_WORKSPACES must be a whole number from 1 to %d", maxMaxWorkspaces)
+		}
 	}
 	return nil
 }

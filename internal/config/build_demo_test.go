@@ -42,7 +42,17 @@ func setDemoValid(t *testing.T) {
 	t.Setenv("DATA_ENCRYPTION_KEY", "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff")
 	t.Setenv("EMAIL_BACKEND", "capture")
 	unset(t, "DEFAULT_REDIRECT")
+	t.Setenv("DEMO_PERSONAS_LISTEN", "172.30.0.2:8082")
+	t.Setenv("DEMO_PERSONAS_SUBNET", "172.30.0.0/24")
+	t.Setenv("DEMO_PERSONAS_TOKEN_HASH", testTokenHash)
+	unset(t, "DEMO_PERSONAS_TOKEN_HASH_NEXT")
+	t.Setenv("DEMO_PERSONA_ROLES_FILE", "/etc/vps-auth/persona-roles.tsv")
+	unset(t, "DEMO_WORKSPACE_MAX_AGE")
+	unset(t, "DEMO_MAX_WORKSPACES")
 }
+
+// testTokenHash is the SHA-256 of "demo-token".
+const testTokenHash = "7c43ef5ae21d43ce2743f770c68e24def1a43ee2f416d2438410c8af7af2ff2c"
 
 func TestDemoBuildLoadsADemoConfig(t *testing.T) {
 	if Build != "demo" {
@@ -154,6 +164,65 @@ func TestDemoBuildStartUpRefusals(t *testing.T) {
 			}
 			if _, err := Load(); err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("%s=%q: %v, want %q", tc.key, tc.value, err, tc.want)
+			}
+		})
+	}
+}
+
+// The personas API's listener names one private address inside the given
+// network, never a wildcard; the token is given only as its hash.
+func TestDemoBuildPersonasAPISettings(t *testing.T) {
+	setDemoValid(t)
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.DemoPersonasListen != "172.30.0.2:8082" || c.DemoPersonasSubnet.String() != "172.30.0.0/24" ||
+		len(c.DemoPersonasTokenHashes) != 1 || c.DemoWorkspaceMaxAge.Hours() != 2 || c.DemoMaxWorkspaces != 30 {
+		t.Errorf("personas settings %+v", c)
+	}
+	t.Setenv("DEMO_PERSONAS_TOKEN_HASH_NEXT", strings.Repeat("ab", 32))
+	if c, err := Load(); err != nil || len(c.DemoPersonasTokenHashes) != 2 {
+		t.Errorf("a next token hash: %v", err)
+	}
+	cases := []struct{ key, value, want string }{
+		{"DEMO_PERSONAS_LISTEN", "", "DEMO_PERSONAS_LISTEN must be"},
+		{"DEMO_PERSONAS_LISTEN", ":8082", "DEMO_PERSONAS_LISTEN must be"},
+		{"DEMO_PERSONAS_LISTEN", "0.0.0.0:8082", "DEMO_PERSONAS_LISTEN must be"},
+		{"DEMO_PERSONAS_LISTEN", "[::]:8082", "DEMO_PERSONAS_LISTEN must be"},
+		{"DEMO_PERSONAS_LISTEN", "auth:8082", "DEMO_PERSONAS_LISTEN must be"},
+		{"DEMO_PERSONAS_LISTEN", "172.30.0.2", "DEMO_PERSONAS_LISTEN must be"},
+		{"DEMO_PERSONAS_LISTEN", "172.30.0.2:0", "DEMO_PERSONAS_LISTEN must be"},
+		{"DEMO_PERSONAS_LISTEN", "172.31.0.2:8082", "DEMO_PERSONAS_SUBNET must be"},
+		{"DEMO_PERSONAS_LISTEN", "8.8.8.8:8082", "DEMO_PERSONAS_SUBNET must be"},
+		{"DEMO_PERSONAS_SUBNET", "", "DEMO_PERSONAS_SUBNET must be"},
+		{"DEMO_PERSONAS_SUBNET", "0.0.0.0/0", "DEMO_PERSONAS_SUBNET must be"},
+		{"DEMO_PERSONAS_SUBNET", "172.30.0.2/24", "DEMO_PERSONAS_SUBNET must be"},
+		{"DEMO_PERSONAS_TOKEN_HASH", "", "DEMO_PERSONAS_TOKEN_HASH must be"},
+		{"DEMO_PERSONAS_TOKEN_HASH", "demo-token", "DEMO_PERSONAS_TOKEN_HASH must be"},
+		{"DEMO_PERSONAS_TOKEN_HASH", strings.ToUpper(testTokenHash), "DEMO_PERSONAS_TOKEN_HASH must be"},
+		{"DEMO_PERSONAS_TOKEN_HASH_NEXT", testTokenHash, "the same as"},
+		{"DEMO_PERSONAS_TOKEN_HASH_NEXT", "xyz", "DEMO_PERSONAS_TOKEN_HASH_NEXT must be"},
+		{"DEMO_PERSONA_ROLES_FILE", "", "DEMO_PERSONA_ROLES_FILE must"},
+		{"DEMO_WORKSPACE_MAX_AGE", "25h", "DEMO_WORKSPACE_MAX_AGE must"},
+		{"DEMO_WORKSPACE_MAX_AGE", "10s", "DEMO_WORKSPACE_MAX_AGE must"},
+		{"DEMO_MAX_WORKSPACES", "0", "DEMO_MAX_WORKSPACES must"},
+		{"DEMO_MAX_WORKSPACES", "101", "DEMO_MAX_WORKSPACES must"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.key+"="+tc.value, func(t *testing.T) {
+			setDemoValid(t)
+			if tc.value == "" {
+				unset(t, tc.key)
+			} else {
+				t.Setenv(tc.key, tc.value)
+			}
+			_, err := Load()
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("%v, want %q", err, tc.want)
+			}
+			if tc.value != "" && len(tc.value) > 20 && strings.Contains(err.Error(), tc.value) {
+				t.Errorf("the error echoes the value: %v", err)
 			}
 		})
 	}
