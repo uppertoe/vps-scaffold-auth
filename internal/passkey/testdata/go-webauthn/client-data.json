@@ -1,0 +1,56 @@
+{
+ "source": "go-webauthn/webauthn protocol/decoder_test.go TestParseCollectedClientData (PR #846)",
+ "commit": "115b6565703ed30f5bf54f14c6aa09f284a0634f",
+ "note": "Each case is a clientDataJSON shape. go-webauthn accepts a leading byte-order mark and whitespace; upstream_ok is its verdict, not Interlock's.",
+ "cases": [
+  {
+   "name": "ShouldParseObject",
+   "prefix_hex": "",
+   "body": "object",
+   "upstream_ok": true
+  },
+  {
+   "name": "ShouldParseObjectWithByteOrderMark",
+   "prefix_hex": "efbbbf",
+   "body": "object",
+   "upstream_ok": true
+  },
+  {
+   "name": "ShouldParseObjectWithLeadingWhitespace",
+   "prefix_hex": "200a",
+   "body": "object",
+   "upstream_ok": true
+  },
+  {
+   "name": "ShouldRejectNull",
+   "literal": "null",
+   "upstream_ok": false
+  },
+  {
+   "name": "ShouldRejectArray",
+   "literal": "[]",
+   "upstream_ok": false
+  },
+  {
+   "name": "ShouldRejectString",
+   "literal": "\"{}\"",
+   "upstream_ok": false
+  },
+  {
+   "name": "ShouldRejectEmpty",
+   "literal": "",
+   "upstream_ok": false
+  },
+  {
+   "name": "ShouldRejectByteOrderMarkOnly",
+   "literal_hex": "efbbbf",
+   "upstream_ok": false
+  },
+  {
+   "name": "ShouldRejectTwoByteOrderMarks",
+   "prefix_hex": "efbbbfefbbbf",
+   "body": "object",
+   "upstream_ok": false
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+# A COSE key accepted without its canonical encoding (internal/passkey/passkey.go)
+
+- id: SM302
+  control: "A registration's COSE key is accepted only in CTAP2's canonical encoding: no longer-than-needed integer or length."
+  row: G96
+  asvs: V6.7.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestUpstreamCOSEEncodings
+  find: |
+    	if err != nil || !bytes.Equal(canonical, b[:len(b)-len(rest)]) {
+  replace: |
+    	if _ = canonical; err != nil {

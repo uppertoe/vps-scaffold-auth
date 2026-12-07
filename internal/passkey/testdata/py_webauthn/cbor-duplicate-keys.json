@@ -1,0 +1,19 @@
+{
+ "source": "duo-labs/py_webauthn tests/test_parse_cbor.py test_should_reject_duplicate_keys_in_cbor (PR #285)",
+ "commit": "c9ba2b7dad6b76bec89e44c76c8ed81fc43287bb",
+ "note": "a20102f503 is the map {1: 2, true: 3}; in Python true and 1 are the same key. Here the upstream item is checked as given, and its idea, a key repeated under another type or spelling, is applied to a COSE key.",
+ "cases": [
+  {
+   "name": "upstream item {1:2, true:3}",
+   "cose_hex": "a20102f503"
+  },
+  {
+   "name": "COSE key with label 1 repeated (a second kty)",
+   "field": "duplicate_kty"
+  },
+  {
+   "name": "COSE key with label 1 then true",
+   "field": "true_label"
+  }
+ ]
+}

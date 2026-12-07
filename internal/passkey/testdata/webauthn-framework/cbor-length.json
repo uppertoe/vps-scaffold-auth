@@ -1,0 +1,15 @@
+{
+ "source": "web-auth/webauthn-framework tests/library/Unit/StringStreamTest.php (GHSA-rxc4-cg58-jrpw, fix ff9129d)",
+ "commit": "da9bd13dfb1ad0d4260fdcebff07814b63b97a27",
+ "note": "A byte string whose header declares 4 GiB with no data must be refused before anything that size is allocated.",
+ "cases": [
+  {
+   "name": "byte string declaring 2^32 bytes",
+   "cose_hex": "5b0000000100000000"
+  },
+  {
+   "name": "x declared as 2^32 bytes inside a COSE key",
+   "field": "x_huge"
+  }
+ ]
+}

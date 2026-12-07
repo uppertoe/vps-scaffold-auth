@@ -1,0 +1,52 @@
+{
+ "source": "go-webauthn/webauthn protocol/webauthncbor/webauthncbor_test.go TestUnmarshalRequiresShortestForm and TestUnmarshalRejectsTrailingData (PR #762)",
+ "commit": "115b6565703ed30f5bf54f14c6aa09f284a0634f",
+ "note": "The upstream cases are bare CBOR items. Here each class is applied to one field of a real COSE key (the field named), so the key is otherwise valid; upstream rejects every one, and CTAP2 canonical CBOR, which Interlock requires, does too.",
+ "cases": [
+  {
+   "name": "ShouldRejectNegativeInOneByte (alg -7 as 38 06)",
+   "field": "alg",
+   "replace_hex": "3806"
+  },
+  {
+   "name": "ShouldRejectUnsignedInOneByte (kty 2 as 18 02)",
+   "field": "kty",
+   "replace_hex": "1802"
+  },
+  {
+   "name": "ShouldRejectUnsignedInOneByte (crv 1 as 18 01)",
+   "field": "crv",
+   "replace_hex": "1801"
+  },
+  {
+   "name": "ShouldRejectUnsignedInTwoBytes (crv 1 as 19 00 01)",
+   "field": "crv",
+   "replace_hex": "190001"
+  },
+  {
+   "name": "ShouldRejectByteStringLength (x length 32 as 59 00 20)",
+   "field": "x_head",
+   "replace_hex": "590020"
+  },
+  {
+   "name": "ShouldRejectMapLength (map of 5 as b8 05)",
+   "field": "map_head",
+   "replace_hex": "b805"
+  },
+  {
+   "name": "ShouldRejectMapKey (label 1 as 18 01)",
+   "field": "kty_label",
+   "replace_hex": "1801"
+  },
+  {
+   "name": "ShouldRejectTrailingItem",
+   "field": "trailing",
+   "replace_hex": "a1616101"
+  },
+  {
+   "name": "ShouldRejectTrailingByte",
+   "field": "trailing",
+   "replace_hex": "01"
+  }
+ ]
+}

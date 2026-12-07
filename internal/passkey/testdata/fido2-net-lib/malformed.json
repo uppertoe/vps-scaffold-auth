@@ -1,0 +1,51 @@
+{
+ "source": "passwordless-lib/fido2-net-lib Tests/Fido2.Tests/MalformedInputHardeningTests.cs (GHSA-jc6v-cf3v-w2fm) and AuthenticatorResponse.cs TestAuthenticatorAssertionZeroSignCountWithNonZeroStoredCounterIsRejected (GHSA-vc6p-58xv-r749, PR #671)",
+ "commit": "c42427451437d19c2a98b39bf40265807176e575",
+ "cases": [
+  {
+   "name": "COSE key without kty {3: -7}",
+   "cose_hex": "a10326"
+  },
+  {
+   "name": "credential ID length 1023 past the end of the buffer",
+   "declared_id_len": 1023,
+   "id_bytes": 2
+  },
+  {
+   "name": "COSE key nested 200,000 arrays deep",
+   "nested": 200000
+  }
+ ],
+ "counter": [
+  {
+   "name": "zero count with a non-zero stored count (GHSA-vc6p)",
+   "count": 0,
+   "stored": 5,
+   "ok": false
+  },
+  {
+   "name": "zero count with zero stored (a synced passkey)",
+   "count": 0,
+   "stored": 0,
+   "ok": true
+  },
+  {
+   "name": "equal counts",
+   "count": 5,
+   "stored": 5,
+   "ok": false
+  },
+  {
+   "name": "counter went back",
+   "count": 4,
+   "stored": 5,
+   "ok": false
+  },
+  {
+   "name": "counter advanced",
+   "count": 6,
+   "stored": 5,
+   "ok": true
+  }
+ ]
+}
