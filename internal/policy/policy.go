@@ -12,7 +12,9 @@ package policy
 
 import (
 	"net/netip"
+	"slices"
 	"strings"
+
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
@@ -107,6 +109,12 @@ type Input struct {
 	Reader              Reader
 	Manifest            roles.Manifest
 	Grants              Grants
+	// Workspaces are the workspace grants, read only for a @tenant app.
+	Workspaces roles.Workspaces
+	// Chosen is the workspace the session has chosen in the guard's app,
+	// "" for none. It is a choice, never a grant: it counts only while the
+	// reader is a current member of it.
+	Chosen string
 }
 
 // Outcome is what the handler does.
@@ -124,10 +132,14 @@ const (
 	DeniedPersonOnly
 	// Unavailable answers 503: the role data cannot be relied on.
 	Unavailable
+	// ChooseWorkspace sends a person who is a member of several of a
+	// @tenant app's workspaces, and has chosen none of them, to the choice
+	// page.
+	ChooseWorkspace
 )
 
 func (o Outcome) String() string {
-	return [...]string{"allow", "sign in", "denied", "denied (person only)", "unavailable"}[o]
+	return [...]string{"allow", "sign in", "denied", "denied (person only)", "unavailable", "choose workspace"}[o]
 }
 
 // The reasons a decision gives, as the decision log names them.
@@ -143,6 +155,11 @@ const (
 	ReasonUnavailable = "unavailable"
 	ReasonUnknownKind = "unknown_kind"
 	ReasonSmoke       = "smoke"
+	// ReasonNoWorkspace is a person who is a member of no workspace of a
+	// @tenant app; ReasonChooseWorkspace one who is a member of several and
+	// has chosen none.
+	ReasonNoWorkspace     = "no_workspace"
+	ReasonChooseWorkspace = "choose_workspace"
 )
 
 // The readers an admission names in Remote-Reader.
@@ -199,6 +216,10 @@ type Decision struct {
 	// person's groups could change: the reader is a person or a guest whose
 	// session was not renewed in this request.
 	MayRecheck bool
+	// Tenant is, for an admission to a @tenant app, the workspace the note
+	// is signed for: the one whose roles are Roles. It is "" for every
+	// other decision.
+	Tenant string
 }
 
 // GuardProblem is why the manifest does not allow the guard, or "" when it
@@ -242,7 +263,10 @@ func GuardProblem(m roles.Manifest, g Guard) (app, role, problem string) {
 //     probed.
 //  6. A request with no session is admitted only by a network; otherwise it
 //     is sent to sign in.
-//  7. A session is admitted by the declared roles it holds (roles.Held and
+//  7. At a @tenant app, a person is admitted only within one workspace
+//     (inWorkspace), and a card is refused; nothing app-wide gives a role
+//     there.
+//  8. A session is admitted by the declared roles it holds (roles.Held and
 //     roles.Admits); a guest's or member's staff-only lists are left out,
 //     and at a person guard the client's network gives nothing.
 func Decide(in Input) Decision {
@@ -304,6 +328,9 @@ func Decide(in Input) Decision {
 	if rd.Kind == Guest || rd.Kind == Member {
 		d.Groups = withoutStaffOnly(rd.Groups, in.Grants.StaffOnly)
 	}
+	if ap := in.Manifest.Apps[d.App]; ap.Tenant {
+		return d.inWorkspace(in, ap)
+	}
 	held := heldBySession(in, d.Groups)
 	if roles.Admits(in.Manifest.Apps[d.App], held, d.Role) {
 		d.Outcome, d.User, d.Roles, d.Reader = Allow, rd.Email, held, ReaderPerson
@@ -315,6 +342,42 @@ func Decide(in Input) Decision {
 	d.MayRecheck = !rd.Renewed && rd.Kind != Card
 	d.Refusals = append(d.Refusals, Refusal{Kind: RefusedRole})
 	return d.refuse(Denied, ReasonNoRole)
+}
+
+// inWorkspace decides a session at a @tenant app. Only a person's own
+// sign-in (staff, a member or a guest) can be admitted, and only within one
+// workspace they are a current member of: the one they have chosen, or
+// their only one. Someone who is a member of none is refused; someone who
+// is a member of several and has chosen none (or chose one they are no
+// longer a member of) is sent to choose. The roles are that workspace's
+// alone, and the decision's Tenant names it.
+func (d *Decision) inWorkspace(in Input, ap *roles.App) Decision {
+	rd := in.Reader
+	if rd.Kind != Staff && rd.Kind != Member && rd.Kind != Guest {
+		d.Refusals = append(d.Refusals, Refusal{Kind: RefusedRole})
+		return d.refuse(Denied, ReasonNoRole)
+	}
+	mine := in.Workspaces.MemberOf(ap, rd.Email, in.Now)
+	var ws string
+	switch {
+	case in.Chosen != "" && slices.Contains(mine, in.Chosen):
+		ws = in.Chosen
+	case len(mine) == 1:
+		ws = mine[0]
+	case len(mine) == 0:
+		d.Refusals = append(d.Refusals, Refusal{Kind: RefusedRole})
+		return d.refuse(Denied, ReasonNoWorkspace)
+	default:
+		d.refuse(ChooseWorkspace, ReasonChooseWorkspace)
+		return *d
+	}
+	held := DeclaredOnly(in.Manifest, ap.Name, in.Workspaces.WorkspaceHeld(ap, rd.Email, ws, in.Now))
+	if !roles.Admits(ap, held, d.Role) {
+		d.Refusals = append(d.Refusals, Refusal{Kind: RefusedRole})
+		return d.refuse(Denied, ReasonNoRole)
+	}
+	d.Outcome, d.User, d.Roles, d.Reader, d.Tenant = Allow, rd.Email, held, ReaderPerson, ws
+	return d.reason(ReasonRole)
 }
 
 // cardForGuard reports whether a card's session is admitted as a card at
@@ -439,7 +502,7 @@ func (d *Decision) reason(r string) Decision {
 }
 
 func (d *Decision) refuse(o Outcome, r string) Decision {
-	d.Outcome, d.User, d.Roles, d.Reader = o, "", nil, ""
+	d.Outcome, d.User, d.Roles, d.Reader, d.Tenant = o, "", nil, "", ""
 	if r != "" {
 		d.reason(r)
 	}

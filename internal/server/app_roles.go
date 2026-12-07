@@ -76,6 +76,9 @@ type roleState struct {
 	// address form, with the form and its group's organisation name
 	// (addressFormsByDomain).
 	addressForms map[string]domainForm
+	// ws are the workspaces of the @tenant apps, their members and the
+	// roles each member holds in each (workspaces.go).
+	ws roles.Workspaces
 }
 
 func roleKey(app, role string) string { return app + "\x00" + role }
@@ -235,10 +238,18 @@ func (s *Server) roleDataAt(ctx context.Context, now time.Time) roleState {
 			invitedRoles[roleKey(v.App, v.Role)] = true
 		}
 	}
-	st := roleState{assignments: as, domains: domains, cards: cards, invited: invited, invitedRoles: invitedRoles}
-	st.staff, st.staffOrder, st.domainRank = staffFromGroups(groups, domains, as, s.appRoles.Ordinary)
+	ws, err := s.loadWorkspaces(ctx)
+	if err != nil {
+		slog.Error("app roles: reading workspaces", "err", logErr(err))
+		return s.roleCache.state
+	}
+	st := roleState{assignments: as, domains: domains, cards: cards, invited: invited, invitedRoles: invitedRoles, ws: ws}
+	// A domain group's grant in a @tenant app gives nothing, so it makes
+	// nobody staff.
+	st.staff, st.staffOrder, st.domainRank = staffFromGroups(groups, domains, as, s.appRoles.AppWide)
 	st.staffOnly = staffOnlyByRoles(as)
-	st.addressForms = addressFormsByDomain(groups, domains, domainGroupsHolding(as, s.appRoles.Ordinary))
+	st.addressForms = addressFormsByDomain(groups, domains, domainGroupsHolding(as, s.appRoles.AppWide))
+
 	s.roleCache.state = st
 	s.roleCache.at = now
 	s.roleCache.ok = true

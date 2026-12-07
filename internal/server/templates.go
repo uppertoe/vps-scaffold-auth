@@ -132,6 +132,9 @@ type pageData struct {
 	// Setup is the admin door for an administrator with no authenticator
 	// (totp_setup.go).
 	Setup *setupPage
+	// Workspace is the choice of workspace in a @tenant app
+	// (workspaces.go).
+	Workspace *workspaceView
 }
 
 // passkeyPages are the pages that use /passkey.js when passkeys are on.
@@ -165,7 +168,7 @@ func loadTemplates() (pages, error) {
 		return nil, err
 	}
 	out := make(pages)
-	for _, name := range []string{"login", "code", "totp", "message", "denied", "welcome", "logout", "passkey_offer", "passkey_added", "passkeys", "passkey_confirm", "break_confirm", "own_sessions", "account_delete", "totp_setup", "address_stop"} {
+	for _, name := range []string{"login", "code", "totp", "message", "denied", "welcome", "logout", "passkey_offer", "passkey_added", "passkeys", "passkey_confirm", "break_confirm", "own_sessions", "account_delete", "totp_setup", "address_stop", "workspace"} {
 		t, err := base.Clone()
 		if err != nil {
 			return nil, err

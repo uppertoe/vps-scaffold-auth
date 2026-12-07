@@ -1,0 +1,14 @@
+# A @tenant app is decided by app-wide grants (internal/policy/policy.go)
+
+- id: SM424
+  control: "A @tenant app admits a person only within a workspace they are a member of."
+  row: G99
+  asvs: V8.2.1
+  file: internal/policy/policy.go
+  package: ./internal/policy
+  tests:
+    - TestDecideInWorkspace
+  find: |
+    	if ap := in.Manifest.Apps[d.App]; ap.Tenant {
+  replace: |
+    	if ap := in.Manifest.Apps[d.App]; ap.Tenant && false {

@@ -85,7 +85,9 @@ func (s *Server) onlyAGuest(ctx context.Context, email string) bool {
 			set[l] = true
 		}
 	}
-	return !st.invited[email] && !roles.MaySignIn(s.appRoles, email, set, st.assignments, s.roleEnv(st))
+	return !st.invited[email] && !roles.MaySignIn(s.appRoles, email, set, st.assignments, s.roleEnv(st)) &&
+		!st.ws.MaySignIn(s.appRoles, email, s.now())
+
 }
 
 // guestSession reads the request's session if it is a guest's who may delete

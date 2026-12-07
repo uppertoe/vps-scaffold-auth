@@ -25,6 +25,15 @@ const (
 	KindRoleUntil     = "role-until"    // app, role, kind, holder, the new end (Unix seconds)
 	KindReader        = "reader"        // app, group
 	KindGuest         = "guest"         // address, the lists it was taken off
+	// Workspaces of a @tenant app. A retirement is replayed as a retirement,
+	// inserting the retired row when the restored database lacks it, so
+	// that the ID is never used again. A membership's removal is replayed as
+	// a removal, with the member's roles there; with a fourth argument, the
+	// new end (Unix seconds), as that end brought forward. A role's removal
+	// is replayed in its own workspace only.
+	KindWorkspace       = "workspace"        // app, workspace
+	KindWorkspaceMember = "workspace-member" // app, workspace, address[, the new end]
+	KindWorkspaceRole   = "workspace-role"   // app, workspace, address, role
 	// KindCheckpoint marks how far the ledger reaches: written at each
 	// start and every hour, it repeats nothing.
 	KindCheckpoint = "checkpoint"

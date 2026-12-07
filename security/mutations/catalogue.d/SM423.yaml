@@ -1,0 +1,14 @@
+# A @tenant app's app-wide grant lets an address sign in (internal/roles/resolve.go)
+
+- id: SM423
+  control: "An app-wide grant in a @tenant app, which gives nothing, is no reason to sign in."
+  row: G99
+  asvs: V8.2.1
+  file: internal/roles/resolve.go
+  package: ./internal/roles
+  tests:
+    - TestAppWideSourcesGiveNothingInTenantApp
+  find: |
+    		if m.CardRole(a.App, a.Role) || m.Tenant(a.App) {
+  replace: |
+    		if m.CardRole(a.App, a.Role) {

@@ -1,0 +1,14 @@
+# A retired workspace ID is used again (internal/store/workspaces.go)
+
+- id: SM439
+  control: "A workspace ID is never used twice in an app, retired or not."
+  row: G99
+  asvs: V8.2.2
+  file: internal/store/workspaces.go
+  package: ./internal/store
+  tests:
+    - TestWorkspaceStoreIsolation
+  find: |
+     ON CONFLICT(app, id) DO NOTHING`,
+  replace: |
+     ON CONFLICT(app, id) DO UPDATE SET retired_at = 0, name = excluded.name`,

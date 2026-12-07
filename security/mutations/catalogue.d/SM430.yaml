@@ -1,0 +1,16 @@
+# An app without @tenant has workspaces (internal/roles/resolve.go)
+
+- id: SM430
+  control: "Only a @tenant app has workspace members, so no other app is ever decided by them."
+  row: G99
+  asvs: V8.2.1
+  file: internal/roles/resolve.go
+  package: ./internal/roles
+  tests:
+    - TestWorkspaceHeldIsIsolated
+  find: |
+    	if a == nil || !a.Tenant {
+    		return nil
+  replace: |
+    	if a == nil {
+    		return nil

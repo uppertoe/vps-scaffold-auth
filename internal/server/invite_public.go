@@ -341,6 +341,11 @@ func (s *Server) acceptInvite(r *http.Request, id int64, emailAddr string, now t
 		slog.Warn("accept invitation: the role is kept for cards, so it is not accepted", "id", id, "email", logValue(emailAddr), "app", logValue(v.App), "role", logValue(v.Role))
 		return
 	}
+	if s.appRoles.Tenant(v.App) {
+		slog.Warn("accept invitation: the app uses workspaces, so an app-wide role is not accepted", "id", id, "email", logValue(emailAddr), "app", logValue(v.App), "role", logValue(v.Role))
+		return
+	}
+
 	ev := store.AdminEvent{
 		Actor: emailAddr, Action: store.AdminActionInviteAccept, Target: v.App + ":" + v.Role, Detail: emailAddr,
 		ClientIP: clientIP(r), UserAgent: clampUserAgent(r.UserAgent()), CreatedAt: now,

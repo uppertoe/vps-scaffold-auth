@@ -1,0 +1,14 @@
+# A switch of workspace needs no form token (internal/server/workspaces.go)
+
+- id: SM432
+  control: "A switch of workspace is a same-origin post with the form token."
+  row: G99
+  asvs: V3.5.1
+  file: internal/server/workspaces.go
+  package: ./internal/server
+  tests:
+    - TestSwitchNeedsTheFormToken
+  find: |
+    	if !s.sameOrigin(r) || !s.sessions.VerifyCSRF(r, r.PostFormValue("csrf"), now) {
+  replace: |
+    	if false {

@@ -70,6 +70,12 @@ func (s *Server) decisionInput(r *http.Request, id *session.Identity, renewed bo
 		Networks:    s.cfg.NetworkRanges,
 		StaffOnly:   st.staffOnly,
 	}
+	// A @tenant app is decided by its workspaces alone; the session's
+	// choice is read only when there is one to make.
+	if ap := s.appRoles.Apps[g.App]; ap != nil && ap.Tenant {
+		in.Workspaces = st.ws
+		in.Chosen = s.workspaceChoice(r.Context(), id, ap, st.ws, in.Now)
+	}
 	return in
 }
 
@@ -127,14 +133,21 @@ func (s *Server) carryOut(w http.ResponseWriter, r *http.Request, id *session.Id
 		// only one their own grant made: the review then errs towards
 		// keeping a role. A guest counts only while holding a grant in the
 		// app given to their address.
+		tenant := s.tenantFor(d, id)
 		switch {
+		case d.Tenant != "":
+			// A workspace's roles are reviewed per workspace.
+			s.recordWorkspaceUse(r.Context(), d.App, d.Tenant, id.Email, now)
 		case personSession(id):
 			s.roleUse.record(r.Context(), id.Email, d.App, now, nil)
 		case id.Kind == session.KindGuest:
 			s.roleUse.record(r.Context(), id.Email, d.App, now, func() bool { return s.holdsPersonGrant(r.Context(), id.Email, d.App, now) })
 		}
-		s.admit(w, d.App, d.User, strings.Join(d.Roles, ","), d.Reader, id.Tenant, now)
+		s.admit(w, d.App, d.User, strings.Join(d.Roles, ","), d.Reader, tenant, now)
+	case policy.ChooseWorkspace:
+		s.redirectToChoice(w, r, d.App)
 	case policy.Unavailable:
+
 		s.renderUnavailable(w, s.reconstructOriginalURL(r))
 	case policy.DeniedPersonOnly:
 		s.redirectToDeniedPerson(w, r)
