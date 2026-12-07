@@ -1,0 +1,15 @@
+# Restore detection and the revocation ledger (G87)
+
+- id: SM91
+  control: "An ordinary restart, at the guard's own generation, is not a restore."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestJudge
+    - TestFreshInstallAndRestartsAreNotRestores
+  find: |
+    	case row.Gen < st.Gen:
+  replace: |
+    	case row.Gen <= st.Gen:

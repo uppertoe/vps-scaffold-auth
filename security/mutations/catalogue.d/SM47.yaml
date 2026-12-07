@@ -1,0 +1,14 @@
+# Failing closed (G61, G77)
+
+- id: SM47
+  control: "The gateway stops deciding from memory once the role data has not been read for 15 minutes."
+  row: G61
+  asvs: V16.5.2
+  file: internal/server/app_roles.go
+  package: ./internal/server
+  tests:
+    - TestOutageCeiling
+  find: |
+    	if now.Sub(s.roleCache.at) < outageCeiling {
+  replace: |
+    	if now.Sub(s.roleCache.at) < outageCeiling || true {

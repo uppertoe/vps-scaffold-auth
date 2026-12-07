@@ -1,0 +1,15 @@
+# Restore detection and the revocation ledger (G87)
+
+- id: SM90
+  control: "A database whose generation is behind the guard's is taken for a restore."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestJudge
+    - TestRestoreIsDetected
+  find: |
+    	case row.Gen < st.Gen:
+  replace: |
+    	case false && row.Gen < st.Gen:

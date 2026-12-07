@@ -1,0 +1,14 @@
+# The guard contract (internal/roles/manifest.go, internal/server, internal/config)
+
+- id: SM97
+  control: "Under GUARD_CONTRACT=enforce, -check-config fails for a manifest with an older guard contract."
+  row: G92
+  asvs: V4.1.3
+  file: internal/server/check.go
+  package: ./internal/server
+  tests:
+    - TestCheckConfigGuardContract
+  find: |
+    	if guard != "" && cfg.GuardContract == config.GuardContractEnforce {
+  replace: |
+    	if false {

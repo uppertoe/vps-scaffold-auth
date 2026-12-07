@@ -1,0 +1,14 @@
+# The second review's fixes to the restore guard (G87)
+
+- id: SM159
+  control: "A held file lock holds a removal up for no longer than its bound."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestHeldFileLockIsBounded
+  find: |
+    		if !errors.Is(err, syscall.EWOULDBLOCK) || time.Now().After(deadline) {
+  replace: |
+    		if !errors.Is(err, syscall.EWOULDBLOCK) || deadline.IsZero() {

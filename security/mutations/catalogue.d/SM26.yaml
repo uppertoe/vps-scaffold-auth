@@ -1,0 +1,15 @@
+# Cross-site requests (G3, G4)
+
+- id: SM26
+  control: "A post that the browser marks same-site, from a sibling host, is refused."
+  row: G3
+  asvs: V3.5.1
+  file: internal/server/handlers.go
+  package: ./internal/server
+  tests:
+    - TestEveryPublicPostRefusesASiblingHost
+    - TestEveryAdminPostRequiresSameOrigin
+  find: |
+    	case "", "same-origin", "none":
+  replace: |
+    	case "", "same-origin", "none", "same-site":

@@ -1,0 +1,22 @@
+# The ledger off the server, for a rebuilt host (G87)
+
+- id: SM130
+  control: "With the gateway's keys set, a ledger line in clear is refused."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/journal.go
+  package: ./internal/restoreguard
+  tests:
+    - TestForgedLedgerLinesAreRefused
+  find: |
+    			if open != nil {
+    				bad++
+    				continue
+    			}
+    			out = append(out, e)
+  replace: |
+    			if false {
+    				bad++
+    				continue
+    			}
+    			out = append(out, e)

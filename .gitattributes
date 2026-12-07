@@ -1,0 +1,6 @@
+# Generated files. GitHub folds their diffs; a merge conflict in one is
+# resolved by running scripts/regen.sh, never by hand. The tables of
+# docs/security-assumptions.md are generated too, from docs/assumptions/, but
+# its prose is not, so the page is not marked.
+security/complexity.md linguist-generated=true
+security/asvs/report.md linguist-generated=true

@@ -1,0 +1,14 @@
+# One-time codes (internal/store/sqlite_signin.go)
+
+- id: SM06
+  control: "An address that has had its day's wrong codes has no code compared until tomorrow."
+  row: G10
+  asvs: V6.3.1
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestDailyWrongCodeCapAcrossCodesNetworksAndRestarts
+  find: |
+    	if maxDailyWrong > 0 && counts.Address >= maxDailyWrong {
+  replace: |
+    	if false {

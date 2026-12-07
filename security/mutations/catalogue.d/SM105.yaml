@@ -1,0 +1,15 @@
+# The access review (internal/server/access_review.go)
+
+- id: SM105
+  control: "Giving a held role again starts the access review's clock again."
+  row: G86
+  asvs: V8.2.1
+  file: internal/store/roles.go
+  package: ./internal/server
+  tests:
+    - TestGivingAgainResetsTheClock
+  find: |
+    		   until = excluded.until, how = excluded.how, created_by = excluded.created_by,
+    		   created_at = excluded.created_at`,
+  replace: |
+    		   until = excluded.until, how = excluded.how, created_by = excluded.created_by`,

@@ -1,0 +1,15 @@
+# The review's fixes to the restore guard (G87)
+
+- id: SM111
+  control: "A start that stopped after setting up the directory, before the database's guard was written, is not a restore."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestJudge
+    - TestCrashBetweenTheFirstWritesIsNotARestore
+  find: |
+    	case st.Gen == 0 && (row == nil || row.Lineage == ""):
+  replace: |
+    	case false && st.Gen == 0 && (row == nil || row.Lineage == ""):

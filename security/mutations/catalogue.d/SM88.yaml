@@ -1,0 +1,14 @@
+# The ML-DSA-87 assertion (G90)
+
+- id: SM88
+  control: "A signature that fails leaves no flight behind, so later misses for the same claims are not stuck."
+  row: G90
+  asvs: V2.4.1
+  file: internal/assertion/note_cache.go
+  package: ./internal/assertion
+  tests:
+    - TestNoteCacheFlightThatPanics
+  find: |
+    		delete(c.flights, k)
+  replace: |
+    		_ = k

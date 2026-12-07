@@ -1,0 +1,14 @@
+# The ledger off the server, for a rebuilt host (G87)
+
+- id: SM136
+  control: "A checkpoint is written every hour."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestCheckpointEveryHour
+  find: |
+    	if g.now().Sub(g.checkpointed) >= checkpointEvery {
+  replace: |
+    	if false {

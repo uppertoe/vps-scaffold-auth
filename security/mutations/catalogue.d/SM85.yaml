@@ -1,0 +1,14 @@
+# The ML-DSA-87 assertion (G90)
+
+- id: SM85
+  control: "Without an ML-DSA-87 key, the second header is sent empty, so a guard's copy is never Caddy's placeholder text."
+  row: G90
+  asvs: V9.1.1
+  file: internal/server/signed_identity.go
+  package: ./internal/server
+  tests:
+    - TestNoMLDSAKeyNoMLDSAAssertion
+  find: |
+    		blankIdentity(w, headerAssertionMLDSA87)
+  replace: |
+    		_ = headerAssertionMLDSA87

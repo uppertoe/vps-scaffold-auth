@@ -1,0 +1,14 @@
+# The signed assertion (C16)
+
+- id: SM42
+  control: "The assertion names the guard's app as its audience."
+  row: C16
+  asvs: V9.2.4
+  file: internal/assertion/assertion.go
+  package: ./internal/assertion
+  tests:
+    - TestMint
+  find: |
+    		Iss: s.iss, Aud: aud, Sub: sub, Roles: roles, Reader: reader,
+  replace: |
+    		Iss: s.iss, Aud: "", Sub: sub, Roles: roles, Reader: reader,

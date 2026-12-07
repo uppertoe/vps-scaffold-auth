@@ -1,0 +1,16 @@
+# One-time codes (internal/store/sqlite_signin.go)
+
+- id: SM04
+  control: "One network gets a fixed number of wrong guesses at a code, and the code stays for its owner."
+  row: G10
+  asvs: V6.3.1
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestConsumeCodeAttemptCapPerIP
+  find: |
+    	if attempts >= maxAttempts {
+    		// This source has spent its budget. Leave the code for other clients.
+  replace: |
+    	if false {
+    		// This source has spent its budget. Leave the code for other clients.

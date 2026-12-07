@@ -1,0 +1,14 @@
+# The review's fixes to the restore guard (G87)
+
+- id: SM119
+  control: "A replayed guest deletion keeps the lists the deletion kept."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/replay.go
+  package: ./internal/restoreguard
+  tests:
+    - TestReplayOfAGuestDeletionKeepsFedLists
+  find: |
+    		_, err := db.DeleteGuestAccount(ctx, a[0], func(g string) bool { return !slices.Contains(lists, g) })
+  replace: |
+    		_, err := db.DeleteGuestAccount(ctx, a[0], func(g string) bool { return false && !slices.Contains(lists, g) })

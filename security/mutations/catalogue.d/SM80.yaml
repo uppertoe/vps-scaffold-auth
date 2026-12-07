@@ -1,0 +1,14 @@
+# The ML-DSA-87 assertion (G90)
+
+- id: SM80
+  control: "A cached ML-DSA-87 note is keyed by every claim the headers repeat, so a change of roles signs afresh."
+  row: G90
+  asvs: V9.1.1
+  file: internal/assertion/note_cache.go
+  package: ./internal/assertion
+  tests:
+    - TestNoteCacheKeyIsTheClaims
+  find: |
+    	k := noteKey{aud, sub, roles, reader}
+  replace: |
+    	k := noteKey{aud, sub, "", reader}

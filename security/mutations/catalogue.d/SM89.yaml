@@ -1,0 +1,14 @@
+# The ML-DSA-87 assertion (G90)
+
+- id: SM89
+  control: "ML-DSA-87 signing is hedged: each signature draws fresh randomness, never the deterministic variant."
+  row: G90
+  asvs: V11.2.4
+  file: internal/assertion/mldsa.go
+  package: ./internal/assertion
+  tests:
+    - TestMLDSASigningIsHedged
+  find: |
+    	sig, err := s.key.Sign(nil, input, nil)
+  replace: |
+    	sig, err := s.key.SignDeterministic(input, nil)

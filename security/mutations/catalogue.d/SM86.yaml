@@ -1,0 +1,14 @@
+# The ML-DSA-87 assertion (G90)
+
+- id: SM86
+  control: "Concurrent misses for one set of claims sign one ML-DSA-87 note between them."
+  row: G90
+  asvs: V2.4.1
+  file: internal/assertion/note_cache.go
+  package: ./internal/assertion
+  tests:
+    - TestNoteCacheSignsOnceForConcurrentMisses
+  find: |
+    	if f, ok := c.flights[k]; ok {
+  replace: |
+    	if f, ok := c.flights[k]; ok && false {

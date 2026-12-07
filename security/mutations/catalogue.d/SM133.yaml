@@ -1,0 +1,15 @@
+# The ledger off the server, for a rebuilt host (G87)
+
+- id: SM133
+  control: "A ledger put back from elsewhere is reported as reaching only to its newest record."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestRebuiltHostReplaysTheCopiedLedger
+    - TestRebuiltHostWithAnOlderCopy
+  find: |
+    	v.Partial = g.st == nil || g.st.Lineage != v.Lineage || !v.Since.IsZero()
+  replace: |
+    	v.Partial = false

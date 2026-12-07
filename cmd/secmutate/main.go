@@ -1,5 +1,5 @@
 // Command secmutate runs the security mutation catalogue
-// (security/mutations/catalogue.yaml) and fails when a mutation survives.
+// (security/mutations/catalogue.d) and fails when a mutation survives.
 //
 // For each entry it changes one snippet of a security control in a copy of
 // the module, runs the tests the entry names, and requires them to fail. The
@@ -39,7 +39,7 @@ import (
 )
 
 func main() {
-	catalogue := flag.String("catalogue", "security/mutations/catalogue.yaml", "the catalogue to run")
+	catalogue := flag.String("catalogue", mutations.Dir, "the catalogue to run, a directory of entries")
 	only := flag.String("only", "", "comma-separated IDs to run; all when empty")
 	workers := flag.Int("workers", max(1, runtime.NumCPU()/2), "mutations run at once, each in its own copy of the module")
 	timeout := flag.Duration("timeout", 4*time.Minute, "the go test -timeout for each run")

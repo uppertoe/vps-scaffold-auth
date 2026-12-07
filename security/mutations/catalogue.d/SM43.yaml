@@ -1,0 +1,14 @@
+# The signed assertion (C16)
+
+- id: SM43
+  control: "The assertion expires 60 seconds after it is minted."
+  row: C16
+  asvs: V9.2.1
+  file: internal/assertion/assertion.go
+  package: ./internal/assertion
+  tests:
+    - TestMint
+  find: |
+    		Iat: iat, Exp: iat + int64(Lifetime/time.Second), Jti: b64.EncodeToString(jti[:]),
+  replace: |
+    		Iat: iat, Exp: iat + 3600, Jti: b64.EncodeToString(jti[:]),

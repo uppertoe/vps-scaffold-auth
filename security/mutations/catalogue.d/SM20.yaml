@@ -1,0 +1,21 @@
+# Passkeys (internal/passkey, internal/server/passkeys.go)
+
+- id: SM20
+  control: "A passkey challenge is used once, even across a restart."
+  row: G17
+  asvs: V6.7.2
+  file: internal/server/passkeys.go
+  package: ./internal/server
+  tests:
+    - TestChallengeGuardExpiryRestartAndCap
+    - TestPasskeySignInRefusals
+  find: |
+    	if fresh {
+    		g.count++
+    	}
+    	return fresh
+  replace: |
+    	if fresh || true {
+    		g.count++
+    	}
+    	return true

@@ -1,0 +1,15 @@
+# Restore detection and the revocation ledger (G87)
+
+- id: SM93
+  control: "Every removal recorded from the restored database's generation on is made again."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestSelectEntries
+    - TestLedgerIsReplayedAfterARestore
+  find: |
+    		case v.All || e.Gen >= v.From:
+  replace: |
+    		case v.All || e.Gen > v.From:

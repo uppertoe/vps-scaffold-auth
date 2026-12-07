@@ -1,0 +1,14 @@
+# The second review's fixes to the restore guard (G87)
+
+- id: SM158
+  control: "A change that failed part-way voids only the intents of the removals it did not make."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestPartialPasskeyRemovalVoidsOnlyTheRest
+  find: |
+    				if i >= len(partial.Done) || !partial.Done[i] {
+  replace: |
+    				if i >= 0 {

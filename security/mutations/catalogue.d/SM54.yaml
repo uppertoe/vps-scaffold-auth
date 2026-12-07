@@ -1,0 +1,15 @@
+# Accounts and notices (G63, G70)
+
+- id: SM54
+  control: "Only an address that is only a guest's may delete its account."
+  row: G63
+  asvs: V8.2.1
+  file: internal/server/account_delete.go
+  package: ./internal/server
+  tests:
+    - TestAccountDeleteIsForGuestsOnly
+    - TestAccountDeleteChecksEachRefuseAlone
+  find: |
+    	if role, ok := s.knownRoleChecked(ctx, email); !ok || role != authz.RoleDeny {
+  replace: |
+    	if _, ok := s.knownRoleChecked(ctx, email); !ok {

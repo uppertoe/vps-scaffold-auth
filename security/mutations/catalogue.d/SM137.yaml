@@ -1,0 +1,14 @@
+# The second review's fixes to the restore guard (G87)
+
+- id: SM137
+  control: "A key rotation seals the ledger again under the new key before the old one is retired."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/journal.go
+  package: ./internal/restoreguard
+  tests:
+    - TestRotationKeepsTheLedgerReadable
+  find: |
+    			if plain, current, err := openWhich(e.Sealed); err == nil && !current {
+  replace: |
+    			if plain, current, err := openWhich(e.Sealed); err == nil && !current && false {

@@ -1,0 +1,16 @@
+# The ledger off the server, for a rebuilt host (G87)
+
+- id: SM135
+  control: "Every ledger line is sealed, so its copy off the server reveals no address, credential or token."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestSealedLedgerRevealsNothing
+  find: |
+    	if g.seal != nil {
+    		var err error
+  replace: |
+    	if false {
+    		var err error

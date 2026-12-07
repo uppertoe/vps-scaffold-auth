@@ -1,0 +1,14 @@
+# Sign-in limits (internal/server)
+
+- id: SM10
+  control: "Code requests are limited per client network."
+  row: G15
+  asvs: V2.4.1
+  file: internal/server/signin_code.go
+  package: ./internal/server
+  tests:
+    - TestCodeRequestsLimitedPerAddress
+  find: |
+    	if !s.ipLimiter.Allow(clientIP(r)) {
+  replace: |
+    	if false {

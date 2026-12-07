@@ -1,0 +1,14 @@
+# Roles and guards (C10, G43)
+
+- id: SM40
+  control: "A guard admits only on one of its app's hosts in the manifest."
+  row: C10
+  asvs: V8.4.1
+  file: internal/roles/manifest.go
+  package: ./internal/server
+  tests:
+    - TestRoleGuardBoundToTheAppsHosts
+  find: |
+    		if h == host {
+  replace: |
+    		if h != "" {

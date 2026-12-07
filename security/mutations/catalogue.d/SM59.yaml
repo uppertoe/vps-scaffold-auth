@@ -1,0 +1,15 @@
+# The log (G13, G68)
+
+- id: SM59
+  control: "A logged value is cut to its maximum length."
+  row: G68
+  asvs: V16.4.1
+  file: internal/logsafe/logsafe.go
+  package: ./internal/logsafe
+  tests:
+    - TestValueAndErr
+    - TestCutKeepsWholeCharacters
+  find: |
+    	if len(v) > limit {
+  replace: |
+    	if false {

@@ -1,0 +1,15 @@
+# The log (G13, G68)
+
+- id: SM57
+  control: "Control characters, newlines among them, are cleaned from logged values."
+  row: G68
+  asvs: V16.4.1
+  file: internal/logsafe/logsafe.go
+  package: ./internal/logsafe
+  tests:
+    - TestValueAndErr
+    - TestUnsafeCoversInvisibleCharacters
+  find: |
+    	case r < ' ', r >= 0x7f && r <= 0x9f, r == 0x2028, r == 0x2029:
+  replace: |
+    	case r < '\n', r >= 0x7f && r <= 0x9f, r == 0x2028, r == 0x2029:

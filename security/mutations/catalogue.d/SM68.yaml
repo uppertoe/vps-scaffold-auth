@@ -1,0 +1,15 @@
+# The stored authenticator step (internal/store/sqlite_signin.go,
+# internal/store/totp_setup.go, internal/server/totp_setup.go)
+
+- id: SM68
+  control: "A passkey whose stored algorithm the policy does not list is refused at sign-in."
+  row: G79
+  asvs: V11.2.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestSignInRefusesAnAlgorithmOutsideThePolicy
+  find: |
+    	if !Allowed(alg) {
+  replace: |
+    	if false {

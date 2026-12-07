@@ -10,8 +10,8 @@
 # Evidence kinds:
 #   test NAME        a Go test or fuzz function that must exist in the repository
 #   code PATH [FUNC] a file that must exist, and a function it must declare
-#   row ID           a row of docs/security-assumptions.md
-#   mutation ID      an entry of security/mutations/catalogue.yaml listed
+#   row ID           an assumption row, docs/assumptions/ID.md
+#   mutation ID      an entry of security/mutations/catalogue.d listed
 #                    under this requirement: a mutation of the control that
 #                    the named tests are shown to catch
 #   doc PATH         a document that must exist

@@ -1,0 +1,18 @@
+# The second review's fixes to the restore guard (G87)
+
+- id: SM156
+  control: "Removing a person's passkeys removes only those recorded, never one added meanwhile."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/wrap.go
+  package: ./internal/restoreguard
+  tests:
+    - TestRemovingAllPasskeysSparesOneAddedMeanwhile
+  find: |
+    		for i, p := range listed {
+    			ok, err := r.Store.DeletePasskey(ctx, email, p.ID)
+  replace: |
+    		listed, _ = r.Store.ListPasskeys(ctx, email)
+    		done = make([]bool, len(listed))
+    		for i, p := range listed {
+    			ok, err := r.Store.DeletePasskey(ctx, email, p.ID)

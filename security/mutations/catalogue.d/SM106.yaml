@@ -1,0 +1,14 @@
+# The access review (internal/server/access_review.go)
+
+- id: SM106
+  control: "A guest's admission counts as use only through a grant given to the guest's address, so a stranger writes no record of use."
+  row: G86
+  asvs: V8.2.1
+  file: internal/server/admission.go
+  package: ./internal/server
+  tests:
+    - TestGuestUseCountsOnlyThroughAPersonGrant
+  find: |
+    			s.roleUse.record(r.Context(), id.Email, d.App, now, func() bool { return s.holdsPersonGrant(r.Context(), id.Email, d.App, now) })
+  replace: |
+    			s.roleUse.record(r.Context(), id.Email, d.App, now, func() bool { return true })

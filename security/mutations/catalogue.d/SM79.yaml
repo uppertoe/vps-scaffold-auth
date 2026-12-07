@@ -1,0 +1,22 @@
+# The admission step (internal/policy/policy.go)
+
+- id: SM79
+  control: "While the role data is unavailable, /verify answers a session 503 before renewal and decides nothing from memory."
+  row: G61
+  asvs: V16.5.2
+  file: internal/server/verify.go
+  package: ./internal/server
+  tests:
+    - TestOutageCeiling
+  find: |
+    		if s.rolesUnavailable(r.Context()) {
+    			s.renderUnavailable(w, s.reconstructOriginalURL(r))
+    			return
+    		}
+    		renewed := false
+  replace: |
+    		if false {
+    			s.renderUnavailable(w, s.reconstructOriginalURL(r))
+    			return
+    		}
+    		renewed := false

@@ -1,0 +1,14 @@
+# The second review's fixes to the restore guard (G87)
+
+- id: SM160
+  control: "The access review's removals are recorded, and the grants it kept are voided."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/wrap.go
+  package: ./internal/restoreguard
+  tests:
+    - TestAccessReviewRemovalIsReplayed
+  find: |
+    				if keyOf(x) == keyOf(a) && x.CreatedAt.Equal(a.CreatedAt) {
+  replace: |
+    				if keyOf(x) == keyOf(a) || a.Ref != "" {

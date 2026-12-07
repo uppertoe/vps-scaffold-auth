@@ -1,0 +1,15 @@
+# The admin second step (G5, G6, G44, G46)
+
+- id: SM36
+  control: "An authenticator code is refused a second time."
+  row: G6
+  asvs: V6.5.1
+  file: internal/server/totp_replay.go
+  package: ./internal/server
+  tests:
+    - TestTOTPReplayGuard
+    - TestTOTPCodeCannotBeReplayed
+  find: |
+    	if t, ok := g.seen[key]; ok && now.Sub(t) <= totpReplayWindow {
+  replace: |
+    	if t, ok := g.seen[key]; ok && now.Sub(t) < 0 {

@@ -1,0 +1,14 @@
+# The signed assertion (C16)
+
+- id: SM46
+  control: "A small-order Ed25519 point is a weak key."
+  row: C16
+  asvs: V9.1.3
+  file: internal/assertion/assertion.go
+  package: ./internal/assertion
+  tests:
+    - TestParseKeySetRefusesWeakKeys
+  find: |
+    		if y == b {
+  replace: |
+    		if y == b && false {

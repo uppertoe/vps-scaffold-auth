@@ -1,0 +1,18 @@
+# One-time codes (internal/store/sqlite_signin.go)
+
+- id: SM05
+  control: "A code's total of wrong guesses across every network burns it."
+  row: G10
+  asvs: V6.3.1
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestConsumeCodeAggregateCapAcrossIPs
+  find: |
+    	if maxTotalAttempts > 0 && total >= maxTotalAttempts {
+    		if err := clear(); err != nil {
+    			return ConsumeBurned, true, err
+  replace: |
+    	if false {
+    		if err := clear(); err != nil {
+    			return ConsumeBurned, true, err

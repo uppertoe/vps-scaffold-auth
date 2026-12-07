@@ -1,0 +1,15 @@
+# One-time codes (internal/store/sqlite_signin.go)
+
+- id: SM03
+  control: "A wrong code is refused: only the stored code's hash matches."
+  row: G10
+  asvs: V6.6.3
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestConsumeCodeHappyPath
+    - TestConsumeCodeAttemptCapPerIP
+  find: |
+    	if subtle.ConstantTimeCompare([]byte(storedHash), []byte(candidateHash)) == 1 {
+  replace: |
+    	if subtle.ConstantTimeCompare([]byte(storedHash), []byte(candidateHash)) >= 0 {

@@ -1,0 +1,14 @@
+# The site pause and proof of work (G59, G60)
+
+- id: SM15
+  control: "A proof of work counts only when its counter meets the difficulty."
+  row: G60
+  asvs: V6.3.1
+  file: internal/server/pow.go
+  package: ./internal/server
+  tests:
+    - TestPoWRefusesBadProofs
+  find: |
+    	if powZeroBits(salt, n) < need {
+  replace: |
+    	if powZeroBits(salt, n) < 0 {

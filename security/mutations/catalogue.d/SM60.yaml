@@ -1,0 +1,16 @@
+# The stored authenticator step (internal/store/sqlite_signin.go,
+# internal/store/totp_setup.go, internal/server/totp_setup.go)
+
+- id: SM60
+  control: "An authenticator code of a step at or below the last one accepted is refused, after a restart too."
+  row: G6
+  asvs: V6.5.1
+  file: internal/store/sqlite_signin.go
+  package: ./internal/store
+  tests:
+    - TestUseTOTPStep
+    - TestUseTOTPStepRace
+  find: |
+    	if last >= step && !ahead {
+  replace: |
+    	if last > step && !ahead {

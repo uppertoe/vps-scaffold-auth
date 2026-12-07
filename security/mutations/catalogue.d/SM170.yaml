@@ -1,0 +1,14 @@
+# A session of a kind the admission step does not map (internal/server/admission.go)
+
+- id: SM170
+  control: "A session of a kind decisionInput does not map is refused at every guard, never decided as a request with no session."
+  row: G89
+  asvs: V8.2.1
+  file: internal/server/admission.go
+  package: ./internal/server
+  tests:
+    - TestDecisionInputMapsEverySessionKind
+  find: |
+    			rd.Kind = policy.Unknown
+  replace: |
+    			rd.Kind = policy.NoSession

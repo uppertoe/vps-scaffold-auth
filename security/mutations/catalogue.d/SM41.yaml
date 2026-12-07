@@ -1,0 +1,16 @@
+# Roles and guards (C10, G43)
+
+- id: SM41
+  control: "An assignment for a role the manifest no longer declares neither admits nor is sent."
+  row: G43
+  asvs: V8.2.1
+  file: internal/policy/policy.go
+  package: ./internal/server
+  tests:
+    - TestUndeclaredRoleNeitherAdmitsNorIsSent
+  find: |
+    		if m.Has(app, r) {
+    			out = append(out, r)
+  replace: |
+    		if true {
+    			out = append(out, r)

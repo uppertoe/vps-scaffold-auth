@@ -1,0 +1,16 @@
+# The second review's fixes to the restore guard (G87)
+
+- id: SM141
+  control: "A removal that fails is voided in the ledger."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestFailedRemovalIsNotRecorded
+  find: |
+    		g.voidLocked(written)
+    		if partial == nil || partial.Err != nil {
+  replace: |
+    		_ = written
+    		if partial == nil || partial.Err != nil {

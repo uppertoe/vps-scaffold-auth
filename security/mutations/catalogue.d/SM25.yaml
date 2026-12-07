@@ -1,0 +1,15 @@
+# Cross-site requests (G3, G4)
+
+- id: SM25
+  control: "A post whose Origin is another site's is refused."
+  row: G3
+  asvs: V3.5.1
+  file: internal/server/handlers.go
+  package: ./internal/server
+  tests:
+    - TestEveryPublicPostRefusesASiblingHost
+    - TestEveryAdminPostRequiresSameOrigin
+  find: |
+    	if origin := r.Header.Get("Origin"); origin != "" && origin != "null" && !strings.EqualFold(strings.TrimRight(origin, "/"), s.publicOrigin()) {
+  replace: |
+    	if origin := r.Header.Get("Origin"); false && origin != "" {

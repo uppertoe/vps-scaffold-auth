@@ -1,0 +1,14 @@
+# The ledger off the server, for a rebuilt host (G87)
+
+- id: SM134
+  control: "A checkpoint is never made again as a removal."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestRebuiltHostReplaysTheCopiedLedger
+  find: |
+    		if e.Kind == KindCheckpoint || e.Kind == KindVoid || e.Lineage != v.Lineage || voided[key{e.Seq, e.Gen, e.Kind}] {
+  replace: |
+    		if e.Kind == KindVoid || e.Lineage != v.Lineage || voided[key{e.Seq, e.Gen, e.Kind}] {

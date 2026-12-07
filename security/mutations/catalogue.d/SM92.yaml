@@ -1,0 +1,15 @@
+# Restore detection and the revocation ledger (G87)
+
+- id: SM92
+  control: "A database of another lineage, as after a host rebuild, is taken for a restore."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestJudge
+    - TestHostRebuildIsDetected
+  find: |
+    	case row.Lineage != st.Lineage:
+  replace: |
+    	case false:

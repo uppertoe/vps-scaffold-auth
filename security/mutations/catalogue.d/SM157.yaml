@@ -1,0 +1,14 @@
+# The second review's fixes to the restore guard (G87)
+
+- id: SM157
+  control: "The cached highest number is read again once another process has written the ledger."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestTwoProcessesNumberOneRun
+  find: |
+    	case g.lastSeq == nil || fi.Size() != g.cachedSize || !fi.ModTime().Equal(g.cachedMod):
+  replace: |
+    	case g.lastSeq == nil || fi == nil:

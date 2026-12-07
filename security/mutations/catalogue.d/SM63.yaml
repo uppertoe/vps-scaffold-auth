@@ -1,0 +1,15 @@
+# The stored authenticator step (internal/store/sqlite_signin.go,
+# internal/store/totp_setup.go, internal/server/totp_setup.go)
+
+- id: SM63
+  control: "A new authenticator is saved with the step of the code that confirmed it."
+  row: G6
+  asvs: V6.5.1
+  file: internal/store/totp_setup.go
+  package: ./internal/store
+  tests:
+    - TestConfirmTOTPPendingSavesTheStep
+  find: |
+    ON CONFLICT(email) DO UPDATE SET secret = excluded.secret, last_step = excluded.last_step`, p.Email, p.Secret, p.UsedStep); err != nil {
+  replace: |
+    ON CONFLICT(email) DO UPDATE SET secret = excluded.secret, last_step = excluded.last_step`, p.Email, p.Secret, 0); err != nil {

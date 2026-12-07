@@ -1,0 +1,16 @@
+# The stored authenticator step (internal/store/sqlite_signin.go,
+# internal/store/totp_setup.go, internal/server/totp_setup.go)
+
+- id: SM61
+  control: "The gateway refuses a code whose step the database has already accepted."
+  row: G6
+  asvs: V6.5.1
+  file: internal/server/totp_setup.go
+  package: ./internal/server
+  tests:
+    - TestTOTPCodeRefusedAfterARestart
+    - TestTOTPCodeRacedOnTwoBrowsers
+  find: |
+    	} else if !fresh {
+  replace: |
+    	} else if !fresh && false {

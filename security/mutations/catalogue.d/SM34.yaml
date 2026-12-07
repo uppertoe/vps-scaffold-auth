@@ -1,0 +1,15 @@
+# The admin second step (G5, G6, G44, G46)
+
+- id: SM34
+  control: "An administrator without the second step holds only the user tier."
+  row: G5
+  asvs: V7.5.3
+  file: internal/server/verify.go
+  package: ./internal/server
+  tests:
+    - TestAdminTierLapsesAfterTwelveHours
+    - TestEnablingTOTPReChallengesExistingAdminSession
+  find: |
+    	if role == authz.RoleAdmin && !s.adminStepFresh(id) {
+  replace: |
+    	if false {

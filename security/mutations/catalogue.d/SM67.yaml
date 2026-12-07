@@ -1,0 +1,15 @@
+# The stored authenticator step (internal/store/sqlite_signin.go,
+# internal/store/totp_setup.go, internal/server/totp_setup.go)
+
+- id: SM67
+  control: "A code refused because its step could not be written is not remembered, so it can be entered again."
+  row: G6
+  asvs: V6.5.1
+  file: internal/server/totp_setup.go
+  package: ./internal/server
+  tests:
+    - TestTOTPCodeStepUnrecordedGrantsNothing
+  find: |
+    	if s.totpReplay.used(emailAddr, code) {
+  replace: |
+    	if !s.totpReplay.use(emailAddr, code) {

@@ -1,0 +1,16 @@
+# The ledger off the server, for a rebuilt host (G87)
+
+- id: SM132
+  control: "The removals made again are chosen by the restored database's own guard, whatever the directory holds."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestRebuiltHostReplaysTheCopiedLedger
+  find: |
+    		case row != nil && row.Lineage != "":
+    			v.Known, v.Lineage, v.From = true, row.Lineage, row.Gen
+  replace: |
+    		case false:
+    			v.Known, v.Lineage, v.From = true, row.Lineage, row.Gen

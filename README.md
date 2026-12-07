@@ -1674,13 +1674,29 @@ to `zap-report/`. The plan, and the destructive endpoints it leaves out, are
 in `security/zap/af-plan.yaml`.
 
 `scripts/security-mutate.sh` runs the security mutation catalogue
-(`security/mutations/catalogue.yaml`). Each entry breaks one security control
+(`security/mutations/catalogue.d`). Each entry breaks one security control
 in a temporary copy of the module, and the run fails unless the tests the entry
 names then fail. CI runs it on pull requests that change `internal/` or
 `security/`, and on release tags. `go run ./cmd/seccomplexity` rewrites
 `security/complexity.md`, which records the size of the security-critical code,
 the dependencies, the endpoints, the ways in and the settings; CI fails when
 the file is stale, so any growth shows in the pull request's diff.
+
+### Working in parallel
+
+Each assumption row and each mutation entry is a file of its own, so two
+pull requests that add rows do not touch the same file.
+
+- To add an assumption row, add a file to `docs/assumptions`, such as
+  `G93.md`, in the shape of the others. To add a mutation entry, add a file
+  to `security/mutations/catalogue.d`, such as `SM161.yaml`.
+- To find the next free number, list the directory with `ls` and take the
+  number after the highest. Numbers are never reused.
+- The tables of `docs/security-assumptions.md`, `security/asvs/report.md` and
+  `security/complexity.md` are generated, and CI fails when one is stale. A
+  merge conflict in any of them is resolved by running `scripts/regen.sh` and
+  adding the files it rewrites. A conflict in the prose of the assumptions
+  page is still resolved by hand.
 
 ### Seeding a lab
 

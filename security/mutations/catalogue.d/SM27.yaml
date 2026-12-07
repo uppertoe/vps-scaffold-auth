@@ -1,0 +1,16 @@
+# Ending sessions (G23, G37, G72)
+
+- id: SM27
+  control: "A sign-in under way when every session of the address was ended starts no session."
+  row: G37
+  asvs: V7.4.1
+  file: internal/server/sessions.go
+  package: ./internal/server
+  tests:
+    - TestSignInEndedBySecondsCutoff
+    - TestCodeSignInRacingSignOutEverywhere
+    - TestCutoffTakenUnderTheLock
+  find: |
+    	for _, key := range []string{id.Email, everyoneKey} {
+  replace: |
+    	for _, key := range []string{} {

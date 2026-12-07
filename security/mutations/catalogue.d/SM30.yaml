@@ -1,0 +1,15 @@
+# Ending sessions (G23, G37, G72)
+
+- id: SM30
+  control: "Ending sessions needs a sign-in within the last 15 minutes."
+  row: G72
+  asvs: V7.5.2
+  file: internal/server/fresh_auth.go
+  package: ./internal/server
+  tests:
+    - TestRecentSignInWindow
+    - TestEndingASessionNeedsARecentSignIn
+  find: |
+    	return at > 1 && at <= now && now-at <= int64(passkeyFreshness.Seconds())
+  replace: |
+    	return at > 1 && at <= now

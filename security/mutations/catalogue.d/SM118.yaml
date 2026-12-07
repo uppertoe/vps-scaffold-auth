@@ -1,0 +1,16 @@
+# The review's fixes to the restore guard (G87)
+
+- id: SM118
+  control: "A RESTORE_GUARD_DIR that is not a mount point is refused."
+  row: G87
+  asvs: V7.4.1
+  file: internal/restoreguard/guard.go
+  package: ./internal/restoreguard
+  tests:
+    - TestGuardRefusesADirectoryThatIsNotAMount
+  find: |
+    	if RequireMountPoint && !isMountPoint(dir) {
+    		err = errNotMounted
+  replace: |
+    	if false {
+    		err = errNotMounted
