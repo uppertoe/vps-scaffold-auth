@@ -66,16 +66,6 @@ func (l *renderLimiter) acquire(ctx context.Context) (release func(), err error)
 	}
 }
 
-// tryAcquire takes a slot only if one is free now.
-func (l *renderLimiter) tryAcquire() (release func(), ok bool) {
-	select {
-	case l.slots <- struct{}{}:
-		return l.releaser(), true
-	default:
-		return nil, false
-	}
-}
-
 func (l *renderLimiter) releaser() func() {
 	var once sync.Once
 	return func() { once.Do(func() { <-l.slots }) }
@@ -100,18 +90,6 @@ func (s *Server) drawWithin(ctx context.Context, wait time.Duration, draw func()
 	defer cancel()
 	release, err := s.renders.acquire(ctx)
 	if err != nil {
-		return false
-	}
-	defer release()
-	draw()
-	return true
-}
-
-// tryDraw runs draw holding a slot only if one is free now, releasing it by
-// a defer as drawWithin does.
-func (s *Server) tryDraw(draw func()) bool {
-	release, ok := s.renders.tryAcquire()
-	if !ok {
 		return false
 	}
 	defer release()

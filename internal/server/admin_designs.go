@@ -538,6 +538,7 @@ func (s *Server) handleAdminDesignCreate(w http.ResponseWriter, r *http.Request)
 		s.renderDesign(w, r, http.StatusBadRequest, d, warning)
 		return
 	}
+	s.storeDesignScanLogo(r.Context(), d)
 	id, err := s.store.CreateCardDesign(r.Context(), d)
 	if errors.Is(err, store.ErrDesignName) {
 		s.renderDesign(w, r, http.StatusConflict, d, fmt.Sprintf(msgDesignNameTaken, d.Name))
@@ -584,6 +585,7 @@ func (s *Server) handleAdminDesignSave(w http.ResponseWriter, r *http.Request) {
 		s.renderDesign(w, r, http.StatusBadRequest, d, warning)
 		return
 	}
+	s.storeDesignScanLogo(r.Context(), d)
 	if err := s.store.SaveCardDesign(r.Context(), d, replace); errors.Is(err, store.ErrDesignName) {
 		s.renderDesign(w, r, http.StatusConflict, d, fmt.Sprintf(msgDesignNameTaken, d.Name))
 		return

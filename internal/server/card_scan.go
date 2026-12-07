@@ -2,7 +2,8 @@ package server
 
 import (
 	"context"
-	"errors"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -59,8 +60,9 @@ func (s *Server) scanBand(ctx context.Context, c store.BreakGlassCode, v *scanVi
 	v.Header = hexOrDefault(d.Header, breakglass.DefaultPalette.Header)
 	v.Ink = breakglass.InkOn(v.Header)
 	v.Title = d.Title
-	// A design that no active card uses has no logo served (see
-	// handleCardLogo), so its band shows the title instead.
+	// A design that no active card uses, or whose logo has not been drawn,
+	// has no logo served (see handleCardLogo), so its band shows the title
+	// instead.
 	if d.ID > 0 {
 		if l := s.cardLogo(ctx, d.ID); l.png != nil {
 			v.LogoURL = "/card-logo/" + strconv.FormatInt(d.ID, 10) + "?v=" + url.QueryEscape(l.version)
@@ -69,15 +71,16 @@ func (s *Server) scanBand(ctx context.Context, c store.BreakGlassCode, v *scanVi
 	}
 }
 
-// cardLogoTTL is how long a design's drawn logo, and whether an active card
-// uses it, is kept in memory before the store is read again.
+// cardLogoTTL is how long a design's logo, and whether an active card uses
+// it, is kept in memory before the store is read again.
 const cardLogoTTL = 30 * time.Second
 
 // cardLogoMax bounds the cache; past it, the cache starts again empty.
 const cardLogoMax = 64
 
 // cardLogoEntry is a design's logo as its cards draw it. png is nil when
-// the design does not exist, has no logo, or no active card uses it.
+// the design does not exist, has no logo, no active card uses it, or its
+// logo has not been drawn (storeScanLogo).
 type cardLogoEntry struct {
 	at      time.Time
 	version string
@@ -87,16 +90,14 @@ type cardLogoEntry struct {
 type cardLogoCache struct {
 	mu      sync.Mutex
 	m       map[int64]cardLogoEntry
-	loading map[int64]bool // designs whose logo is being read or drawn
-	busy    bool           // a busy drawing slot has been logged (cardLogo)
+	loading map[int64]bool // designs whose logo is being read
 }
 
 // cardLogo returns a design's drawn logo, from memory when the copy is
 // recent, so a flood of logo requests reads the store at most once a
-// design per cardLogoTTL. One request at a time reads and draws a design's
-// logo, outside the lock; the others meanwhile are given the copy already
-// held, if any, so neither a slow logo nor a flood holds up any scan page.
-// A failed read keeps the previous copy.
+// design per cardLogoTTL. One request at a time reads a design's logo,
+// outside the lock; the others meanwhile are given the copy already held,
+// if any. A failed read keeps the previous copy.
 func (s *Server) cardLogo(ctx context.Context, id int64) cardLogoEntry {
 	now := s.now()
 	c := &s.cardLogos
@@ -116,7 +117,7 @@ func (s *Server) cardLogo(ctx context.Context, id int64) cardLogoEntry {
 	c.loading[id] = true
 	c.mu.Unlock()
 
-	// The mark is cleared even if the drawing panics, so the design can be
+	// The mark is cleared even if the read panics, so the design can be
 	// read again.
 	cleared := false
 	defer func() {
@@ -132,19 +133,10 @@ func (s *Server) cardLogo(ctx context.Context, id int64) cardLogoEntry {
 	defer c.mu.Unlock()
 	delete(c.loading, id)
 	cleared = true
-	if errors.Is(err, errRenderBusy) {
-		// Logged once until a logo is drawn again, not on every scan.
-		if !c.busy {
-			slog.Warn("card logo: no drawing slot was free; the previous copy is kept", "card", id)
-			c.busy = true
-		}
-		return c.m[id]
-	}
 	if err != nil {
 		slog.Error("card logo", "card", id, "err", logErr(err))
 		return c.m[id]
 	}
-	c.busy = false
 	e.at = now
 	if c.m == nil || len(c.m) >= cardLogoMax {
 		c.m = map[int64]cardLogoEntry{}
@@ -153,9 +145,11 @@ func (s *Server) cardLogo(ctx context.Context, id int64) cardLogoEntry {
 	return e
 }
 
-// loadCardLogo reads and draws a design's logo, when an active card uses
-// the design. Its version changes whenever the drawn logo can: the design is
-// saved, or, for a design that uses the site logo, the site logo changes.
+// loadCardLogo reads a design's drawn logo, when an active card uses the
+// design. It never draws: the drawing was stored when an administrator saved
+// the design or the site logo, or at start (storeScanLogos). Its version
+// changes whenever the drawn logo can: the design is saved, or, for a design
+// that uses the site logo, the site logo changes.
 func (s *Server) loadCardLogo(ctx context.Context, id int64) (cardLogoEntry, error) {
 	inUse, err := s.designsInUse(ctx)
 	if err != nil {
@@ -169,16 +163,12 @@ func (s *Server) loadCardLogo(ctx context.Context, id int64) (cardLogoEntry, err
 		return cardLogoEntry{}, err
 	}
 	dd := s.drawDesign(ctx, d)
-	// A scan is a sign-in, which never waits for a drawing slot. With none
-	// free, cardLogo keeps the copy it has, if any; without one, the band
-	// shows the design's title until a later scan finds a slot free.
-	var png []byte
-	var ok bool
-	if !s.tryDraw(func() { png, ok = drawLogoPNG(dd.Logo, dd.LogoType, d.LogoMode) }) {
-		return cardLogoEntry{}, errRenderBusy
-	}
-	if !ok {
+	if len(dd.Logo) == 0 {
 		return cardLogoEntry{}, nil
+	}
+	png, found, err := s.store.GetScanLogo(ctx, scanLogoKey(dd.Logo, dd.LogoType, d.LogoMode))
+	if err != nil || !found {
+		return cardLogoEntry{}, err
 	}
 	version := strconv.FormatInt(d.UpdatedAt.Unix(), 10)
 	if d.LogoSource == store.DesignLogoSite {
@@ -189,6 +179,92 @@ func (s *Server) loadCardLogo(ctx context.Context, id int64) (cardLogoEntry, err
 		version += "-" + sv
 	}
 	return cardLogoEntry{version: version, png: png}, nil
+}
+
+// scanLogoKey names the drawing of a logo in a treatment by everything it is
+// drawn from, so a stored drawing is never stale: a new logo, type or
+// treatment has a new key. The leading text names this way of drawing, and
+// changes if drawLogoPNG ever draws differently, so that the start draws
+// every logo again.
+func scanLogoKey(logo []byte, mime, mode string) string {
+	h := sha256.New()
+	h.Write([]byte("scan logo 1\x00" + mode + "\x00" + mime + "\x00"))
+	h.Write(logo)
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// storeScanLogo draws a logo as a card's scan page shows it and stores the
+// drawing, unless one is stored already. Only an administrator's request and
+// the start call it, never a public request. It waits for a drawing slot as
+// the admin pages do; with none free, or a logo that cannot be drawn, nothing
+// is stored and the scan page shows the design's title until the logo is
+// drawn at a later save or start. A drawing that panics stores nothing and
+// is logged, so a bad logo cannot stop the gateway starting.
+func (s *Server) storeScanLogo(ctx context.Context, logo []byte, mime, mode string) {
+	if len(logo) == 0 {
+		return
+	}
+	key := scanLogoKey(logo, mime, mode)
+	if _, found, err := s.store.GetScanLogo(ctx, key); err != nil || found {
+		if err != nil {
+			slog.Error("card logo: reading the stored drawing", "err", logErr(err))
+		}
+		return
+	}
+	var png []byte
+	var ok bool
+	drawn := s.renderDraw(ctx, func() {
+		defer func() {
+			if v := recover(); v != nil {
+				slog.Error("card logo: the drawing panicked; nothing is stored", "panic", fmt.Sprint(v))
+				ok = false
+			}
+		}()
+		png, ok = drawLogoPNG(logo, mime, mode)
+	})
+	if !drawn {
+		slog.Warn("card logo: no drawing slot came free; the scan page shows the title until the logo is drawn")
+		return
+	}
+	if !ok {
+		return
+	}
+	if err := s.store.PutScanLogo(ctx, key, png); err != nil {
+		slog.Error("card logo: storing the drawing", "err", logErr(err))
+	}
+}
+
+// storeDesignScanLogo draws the scan page's logo for a design about to be
+// saved, before it is saved, so that the scan page never meets the saved
+// design without its drawing.
+func (s *Server) storeDesignScanLogo(ctx context.Context, d store.CardDesign) {
+	dd := s.drawDesign(ctx, d)
+	s.storeScanLogo(ctx, dd.Logo, dd.LogoType, d.LogoMode)
+}
+
+// storeScanLogos draws every design's scan logo that is not stored yet. The
+// start calls it with prune, which also deletes drawings no design uses; at
+// the start no administrator's save can be drawing at the same time.
+func (s *Server) storeScanLogos(ctx context.Context, prune bool) {
+	ds, err := s.store.ListCardDesigns(ctx)
+	if err != nil {
+		slog.Error("card logo: listing the designs", "err", logErr(err))
+		return
+	}
+	keep := make([]string, 0, len(ds))
+	for _, d := range ds {
+		dd := s.drawDesign(ctx, d)
+		if len(dd.Logo) == 0 {
+			continue
+		}
+		keep = append(keep, scanLogoKey(dd.Logo, dd.LogoType, d.LogoMode))
+		s.storeScanLogo(ctx, dd.Logo, dd.LogoType, d.LogoMode)
+	}
+	if prune {
+		if err := s.store.PruneScanLogos(ctx, keep); err != nil {
+			slog.Error("card logo: removing unused drawings", "err", logErr(err))
+		}
+	}
 }
 
 // designsInUse are the designs at least one active card draws: its own, or

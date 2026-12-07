@@ -1199,3 +1199,18 @@
     		logf("ERROR guard contract: GUARD_CONTRACT is %q, which is neither warn nor enforce; the gateway uses warn", v)
   replace: |
     		_ = v
+# The scan page's logo (internal/server/card_scan.go)
+
+- id: SM70
+  control: "No public request draws: /card-logo serves the logo drawn when it was saved."
+  row: G88
+  asvs: V15.2.2
+  file: internal/server/card_scan.go
+  package: ./internal/server
+  tests:
+    - TestNoPublicRequestDraws
+    - TestScanLogoDrawnAtStart
+  find: |
+    	png, found, err := s.store.GetScanLogo(ctx, scanLogoKey(dd.Logo, dd.LogoType, d.LogoMode))
+  replace: |
+    	png, found := drawLogoPNG(dd.Logo, dd.LogoType, d.LogoMode)
