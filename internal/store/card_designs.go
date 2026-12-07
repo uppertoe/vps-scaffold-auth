@@ -89,6 +89,12 @@ type CardDesignStore interface {
 	MarkCardTested(ctx context.Context, codeID int64, at time.Time) error
 	// LookupRetiredToken finds the card a replaced code belonged to.
 	LookupRetiredToken(ctx context.Context, tokenHash string) (codeID int64, ok bool, err error)
+	// GetScanLogo, PutScanLogo, MarkScanLogoFailed and PruneScanLogos keep the scan page's
+	// drawn logos (scan_logos.go).
+	GetScanLogo(ctx context.Context, key string) ([]byte, bool, error)
+	PutScanLogo(ctx context.Context, key string, png []byte) error
+	MarkScanLogoFailed(ctx context.Context, key string) error
+	PruneScanLogos(ctx context.Context, keep []string, before time.Time) error
 }
 
 const cardDesignSchema = `

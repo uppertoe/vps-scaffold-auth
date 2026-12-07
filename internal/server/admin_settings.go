@@ -148,6 +148,17 @@ func (s *Server) applyImageField(r *http.Request, which store.BrandingImage, fie
 	if err != nil || !present {
 		return err
 	}
+	// The scan page's logo of each design that uses the site logo is drawn
+	// before the logo is stored (storeScanLogo).
+	if which == store.BrandingLogo {
+		if ds, err := s.store.ListCardDesigns(r.Context()); err == nil {
+			for _, d := range ds {
+				if d.LogoSource == store.DesignLogoSite {
+					s.storeScanLogo(r.Context(), drawnAtSave, data, mime, d.LogoMode)
+				}
+			}
+		}
+	}
 	return s.store.SetBrandingImage(r.Context(), which, data, mime)
 }
 

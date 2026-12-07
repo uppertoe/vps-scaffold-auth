@@ -8,7 +8,6 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -102,6 +101,16 @@ func countDraws(t *testing.T, srv *Server, hold time.Duration) *drawCounter {
 		drawLogoPNG, logoSolid, logoInk = logo, solid, ink
 	})
 	return d
+}
+
+// tryAcquire takes a slot only if one is free now.
+func (l *renderLimiter) tryAcquire() (release func(), ok bool) {
+	select {
+	case l.slots <- struct{}{}:
+		return l.releaser(), true
+	default:
+		return nil, false
+	}
 }
 
 // holdSlots takes every drawing slot until the test ends or release is called.
@@ -293,8 +302,8 @@ func TestRenderSlotReleasedOnError(t *testing.T) {
 }
 
 // With every slot taken, sign-in, /verify and a card's scan page answer at
-// once: none of them waits for a slot. The scan page's logo is left out
-// until a slot is free.
+// once: none of them waits for a slot. The scan page's logo was drawn when
+// the site logo was saved, so the scan page shows it.
 func TestSignInNeverWaitsForARenderSlot(t *testing.T) {
 	srv, sender, c := cardsAdmin(t)
 	if rec := serveAs(c, uploadLogo(t, c, "/admin/branding", csrfOf(t, c, "/admin/settings"), "logo")); rec.Code != http.StatusFound {
@@ -317,11 +326,11 @@ func TestSignInNeverWaitsForARenderSlot(t *testing.T) {
 	}
 	anon := newClient(t, srv.Handler())
 	rec := anon.get("/break/"+token, nil)
-	if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "/card-logo/") {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "/card-logo/") {
 		t.Errorf("scan page = %d, logo shown = %v", rec.Code, strings.Contains(rec.Body.String(), "/card-logo/"))
 	}
-	if rec := anon.get("/card-logo/"+did, nil); rec.Code != http.StatusNotFound {
-		t.Errorf("card logo with no slot = %d, want 404", rec.Code)
+	if rec := anon.get("/card-logo/"+did, nil); rec.Code != http.StatusOK {
+		t.Errorf("card logo with no slot = %d, want 200", rec.Code)
 	}
 	// Nothing above waited for a slot, or drew without one.
 	if n := srv.renders.waits.Load(); n != 0 {
@@ -331,9 +340,6 @@ func TestSignInNeverWaitsForARenderSlot(t *testing.T) {
 		t.Errorf("%d drawings ran without a slot", total)
 	}
 	release()
-	if rec := anon.get("/card-logo/"+did, nil); rec.Code != http.StatusOK {
-		t.Errorf("card logo once a slot is free = %d", rec.Code)
-	}
 }
 
 // slotsFree fails unless every drawing slot has been given back.
@@ -436,7 +442,6 @@ func TestPanickingDrawReturnsItsSlot(t *testing.T) {
 	}
 	reqs["design editor"] = func() *http.Request { return httptest.NewRequest(http.MethodGet, "/admin/break/designs/"+did, nil) }
 	reqs["new design"] = func() *http.Request { return httptest.NewRequest(http.MethodGet, "/admin/break/designs/new", nil) }
-	reqs["card logo"] = func() *http.Request { return httptest.NewRequest(http.MethodGet, "/card-logo/"+did, nil) }
 	reqs["upload"] = func() *http.Request { return uploadLogo(t, c, "/admin/branding", csrf, "logo") }
 	for name, req := range reqs {
 		// More panics than slots: a leaked slot would leave none.
@@ -507,77 +512,4 @@ func TestBadStoredSVGs(t *testing.T) {
 			slotsFree(t, srv)
 		})
 	}
-}
-
-// A logo that is slow to draw holds up only its own design: another card's
-// scan page, and another scan of the same card, answer while it draws.
-func TestSlowLogoHoldsUpNoOtherScan(t *testing.T) {
-	srv, _, c := cardsAdmin(t)
-	ctx := context.Background()
-	if rec := serveAs(c, uploadLogo(t, c, "/admin/branding", csrfOf(t, c, "/admin/settings"), "logo")); rec.Code != http.StatusFound {
-		t.Fatalf("site logo upload = %d", rec.Code)
-	}
-	slowDesign := firstDesign(t, srv)
-	slowDesign.LogoMode = store.DesignLogoWhite
-	if err := srv.store.SaveCardDesign(ctx, slowDesign, false); err != nil {
-		t.Fatal(err)
-	}
-	quick := slowDesign
-	quick.ID, quick.Name, quick.LogoMode = 0, "Quick", store.DesignLogoAsIs
-	quickID, err := srv.store.CreateCardDesign(ctx, quick)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, slowToken := newCard(t, srv, c, "Slow bench", "/")
-	rec := c.postForm("/admin/break", url.Values{"csrf": {csrfOf(t, c, "/admin/break/new")}, "label": {"Quick bench"}, "app": {"notebook"},
-		"page.notebook": {"/"}, "design": {strconv.FormatInt(quickID, 10)}})
-	if rec.Code != http.StatusFound {
-		t.Fatalf("create = %d", rec.Code)
-	}
-	qid, _ := strconv.ParseInt(strings.TrimPrefix(rec.Header().Get("Location"), "/admin/break/"), 10, 64)
-	qcode, _, _ := srv.store.GetBreakGlassCode(ctx, qid)
-	quickToken, _ := srv.secrets.Open(qcode.TokenEnc)
-
-	srv.renders = newRenderLimiter(renderSlotCount)
-	started, finish := make(chan struct{}), make(chan struct{})
-	logo := drawLogoPNG
-	t.Cleanup(func() { drawLogoPNG = logo })
-	drawLogoPNG = func(data []byte, mime, mode string) ([]byte, bool) {
-		if mode == store.DesignLogoWhite {
-			close(started)
-			<-finish
-		}
-		return logo(data, mime, mode)
-	}
-	anon := newClient(t, srv.Handler())
-	slowDone := make(chan int, 1)
-	go func() { slowDone <- serveAs(anon, httptest.NewRequest(http.MethodGet, "/break/"+slowToken, nil)).Code }()
-	<-started
-	others := make(chan []int, 1)
-	go func() {
-		quick := serveAs(anon, httptest.NewRequest(http.MethodGet, "/break/"+quickToken, nil))
-		again := serveAs(anon, httptest.NewRequest(http.MethodGet, "/break/"+slowToken, nil))
-		if !strings.Contains(quick.Body.String(), "/card-logo/"+strconv.FormatInt(quickID, 10)) {
-			t.Error("the other card's scan page lacks its logo")
-		}
-		others <- []int{quick.Code, again.Code}
-	}()
-	select {
-	case codes := <-others:
-		if codes[0] != http.StatusOK || codes[1] != http.StatusOK {
-			t.Errorf("scan pages while a logo draws = %v", codes)
-		}
-	case <-time.After(30 * time.Second):
-		t.Fatal("a slow logo held up other scan pages")
-	}
-	select {
-	case <-slowDone:
-		t.Fatal("the slow scan finished before its logo")
-	default:
-	}
-	close(finish)
-	if code := <-slowDone; code != http.StatusOK {
-		t.Errorf("slow scan = %d", code)
-	}
-	slotsFree(t, srv)
 }

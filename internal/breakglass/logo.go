@@ -18,6 +18,12 @@ const (
 	LogoPanel = "panel" // the logo keeps its colours, on a white rounded panel
 )
 
+// LogoDrawingVersion names how LogoPNG draws a logo. Raise it with any
+// change to prepareLogo, logoSide, whiten or what they call, so that the
+// drawings the gateway stores (the scan page's logos) are drawn again.
+// TestLogoDrawingGolden fails when the drawing changes and this does not.
+const LogoDrawingVersion = 1
+
 // logoSide is the longest side, in pixels, of the logo as a card draws it.
 // At A4 the logo is at most 60 mm wide, so 600 px prints at about 250 dpi.
 const logoSide = 600

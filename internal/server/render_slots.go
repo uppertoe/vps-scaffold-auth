@@ -17,8 +17,9 @@ import (
 // or 64 QR codes at once were enough to kill the gateway, and sign-in for
 // every app with it (docs/benchmarks.md). Every such drawing takes one of
 // renderSlotCount slots first, and the rest wait for a slot for up to
-// renderWait. Sign-in and /verify draw nothing and never take a slot; the
-// logo on a card's scan page takes one only if one is free (cardLogo).
+// renderWait. Sign-in, /verify, a card's scan page and /card-logo draw
+// nothing and never take a slot: the scan page's logo is drawn when an
+// administrator saves it, or by the background pass (storeScanLogo).
 
 // renderSlotCount is how many drawings run at once in the whole process.
 const renderSlotCount = 2
@@ -66,16 +67,6 @@ func (l *renderLimiter) acquire(ctx context.Context) (release func(), err error)
 	}
 }
 
-// tryAcquire takes a slot only if one is free now.
-func (l *renderLimiter) tryAcquire() (release func(), ok bool) {
-	select {
-	case l.slots <- struct{}{}:
-		return l.releaser(), true
-	default:
-		return nil, false
-	}
-}
-
 func (l *renderLimiter) releaser() func() {
 	var once sync.Once
 	return func() { once.Do(func() { <-l.slots }) }
@@ -100,18 +91,6 @@ func (s *Server) drawWithin(ctx context.Context, wait time.Duration, draw func()
 	defer cancel()
 	release, err := s.renders.acquire(ctx)
 	if err != nil {
-		return false
-	}
-	defer release()
-	draw()
-	return true
-}
-
-// tryDraw runs draw holding a slot only if one is free now, releasing it by
-// a defer as drawWithin does.
-func (s *Server) tryDraw(draw func()) bool {
-	release, ok := s.renders.tryAcquire()
-	if !ok {
 		return false
 	}
 	defer release()
