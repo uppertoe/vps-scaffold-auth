@@ -77,7 +77,7 @@ func TestCaddyCataloguesCarryTheAssertion(t *testing.T) {
 				// A guard's own strips, which only the guard snippets write.
 				strips++
 				for _, h := range stripped {
-					if !has(lines[max(0, i-3):min(len(lines), i+5)], "request_header -"+h) {
+					if !has(lines[max(0, i-5):min(len(lines), i+5)], "request_header -"+h) {
 						t.Errorf("%s:%d: a guard's own strips keep a client's %s", path, i+1, h)
 					}
 				}

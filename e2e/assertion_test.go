@@ -26,13 +26,15 @@ const forgedAssertion = "eyJhbGciOiJFZERTQSIsInR5cCI6IkpXVCIsImtpZCI6ImZvcmdlZCJ
 const forgedMLDSAAssertion = "eyJhbGciOiJNTC1EU0EtODciLCJ0eXAiOiJKV1QiLCJraWQiOiJmb3JnZWQifQ." +
 	"eyJzdWIiOiJib3NzQGFkbWlucy5leGFtcGxlIiwicm9sZXMiOiJhZG1pbiJ9.Zm9yZ2Vk"
 
-// underscoreForged are identity headers spelt with underscores, which CGI,
-// WSGI and similar servers read as the hyphenated header. Guard contract 2
-// deletes every header whose name holds an underscore, on every route.
+// underscoreForged are identity headers spelt with underscores or dots,
+// which CGI, WSGI and PHP servers read as the hyphenated header. Guard
+// contract 2 deletes every header whose name holds either, on every route,
+// and Caddy 2.11 drops them itself by default.
 var underscoreForged = map[string]string{
 	"Remote_User": "boss@admins.example", "Remote_Email": "boss@admins.example",
 	"Remote_Roles": "admin", "Remote_Reader": "person", "Remote_Assertion": forgedAssertion,
 	"Remote_Assertion_ML_DSA_87": forgedMLDSAAssertion, "X_Auth_App": "e2e-open", "X_Reader": "person",
+	"Remote.User": "boss@admins.example", "Remote.Roles": "admin", "Remote.Assertion": forgedAssertion,
 }
 
 // withUnderscores returns h with every header of underscoreForged added.
@@ -48,12 +50,12 @@ func withUnderscores(h map[string]string) map[string]string {
 }
 
 // appGotNoUnderscoreHeaders fails when the app received any header whose
-// name holds an underscore.
+// name holds an underscore or a dot.
 func appGotNoUnderscoreHeaders(t *testing.T, what string, h http.Header) {
 	t.Helper()
 	for k, v := range h {
-		if strings.Contains(k, "_") {
-			t.Errorf("%s: the app received %s %q, which holds an underscore", what, k, v)
+		if strings.ContainsAny(k, "_.") {
+			t.Errorf("%s: the app received %s %q, whose name holds an underscore or a dot", what, k, v)
 		}
 	}
 }

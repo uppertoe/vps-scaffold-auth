@@ -85,6 +85,7 @@
 		request_header -Remote-Assertion
 		request_header -Remote-Assertion-ML-DSA-87
 		request_header -*_*
+		request_header -*.*
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
 		request_header -X-Auth-Require
@@ -128,12 +129,14 @@
 	header_up -Remote-Reader
 	header_up -Remote-Assertion
 	header_up -Remote-Assertion-ML-DSA-87
-	# Every header whose name holds an underscore, such as Remote_User. CGI,
-	# WSGI and similar servers give Remote_User and Remote-User the same
-	# variable, so an underscore spelling must never reach an app either.
-	# Caddy 2.11 drops these itself unless expected_underscore_headers lists
-	# one; this strip holds either way.
+	# Every header whose name holds an underscore or a dot, such as
+	# Remote_User or Remote.User. CGI, WSGI and similar servers give
+	# Remote_User and Remote-User the same variable, and PHP folds a dot to an
+	# underscore too, so neither spelling may reach an app. Caddy 2.11 drops
+	# these itself unless expected_underscore_headers or expected_dot_headers
+	# lists one; this strip holds either way.
 	header_up -*_*
+	header_up -*.*
 	# The same as strip_client_identity: another sign-in service's name
 	# header, and the kind of reader a static gate tells the browser.
 	header_up -Remote-Name
@@ -181,9 +184,11 @@
 	# The gateway's signed identity assertion; see deploy/auth.caddy.
 	request_header -Remote-Assertion
 	request_header -Remote-Assertion-ML-DSA-87
-	# Every header whose name holds an underscore: an app behind CGI or WSGI
-	# reads Remote_User as Remote-User (see strip_public).
+	# Every header whose name holds an underscore or a dot: an app behind CGI,
+	# WSGI or PHP reads Remote_User and Remote.User as Remote-User (see
+	# strip_public).
 	request_header -*_*
+	request_header -*.*
 }
 
 # The login site. No auth in front of this — it IS the login. Overwrite

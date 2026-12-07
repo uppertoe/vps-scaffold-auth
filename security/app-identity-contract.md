@@ -55,9 +55,10 @@ client sends:
 - A client's `Remote-Assertion-ML-DSA-87`. The proxy deletes it on every
   route, guarded and public, and on a guarded route copies the provider's in
   its place (C2).
-- Any header whose name holds an underscore, such as `Remote_User`, which
-  CGI and WSGI servers read as `Remote-User`. From guard contract 2 the proxy
-  deletes every such header on every route (C2).
+- Any header whose name holds an underscore or a dot, such as `Remote_User`
+  or `Remote.User`, which CGI, WSGI and PHP servers read as `Remote-User`.
+  From guard contract 2 the proxy deletes every such header on every route
+  (C2).
 
 `X-Reader` is a response header for the browser, not the app. The
 `role_gate` and `role_gate_person` guards set it to `person`, `network` or

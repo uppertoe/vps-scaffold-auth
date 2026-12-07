@@ -586,7 +586,7 @@ which the gateway embeds. The catalogues here declare version 2
 ([`versions/2.caddy`](internal/guardcontract/versions/2.caddy)): version 1
 ([`versions/1.caddy`](internal/guardcontract/versions/1.caddy)) with every
 strip also deleting a client's `Remote-Assertion-ML-DSA-87` and every header
-whose name holds an underscore, and every gate copying the gateway's
+whose name holds an underscore or a dot, and every gate copying the gateway's
 `Remote-Assertion-ML-DSA-87`. A server's copy of each named snippet must be
 identical to that text, apart from comments, blank lines and spacing, so that
 copying `deploy/auth.caddy` whole is the way to keep it. A server's own
@@ -678,20 +678,21 @@ so a server on version 1 deploys as before. Two things change for a server
 that has not yet copied version 2:
 
 - its e2e run with `E2E_AUTH_CADDY` fails until its catalogue takes version
-  2, because the suite now sends `Remote_User` and the other underscore
-  spellings, and the ML-DSA-87 header, on every route, and requires that no
-  app receives them;
+  2, because the suite now sends `Remote_User`, `Remote.User` and the other
+  underscore and dot spellings, and the ML-DSA-87 header, on every route, and
+  requires that no app receives them;
 - the gateway refuses `AUTH_SIGNING_KEY_ML_DSA_87` unless the manifest
   declares guard contract 2, since a version 1 catalogue would pass a
   client's `Remote-Assertion-ML-DSA-87` to the apps.
 
-Version 2 deletes every request header whose name holds an underscore, on
-every guarded and public route. Caddy 2.11 already drops such headers, and
-headers whose names hold a dot, before any route runs, unless a server lists
-them in `expected_underscore_headers`; the strips in version 2 are a second
-layer that holds when a server does, or runs an older Caddy. An app that reads
-a client's header spelt with an underscore must be given a hyphenated name
-instead.
+Version 2 deletes every request header whose name holds an underscore or a
+dot, on every guarded and public route: CGI and WSGI servers read
+`Remote_User` as `Remote-User`, and PHP folds `Remote.User` the same way.
+Caddy 2.11 already drops such headers before any route runs, unless a server
+lists them in `expected_underscore_headers` or `expected_dot_headers`; the
+strips in version 2 are a second layer that holds when a server does, or runs
+an older Caddy. An app that reads a client's header spelt with an underscore
+or a dot must be given a hyphenated name instead.
 
 #### Rotating the data key
 

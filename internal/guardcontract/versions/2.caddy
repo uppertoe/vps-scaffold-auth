@@ -5,8 +5,8 @@
 #
 # - every strip deletes a client's Remote-Assertion-ML-DSA-87, the ML-DSA-87
 #   assertion of the app identity contract's version 2;
-# - every strip deletes each header whose name holds an underscore, which
-#   CGI and WSGI servers read as the hyphenated header;
+# - every strip deletes each header whose name holds an underscore or a dot,
+#   which CGI, WSGI and PHP servers read as the hyphenated header;
 # - every gate copies the gateway's Remote-Assertion-ML-DSA-87 to the app, by
 #   the canonical spelling Caddy's response-header placeholder matches.
 #
@@ -52,6 +52,7 @@
 		request_header -Remote-Assertion
 		request_header -Remote-Assertion-ML-DSA-87
 		request_header -*_*
+		request_header -*.*
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
 		request_header -X-Auth-Require
@@ -171,6 +172,7 @@
 		request_header -Remote-Assertion
 		request_header -Remote-Assertion-ML-DSA-87
 		request_header -*_*
+		request_header -*.*
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
 		request_header -X-Auth-Require
@@ -186,6 +188,7 @@
 		request_header -Remote-Assertion
 		request_header -Remote-Assertion-ML-DSA-87
 		request_header -*_*
+		request_header -*.*
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
 		request_header -X-Auth-Require
@@ -206,6 +209,7 @@
 		request_header -Remote-Assertion
 		request_header -Remote-Assertion-ML-DSA-87
 		request_header -*_*
+		request_header -*.*
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
 		request_header -X-Auth-Require
@@ -228,6 +232,7 @@
 	header_up -Remote-Assertion
 	header_up -Remote-Assertion-ML-DSA-87
 	header_up -*_*
+	header_up -*.*
 	header_up -Remote-Name
 	header_up -X-Reader
 	header_up -X-Auth-App
@@ -251,4 +256,5 @@
 	request_header -Remote-Assertion
 	request_header -Remote-Assertion-ML-DSA-87
 	request_header -*_*
+	request_header -*.*
 }
