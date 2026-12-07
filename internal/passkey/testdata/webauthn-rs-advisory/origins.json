@@ -1,0 +1,25 @@
+{
+ "source": "GitHub Security Advisory GHSA-22w3-693w-x895 (kanidm/webauthn-rs), advisory text, fixed in webauthn-rs 0.5.5 by d2c10d5",
+ "licence": "the advisory's text in the GitHub Advisory Database, CC-BY-4.0",
+ "note": "A subdomain check must require a dot before the RP ID. Interlock accepts one exact origin, so every case but the exact one is refused.",
+ "cases": [
+  {
+   "name": "exact",
+   "origin": "https://crab.example",
+   "rp_origin": "https://crab.example",
+   "ok": true
+  },
+  {
+   "name": "registrable look-alike ending in the RP ID",
+   "origin": "https://hermit-crab.example",
+   "rp_origin": "https://crab.example",
+   "ok": false
+  },
+  {
+   "name": "true subdomain (Interlock allows none)",
+   "origin": "https://auth.crab.example",
+   "rp_origin": "https://crab.example",
+   "ok": false
+  }
+ ]
+}

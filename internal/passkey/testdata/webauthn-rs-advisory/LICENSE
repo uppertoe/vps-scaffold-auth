@@ -1,0 +1,7 @@
+The cases in origins.json are taken from the text of GitHub Security Advisory
+GHSA-22w3-693w-x895 (kanidm/webauthn-rs), as published in the GitHub Advisory
+Database, which is licensed under the Creative Commons Attribution 4.0
+International licence (CC-BY-4.0), https://creativecommons.org/licenses/by/4.0/.
+Attribution: the webauthn-rs maintainers, via the GitHub Advisory Database,
+https://github.com/advisories/GHSA-22w3-693w-x895. No code from webauthn-rs
+(MPL-2.0) is included.

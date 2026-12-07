@@ -1,0 +1,14 @@
+# A zero counter accepted after a non-zero stored one (fido2-net-lib GHSA-vc6p-58xv-r749) (internal/passkey/passkey.go)
+
+- id: SM301
+  control: "A sign-in whose counter is zero after a non-zero stored counter is refused."
+  row: G96
+  asvs: V6.7.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestUpstreamCounterRule
+  find: |
+    	if (ad.signCount != 0 || storedCount != 0) && ad.signCount <= storedCount {
+  replace: |
+    	if ad.signCount != 0 && ad.signCount <= storedCount {

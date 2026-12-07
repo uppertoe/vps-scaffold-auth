@@ -1092,6 +1092,9 @@
   level: 2
   status: reviewed
   evidence:
+    - test TestUpstreamOrigins
+    - test TestUpstreamCOSEEncodings
+    - test TestUpstreamCounterRule
     - row C15
     - row C16
     - doc design-docs/how-it-works.md
