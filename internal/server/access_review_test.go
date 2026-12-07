@@ -165,7 +165,7 @@ func TestUnusedRoleNoticeThenRemoval(t *testing.T) {
 	}
 	on := srv.longDate(base.Add(180 * day))
 	if got[0].Subject != "Your access to enquiries will be removed on "+on ||
-		!strings.Contains(got[0].Text, "We have no record of you using enquiries in the last 166 days, so we will remove your access as Administrator on "+on+".") ||
+		!strings.Contains(got[0].Text, "We have no record of you using enquiries in the last 166 days, so we will remove your Administrator role on "+on+".") ||
 		!strings.Contains(got[0].Text, "https://enquiries.example.com/") {
 		t.Errorf("notice = %+v", got[0])
 	}

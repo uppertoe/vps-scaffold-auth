@@ -1,7 +1,7 @@
 package server
 
-// The access review's wording, every string in one place. Proposed on
-// 7 December 2026 and not yet approved by the owner.
+// The access review's wording, every string in one place. Approved by the
+// owner on 7 December 2026.
 
 // actorAccessReview is the actor the audit log records for a removal the
 // access review makes, shown in the Admin column of the Audit page.
@@ -13,8 +13,8 @@ const actorAccessReview = "access review"
 // the app; the button's is the app.
 const (
 	msgUnusedSubject = "Your access to %s will be removed on %s"
-	msgUnusedFirst   = "We have no record of you using %s in the last %d days, so we will remove your access as %s on %s."
-	msgUnusedKeep    = "If you still need this access, open %s before that date and we will keep it."
+	msgUnusedFirst   = "We have no record of you using %s in the last %d days, so we will remove your %s role on %s."
+	msgUnusedKeep    = "If you still need this access, open %s before that date and we will keep your role."
 	msgUnusedAfter   = "If your access has been removed and you need it again, you can ask an administrator to give it to you."
 	msgUnusedOpen    = "Open %s"
 )
