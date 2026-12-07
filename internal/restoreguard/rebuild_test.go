@@ -157,9 +157,35 @@ func TestForgedLedgerLinesAreRefused(t *testing.T) {
 func TestSealedLedgerRevealsNothing(t *testing.T) {
 	kr := testKeyring(t)
 	_, _, late, _ := rebuildScene(t, kr)
-	for _, secret := range []string{"amy", "example.com", "hash-withdrawn", credKey([]byte("credential-of-amy")), KindPasskey, KindCard} {
-		if strings.Contains(string(late), secret) {
-			t.Errorf("the sealed ledger holds %q in clear", secret)
+	// Each line's clear part is the lineage, number, generation and time;
+	// everything else is inside the sealed field, whose base64 text can
+	// contain any short word by chance, so the secrets are looked for in
+	// the line with the sealed field taken out.
+	lines := strings.Split(strings.TrimSpace(string(late)), "\n")
+	if len(lines) == 0 || lines[0] == "" {
+		t.Fatal("the sealed ledger has no lines")
+	}
+	for _, line := range lines {
+		var fields map[string]any
+		if err := json.Unmarshal([]byte(line), &fields); err != nil {
+			t.Fatalf("a ledger line is not JSON: %v", err)
+		}
+		if _, ok := fields["s"]; !ok {
+			t.Errorf("a ledger line has no sealed field: %s", line)
+		}
+		for k := range fields {
+			switch k {
+			case "l", "n", "g", "t", "s":
+			default:
+				t.Errorf("a sealed ledger line carries %q in clear", k)
+			}
+		}
+		delete(fields, "s")
+		clear, _ := json.Marshal(fields)
+		for _, secret := range []string{"amy", "example.com", "hash-withdrawn", credKey([]byte("credential-of-amy")), KindPasskey, KindCard} {
+			if strings.Contains(string(clear), secret) {
+				t.Errorf("the sealed ledger holds %q in clear", secret)
+			}
 		}
 	}
 	raw, bad, _ := readLedger(t.TempDir())
