@@ -1,0 +1,14 @@
+# Passkeys (internal/passkey, internal/server/passkeys.go)
+
+- id: SM406
+  control: "At registration, what follows the COSE key is checked against the extensions flag."
+  row: G17
+  asvs: V6.7.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestAuthDataTailRefused
+  find: |
+    	if err := checkExtensions(ad.flags, after); err != nil {
+  replace: |
+    	if err := checkExtensions(ad.flags, after); false && err != nil {

@@ -4,6 +4,9 @@
   made by `corpus_test.go`, and only grows.
 - `w3c-vectors.json` holds the WebAuthn Level 3 test vectors, which
   `w3c_vectors_test.go` runs through the verifier.
+- `teleport-31187.json` holds one registration captured from Chrome with a
+  YubiKey 5Ci, which `TestYubiKeyCredProtect` in `extensions_test.go` runs
+  through the verifier.
 
 ## w3c-vectors.json
 
@@ -66,3 +69,22 @@ The specification is published under the W3C Software and Document License
 > advertising or publicity pertaining to the work without specific, written
 > prior permission. Title to copyright in this work will at all times remain
 > with copyright holders.
+
+## teleport-31187.json
+
+This file includes material copied from Teleport,
+`lib/auth/webauthn/register_test.go` at commit
+`23e77e1bc3d04747f38684578a339ea18db7bc53` (31 August 2023, pull request
+31322, for issue 31187),
+<https://github.com/gravitational/teleport/blob/23e77e1bc3d04747f38684578a339ea18db7bc53/lib/auth/webauthn/register_test.go>.
+Copyright 2021 Gravitational, Inc. At that commit Teleport was published under
+the Apache License, Version 2.0, a copy of which is in
+`LICENSE-Apache-2.0.txt`; Teleport moved to the AGPL later, in December 2023,
+and nothing here is taken from a later version. Teleport had no NOTICE file at
+that commit.
+
+Changes from the source: `body` is the test's `body` constant, the credential
+creation response, copied unaltered. `source`, `rpId` and `origin` were added
+here; the relying-party ID is the one whose SHA-256 opens the captured
+authenticator data, and the origin is the one in its client data.
+

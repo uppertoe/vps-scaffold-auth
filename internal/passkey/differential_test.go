@@ -319,6 +319,31 @@ var byDesign = []disagreement{
 			return ok && !coseMatchesSPKI(c.AuthenticatorData, c.PublicKey)
 		},
 	},
+	{
+		name: "extension data is held to the COSE key's CBOR limits",
+		why: "Both verifiers require exactly one CBOR map after the head or the key when the extensions flag " +
+			"is set. The gateway reads it with the COSE key's strict options, so it refuses a map nested more " +
+			"than four deep or with more than sixteen pairs, and CBOR null or undefined, which go-webauthn " +
+			"decodes as an empty map. No authenticator writes extension outputs of that shape.",
+		applies: func(c corpusCase) bool {
+			ad := c.AuthenticatorData
+			if len(ad) < 37 || ad[32]&0x80 == 0 {
+				return false
+			}
+			rest := ad[37:]
+			if c.Kind == "register" {
+				if len(ad) < 55 {
+					return false
+				}
+				idLen := int(binary.BigEndian.Uint16(ad[53:55]))
+				if len(ad) < 55+idLen+77 {
+					return false
+				}
+				rest = ad[55+idLen+77:]
+			}
+			return oneCBORMap(rest) && !withinCOSELimits(rest)
+		},
+	},
 
 	// This package accepts what go-webauthn refuses.
 	{
@@ -338,38 +363,21 @@ var byDesign = []disagreement{
 		},
 	},
 	{
-		name:     "signed authenticator data after the head is not parsed at sign-in",
+		name:     "the attested-data flag is not read at sign-in",
 		weAccept: true,
-		why: "At sign-in the gateway reads the 37-byte head (the relying-party hash, the flags and the counter) " +
-			"and verifies the signature over all of the authenticator data. go-webauthn also parses what follows " +
-			"and refuses it unless it is exactly what the flags announce. The trailing bytes are signed by the " +
-			"registered key, and the gateway reads nothing from them.",
+		why: "At sign-in the gateway requires the authenticator data to end after the 37-byte head, or after " +
+			"one extension map when the extensions flag is set, whatever the attested-data flag says. " +
+			"go-webauthn takes that flag to announce attested credential data, and refuses a sign-in that " +
+			"sets it without any. The flag is signed by the registered key, and the gateway reads nothing " +
+			"from it.",
 		applies: func(c corpusCase) bool {
 			ad := c.AuthenticatorData
-			if c.Kind != "sign-in" || len(ad) < 37 {
+			if c.Kind != "sign-in" || len(ad) < 37 || ad[32]&0x40 == 0 {
 				return false
 			}
 			flags, rest := ad[32], ad[37:]
-			wellFormed := flags&0x40 == 0 && (flags&0x80 == 0 && len(rest) == 0 || flags&0x80 != 0 && oneCBORMap(rest))
-			return !wellFormed && otherwiseAcceptable(c)
-		},
-	},
-	{
-		name:     "registration extension data is not parsed",
-		weAccept: true,
-		why: "At registration the gateway allows bytes after the key only when the extensions flag is set, and " +
-			"reads nothing from them. go-webauthn requires them to be one CBOR map when the flag is set. Nothing " +
-			"at registration is signed (attestation is \"none\"), so the bytes are what the browser posted either way.",
-		applies: func(c corpusCase) bool {
-			ad := c.AuthenticatorData
-			if c.Kind != "register" || len(ad) < 55 || ad[32]&0x80 == 0 {
-				return false
-			}
-			idLen := int(binary.BigEndian.Uint16(ad[53:55]))
-			if len(ad) < 55+idLen+77 {
-				return false
-			}
-			return !oneCBORMap(ad[55+idLen+77:]) && otherwiseAcceptable(c)
+			wellFormed := flags&0x80 == 0 && len(rest) == 0 || flags&0x80 != 0 && oneCBORMap(rest) && withinCOSELimits(rest)
+			return wellFormed && otherwiseAcceptable(c)
 		},
 	},
 }
@@ -441,10 +449,29 @@ func oneCBORMap(b []byte) bool {
 	return err == nil && len(rest) == 0
 }
 
+// limitsDecoder has the depth and size limits the COSE key is read under,
+// and nothing else of the verifier's options.
+var limitsDecoder = func() cbor.DecMode {
+	m, err := cbor.DecOptions{MaxNestedLevels: 4, MaxMapPairs: 16}.DecMode()
+	if err != nil {
+		panic(err)
+	}
+	return m
+}()
+
+// withinCOSELimits reports whether b starts with a CBOR map (major type 5,
+// not null or undefined) nested at most four deep with at most sixteen pairs
+// in any map.
+func withinCOSELimits(b []byte) bool {
+	var m map[any]any
+	_, err := limitsDecoder.UnmarshalFirst(b, &m)
+	return len(b) > 0 && b[0]>>5 == 5 && err == nil
+}
+
 // otherwiseAcceptable holds when the parts of c the gateway reads are as an
 // accepted ceremony requires, by the fuzz targets' own tests: the client
-// data, the head of the authenticator data, and the key (at registration) or
-// the signature and counter (at sign-in).
+// data, the head of the authenticator data, and the key and what follows it
+// (at registration) or the signature and counter (at sign-in).
 func otherwiseAcceptable(c corpusCase) bool {
 	ad := c.AuthenticatorData
 	if !authDataAcceptable(ad) {
@@ -452,7 +479,7 @@ func otherwiseAcceptable(c corpusCase) bool {
 	}
 	if c.Kind == "register" {
 		return clientDataAcceptable(c.ClientDataJSON, "webauthn.create", c.Challenge) && ad[32]&0x40 != 0 &&
-			c.PublicKeyAlg == passkey.AlgES256 && coseMatchesSPKIIgnoringTail(ad, c.PublicKey) &&
+			c.PublicKeyAlg == passkey.AlgES256 && coseMatchesSPKI(ad, c.PublicKey) &&
 			len(ad) >= 55 && bytes.Equal(ad[55:55+min(len(ad)-55, int(binary.BigEndian.Uint16(ad[53:55])))], c.CredentialID)
 	}
 	if !clientDataAcceptable(c.ClientDataJSON, "webauthn.get", c.Challenge) {
@@ -467,17 +494,6 @@ func otherwiseAcceptable(c corpusCase) bool {
 	digest := sha256.Sum256(append(bytes.Clone(ad), h[:]...))
 	n := binary.BigEndian.Uint32(ad[33:37])
 	return ecdsa.VerifyASN1(pub, digest[:], c.Signature) && (n == 0 && c.StoredCount == 0 || n > c.StoredCount)
-}
-
-// coseMatchesSPKIIgnoringTail is coseMatchesSPKI with the extensions flag
-// taken as set, for a reason that is about the bytes after the key.
-func coseMatchesSPKIIgnoringTail(ad, spki []byte) bool {
-	if len(ad) < 33 {
-		return false
-	}
-	withFlag := bytes.Clone(ad)
-	withFlag[32] |= 0x80
-	return coseMatchesSPKI(withFlag, spki)
 }
 
 // compare runs both verifiers on c. It returns "" when they agree, the name
@@ -671,6 +687,15 @@ func mutations() []corpusCase {
 	signIn("an empty extension map without the flag", a, 0, append(a.Head(rp.ID, 0x05), 0xa0), getCD, nil)
 	signIn("extension data that is not a map", a, 0, append(a.Head(rp.ID, 0x85), 0x01), getCD, nil)
 	signIn("extension data that is not CBOR", a, 0, append(a.Head(rp.ID, 0x85), 0xff), getCD, nil)
+	signIn("extension data that is two maps", a, 0, append(a.Head(rp.ID, 0x85), 0xa0, 0xa0), getCD, nil)
+	signIn("extension data that is a map then a byte", a, 0, append(a.Head(rp.ID, 0x85), 0xa0, 0x00), getCD, nil)
+	signIn("extension data that is credProtect", a, 0, append(a.Head(rp.ID, 0x85), credProtectExt...), getCD, nil)
+	signIn("extension data that is credProtect, flag clear", a, 0, append(a.Head(rp.ID, 0x05), credProtectExt...), getCD, nil)
+	signIn("extension data that is null", a, 0, append(a.Head(rp.ID, 0x85), 0xf6), getCD, nil)
+	signIn("extension data nested five deep", a, 0, append(a.Head(rp.ID, 0x85), nestedExt(5)...), getCD, nil)
+	signIn("extension data nested four deep", a, 0, append(a.Head(rp.ID, 0x85), nestedExt(4)...), getCD, nil)
+	signIn("extension data with seventeen extensions", a, 0, append(a.Head(rp.ID, 0x85), manyExt(17)...), getCD, nil)
+	signIn("extension data with an extension named twice", a, 0, append(a.Head(rp.ID, 0x85), 0xa2, 0x61, 'a', 0x01, 0x61, 'a', 0x02), getCD, nil)
 	signIn("a registration's client data", a, 0, a.Head(rp.ID, 0x05), createCD, nil)
 
 	// The registration's attested credential data and COSE key.
@@ -711,6 +736,11 @@ func mutations() []corpusCase {
 	withKey("followed by an extension map, flag clear", append(bytes.Clone(cose), 0xa0), 0)
 	withKey("followed by a byte that is not CBOR, flag set", append(bytes.Clone(cose), 0xff), 0x80)
 	withKey("with the extensions flag and nothing after", bytes.Clone(cose), 0x80)
+	withKey("followed by two extension maps, flag set", append(bytes.Clone(cose), 0xa0, 0xa0), 0x80)
+	withKey("followed by credProtect, flag set", append(bytes.Clone(cose), credProtectExt...), 0x80)
+	withKey("followed by null, flag set", append(bytes.Clone(cose), 0xf6), 0x80)
+	withKey("followed by extensions nested five deep, flag set", append(bytes.Clone(cose), nestedExt(5)...), 0x80)
+	withKey("followed by seventeen extensions, flag set", append(bytes.Clone(cose), manyExt(17)...), 0x80)
 	withKey("empty", nil, 0)
 	for _, cut := range []int{1, 10, 40, 76} {
 		withKey(fmt.Sprintf("cut to %d bytes", cut), cose[:cut], 0)
@@ -746,6 +776,31 @@ func mutations() []corpusCase {
 	signIn("challenge issued is empty, and the client data's too", a, 0, a.Head(rp.ID, 0x05), emptyCD("webauthn.get"),
 		func(c *corpusCase) { c.Challenge = nil })
 	return out
+}
+
+// credProtectExt is {"credProtect": 2}, an extension output an authenticator
+// writes at registration.
+var credProtectExt = append(append([]byte{0xa1, 0x6b}, "credProtect"...), 0x02)
+
+// nestedExt is depth maps, each the only value of the one before.
+func nestedExt(depth int) []byte {
+	var b []byte
+	for range depth {
+		b = append(b, 0xa1, 0x61, 'a')
+	}
+	return append(b, 0x01)
+}
+
+// manyExt is a map of n extensions, each named by one letter.
+func manyExt(n int) []byte {
+	if n > 23 {
+		panic("manyExt: a longer map needs a longer header")
+	}
+	b := []byte{0xa0 + byte(n)}
+	for i := range n {
+		b = append(b, 0x61, byte('a'+i), 0x01)
+	}
+	return b
 }
 
 type cdMutation struct {

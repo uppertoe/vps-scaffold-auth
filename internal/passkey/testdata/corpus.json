@@ -497,7 +497,7 @@
     "authenticatorData": "2pt/Ia1Df1Z1Pqm4Cb+1/LEw2orDtyRggc7RK5JlDX9dAAAAAAAAAAAAAAAAAAAAAAAAAAAAEEeXcePda+lXuOH1Ajg2OialAQIDJiABIVggmRo+qwHIW/qq1YzrD04eh1WYvQTL5l+7wWRRIDaCwLUiWCBz7jjCizWgrTBR0wqT1WmCWcmR2yC4pbCDOAS1aA4NbAA=",
     "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEmRo+qwHIW/qq1YzrD04eh1WYvQTL5l+7wWRRIDaCwLVz7jjCizWgrTBR0wqT1WmCWcmR2yC4pbCDOAS1aA4NbA==",
     "publicKeyAlg": -7,
-    "want": "ErrKey"
+    "want": "ErrAuthData"
   },
   {
     "name": "register: COSE kty in a long integer form",
@@ -747,7 +747,7 @@
     "authenticatorData": "2pt/Ia1Df1Z1Pqm4Cb+1/LEw2orDtyRggc7RK5JlDX8FAAAAAN6t",
     "signature": "MEUCIHUHmxfkpqrZtycvpw0cnJy9BcQ/+xmNq+Ee0hJV/DwWAiEAs0SB26j5MS4DHeLF9281YbcBZvfD2zCfJFCSEFymwio=",
     "storedKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE8A6JVmcfWE3JERZfg2zKyfC0/WbyKLQfv8Us3gj+gkAYUjgCQd3gejWtVc7gAmbrEVwE0Rj8h+2PrJCHStIoMQ==",
-    "want": "ok"
+    "want": "ErrAuthData"
   },
   {
     "name": "sign-in: extensions flag with an extension, signed",

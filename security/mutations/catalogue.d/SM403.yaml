@@ -1,0 +1,14 @@
+# Passkeys (internal/passkey, internal/server/passkeys.go)
+
+- id: SM403
+  control: "Extension data must be a CBOR map, not null, undefined or another type."
+  row: G17
+  asvs: V6.7.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestAuthDataTailRefused
+  find: |
+    	if len(b) == 0 || b[0]>>5 != 5 {
+  replace: |
+    	if len(b) == 0 {

@@ -1,0 +1,14 @@
+# Passkeys (internal/passkey, internal/server/passkeys.go)
+
+- id: SM404
+  control: "Extension data must decode as exactly one CBOR map, with nothing after it."
+  row: G17
+  asvs: V6.7.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestAuthDataTailRefused
+  find: |
+    	if err != nil || len(rest) != 0 {
+  replace: |
+    	if false && (err != nil || len(rest) != 0) {

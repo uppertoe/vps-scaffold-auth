@@ -1,0 +1,14 @@
+# Passkeys (internal/passkey, internal/server/passkeys.go)
+
+- id: SM405
+  control: "Extension data is read with the COSE key's strict CBOR options: no duplicate keys, indefinite lengths or tags, and bounded depth and size."
+  row: G17
+  asvs: V6.7.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestAuthDataTailRefused
+  find: |
+    	rest, err := coseDecode.UnmarshalFirst(b, &exts)
+  replace: |
+    	rest, err := cbor.UnmarshalFirst(b, &exts)
