@@ -37,7 +37,10 @@ func TestSmokeSession(t *testing.T) {
 	if err := json.Unmarshal(out, &a); err != nil {
 		t.Fatalf("the command printed %q: %v", out, err)
 	}
-	if a.Cookie != "__Secure-vps_auth_session" || a.Value == "" || a.PublicURL != authHost {
+	// The command names the cookie the gateway sets: __Secure- prefixed
+	// over TLS cookies, and plain where the stack runs with
+	// COOKIE_INSECURE, as this pass does.
+	if (a.Cookie != cookieKey && a.Cookie != "__Secure-"+cookieKey) || a.Value == "" || a.PublicURL != authHost {
 		t.Fatalf("answer %+v", a)
 	}
 	exp, err := time.Parse(time.RFC3339, a.Expires)
