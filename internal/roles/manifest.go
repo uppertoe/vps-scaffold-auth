@@ -46,7 +46,7 @@ import (
 // One more keyword line names no app. It declares which guard contract the
 // Caddy catalogue the manifest was rendered beside keeps: the exact guard,
 // gate and helper snippets the gateway relies on, which
-// testdata/guard-contract/N.caddy defines for each version:
+// internal/guardcontract/versions/N.caddy defines for each version:
 //
 //	@contract<TAB>N                   the catalogue's guard contract
 //

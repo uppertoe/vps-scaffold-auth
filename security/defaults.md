@@ -75,7 +75,10 @@ that are not done yet:
 - the scaffold's renderer must write the manifest's `@contract` line from the
   catalogue's `# guard-contract: N` marker;
 - each server's deploy must run `-check-config` with the new image before it
-  recreates the container, and stop when the check fails.
+  recreates the container, and stop when the check fails;
+- each server's CI and pre-deploy check must run `-check-guards` on
+  `apps/auth/auth.caddy` with the new image, since `-check-config` sees only
+  the declared number and not the catalogue's content.
 
 Until both are in place, `enforce` stops no deploy, because nothing runs the
 check and no manifest declares a contract. An older gateway's `-check-config`
@@ -85,7 +88,7 @@ only once it has pinned this release or a later one.
 1. **This release** reads `@contract` and defaults to `warn`, so a server
    whose catalogue has no marker yet still passes the check, with a warning.
 2. **The platform** releases the renderer change and makes each server's
-   deploy run `-check-config`.
+   deploy run `-check-config`, and its CI and deploy run `-check-guards`.
 3. **The servers** pin this release, copy the new catalogue and render, in
    batches with markbot first. The pin, the catalogue and the manifest may
    change in the same pull request.

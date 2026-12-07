@@ -2,7 +2,7 @@
 #
 # The line above is this catalogue's guard contract. Version N is the exact
 # text of the guard, gate and helper snippets in the gateway's
-# testdata/guard-contract/N.caddy, which the gateway relies on; comments,
+# internal/guardcontract/versions/N.caddy, which the gateway relies on; comments,
 # blank lines and spacing aside, a server's copy of each must be identical.
 # A server's own snippets, under other names, are its own affair. The line
 # must stay first. The scaffold's renderer copies it into the app-roles

@@ -37,6 +37,7 @@ import (
 func main() {
 	healthcheck := flag.Bool("healthcheck", false, "probe the local /healthz endpoint and exit")
 	checkConfig := flag.Bool("check-config", false, "load and check the configuration as a start would, without listening, writing the database or sending mail, and exit")
+	checkGuards := flag.String("check-guards", "", "check the Caddy catalogue at `file` (apps/auth/auth.caddy) against the guard contract its first line declares, print any difference, and exit; it needs no settings")
 	totpEnroll := flag.String("totp-enroll", "", "provision a TOTP secret for an admin `email`, print the otpauth URL, and exit")
 	totpRemove := flag.String("totp-remove", "", "remove the stored TOTP secret for an admin `email`, and exit")
 	genSigningKey := flag.Bool("gen-signing-key", false, "print a new AUTH_SIGNING_KEY (hex) on the first line and its signing-keys.pub line on the second, and exit")
@@ -56,6 +57,9 @@ func main() {
 	}
 	if *genSigningKey {
 		os.Exit(runGenSigningKey(os.Stdout))
+	}
+	if *checkGuards != "" {
+		os.Exit(runCheckGuards(*checkGuards, os.Stdout, os.Stderr))
 	}
 	if *checkConfig {
 		os.Exit(runCheckConfig(os.Stdout, os.Stderr))

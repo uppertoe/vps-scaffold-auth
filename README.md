@@ -578,14 +578,35 @@ each exactly once. The guard contract is a separate number from the
 [app identity contract](security/app-identity-contract.md).
 
 Version 1's snippets are in
-[`testdata/guard-contract/1.caddy`](testdata/guard-contract/1.caddy). A
-server's copy of each named snippet must be identical to that text, apart
-from comments, blank lines and spacing, so that copying `deploy/auth.caddy`
-whole is the way to keep it. A server's own additions, such as a snippet that
-serves icons without sign-in, belong in snippets with other names, which the
-contract leaves alone. `caddy_contract_test.go` holds every catalogue in this
-repository to the version it declares, and row G92 of the
+[`internal/guardcontract/versions/1.caddy`](internal/guardcontract/versions/1.caddy),
+which the gateway embeds. A server's copy of each named snippet must be
+identical to that text, apart from comments, blank lines and spacing, so that
+copying `deploy/auth.caddy` whole is the way to keep it. A server's own
+additions, such as a snippet that serves icons without sign-in, belong in
+snippets with other names, which the contract leaves alone. Row G92 of the
 [security assumptions](docs/security-assumptions.md) records the rules.
+
+Two checks hold a catalogue to its contract, and they look at different
+things:
+
+- `-check-guards FILE` checks the catalogue itself. It reads the version on
+  the first line and compares every snippet of that version, and the auth
+  host's security lines, with the text this gateway embeds. It needs no
+  settings, reads only the file, prints each difference with a line diff, and
+  exits 1 on any problem:
+
+  ```bash
+  docker run --rm -v "$PWD/apps/auth/auth.caddy:/c:ro" ghcr.io/uppertoe/vps-scaffold-auth:<tag> -check-guards /c
+  ```
+
+- `-check-config` sees only the number the renderer copies into the manifest,
+  so it compares the declared version with the one the gateway needs, but
+  cannot tell whether the catalogue's content still matches that number.
+
+A server's copy is therefore held to the contract only where the platform
+runs `-check-guards` with the new image, in the server's CI and in the check
+before each deploy. In this repository, `caddy_contract_test.go` runs the
+same check on every catalogue shipped here.
 
 The catalogue declares its version on its first line, `# guard-contract: 1`.
 The gateway reads the number from the manifest's `@contract<TAB>1` line, and
@@ -603,17 +624,19 @@ A value of `GUARD_CONTRACT` other than `warn` or `enforce` is logged as an
 error and read as `warn`. No visitor is ever refused because of the guard
 contract.
 
-**What is not in place yet.** Enforcement takes effect only once two pieces
-of platform work are done, and neither is done today:
+**What is not in place yet.** Enforcement takes effect only once three
+pieces of platform work are done, and none is done today:
 
 - the scaffold's renderer writes `@contract` into the manifest from the
   catalogue's marker;
 - each server's deploy runs `-check-config` with the new image before it
-  recreates the container, and stops when the check fails.
+  recreates the container, and stops when the check fails;
+- each server's CI and pre-deploy check run `-check-guards` on
+  `apps/auth/auth.caddy` with the new image, and stop when it fails.
 
-Until both are in place, nothing stops a deploy for the guard contract, even
-under `enforce`. The check is available to an operator who runs it by hand,
-as described above.
+Until these are in place, nothing stops a deploy for the guard contract, even
+under `enforce`. Both checks are available to an operator who runs them by
+hand, as described above.
 
 **Upgrading: the order matters.** A gateway older than this release does not
 know `@contract`. Its `-check-config` reports the line as one it would skip

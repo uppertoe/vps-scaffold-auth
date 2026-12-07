@@ -1,5 +1,5 @@
 # Guard contract 1: the canonical text of each named snippet that a catalogue
-# declaring version 1 must contain unchanged. caddy_contract_test.go compares
+# declaring version 1 must contain unchanged. internal/guardcontract compares
 # each snippet with the catalogue's after dropping comments, blank lines and
 # repeated whitespace. Taken from deploy/auth.caddy when the marker was
 # introduced (December 2026). Never edit a version once released: a change
