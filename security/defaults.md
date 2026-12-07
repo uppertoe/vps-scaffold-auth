@@ -80,7 +80,7 @@ that are not done yet:
   `apps/auth/auth.caddy` with the new image, since `-check-config` sees only
   the declared number and not the catalogue's content.
 
-Until both are in place, `enforce` stops no deploy, because nothing runs the
+Until all three are in place, `enforce` stops no deploy, because nothing runs the
 check and no manifest declares a contract. An older gateway's `-check-config`
 refuses the `@contract` line as an unknown keyword, so a server renders it
 only once it has pinned this release or a later one.

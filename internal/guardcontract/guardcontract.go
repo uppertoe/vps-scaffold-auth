@@ -32,10 +32,11 @@ var versions embed.FS
 // Marker starts a catalogue's first line, followed by its version.
 const Marker = "# guard-contract: "
 
-// AuthSiteLines are the auth host's security lines. Its site block holds
-// each exactly once, and no other line naming X-Forwarded-For: the
-// break-glass and invitation links kept out of the access log, the 404 for
-// the gateway's internal paths, and the overwrite of X-Forwarded-For.
+// AuthSiteLines are the auth host's security lines: the break-glass and
+// invitation links kept out of the access log, the 404 for the gateway's
+// internal paths, and, last, the overwrite of X-Forwarded-For. Every auth
+// site holds each exactly once where it takes effect (authSite), and no
+// other line naming X-Forwarded-For.
 var AuthSiteLines = []string{
 	"@breakglass path /break /break/* /invite/*",
 	"log_skip @breakglass",
@@ -118,6 +119,7 @@ func Problems(text string, n int, expected []string) []string {
 			problems = append(problems, fmt.Sprintf("(%s) differs from guard contract %d (- the contract, + this catalogue):\n%s", name, n, lineDiff(w, g)))
 		}
 	}
+	problems = append(problems, rawProblems(text)...)
 	return append(problems, authSiteProblems(lines)...)
 }
 
@@ -201,36 +203,109 @@ func snippetBodies(lines []string) (bodies map[string][]string, dups []string) {
 	return bodies, dups
 }
 
-// authSiteProblems holds the auth host's site block to AuthSiteLines: each
-// exactly once, and no other line naming X-Forwarded-For.
+// rawProblems refuses what would let the text Caddy reads differ from the
+// text checked here: a backtick, which opens a token that may hold any lines,
+// braces and "#" included; a heredoc ("<<"); and an environment placeholder
+// ("{$"), which Caddy replaces before it parses the file, comments included,
+// anywhere but in a site address line, where the catalogue names its domain.
+func rawProblems(text string) []string {
+	var problems []string
+	depth := 0
+	for i, raw := range strings.Split(text, "\n") {
+		code := stripComment(raw)
+		s := strings.Join(strings.Fields(code), " ")
+		if strings.Contains(raw, "`") {
+			problems = append(problems, fmt.Sprintf("line %d holds a backtick, which this check does not read as Caddy does; write the value in double quotes", i+1))
+		}
+		if strings.Contains(raw, "<<") {
+			problems = append(problems, fmt.Sprintf("line %d holds a heredoc (<<), which this check does not read as Caddy does", i+1))
+		}
+		if strings.Contains(raw, "{$") {
+			site := depth == 0 && code == raw && strings.HasSuffix(s, " {") && !strings.HasPrefix(s, "(")
+			if !site {
+				problems = append(problems, fmt.Sprintf("line %d holds an environment placeholder ({$...}) outside a site address; Caddy replaces it before it reads the file, comments included", i+1))
+			}
+		}
+		if strings.HasSuffix(s, "{") {
+			depth++
+		} else if s == "}" {
+			depth--
+		}
+	}
+	return problems
+}
+
+// authSiteProblems holds every top-level site whose address starts with
+// "auth." to AuthSiteLines, and requires at least one such site. In each,
+// the first four lines sit at the site's top level, each once; the site has
+// one top-level reverse_proxy, whose direct children hold the
+// X-Forwarded-For overwrite once; and no other line names X-Forwarded-For.
 func authSiteProblems(lines []string) []string {
-	var site []string
+	var problems []string
+	sites := 0
 	for i := 0; i < len(lines); i++ {
 		end := blockEnd(lines, i)
 		if strings.HasPrefix(lines[i], "auth.") && strings.HasSuffix(lines[i], " {") {
-			site = lines[i : end+1]
-			break
+			sites++
+			problems = append(problems, authSite(lines[i], lines[i+1:end])...)
 		}
 		i = end
 	}
-	if site == nil {
+	if sites == 0 {
 		return []string{"there is no auth host site"}
 	}
+	return problems
+}
+
+// children returns the top-level lines of a block's body, and for each one
+// that opens a block, the body of that block.
+func children(body []string) (tops []string, blocks map[int][]string) {
+	blocks = map[int][]string{}
+	for i := 0; i < len(body); i++ {
+		end := blockEnd(body, i)
+		tops = append(tops, body[i])
+		if end > i {
+			blocks[len(tops)-1] = body[i+1 : end]
+		}
+		i = end
+	}
+	return tops, blocks
+}
+
+func authSite(address string, body []string) []string {
 	var problems []string
-	for _, want := range AuthSiteLines {
+	bad := func(format string, args ...any) {
+		problems = append(problems, address+" "+fmt.Sprintf(format, args...))
+	}
+	count := func(lines []string, want string) int {
 		n := 0
-		for _, l := range site {
+		for _, l := range lines {
 			if l == want {
 				n++
 			}
 		}
-		if n != 1 {
-			problems = append(problems, fmt.Sprintf("the auth site holds %q %d times, not once", want, n))
+		return n
+	}
+	tops, blocks := children(body)
+	for _, want := range AuthSiteLines[:len(AuthSiteLines)-1] {
+		if top, all := count(tops, want), count(body, want); top != 1 || all != 1 {
+			bad("holds %q %d times at its top level and %d times in all, not once at its top level", want, top, all)
 		}
 	}
-	for _, l := range site {
+	var proxies []int
+	for k, l := range tops {
+		if strings.HasPrefix(l, "reverse_proxy ") {
+			proxies = append(proxies, k)
+		}
+	}
+	if len(proxies) != 1 {
+		bad("has %d top-level reverse_proxy blocks, not one", len(proxies))
+	} else if inner, _ := children(blocks[proxies[0]]); count(inner, forwardedFor) != 1 || count(body, forwardedFor) != 1 {
+		bad("does not overwrite X-Forwarded-For once, directly in its reverse_proxy, with %q", forwardedFor)
+	}
+	for _, l := range body {
 		if strings.Contains(strings.ToLower(l), "x-forwarded-for") && l != forwardedFor {
-			problems = append(problems, "the auth site sets X-Forwarded-For otherwise: "+l)
+			bad("sets X-Forwarded-For otherwise: %s", l)
 		}
 	}
 	return problems

@@ -4,7 +4,7 @@
 # deploy/auth.caddy. It must stay the first line, and app-roles.tsv beside it
 # declares the same number as @contract.
 
-# Caddy config for the standalone example. {$DOMAIN} comes from the environment.
+# Caddy config for the standalone example. DOMAIN comes from the environment.
 {
 	# Uncomment and set a contact address for Let's Encrypt:
 	# email you@example.com
@@ -23,7 +23,7 @@
 # landing page). Give those a plain reverse_proxy with strip_public, and let a
 # fallback handle protect the rest:
 #
-#   app.{$DOMAIN} {
+#   app.example.org {
 #       vars scaffold_gateway auth:8080
 #       @public path /webhooks/* /healthz
 #       handle @public {
@@ -193,7 +193,7 @@ auth.{$DOMAIN} {
 	}
 }
 
-# A protected demo app. Visit https://app.{$DOMAIN}: you'll be redirected to the
+# A protected demo app. Visit https://app.<DOMAIN>: you'll be redirected to the
 # login, and after signing in you'll see the Remote-* identity headers echoed.
 # The session cookie is stripped before whoami sees it (folded into the guard).
 app.{$DOMAIN} {

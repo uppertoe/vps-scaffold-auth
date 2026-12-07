@@ -2,8 +2,10 @@ package main
 
 import (
 	"bytes"
+	"flag"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -56,5 +58,31 @@ func TestCheckGuards(t *testing.T) {
 	}
 	if code, _, errOut := run(write("huge.caddy", strings.Repeat("#\n", maxCatalogue))); code != 1 || !strings.Contains(errOut, "larger than") {
 		t.Errorf("huge file: code %d, stderr %q", code, errOut)
+	}
+}
+
+// A command flag given an empty value is reported, so main exits rather
+// than starting the gateway; a flag not given, or given a value, is not.
+func TestEmptyCommandFlags(t *testing.T) {
+	parse := func(args ...string) []string {
+		fs := flag.NewFlagSet("auth", flag.ContinueOnError)
+		for _, name := range commandFlags {
+			fs.String(name, "", "")
+		}
+		fs.Bool("check-config", false, "")
+		if err := fs.Parse(args); err != nil {
+			t.Fatal(err)
+		}
+		return emptyCommandFlags(fs)
+	}
+	if got := parse(); len(got) != 0 {
+		t.Errorf("no flags: %q", got)
+	}
+	if got := parse("-check-guards", "/c", "-check-config"); len(got) != 0 {
+		t.Errorf("flags with values: %q", got)
+	}
+	got := parse("-check-guards", "", "-seed=", "-totp-enroll", " ", "-totp-remove", "", "-init", "")
+	if want := []string{"check-guards", "init", "seed", "totp-enroll", "totp-remove"}; !slices.Equal(got, want) {
+		t.Errorf("empty flags: %q, want %q", got, want)
 	}
 }

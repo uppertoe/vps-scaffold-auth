@@ -75,3 +75,56 @@ func TestCheckServer(t *testing.T) {
 		t.Errorf("a stray brace: %q", p)
 	}
 }
+
+// Each auth site's security lines must sit where they take effect, every
+// site whose address starts with auth. is held to them, and the text must
+// hold no backtick, heredoc or environment placeholder outside a site
+// address, which would let Caddy read other lines than this check does.
+func TestAuthSitesAndRawText(t *testing.T) {
+	raw, err := os.ReadFile("../../deploy/auth.caddy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(raw)
+	const (
+		site = "\nauth.{$DOMAIN} {\n"
+		xff  = "\t\theader_up X-Forwarded-For {http.request.remote.host}\n"
+	)
+	if !strings.Contains(text, site) || !strings.Contains(text, xff) {
+		t.Fatal("deploy/auth.caddy no longer has the auth site this test edits")
+	}
+	// A second, complete auth site, for a second gateway's domain.
+	at := strings.Index(text, site)
+	end := at + strings.Index(text[at:], "\n}\n") + 3
+	second := strings.Replace(text[at:end], "auth.{$DOMAIN}", "auth.example.net", 1)
+	for name, c := range map[string]struct {
+		text string
+		want string
+	}{
+		"a 404 hidden in a handle": {strings.Replace(text, "\trespond @internal 404\n", "\thandle /never {\n\t\trespond @internal 404\n\t}\n", 1),
+			`holds "respond @internal 404" 0 times at its top level`},
+		"X-Forwarded-For on a dead inner proxy": {strings.Replace(text, xff, "\t\thandle /never {\n\t\t\treverse_proxy auth:8080 {\n\t"+xff+"\t\t\t}\n\t\t}\n", 1),
+			"does not overwrite X-Forwarded-For once, directly in its reverse_proxy"},
+		"a second top-level proxy": {strings.Replace(text, "\treverse_proxy auth:8080 {\n", "\treverse_proxy auth:9090\n\treverse_proxy auth:8080 {\n", 1),
+			"has 2 top-level reverse_proxy blocks"},
+		"a decoy auth site first": {strings.Replace(text, site, "\nauth.decoy.example {\n\trespond 200\n}\n"+site, 1),
+			"auth.decoy.example { holds"},
+		"a second gateway site without the lines": {text + "\nauth.example.net {\n\treverse_proxy auth-other:8080\n}\n",
+			"auth.example.net { holds"},
+		"no auth site":     {strings.Replace(text, site, "\nlogin.{$DOMAIN} {\n", 1), "there is no auth host site"},
+		"a backtick":       {strings.Replace(text, "\trespond @internal 404\n", "\trespond @internal `404`\n", 1), "holds a backtick"},
+		"a backtick decoy": {strings.Replace(text, "(role_redir) {\n", "(role_redir) {\n\t# `\n", 1), "holds a backtick"},
+		"a heredoc":        {strings.Replace(text, "\trespond @internal 404\n", "\trespond @internal <<END\n\t\tnot found\n\t\tEND 404\n", 1), "holds a heredoc"},
+		"an environment placeholder in a comment": {strings.Replace(text, "(role_redir) {\n", "(role_redir) {\n\t# {$GUARD}\n", 1), "environment placeholder"},
+		"an environment placeholder in a guard":   {strings.Replace(text, "\t\tredir {args[2]}\n", "\t\tredir {$TARGET}\n", 1), "environment placeholder"},
+	} {
+		_, p := CheckServer(c.text)
+		if !slices.ContainsFunc(p, func(s string) bool { return strings.Contains(s, c.want) }) {
+			t.Errorf("%s: problems %q, want one with %q", name, p, c.want)
+		}
+	}
+	// A second gateway's auth site that carries the lines passes.
+	if _, p := CheckServer(text + "\n" + second); len(p) != 0 {
+		t.Errorf("a second complete auth site: %q", p)
+	}
+}

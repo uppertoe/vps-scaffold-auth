@@ -571,10 +571,13 @@ exactly as written. The guard contract numbers the exact text of the named
 guard, gate and helper snippets: `role`, `role_gate`, `role_gate_person`,
 `role_redir`, `auth_gate_role`, `auth_gate_static`, `auth_gate_person`,
 `strip_client_identity`, `strip_auth_cookie`, `strip_public` and
-`uncacheable_gated`. It also holds the auth host's site block to its security
+`uncacheable_gated`. It also holds every auth host's site block to its security
 lines: the break-glass and invitation links kept out of the access log, the
-404 for `/verify` and `/healthz`, and the overwrite of `X-Forwarded-For`,
-each exactly once. The guard contract is a separate number from the
+404 for `/verify` and `/healthz`, and the overwrite of `X-Forwarded-For` in
+the site's one `reverse_proxy`, each exactly once and where it takes effect.
+A catalogue may not use backticks, heredocs, or environment placeholders
+(`{$...}`) anywhere but in a site address, comments included, because Caddy
+would then read other lines than the check does. The guard contract is a separate number from the
 [app identity contract](security/app-identity-contract.md).
 
 Version 1's snippets are in

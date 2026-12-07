@@ -16,6 +16,7 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -47,6 +48,12 @@ func main() {
 	flag.Parse()
 	// The process log is JSON lines with times in UTC (internal/proclog).
 	proclog.Setup(os.Stderr)
+	// A command flag given an empty value must stop here, not fall through
+	// to starting the gateway.
+	if empty := emptyCommandFlags(flag.CommandLine); len(empty) > 0 {
+		fmt.Fprintf(os.Stderr, "-%s needs a value\n", strings.Join(empty, ", -"))
+		os.Exit(2)
+	}
 
 	if *initPath != "" {
 		os.Exit(runInit(initOptions{path: *initPath, profile: *initProfile,
@@ -435,4 +442,21 @@ func namesEveryAddress(own []netip.Addr, local netsplit.LocalAddrs) bool {
 		}
 	}
 	return true
+}
+
+// commandFlags are the flags that take a value and run a command instead of
+// the gateway.
+var commandFlags = []string{"check-guards", "init", "seed", "totp-enroll", "totp-remove"}
+
+// emptyCommandFlags returns the command flags set on the command line with
+// an empty value, such as -check-guards "", which the checks in main would
+// otherwise read as not given.
+func emptyCommandFlags(fs *flag.FlagSet) []string {
+	var empty []string
+	fs.Visit(func(f *flag.Flag) {
+		if slices.Contains(commandFlags, f.Name) && strings.TrimSpace(f.Value.String()) == "" {
+			empty = append(empty, f.Name)
+		}
+	})
+	return empty
 }
