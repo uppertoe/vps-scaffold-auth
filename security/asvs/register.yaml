@@ -929,7 +929,10 @@
     - row G6
     - mutation SM02
     - mutation SM36
-  note: "An emailed code is deleted when used, and an authenticator code is refused a second time."
+    - test FuzzStatefulSessions
+    - row G83
+    - row G85
+  note: "An emailed code is deleted when used, and an authenticator code is refused a second time, though a restart forgets the authenticator codes used (G85)."
 - id: V6.5.2
   level: 2
   status: not-applicable
@@ -1124,6 +1127,8 @@
     - mutation SM27
     - mutation SM28
     - mutation SM29
+    - test TestStatefulSessions
+    - row G81
   note: "Signing out deletes the row, and a copy of the cookie admits nothing."
 - id: V7.4.2
   level: 1
@@ -1133,6 +1138,8 @@
     - test TestGroupRemovalTakesEffectAtOnce
     - test TestGuestDeletesTheirAccount
     - row G23
+    - test TestStatefulSessions
+    - row G82
   note: "A person whose access is taken away is refused at their next request, and a deleted guest's sessions end at once."
 - id: V7.4.3
   level: 2
@@ -1141,6 +1148,7 @@
     - test TestOwnSignOutEveryOtherDevice
     - test TestReplacingAnAuthenticatorEndsSessions
     - row G39
+    - test TestStatefulSessions
   note: "Your sessions always offers Sign out on every other device, and replacing an authenticator ends the other stepped-up sessions itself."
 - id: V7.4.4
   level: 2
@@ -1155,6 +1163,8 @@
     - test TestAdminSessionsPage
     - test TestAdminSignsAPersonOutEverywhere
     - test TestSignOutEveryoneRotatesTheAdministratorsToken
+    - test TestStatefulSessions
+    - row G81
   note: "Administrators can end one session, a person's sessions or everyone's."
 - id: V7.5.1
   level: 2
@@ -1304,7 +1314,10 @@
     - test TestOutageCeiling
     - row G23
     - row G61
-  note: "A change applies at the next request. While the database cannot be read, the last copy is used for at most 15 minutes, after which everyone is refused."
+    - test TestStatefulSessions
+    - row G82
+    - row G84
+  note: "A change applies at the next request. While the database cannot be read, the last copy is used for at most 15 minutes, after which everyone is refused. A restore of the database brings back what was taken away after the backup (G84)."
 - id: V8.3.3
   level: 3
   status: reviewed
