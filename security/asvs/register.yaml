@@ -1133,7 +1133,9 @@
   evidence:
     - test TestSessionMaxAge
     - test TestOldCookieGainsNoTime
-  note: "No session outlives SESSION_MAX_AGE from sign-in, however often it renews."
+    - test TestSmokeSessionExpires
+    - mutation SM178
+  note: "No session outlives SESSION_MAX_AGE from sign-in, however often it renews. The deploy check's smoke session lives two minutes and is never renewed (G93)."
 - id: V7.4.1
   level: 1
   status: automated
@@ -1319,6 +1321,16 @@
     - test TestDecisionInputMapsEverySessionKind
     - mutation SM170
     - mutation SM171
+    - test TestSmokeSessionRefusedAtEveryGuard
+    - test TestSmokeMintOnlyFromLoopback
+    - row G93
+    - mutation SM172
+    - mutation SM173
+    - mutation SM174
+    - mutation SM175
+    - mutation SM176
+    - mutation SM177
+    - mutation SM179
   note: "Admin pages need the admin tier, and each app path admits only its declared role. A role given to one person and unused for 180 days is removed after a notice, so a person's explicit permissions do not outlast their use (G86). The mutation catalogue found two checks that no test held alone: the refusal of a guard naming an undeclared role, which the role check behind it also refuses (SM39), and the refusal to delete the account of an address added to ADMIN_EMAILS while it held a guest session (SM54). TestUndeclaredRoleGuardIsRefusedAsAGuard and a case of TestAccountDeleteChecksEachRefuseAlone now hold them."
 - id: V8.2.2
   level: 1

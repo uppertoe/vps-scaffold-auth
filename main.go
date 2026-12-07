@@ -50,6 +50,7 @@ func main() {
 	afterRestore := flag.Bool("after-restore", false, "mark the database as restored from a backup, so that the gateway signs everyone out at its next start (or within a minute if it is running), and exit; a restore script runs it after restoring the database")
 	forceUnrecorded = flag.Bool("force-unrecorded", false, "with -totp-enroll or -totp-remove, make the change even when RESTORE_GUARD_DIR is set but cannot be used, so the change is not recorded outside the backups")
 	checkRevocations := flag.Bool("check-revocations", false, "report, read-only, whether a restore is pending and whether the recorded removals hold in the database, and exit 1 if not")
+	smokeSession := flag.Bool("smoke-session", false, "ask the running gateway, over loopback inside its container, for a two-minute session that every guard refuses, for the deploy check; print it as JSON and exit")
 	flag.Parse()
 	// The process log is JSON lines with times in UTC (internal/proclog).
 	proclog.Setup(os.Stderr)
@@ -66,6 +67,9 @@ func main() {
 	}
 	if *healthcheck {
 		os.Exit(runHealthcheck())
+	}
+	if *smokeSession {
+		os.Exit(runSmokeSession(os.Getenv("LISTEN_ADDR"), os.Stdout, os.Stderr))
 	}
 	if *genSigningKey {
 		os.Exit(runGenSigningKey(os.Stdout))
@@ -403,14 +407,7 @@ func contains(list []string, s string) bool {
 // runHealthcheck performs an internal GET /healthz. Used as the container
 // healthcheck command so the scratch/distroless image needs no curl.
 func runHealthcheck() int {
-	addr := os.Getenv("LISTEN_ADDR")
-	if addr == "" {
-		addr = ":8080"
-	}
-	url := "http://127.0.0.1" + addr + "/healthz"
-	if !strings.HasPrefix(addr, ":") {
-		url = "http://" + addr + "/healthz"
-	}
+	url := localURL(os.Getenv("LISTEN_ADDR"), "/healthz")
 	client := &http.Client{Timeout: 3 * time.Second}
 	resp, err := client.Get(url)
 	if err != nil {

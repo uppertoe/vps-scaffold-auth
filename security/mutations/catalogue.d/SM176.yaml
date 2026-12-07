@@ -1,0 +1,14 @@
+# The deploy check's smoke session: readSession (internal/server/sessions.go)
+
+- id: SM176
+  control: "No page outside /verify sees a smoke session."
+  row: G93
+  asvs: V8.2.1
+  file: internal/server/sessions.go
+  package: ./internal/server
+  tests:
+    - TestSmokeSessionInvisibleToPages
+  find: |
+    	if err != nil || x == nil || x.Kind == session.KindSmoke {
+  replace: |
+    	if err != nil || x == nil {

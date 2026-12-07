@@ -1,0 +1,14 @@
+# The deploy check's smoke session: policy.Decide (internal/policy/policy.go)
+
+- id: SM172
+  control: "The deploy check's smoke session is refused at every guard, before any grant is read."
+  row: G93
+  asvs: V8.2.1
+  file: internal/policy/policy.go
+  package: ./internal/policy
+  tests:
+    - TestDecideExhaustively
+  find: |
+    	if rd.Kind == Smoke {
+  replace: |
+    	if false && rd.Kind == Smoke {
