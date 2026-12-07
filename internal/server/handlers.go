@@ -492,11 +492,13 @@ func clientIPFrom(forwardedFor, remoteAddr string) string {
 }
 
 // ipv6LimitPrefix is the length of the IPv6 prefix that the per-client
-// rate limits and counters are keyed by. An ISP or a cloud provider gives
-// one customer at least a /64, and a host picks new addresses inside it at
-// will, so keying by the whole IPv6 address would give one client an
-// unbounded supply of fresh allowances. A /64 is what one customer holds; a
-// wider prefix would make neighbours share an allowance.
+// rate limits and counters are keyed by. A host picks new addresses inside
+// its /64 at will, so keying by the whole IPv6 address would give one client
+// an unbounded supply of fresh allowances. A /64 is usually one subscriber's,
+// but some hosting providers hand their customers single addresses (/128s)
+// from one shared /64, and Teredo puts many clients behind one prefix: such
+// neighbours share one allowance, as clients behind one IPv4 NAT already do.
+// A wider prefix would make more neighbours share one.
 const ipv6LimitPrefix = 64
 
 // limitKey is the key that the per-client rate limits and counters use for

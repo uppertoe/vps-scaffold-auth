@@ -1,0 +1,14 @@
+# The card logo limited by the whole client address (internal/server/card_scan.go)
+
+- id: SM215
+  control: "The card logo is limited per IPv6 /64."
+  row: C8
+  asvs: V2.4.1
+  file: internal/server/card_scan.go
+  package: ./internal/server
+  tests:
+    - TestOtherLimitsKeyedByPrefix
+  find: |
+    	if !s.logoLimiter.Allow(clientKey(r)) {
+  replace: |
+    	if !s.logoLimiter.Allow(clientIP(r)) {

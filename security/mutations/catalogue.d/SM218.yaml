@@ -1,0 +1,19 @@
+# Wrong authenticator codes limited by the whole client address (internal/server/totp_setup.go)
+
+- id: SM218
+  control: "Authenticator codes at the admin door are limited per IPv6 /64."
+  row: C8
+  asvs: V6.3.1
+  file: internal/server/totp_setup.go
+  package: ./internal/server
+  tests:
+    - TestOtherLimitsKeyedByPrefix
+    - TestLimiterRefundsMatchTheirCharges
+  find: |
+    	ip := clientIP(r)
+    	if !s.wrongCodes.Allow(limitKey(ip)) {
+    		return codeBusy
+  replace: |
+    	ip := clientIP(r)
+    	if !s.wrongCodes.Allow(ip) {
+    		return codeBusy

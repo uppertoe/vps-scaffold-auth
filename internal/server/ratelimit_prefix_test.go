@@ -2,6 +2,11 @@ package server
 
 import (
 	"context"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"go/types"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -227,4 +232,206 @@ func TestAuditKeepsFullIPv6Address(t *testing.T) {
 		}
 	}
 	t.Fatalf("no wrong code recorded: %+v", events)
+}
+
+// getFrom gets path as the client at ip, as Caddy would forward it.
+func getFrom(h http.Handler, path, ip string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req.Header.Set("X-Forwarded-For", ip)
+	req.RemoteAddr = "10.0.0.1:1234"
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	return rec
+}
+
+// Every other limit keyed by the client address shares one allowance for an
+// IPv6 /64: "Send a new code", the invitation page and its send button, a
+// card's sign-in and its activation, the card logo, and wrong passkey and
+// authenticator attempts.
+func TestOtherLimitsKeyedByPrefix(t *testing.T) {
+	one := config.RateLimit{Count: 1, Window: time.Hour}
+	server := func(adjust func(*config.Config)) (*Server, http.Handler) {
+		srv, _ := testServerWith(t, adjust)
+		return srv, srv.Handler()
+	}
+	perIP := func(c *config.Config) { c.RateLimitPerIP = one }
+	perCard := func(c *config.Config) { c.RateLimitBreakGlassPerIP = one }
+	perWrong := func(c *config.Config) { c.RateLimitWrongCodesPerIP = one }
+	refused := func(rec *httptest.ResponseRecorder) bool { return rec.Code == http.StatusTooManyRequests }
+	for _, c := range []struct {
+		name  string
+		fresh func() func(ip string) bool
+	}{
+		{"/resend-code", func() func(string) bool {
+			_, h := server(perIP)
+			cookies := codeState(t, h, "user@example.com")
+			return func(ip string) bool { return refused(postFrom(h, "/resend-code", ip, url.Values{}, cookies)) }
+		}},
+		{"the invitation page", func() func(string) bool {
+			_, h := server(perIP)
+			return func(ip string) bool { return refused(getFrom(h, "/invite/no-such-invitation", ip)) }
+		}},
+		{"the invitation's send button", func() func(string) bool {
+			_, h := server(perIP)
+			return func(ip string) bool {
+				return refused(postFrom(h, "/invite/send", ip, url.Values{"token": {"no-such-invitation"}}, nil))
+			}
+		}},
+		{"a card's sign-in", func() func(string) bool {
+			_, h := server(perCard)
+			return func(ip string) bool {
+				return refused(postFrom(h, "/break", ip, url.Values{"token": {"no-such-card"}}, nil))
+			}
+		}},
+		{"a card's activation", func() func(string) bool {
+			_, h := server(perCard)
+			return func(ip string) bool { return refused(postFrom(h, "/break/activate", ip, url.Values{}, nil)) }
+		}},
+		{"the card logo", func() func(string) bool {
+			_, h := server(perCard)
+			return func(ip string) bool { return refused(getFrom(h, "/card-logo/1", ip)) }
+		}},
+		{"a passkey sign-in", func() func(string) bool {
+			_, h := server(func(c *config.Config) { perWrong(c); c.PasskeysEnabled = true })
+			return func(ip string) bool {
+				return strings.Contains(postFrom(h, "/passkey/login", ip, url.Values{}, nil).Body.String(), "Too many attempts")
+			}
+		}},
+		{"an authenticator code", func() func(string) bool {
+			srv, _ := server(perWrong)
+			return func(ip string) bool {
+				r := httptest.NewRequest(http.MethodPost, "/totp", nil)
+				r.Header.Set("X-Forwarded-For", ip)
+				none := func() (totpKey, bool) { return totpKey{}, false }
+				return srv.checkTOTPCode(r, "admin@example.com", "000000", none, nil, srv.now()) == codeBusy
+			}
+		}},
+	} {
+		wantBuckets(t, c.name, c.fresh)
+	}
+}
+
+// A client may log only refusalLogPerClient refusals of a kind in a window,
+// and an IPv6 /64 is one client.
+func TestRefusalLogKeyedByPrefix(t *testing.T) {
+	wantBuckets(t, "the refusal log", func() func(string) bool {
+		srv, _ := testServer(t)
+		return func(ip string) bool {
+			before := srv.refusals.kinds[refusedOrigin]
+			dropped := 0
+			if before != nil {
+				dropped = before.dropped
+			}
+			for i := 0; i < refusalLogPerClient; i++ {
+				r := httptest.NewRequest(http.MethodPost, "/request", nil)
+				r.Header.Set("X-Forwarded-For", ip)
+				srv.logRefusal(refusedOrigin, r, "test")
+			}
+			return srv.refusals.kinds[refusedOrigin].dropped > dropped
+		}
+	})
+}
+
+// A refund goes back to the allowance it was taken from: a send refused by
+// the per-address ceiling hands the per-client send back to the client's
+// /64, so another address from that /64 may still be sent a code.
+func TestSendRefundKeyedByPrefix(t *testing.T) {
+	srv, _ := testServerWith(t, func(c *config.Config) {
+		c.RateLimitPerEmail = config.RateLimit{Count: 100, Window: time.Hour}
+		c.RateLimitSendsPerIP = config.RateLimit{Count: 2, Window: time.Hour}
+		c.RateLimitPerEmailCeiling = config.RateLimit{Count: 1, Window: time.Hour}
+		c.RateLimitPerEmailDaily = config.RateLimit{Count: 100, Window: 24 * time.Hour}
+	})
+	ctx, now := context.Background(), srv.now()
+	if !srv.allowSend(ctx, "a@example.com", v6a, now) {
+		t.Fatal("the first send was refused")
+	}
+	if srv.allowSend(ctx, "a@example.com", v6a, now) {
+		t.Fatal("a send over the address's ceiling was allowed")
+	}
+	if !srv.allowSend(ctx, "b@example.com", v6aOther, now) {
+		t.Error("the refused send was not handed back to the client's /64")
+	}
+}
+
+// Every Refund on a limiter hands back to a key the same function charged
+// with Allow on that limiter, written the same way, so a refund can never go
+// to an allowance other than the one it was taken from.
+func TestLimiterRefundsMatchTheirCharges(t *testing.T) {
+	fset := token.NewFileSet()
+	pkgs, err := parser.ParseDir(fset, ".", func(fi fs.FileInfo) bool { return !strings.HasSuffix(fi.Name(), "_test.go") }, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pairs := 0
+	for _, pkg := range pkgs {
+		for _, f := range pkg.Files {
+			for _, d := range f.Decls {
+				fn, ok := d.(*ast.FuncDecl)
+				if !ok || fn.Body == nil {
+					continue
+				}
+				type call struct {
+					limiter, key string
+					pos          token.Pos
+				}
+				var allows, refunds []call
+				ast.Inspect(fn.Body, func(n ast.Node) bool {
+					ce, ok := n.(*ast.CallExpr)
+					if !ok || len(ce.Args) != 1 {
+						return true
+					}
+					sel, ok := ce.Fun.(*ast.SelectorExpr)
+					if !ok {
+						return true
+					}
+					c := call{types.ExprString(sel.X), types.ExprString(ce.Args[0]), ce.Pos()}
+					switch sel.Sel.Name {
+					case "Allow":
+						allows = append(allows, c)
+					case "Refund":
+						refunds = append(refunds, c)
+					}
+					return true
+				})
+				for _, r := range refunds {
+					matched := false
+					for _, a := range allows {
+						if a.limiter == r.limiter && a.key == r.key {
+							matched = true
+						}
+					}
+					if !matched {
+						t.Errorf("%s: %s.Refund(%s) hands back to a key that %s never charges with %s.Allow", fset.Position(r.pos), r.limiter, r.key, fn.Name.Name, r.limiter)
+					}
+					pairs++
+				}
+			}
+		}
+	}
+	if pairs < 6 {
+		t.Fatalf("found %d refunds, expected at least 6: the test no longer sees the limiters", pairs)
+	}
+}
+
+// The known-device exemption from the send ceilings stays tied to the full
+// address a person signed in from: another address in the same /64 is not
+// exempt.
+func TestKnownDeviceExemptionStaysExact(t *testing.T) {
+	srv, _ := testServerWith(t, func(c *config.Config) {
+		c.RateLimitPerEmail = config.RateLimit{Count: 100, Window: time.Hour}
+	})
+	// Every send is over the per-client cap, so only the exemption lets one
+	// through.
+	srv.sendsPerIP = ratelimit.New(0, time.Hour)
+	ctx, now := context.Background(), srv.now()
+	if err := srv.store.RecordAuthEvent(ctx, store.AuthEvent{Email: "a@example.com", EventType: store.AuthEventLogin, Outcome: store.AuthOutcomeOK, ClientIP: v6a, CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	if !srv.allowSend(ctx, "a@example.com", v6a, now) {
+		t.Fatal("the address signed in from is not exempt")
+	}
+	if srv.allowSend(ctx, "a@example.com", v6aOther, now) {
+		t.Error("another address in the same /64 is exempt")
+	}
 }

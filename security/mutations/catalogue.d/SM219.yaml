@@ -1,0 +1,14 @@
+# A right code refunded to the whole client address (internal/server/signin_code.go)
+
+- id: SM219
+  control: "A right code's charge is handed back to the key it was taken from."
+  row: C8
+  asvs: V6.3.1
+  file: internal/server/signin_code.go
+  package: ./internal/server
+  tests:
+    - TestLimiterRefundsMatchTheirCharges
+  find: |
+    		s.wrongCodes.Refund(clientKey(r))
+  replace: |
+    		s.wrongCodes.Refund(clientIP(r))
