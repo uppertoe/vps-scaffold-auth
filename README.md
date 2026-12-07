@@ -1383,12 +1383,32 @@ names then fail. CI runs it on pull requests that change `internal/` or
 the dependencies, the endpoints, the ways in and the settings; CI fails when
 the file is stale, so any growth shows in the pull request's diff.
 
+### Seeding a lab
+
+A lab or test deployment can be seeded without the admin pages. With the
+gateway stopped and `SEED_ALLOW=lab` set, `/app -seed seed.json` reads a JSON
+file of domain groups, lists, people, role grants and administrators'
+authenticator secrets, checks each entry as the admin pages do, and writes
+what is missing. The seed refuses without that setting and while a gateway
+serves from the same database, and records every change in the admin log
+under `seed command`. A second run changes nothing.
+
+`passkey/softauthn` is a software passkey authenticator that another Go
+module can import, and `go run ./cmd/softpasskey register` or `login` adds a
+passkey to a running gateway or signs in with one. Neither is part of the
+gateway's image. The file format, the guardrail and both commands are
+described in
+[Seeding a test or lab deployment](security/app-identity-contract.md#seeding-a-test-or-lab-deployment).
+
 ## Layout
 
 ```
 main.go                 entrypoint + graceful shutdown + -healthcheck probe
 checkconfig.go          -check-config: the start-up checks, without serving
 init.go                 -init: a new .env from an example, with new secrets
+seed.go                 -seed: a lab or test deployment from a file (internal/server/seed.go)
+passkey/softauthn       a software passkey authenticator for labs, importable by any module
+cmd/softpasskey         adds a passkey to a running gateway, or signs in with one (not in the image)
 internal/config         env parsing + validation (fail fast)
 internal/server         routes, handlers, embedded HTML templates
 internal/session        session token cookie; signed state / pending / CSRF cookies

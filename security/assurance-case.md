@@ -23,7 +23,7 @@ silently fall behind the code.
 
 | Kind | Where | What it shows |
 |---|---|---|
-| Assumption rows | [docs/security-assumptions.md](../docs/security-assumptions.md) | What each part of the chain relies on, what enforces it, and the test that proves it (rows C1 to C16 and G1 to G78) |
+| Assumption rows | [docs/security-assumptions.md](../docs/security-assumptions.md) | What each part of the chain relies on, what enforces it, and the test that proves it (rows C1 to C16 and G1 to G79) |
 | ASVS register | [security/asvs/register.yaml](asvs/register.yaml), [report.md](asvs/report.md) | The evidence for each of the 345 ASVS 5.0.0 requirements, with its status. The fails, exceptions and unverified entries are listed in the report |
 | NIST mapping | [security/nist/authentication-profiles.md](nist/authentication-profiles.md) | Each way of signing in set against SP 800-63B-4 |
 | Unit and fuzz tests | `go test ./...`, with the race detector in CI ([ci.yml](../.github/workflows/ci.yml)) | The gateway's decisions. The access decisions and the passkey verifier are also fuzzed in CI |
