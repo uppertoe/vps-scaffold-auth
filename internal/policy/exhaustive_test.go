@@ -63,6 +63,7 @@ func testReaders() []testReader {
 		{"card holding a card role", Reader{Kind: Card, Email: "Lab card 2", Card: card("lab", "emergency", true)}},
 		{"card in another app", Reader{Kind: Card, Email: "Other card", Card: card("other", "user", true)}},
 		{"withdrawn card", Reader{Kind: Card, Email: "Lab card 3", Card: card("lab", "user", false)}},
+		{"a session of an unknown kind", Reader{Kind: Unknown, Email: "sam@staff.example", Groups: "user,team,senior"}},
 	}
 }
 
@@ -177,6 +178,8 @@ func guardAllowed(m roles.Manifest, g Guard) bool {
 // TestDecideExhaustively holds every decision to the stated invariants:
 //
 //   - unavailable role data never admits;
+//   - a session of an unknown kind is refused at every guard, whatever the
+//     role data, and never decided as a request with no session;
 //   - an admission names a declared app and role, on one of the app's hosts,
 //     with no dot segment and no older guard: an undeclared app or role is
 //     never admitted;
@@ -251,6 +254,9 @@ func sameDecision(a, b Decision) bool {
 // violation is the first invariant d breaks, or "".
 func violation(m roles.Manifest, in Input, d Decision) string {
 	g, rd := in.Guard, in.Reader
+	if rd.Kind == Unknown && (d.Outcome != Denied || d.Reason != ReasonUnknownKind || len(d.Refusals) > 0) {
+		return "a session of an unknown kind is not refused as one"
+	}
 	if d.MayRecheck && (d.Outcome != Denied || d.Reason != ReasonNoRole || !(rd.Kind == Staff || rd.Kind == Member || rd.Kind == Guest) || rd.Renewed) {
 		return "a recheck is offered for a refusal it cannot change"
 	}

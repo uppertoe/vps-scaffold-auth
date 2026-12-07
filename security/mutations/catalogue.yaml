@@ -2128,3 +2128,33 @@
     	sig, err := s.key.Sign(nil, input, nil)
   replace: |
     	sig, err := s.key.SignDeterministic(input, nil)
+
+# A session of a kind the admission step does not map (internal/server/admission.go)
+
+- id: SM170
+  control: "A session of a kind decisionInput does not map is refused at every guard, never decided as a request with no session."
+  row: G89
+  asvs: V8.2.1
+  file: internal/server/admission.go
+  package: ./internal/server
+  tests:
+    - TestDecisionInputMapsEverySessionKind
+  find: |
+    			rd.Kind = policy.Unknown
+  replace: |
+    			rd.Kind = policy.NoSession
+
+- id: SM171
+  control: "Every session kind the session package declares is mapped to a reader kind of its own."
+  row: G89
+  asvs: V8.2.1
+  file: internal/server/admission.go
+  package: ./internal/server
+  tests:
+    - TestDecisionInputMapsEverySessionKind
+  find: |
+    		case session.KindMember:
+    			rd.Kind = policy.Member
+  replace: |
+    		case "no longer mapped":
+    			rd.Kind = policy.Member

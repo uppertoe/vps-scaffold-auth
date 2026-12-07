@@ -73,7 +73,7 @@ const (
 	reasonDotSegment  = policy.ReasonDotSegment  // a guarded path with a dot segment
 	reasonNoApp       = policy.ReasonNoApp       // a guard that names no app
 	reasonPersonOnly  = policy.ReasonPersonOnly  // a card at a guard that admits only a person
-	reasonUnknownKind = "unknown_kind"           // a session of a kind this build does not know
+	reasonUnknownKind = policy.ReasonUnknownKind // a session of a kind this build does not know
 	reasonWithdrawn   = "withdrawn"              // the policy no longer admits the session's person
 	reasonUnavailable = policy.ReasonUnavailable // the role data or the database cannot be read: 503
 	reasonNoAccess    = "no_access"              // sent to the denial page for another reason

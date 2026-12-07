@@ -55,6 +55,9 @@ const (
 	Guest
 	// Card is a break-glass card's session.
 	Card
+	// Unknown is a session of a kind the handler does not map. It is
+	// refused at every guard, never decided as a request with no session.
+	Unknown
 )
 
 // CardState is the card a break-glass session was granted by, as the role
@@ -135,6 +138,7 @@ const (
 	ReasonNoApp       = "no_app"
 	ReasonPersonOnly  = "person_only"
 	ReasonUnavailable = "unavailable"
+	ReasonUnknownKind = "unknown_kind"
 )
 
 // The readers an admission names in Remote-Reader.
@@ -241,6 +245,15 @@ func Decide(in Input) Decision {
 	g, rd := in.Guard, in.Reader
 	d := Decision{Groups: rd.Groups}
 	d.App, d.Role, _ = GuardProblem(in.Manifest, g)
+
+	// A session of a kind the handler does not map is refused before
+	// anything else, so that it can never be decided as a request with no
+	// session, which a network could admit. /verify ends such a session
+	// before the admission step (knownSessionKind); this is defence in
+	// depth.
+	if rd.Kind == Unknown {
+		return d.refuse(Denied, ReasonUnknownKind)
+	}
 
 	if rd.Kind == NoSession {
 		if !g.Named || g.Person {

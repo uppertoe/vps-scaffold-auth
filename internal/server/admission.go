@@ -55,6 +55,10 @@ func (s *Server) decisionInput(r *http.Request, id *session.Identity, renewed bo
 			if c, ok := st.cards[id.Card]; ok {
 				rd.Card = &policy.CardState{App: c.App, Role: c.Role, Active: c.Status == store.BreakGlassActive}
 			}
+		default:
+			// A kind this switch does not map is refused at every guard,
+			// never taken for a request with no session.
+			rd.Kind = policy.Unknown
 		}
 	}
 	in.Reader = rd
