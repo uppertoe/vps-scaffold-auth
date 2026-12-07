@@ -9,7 +9,7 @@ the gateway, and the app behind the guard. The unit tests prove what the
 gateway decides. The end-to-end suite (`scripts/e2e.sh`, `e2e/chain_test.go`)
 proves what the chain delivers to the browser and to the app, using the
 production Caddy and the image built from this repository. The security
-mutation catalogue (`security/mutations/catalogue.yaml`) breaks each of the
+mutation catalogue (`security/mutations/catalogue.d`) breaks each of the
 main controls in turn and shows that a named test fails; CI runs it on every
 pull request that changes the code, and on every release tag.
 
