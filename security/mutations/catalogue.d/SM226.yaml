@@ -1,0 +1,16 @@
+# The bound on a rate limiter's buckets (internal/ratelimit/ratelimit.go)
+
+- id: SM226
+  control: "A rate limiter whose every bucket is spent refuses a new key rather than letting it through untracked."
+  row: G28
+  asvs: V2.4.1
+  file: internal/ratelimit/ratelimit.go
+  package: ./internal/ratelimit
+  tests:
+    - TestAllSpentRefusesNewKeysAndLogs
+  find: |
+    		warn()
+    		return Full
+  replace: |
+    		warn()
+    		return Allowed

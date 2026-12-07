@@ -317,15 +317,22 @@
     - test TestRenderSlotsBoundConcurrentDrawings
     - test TestPoWNewDeviceSignsInWhilePaused
     - test TestCodeRequestsLimitedPerAddress
+    - test TestSprayIsBoundedByMaxKeys
     - row G15
     - row G24
     - row G60
     - row G62
+    - row G28
     - mutation SM09
     - mutation SM10
     - mutation SM86
     - mutation SM88
-  note: "Code requests, mail sends, guesses, uploads and drawings are limited per address, per network and in total. The mutation catalogue found that no test held the per-network limit on code requests (SM10); TestCodeRequestsLimitedPerAddress now holds it."
+    - mutation SM225
+    - mutation SM226
+    - mutation SM227
+    - mutation SM230
+    - mutation SM231
+  note: "Code requests, mail sends, guesses, uploads and drawings are limited per address, per network and in total. The mutation catalogue found that no test held the per-network limit on code requests (SM10); TestCodeRequestsLimitedPerAddress now holds it. Each in-memory limiter holds at most 50,000 buckets, keeps the deficit of a bucket it forgets, and refuses a new key only when every bucket is spent (G28)."
 - id: V2.4.2
   level: 3
   status: not-applicable

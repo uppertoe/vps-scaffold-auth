@@ -9,6 +9,7 @@ import (
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
+	"github.com/uppertoe/vps-scaffold-auth/internal/ratelimit"
 )
 
 // noticesAfter waits briefly for the security notices sent so far.
@@ -147,5 +148,21 @@ func TestBurnedCodeAlertsAdministrators(t *testing.T) {
 	}
 	if !strings.Contains(got[0].Text, "received 3 wrong guesses") {
 		t.Errorf("alert does not give the number of guesses:\n%s", got[0].Text)
+	}
+}
+
+// A daily limiter that is full refuses a new address without that address
+// having reached its own limit, so the administrators are not told it has.
+func TestNoDailyAlertWhenTheLimiterIsFull(t *testing.T) {
+	srv, sender := dailyServer(t, 1)
+	srv.cfg.AdminEmails = []string{"admin@example.com"}
+	srv.emailDaily = ratelimit.New(1, 24*time.Hour, ratelimit.WithMaxKeys(1))
+	srv.emailDaily.Allow("filler@example.org") // the one bucket, spent
+	requestFrom(newClient(t, srv.Handler()), "198.51.100.1", "victim@example.com")
+	if got := noticesAfter(sender, 0); len(got) != 0 {
+		t.Errorf("alerts with the daily limiter full = %+v, want none", got)
+	}
+	if n := sentCount(sender); n != 0 {
+		t.Errorf("sent %d codes with the daily limiter full, want none", n)
 	}
 }

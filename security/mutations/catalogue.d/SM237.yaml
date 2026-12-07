@@ -1,0 +1,26 @@
+# The bound on a rate limiter's buckets (internal/ratelimit/ratelimit.go)
+
+- id: SM237
+  control: "The sweep runs before a new bucket is added, so it cannot drop the new bucket before its first token is counted."
+  row: G28
+  asvs: V2.4.1
+  file: internal/ratelimit/ratelimit.go
+  package: ./internal/ratelimit
+  tests:
+    - TestSweepRunsBeforeANewBucket
+  find: |
+    		l.gc(now)
+    		if len(l.buckets) >= l.maxKeys && !l.makeRoom(now) {
+    			return nil, l.noteRefused(now)
+    		}
+    		b = &bucket{tokens: l.count - l.deficit(key, now), lastSeen: now, key: key}
+    		l.buckets[key] = b
+    		l.live.pushBack(b)
+  replace: |
+    		if len(l.buckets) >= l.maxKeys && !l.makeRoom(now) {
+    			return nil, l.noteRefused(now)
+    		}
+    		b = &bucket{tokens: l.count - l.deficit(key, now), lastSeen: now, key: key}
+    		l.buckets[key] = b
+    		l.live.pushBack(b)
+    		l.gc(now)

@@ -1,0 +1,16 @@
+# The bound on a rate limiter's buckets (internal/ratelimit/ratelimit.go)
+
+- id: SM225
+  control: "A rate limiter at its bound never forgets a spent bucket to make room for a new key, so the bound never lets a key over its limit through."
+  row: G28
+  asvs: V2.4.1
+  file: internal/ratelimit/ratelimit.go
+  package: ./internal/ratelimit
+  tests:
+    - TestMaxKeysKeepsSpentBuckets
+  find: |
+    		if l.tokensAt(b, now) >= 1 {
+    			cand = append(cand, b)
+  replace: |
+    		if true {
+    			cand = append(cand, b)

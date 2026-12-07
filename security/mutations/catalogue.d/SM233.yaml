@@ -1,0 +1,14 @@
+# The bound on a rate limiter's buckets (internal/ratelimit/ratelimit.go)
+
+- id: SM233
+  control: "Of two deficits that meet in one slot, the larger is kept."
+  row: G28
+  asvs: V2.4.1
+  file: internal/ratelimit/ratelimit.go
+  package: ./internal/ratelimit
+  tests:
+    - TestSlotCollisions
+  find: |
+    		if s.tag == h || d > l.decayed(s, now) {
+  replace: |
+    		if true {
