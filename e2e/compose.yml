@@ -47,6 +47,7 @@ services:
       - ./member-readers.tsv:/etc/vps-auth/member-readers.tsv:ro
       # The published key set, written by scripts/e2e.sh for this run's key.
       - ./.signing-keys.pub:/etc/vps-auth/signing-keys.pub:ro
+      - ./.signing-keys-ml-dsa-87.pub:/etc/vps-auth/signing-keys-ml-dsa-87.pub:ro
     mem_limit: 128m
     pids_limit: 128
     environment:
@@ -60,6 +61,9 @@ services:
       # The signing key for Remote-Assertion, and the key set that must list it.
       - AUTH_SIGNING_KEY=${E2E_SIGNING_KEY:?set by scripts/e2e.sh}
       - AUTH_SIGNING_KEYS_FILE=/etc/vps-auth/signing-keys.pub
+      # The ML-DSA-87 key for Remote-Assertion-ML-DSA-87, and its key file.
+      - AUTH_SIGNING_KEY_ML_DSA_87=${E2E_SIGNING_KEY_ML_DSA_87:?set by scripts/e2e.sh}
+      - AUTH_SIGNING_KEYS_FILE_ML_DSA_87=/etc/vps-auth/signing-keys-ml-dsa-87.pub
       # The log mail backend and insecure cookies, except in the TLS-cookie
       # step (scripts/e2e.sh), which starts the gateway again with Secure
       # cookies and a mail relay that is never asked: the step uses sessions

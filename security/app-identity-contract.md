@@ -7,7 +7,8 @@ names no product as required. Any identity provider that satisfies this
 contract, behind a proxy that does what Caddy does here, can replace the
 gateway without a change to the apps.
 
-This is version 1 of the contract. A change that an app written to version 1
+This is version 1 of the contract, with version 2 described in
+[its own section](#version-2-the-ml-dsa-87-assertion). A change that an app written to version 1
 would misread (a header or claim removed or redefined, or a new check the app
 must make) is a new version. Adding a claim is not, because an app ignores a
 claim it does not know.
@@ -39,6 +40,7 @@ headers from the proxy, and the proxy deletes any copy a client sent:
 | `Remote-Email` | The same value as `Remote-User` |
 | `Remote-Roles` | The roles the reader holds in this app, comma-separated with no spaces (`user,admin`), and only roles the app's manifest declares |
 | `Remote-Assertion` | The signed assertion described below, or empty when the provider does not sign |
+| `Remote-Assertion-ML-DSA-87` | The same claims signed with ML-DSA-87 (version 2), or empty when the provider does not sign with ML-DSA-87. An app on version 1 ignores it |
 
 These headers are never sent to an app, and the proxy deletes any copy a
 client sends:
@@ -50,6 +52,13 @@ client sends:
   `reader` claim (C14).
 - `Remote-Name`, `X-Reader`, `X-Auth-App`, `X-Auth-Role` and
   `X-Auth-Require` (C2, C4, C14).
+- A client's `Remote-Assertion-ML-DSA-87`. The proxy deletes it on every
+  route, guarded and public, and on a guarded route copies the provider's in
+  its place (C2).
+- Any header whose name holds an underscore or a dot, such as `Remote_User`
+  or `Remote.User`, which CGI, WSGI and PHP servers read as `Remote-User`.
+  From guard contract 2 the proxy deletes every such header on every route
+  (C2).
 
 `X-Reader` is a response header for the browser, not the app. The
 `role_gate` and `role_gate_person` guards set it to `person`, `network` or
@@ -90,8 +99,8 @@ Two names are reserved and are not sent today:
 - `uid`, for a stable user identifier that survives a change of address. The
   provider does not hold one yet, and `sub` remains the address.
 - `tenant`, for a future tenancy, which would be bound to a `Remote-Tenant`
-  header. The proxy does not yet strip a client's `Remote-Tenant`, so an app
-  must not read that header until it is added to every strip list.
+  header. The proxy already deletes a client's `Remote-Tenant` on every route
+  (C2), but the provider sends none, so an app must not read that header yet.
 
 An app ignores any claim it does not know, so a claim can be added without
 breaking an app.
@@ -181,6 +190,72 @@ the app relies on the proxy alone: on the strips (C1, C2), on the app's
 network being reachable only from the proxy (C9), and on the provider being
 reachable only from the proxy. The [assurance case](assurance-case.md)
 states this assumption for each claim that depends on it.
+
+## Version 2: the ML-DSA-87 assertion
+
+Version 2 adds a second assertion, signed with ML-DSA-87 (FIPS 204), so that
+an app can move off Ed25519 before a quantum computer could forge it.
+Version 1 is unchanged: `Remote-Assertion` is still sent, signed with
+Ed25519, for as long as the provider has an Ed25519 key.
+
+**The header.** `Remote-Assertion-ML-DSA-87` carries a JWS in compact
+serialisation with the claims of version 1, exactly as `Remote-Assertion`
+carries them, and this protected header:
+
+```json
+{"alg":"ML-DSA-87","typ":"JWT","kid":"<RFC 7638 thumbprint of the key as an AKP JWK>"}
+```
+
+The signature is pure ML-DSA-87 over the JWS signing input with an empty
+context, as RFC 9964 defines it for JOSE, and is 4,627 bytes. The whole
+header value is about 6.5 KB. Header names ignore case; Go and Caddy write
+this one as `Remote-Assertion-Ml-Dsa-87`, and Caddy's response-header
+placeholder matches that spelling alone.
+
+**Keys.** The keys are published in their own file,
+`signing-keys-ml-dsa-87.pub`, beside `signing-keys.pub`. Each line is the
+`kid`, a space, and the 2,592-byte public key in base64url without padding,
+about 3,500 characters. The `kid` is the base64url SHA-256 of
+`{"alg":"ML-DSA-87","kty":"AKP","pub":"<key>"}` with no whitespace (RFC 9964
+section 6). Blank lines and lines starting with `#` are skipped. A line whose
+key is not exactly 2,592 bytes, or whose `kid` is not its key's thumbprint,
+is refused, as is a `kid` listed twice. The provider refuses to sign with an
+ML-DSA-87 key that the file does not list, and refuses the file without a
+key.
+
+**The app's policy.** An app names the one algorithm it accepts, with an
+explicit setting such as `ASSERTION_ALG`:
+
+- `EdDSA`, the default, is version 1: the app reads `Remote-Assertion` and
+  `signing-keys.pub`, as above.
+- `ML-DSA-87` is version 2: the app reads `Remote-Assertion-ML-DSA-87` and
+  `signing-keys-ml-dsa-87.pub` alone, and pins `alg` to `ML-DSA-87`.
+
+There is no setting that accepts either. An app on `ML-DSA-87` refuses a
+request whose `Remote-Assertion-ML-DSA-87` is missing, empty, the proxy's
+placeholder text or invalid, whatever `Remote-Assertion` holds, so stripping
+the ML-DSA-87 header can never make the app fall back to Ed25519.
+
+**The checks.** An app on version 2 makes the nine checks of version 1, with
+these differences: the header is `Remote-Assertion-ML-DSA-87`; `alg` must be
+`ML-DSA-87`; the key is looked up in `signing-keys-ml-dsa-87.pub`; and the
+token may be up to 16 KiB. The binding of `sub` and `roles` to the headers is
+unchanged.
+
+**Reuse.** The provider may send one note for up to 45 seconds of its 60, to
+every admission whose `aud`, `sub`, `roles` and `reader` are byte-identical
+to its claims, because ML-DSA-87 signing is costly. A note is never sent with
+less than 15 seconds left. Its `jti` therefore names the note, not the
+request, and an app must not refuse a repeated `jti`. An app may in turn
+remember the SHA-256 of each note it has verified until its `exp`, and skip
+only the signature check for a note it has already verified; every other
+check still runs on every request.
+
+**Moving an app.** The provider signs both assertions while any app is
+moving. An app moves from `EdDSA` to `ML-DSA-87` in warn mode first, then in
+enforce mode. The provider stops signing an algorithm only when no app's
+policy names it, and an app moves back to `EdDSA` only while the provider
+still signs Ed25519.
 
 ## How another provider satisfies this contract
 

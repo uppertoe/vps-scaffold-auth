@@ -1,4 +1,4 @@
-# guard-contract: 1
+# guard-contract: 2
 #
 # The line above is this catalogue's guard contract. Version N is the exact
 # text of the guard, gate and helper snippets in the gateway's
@@ -48,7 +48,12 @@ auth.{$DOMAIN} {
 # gateway without AUTH_SIGNING_KEY sends it empty; a gateway too old to know it
 # sends none, and the app then receives this snippet's placeholder text in its
 # place. Apps do not read it yet, so either is harmless until the apps verify
-# it, which must wait for the gateway release on every server. Each guard
+# it, which must wait for the gateway release on every server. Beside it the
+# guards copy Remote-Assertion-ML-DSA-87, the same claims signed with
+# ML-DSA-87 for apps on contract version 2. A gateway without
+# AUTH_SIGNING_KEY_ML_DSA_87 sends it empty. Caddy names a response header in
+# its placeholder by Go's canonical form, Remote-Assertion-Ml-Dsa-87, and
+# matches no other spelling. Each guard
 # deletes any client-supplied Remote-* and rule headers up front (import
 # strip_client_identity), so the app can never see a spoofed identity header.
 # A person who is signed in but holds no role in THIS app is sent to a
@@ -131,6 +136,7 @@ auth.{$DOMAIN} {
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
 			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
+			request_header Remote-Assertion-ML-DSA-87 {http.reverse_proxy.header.Remote-Assertion-Ml-Dsa-87}
 			header +Set-Cookie {http.reverse_proxy.header.Set-Cookie}
 		}
 		@allowed status 2xx
@@ -139,6 +145,7 @@ auth.{$DOMAIN} {
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
 			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
+			request_header Remote-Assertion-ML-DSA-87 {http.reverse_proxy.header.Remote-Assertion-Ml-Dsa-87}
 		}
 	}
 }
@@ -154,6 +161,9 @@ auth.{$DOMAIN} {
 		import strip_client_identity
 		request_header -Remote-Roles
 		request_header -Remote-Assertion
+		request_header -Remote-Assertion-ML-DSA-87
+		request_header -*_*
+		request_header -*.*
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
 		request_header -X-Auth-Require
@@ -194,6 +204,7 @@ auth.{$DOMAIN} {
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
 			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
+			request_header Remote-Assertion-ML-DSA-87 {http.reverse_proxy.header.Remote-Assertion-Ml-Dsa-87}
 			header +Set-Cookie {http.reverse_proxy.header.Set-Cookie}
 			header X-Reader {http.reverse_proxy.header.Remote-Reader}
 		}
@@ -207,6 +218,7 @@ auth.{$DOMAIN} {
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
 			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
+			request_header Remote-Assertion-ML-DSA-87 {http.reverse_proxy.header.Remote-Assertion-Ml-Dsa-87}
 			header +Set-Cookie {http.reverse_proxy.header.Set-Cookie}
 		}
 		@allowed_known {
@@ -220,6 +232,7 @@ auth.{$DOMAIN} {
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
 			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
+			request_header Remote-Assertion-ML-DSA-87 {http.reverse_proxy.header.Remote-Assertion-Ml-Dsa-87}
 			header X-Reader {http.reverse_proxy.header.Remote-Reader}
 		}
 		@allowed status 2xx
@@ -228,6 +241,7 @@ auth.{$DOMAIN} {
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
 			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
+			request_header Remote-Assertion-ML-DSA-87 {http.reverse_proxy.header.Remote-Assertion-Ml-Dsa-87}
 		}
 	}
 }
@@ -258,6 +272,7 @@ auth.{$DOMAIN} {
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
 			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
+			request_header Remote-Assertion-ML-DSA-87 {http.reverse_proxy.header.Remote-Assertion-Ml-Dsa-87}
 			header +Set-Cookie {http.reverse_proxy.header.Set-Cookie}
 			header X-Reader person
 		}
@@ -270,6 +285,7 @@ auth.{$DOMAIN} {
 			request_header Remote-Email {http.reverse_proxy.header.Remote-Email}
 			request_header Remote-Roles {http.reverse_proxy.header.Remote-Roles}
 			request_header Remote-Assertion {http.reverse_proxy.header.Remote-Assertion}
+			request_header Remote-Assertion-ML-DSA-87 {http.reverse_proxy.header.Remote-Assertion-Ml-Dsa-87}
 			header X-Reader person
 		}
 	}
@@ -297,6 +313,9 @@ auth.{$DOMAIN} {
 		import strip_client_identity
 		request_header -Remote-Roles
 		request_header -Remote-Assertion
+		request_header -Remote-Assertion-ML-DSA-87
+		request_header -*_*
+		request_header -*.*
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
 		request_header -X-Auth-Require
@@ -317,6 +336,9 @@ auth.{$DOMAIN} {
 		import strip_client_identity
 		request_header -Remote-Roles
 		request_header -Remote-Assertion
+		request_header -Remote-Assertion-ML-DSA-87
+		request_header -*_*
+		request_header -*.*
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
 		request_header -X-Auth-Require
@@ -344,6 +366,9 @@ auth.{$DOMAIN} {
 		import strip_client_identity
 		request_header -Remote-Roles
 		request_header -Remote-Assertion
+		request_header -Remote-Assertion-ML-DSA-87
+		request_header -*_*
+		request_header -*.*
 		request_header -X-Auth-App
 		request_header -X-Auth-Role
 		request_header -X-Auth-Require
@@ -384,6 +409,15 @@ auth.{$DOMAIN} {
 	header_up -Remote-Roles
 	header_up -Remote-Reader
 	header_up -Remote-Assertion
+	header_up -Remote-Assertion-ML-DSA-87
+	# Every header whose name holds an underscore or a dot, such as
+	# Remote_User or Remote.User. CGI, WSGI and similar servers give
+	# Remote_User and Remote-User the same variable, and PHP folds a dot to an
+	# underscore too, so neither spelling may reach an app. Caddy 2.11 drops
+	# these itself unless expected_underscore_headers or expected_dot_headers
+	# lists one; this strip holds either way.
+	header_up -*_*
+	header_up -*.*
 	# The same as strip_client_identity: another sign-in service's name
 	# header, and the kind of reader a static gate tells the browser.
 	header_up -Remote-Name
@@ -432,6 +466,14 @@ auth.{$DOMAIN} {
 	request_header -Remote-Tenant
 	# The gateway's signed identity assertion, which the guard copies from
 	# /verify's answer. A client's copy is deleted, so the only assertion an
-	# app ever receives is the one the gateway minted for this request.
+	# app ever receives is the one the gateway minted for this request. The
+	# ML-DSA-87 assertion (contract version 2) is deleted in the same way, here
+	# and in strip_public, before the gateway ever sends one.
 	request_header -Remote-Assertion
+	request_header -Remote-Assertion-ML-DSA-87
+	# Every header whose name holds an underscore or a dot: an app behind CGI,
+	# WSGI or PHP reads Remote_User and Remote.User as Remote-User (see
+	# strip_public).
+	request_header -*_*
+	request_header -*.*
 }

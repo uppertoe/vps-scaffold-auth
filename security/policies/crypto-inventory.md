@@ -22,11 +22,13 @@ here has been certified.
 
 ## The inventory
 
-The post-quantum status of each row is one of three values. A
+The post-quantum status of each row is one of four values. A
 quantum-vulnerable algorithm would be broken by a large quantum computer. A
 symmetric algorithm or hash marked adequate keeps a useful margin against
-known quantum attacks. An entry that is not cryptography in that sense, such
-as the random source, is marked not applicable.
+known quantum attacks. A post-quantum standard is an algorithm NIST
+standardised for that purpose, which says what it was designed for and not
+that it has been shown secure. An entry that is not cryptography in that
+sense, such as the random source, is marked not applicable.
 
 | Algorithm | Key size | Go package | Purpose | Where | Exposure | Post-quantum status | Rotation | Replacement | Migration blocker |
 |---|---|---|---|---|---|---|---|---|---|
@@ -36,6 +38,7 @@ as the random source, is marked not applicable.
 | SHA-384 | No key | `crypto/sha512` | The Subresource Integrity hash of `search.js` | `internal/server` | The hash in the admin pages | Symmetric, adequate | Not applicable | Keep | None |
 | HMAC-SHA1 | 160-bit secret per administrator | `crypto/hmac`, `crypto/sha1` | TOTP codes, as RFC 6238 and authenticator apps expect | `internal/totp` | The secret is sealed in the database and shown once at setup; each six-digit code lasts 30 seconds | Symmetric, adequate | [A new authenticator](key-management.md) (G47) | HMAC-SHA256 or HMAC-SHA-512, which RFC 6238 allows | Authenticator apps: support for anything but SHA-1 is uneven, and every administrator would set up a new authenticator |
 | Ed25519 | 256-bit seed (`AUTH_SIGNING_KEY`); about 128-bit classical security | `crypto/ed25519` | Signing `Remote-Assertion` | `internal/assertion` | A signature on every admitted `/verify`, each valid for 60 seconds; the public key is published in each server repo | Quantum-vulnerable | [Three deployments](../../README.md#signed-identity-for-apps) ([key-management.md](key-management.md)) | ML-DSA-87 (RFC 9964), signed beside Ed25519 until every app has moved | The apps' kit must verify ML-DSA-87 and each app must choose it; the assertion grows from about 0.5 KB to about 6.5 KB |
+| ML-DSA-87 (FIPS 204, RFC 9964), hedged, empty context | 32-byte seed (`AUTH_SIGNING_KEY_ML_DSA_87`); 2,592-byte public key; NIST security category 5 | `crypto/mldsa` | Signing `Remote-Assertion-ML-DSA-87` (contract version 2), when the key is set | `internal/assertion` | A signature on every admission, reused for one set of claims for up to 45 of its 60 seconds; the public key is published in each server repo | Post-quantum standard | [The same three deployments, in `signing-keys-ml-dsa-87.pub`](key-management.md) (G90) | Keep | The apps' kit must verify it, and each app must choose it; the note is about 6.5 KB |
 | ECDSA P-256 with SHA-256 (ES256) | P-256 public keys, made on each person's device; about 128-bit classical security | `crypto/ecdsa`, `crypto/elliptic`, `crypto/x509` | Verifying passkey sign-ins; parsing stored keys | `internal/passkey` | Public keys in the database and its backups; a signature in each sign-in | Quantum-vulnerable | [The person adds a new passkey and removes the old one](key-management.md) (G20); the algorithm policy withdraws an algorithm (G79) | A post-quantum WebAuthn algorithm once one is standardised and offered (ML-DSA in COSE, RFC 9964, is a candidate) | Browsers and passkey providers: none offers a post-quantum algorithm yet |
 | CBOR (strict decoding) | No key | `github.com/fxamacker/cbor/v2` | Reading passkey public keys at registration | `internal/passkey` | The COSE key a browser posts at registration | Not applicable | Not applicable | Keep, reading AKP keys (COSE key type 7) when a post-quantum algorithm is added | None |
 | TLS 1.2 or later | The relay's certificate; the key exchange is Go's default, which offers the hybrid X25519MLKEM768, SecP256r1MLKEM768 and SecP384r1MLKEM1024 | `crypto/tls` | Sending mail by SMTP | `internal/email` | Mail in transit to the relay, which a recording could hold for years | Quantum-vulnerable | Not applicable (the relay's certificate is the relay operator's) | Go's hybrid ML-KEM key exchange, which needs no change in the gateway; ML-KEM-1024 (SecP384r1MLKEM1024) when the relay offers it | The mail relay: the hybrid key exchange is used only when the relay supports it, and the relay's certificate is still a classical signature |
@@ -56,7 +59,7 @@ post-quantum library cannot arrive unlisted;
 `TestCryptoInventoryDiscoversNewLibraries` shows each of these found in a
 fixture. It also fails when
 the table's columns change, when a row leaves a cell empty, or when a row's
-post-quantum status is not one of the three values. A new use of cryptography
+post-quantum status is not one of the four values. A new use of cryptography
 therefore cannot be merged without a complete row here.
 
 ## Post-quantum readiness
@@ -64,6 +67,7 @@ therefore cannot be merged without a complete row here.
 Each signed or sealed value names its version, key or algorithm (`v1:`,
 `kid`, the COSE algorithm), so a new algorithm can be added beside the old
 one. Passkeys store their COSE algorithm and are checked against an explicit
-policy (G79). The assertion's move to ML-DSA-87 is being designed; the passkeys'
+policy (G79). The gateway can sign the assertion with ML-DSA-87 beside Ed25519 (G90), and
+each app moves when its kit verifies it and its policy names it; the passkeys'
 move depends on browsers and passkey providers, and TLS follows Go and the
 mail relay. Neither move has a date yet.

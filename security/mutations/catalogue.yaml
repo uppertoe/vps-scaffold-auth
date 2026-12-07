@@ -1993,3 +1993,138 @@
     				if keyOf(x) == keyOf(a) && x.CreatedAt.Equal(a.CreatedAt) {
   replace: |
     				if keyOf(x) == keyOf(a) || a.Ref != "" {
+
+
+
+# The ML-DSA-87 assertion (G90)
+
+- id: SM80
+  control: "A cached ML-DSA-87 note is keyed by every claim the headers repeat, so a change of roles signs afresh."
+  row: G90
+  asvs: V9.1.1
+  file: internal/assertion/note_cache.go
+  package: ./internal/assertion
+  tests:
+    - TestNoteCacheKeyIsTheClaims
+  find: |
+    	k := noteKey{aud, sub, roles, reader}
+  replace: |
+    	k := noteKey{aud, sub, "", reader}
+
+- id: SM81
+  control: "A cached ML-DSA-87 note is sent only while at least 15 of its 60 seconds are left."
+  row: G90
+  asvs: V9.2.1
+  file: internal/assertion/note_cache.go
+  package: ./internal/assertion
+  tests:
+    - TestNoteCacheReuseWindow
+  find: |
+    	return n.iat <= now.Unix() && time.Unix(n.exp, 0).Sub(now) >= NoteReuse
+  replace: |
+    	return n.iat <= now.Unix() && time.Unix(n.exp, 0).Sub(now) >= 0
+
+- id: SM82
+  control: "The gateway never signs with an ML-DSA-87 key that no published key file lists."
+  row: G90
+  asvs: V9.1.3
+  file: internal/server/signed_identity.go
+  package: ./internal/server
+  tests:
+    - TestMLDSASigningKeyAtStartUp
+  find: |
+    	if cfg.SigningKeysFileMLDSA87 == "" {
+  replace: |
+    	if cfg.SigningKeysFileMLDSA87 == "" {
+    		return assertion.NewNoteCache(signer), nil
+
+- id: SM83
+  control: "The gateway refuses to sign with an ML-DSA-87 key that its key file does not list."
+  row: G90
+  asvs: V9.1.3
+  file: internal/server/signed_identity.go
+  package: ./internal/server
+  tests:
+    - TestMLDSASigningKeyAtStartUp
+  find: |
+    	if pub, ok := set[signer.KID()]; !ok || !bytes.Equal(pub.Bytes(), signer.PublicKey()) {
+  replace: |
+    	if pub, ok := set[signer.KID()]; false && (!ok || !bytes.Equal(pub.Bytes(), signer.PublicKey())) {
+
+- id: SM84
+  control: "An ML-DSA-87 key file refuses a line whose kid is not its key's thumbprint."
+  row: G90
+  asvs: V9.1.3
+  file: internal/assertion/mldsa.go
+  package: ./internal/assertion
+  tests:
+    - TestParseKeySetMLDSA87
+  find: |
+    		if ThumbprintMLDSA87(raw) != f[0] {
+  replace: |
+    		if false {
+
+- id: SM85
+  control: "Without an ML-DSA-87 key, the second header is sent empty, so a guard's copy is never Caddy's placeholder text."
+  row: G90
+  asvs: V9.1.1
+  file: internal/server/signed_identity.go
+  package: ./internal/server
+  tests:
+    - TestNoMLDSAKeyNoMLDSAAssertion
+  find: |
+    		blankIdentity(w, headerAssertionMLDSA87)
+  replace: |
+    		_ = headerAssertionMLDSA87
+
+- id: SM86
+  control: "Concurrent misses for one set of claims sign one ML-DSA-87 note between them."
+  row: G90
+  asvs: V2.4.1
+  file: internal/assertion/note_cache.go
+  package: ./internal/assertion
+  tests:
+    - TestNoteCacheSignsOnceForConcurrentMisses
+  find: |
+    	if f, ok := c.flights[k]; ok {
+  replace: |
+    	if f, ok := c.flights[k]; ok && false {
+
+- id: SM87
+  control: "The gateway refuses an ML-DSA-87 key unless the manifest declares guard contract 2, whose guards strip a client's copy."
+  row: G90
+  asvs: V9.1.1
+  file: internal/server/signed_identity.go
+  package: ./internal/server
+  tests:
+    - TestMLDSASigningKeyAtStartUp
+  find: |
+    	if contract < mldsaGuardContract {
+  replace: |
+    	if false {
+
+- id: SM88
+  control: "A signature that fails leaves no flight behind, so later misses for the same claims are not stuck."
+  row: G90
+  asvs: V2.4.1
+  file: internal/assertion/note_cache.go
+  package: ./internal/assertion
+  tests:
+    - TestNoteCacheFlightThatPanics
+  find: |
+    		delete(c.flights, k)
+  replace: |
+    		_ = k
+
+- id: SM89
+  control: "ML-DSA-87 signing is hedged: each signature draws fresh randomness, never the deterministic variant."
+  row: G90
+  asvs: V11.2.4
+  file: internal/assertion/mldsa.go
+  package: ./internal/assertion
+  tests:
+    - TestMLDSASigningIsHedged
+  find: |
+    	sig, err := s.key.Sign(nil, input, nil)
+  replace: |
+    	sig, err := s.key.SignDeterministic(input, nil)

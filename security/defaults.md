@@ -24,6 +24,8 @@ setting, for the owner to decide.
 | `DATA_ENCRYPTION_KEY_PREVIOUS` | Unset | Yes | Set only during a rotation; a value equal to the current key is refused |
 | `AUTH_SIGNING_KEY` | Unset; `/verify` sends `Remote-Assertion` empty | No | See below. The standalone `-init` sets it on every new deployment |
 | `AUTH_SIGNING_KEYS_FILE` | Unset; the gateway does not check that the apps hold its key | No | See below. When set, a missing or unlisted key stops the start (C16) |
+| `AUTH_SIGNING_KEY_ML_DSA_87` | Unset; `/verify` sends `Remote-Assertion-ML-DSA-87` empty | Yes | Contract version 2 is opt-in. When set, the gateway refuses to start unless `AUTH_SIGNING_KEYS_FILE_ML_DSA_87` lists the key, and refuses the same seed as `AUTH_SIGNING_KEY` (G90) |
+| `AUTH_SIGNING_KEYS_FILE_ML_DSA_87` | Unset; nothing is signed with ML-DSA-87 | Yes | Set without `AUTH_SIGNING_KEY_ML_DSA_87`, it stops the start (G90) |
 | `EMAIL_BACKEND` | `log`, which the gateway refuses unless `COOKIE_INSECURE=true` | Yes | A production server that forgets the setting does not start, rather than writing codes to its log |
 | `SMTP_PORT` | 587, with STARTTLS required | Yes | Mail is never sent unencrypted (G16) |
 | `COOKIE_INSECURE` | Off | Yes | Development only |

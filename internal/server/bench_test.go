@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/assertion"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
@@ -67,6 +68,29 @@ func BenchmarkVerifyPersonDecisionLog(b *testing.B) {
 	srv, _ := benchServer(b)
 	srv.decisions = newDecisionLog(subjectKey(srv.cfg.SessionSecret), io.Discard)
 	b.Cleanup(srv.FlushDecisions)
+	c := mintSession(b, srv, session.Identity{Email: "amy@example.com", Groups: "user"}, 24*time.Hour)
+	benchVerify(b, srv, c.cookies[session.SessionCookie], roleGuard("caffeine", ""), http.StatusOK)
+}
+
+// BenchmarkVerifyPersonEd25519 is BenchmarkVerifyPerson with
+// AUTH_SIGNING_KEY set, so each admission signs Remote-Assertion, as on the
+// production servers.
+func BenchmarkVerifyPersonEd25519(b *testing.B) {
+	srv, _ := benchServer(b)
+	srv.signer, _ = assertion.NewSigner(make([]byte, 32), srv.origin)
+	c := mintSession(b, srv, session.Identity{Email: "amy@example.com", Groups: "user"}, 24*time.Hour)
+	benchVerify(b, srv, c.cookies[session.SessionCookie], roleGuard("caffeine", ""), http.StatusOK)
+}
+
+// BenchmarkVerifyPersonBothKeys adds AUTH_SIGNING_KEY_ML_DSA_87: each
+// admission also sends the ML-DSA-87 note, from the note cache, which the
+// first request fills. Run it beside BenchmarkVerifyPersonEd25519 to see what
+// the second assertion costs once cached.
+func BenchmarkVerifyPersonBothKeys(b *testing.B) {
+	srv, _ := benchServer(b)
+	srv.signer, _ = assertion.NewSigner(make([]byte, 32), srv.origin)
+	m, _ := assertion.NewMLDSASigner(make([]byte, 32), srv.origin)
+	srv.mldsa = assertion.NewNoteCache(m)
 	c := mintSession(b, srv, session.Identity{Email: "amy@example.com", Groups: "user"}, 24*time.Hour)
 	benchVerify(b, srv, c.cookies[session.SessionCookie], roleGuard("caffeine", ""), http.StatusOK)
 }

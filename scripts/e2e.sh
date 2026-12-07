@@ -30,6 +30,11 @@ export E2E_SESSION_SECRET E2E_DATA_KEY E2E_TOTP_SETUP_CODE
 { read -r E2E_SIGNING_KEY; read -r E2E_SIGNING_PUB; } < <(go run . -gen-signing-key)
 printf '# e2e signing key, made by scripts/e2e.sh\n%s\n' "$E2E_SIGNING_PUB" > "$ROOT/e2e/.signing-keys.pub"
 export E2E_SIGNING_KEY E2E_SIGNING_PUB
+# The same for the ML-DSA-87 assertion (Remote-Assertion-ML-DSA-87): a seed
+# for AUTH_SIGNING_KEY_ML_DSA_87 and its line in the ML-DSA-87 key file.
+{ read -r E2E_SIGNING_KEY_ML_DSA_87; read -r E2E_SIGNING_PUB_ML_DSA_87; } < <(go run . -gen-signing-key-ml-dsa-87)
+printf '# e2e ML-DSA-87 signing key, made by scripts/e2e.sh\n%s\n' "$E2E_SIGNING_PUB_ML_DSA_87" > "$ROOT/e2e/.signing-keys-ml-dsa-87.pub"
+export E2E_SIGNING_KEY_ML_DSA_87 E2E_SIGNING_PUB_ML_DSA_87
 
 cleanup() {
   status=$?
@@ -40,7 +45,7 @@ cleanup() {
     $E2E_COMPOSE logs --no-color caddy >&2 || true
   fi
   $E2E_COMPOSE down -v --remove-orphans >/dev/null 2>&1 || true
-  rm -f "$E2E_CA" "$ROOT/e2e/.auth-under-test.caddy" "$ROOT/e2e/.signing-keys.pub" "$ROOT/e2e/.tls-sessions"
+  rm -f "$E2E_CA" "$ROOT/e2e/.auth-under-test.caddy" "$ROOT/e2e/.signing-keys.pub" "$ROOT/e2e/.tls-sessions" "$ROOT/e2e/.signing-keys-ml-dsa-87.pub"
   exit "$status"
 }
 trap cleanup EXIT
@@ -103,6 +108,14 @@ if [ -z "${E2E_AUTH_CADDY:-}" ] || grep -q 'Remote-Assertion' "$catalogue"; then
 else
   export E2E_ASSERTION=
   echo "e2e: the catalogue's guards do not carry Remote-Assertion; skipping the assertion cases"
+fi
+# The same for the ML-DSA-87 assertion. A server's copy whose guards do not
+# copy it yet is held only to deleting a client's copy, on every route.
+if [ -z "${E2E_AUTH_CADDY:-}" ] || grep -qF 'header.Remote-Assertion-Ml-Dsa-87' "$catalogue"; then
+  export E2E_ASSERTION_ML_DSA_87=1
+else
+  export E2E_ASSERTION_ML_DSA_87=
+  echo "e2e: the catalogue's guards do not copy Remote-Assertion-ML-DSA-87; checking only that a client's copy is deleted"
 fi
 
 # Two passes, each on a fresh stack. The main pass runs TestChain with no

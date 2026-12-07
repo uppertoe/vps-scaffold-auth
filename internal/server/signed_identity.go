@@ -9,6 +9,7 @@
 package server
 
 import (
+	"bytes"
 	"fmt"
 	"net/http"
 	"time"
@@ -18,6 +19,17 @@ import (
 )
 
 const headerAssertion = "Remote-Assertion"
+
+// headerAssertionMLDSA87 carries the ML-DSA-87 assertion of contract version
+// 2, beside Remote-Assertion. Every guard strips a client's copy. The
+// contract writes it Remote-Assertion-ML-DSA-87; header names ignore case,
+// and this is the form Go writes and reads, which is also the only spelling
+// Caddy's {http.reverse_proxy.header.*} placeholder matches.
+const headerAssertionMLDSA87 = "Remote-Assertion-Ml-Dsa-87"
+
+// mldsaGuardContract is the first guard contract whose guards strip a
+// client's Remote-Assertion-ML-DSA-87 and copy the gateway's.
+const mldsaGuardContract = 2
 
 // loadSigner makes the signer from AUTH_SIGNING_KEY, with the gateway's
 // origin as its issuer. It returns nil, and no error, when neither the key
@@ -53,6 +65,52 @@ func loadSigner(cfg *config.Config, origin string) (*assertion.Signer, error) {
 	return signer, nil
 }
 
+// loadMLDSASigner makes the ML-DSA-87 signer, behind its note cache, from
+// AUTH_SIGNING_KEY_ML_DSA_87, with the gateway's origin as its issuer. It
+// returns nil, and no error, when neither the key nor its key file is set.
+// Unlike the Ed25519 key, this key is published before it signs: the gateway
+// refuses the key without AUTH_SIGNING_KEYS_FILE_ML_DSA_87, refuses the file
+// without the key, and refuses a file that does not list the key, so no app
+// is ever sent a note signed by a key it was not given.
+//
+// It also refuses the key unless the manifest declares guard contract 2 or
+// later (contract, from @contract): an older catalogue neither strips a
+// client's Remote-Assertion-ML-DSA-87 nor copies the gateway's, so an app
+// could be handed a client's.
+func loadMLDSASigner(cfg *config.Config, origin string, contract int) (*assertion.NoteCache, error) {
+	if len(cfg.SigningKeyMLDSA87) == 0 {
+		if cfg.SigningKeysFileMLDSA87 != "" {
+			//lint:ignore ST1005 the message is a full sentence, as the Ed25519 one is
+			return nil, fmt.Errorf("AUTH_SIGNING_KEYS_FILE_ML_DSA_87 is set but AUTH_SIGNING_KEY_ML_DSA_87 is empty, so the gateway would sign nothing with ML-DSA-87. "+
+				"Set AUTH_SIGNING_KEY_ML_DSA_87 to a key that %s lists, or remove AUTH_SIGNING_KEYS_FILE_ML_DSA_87.", cfg.SigningKeysFileMLDSA87)
+		}
+		return nil, nil
+	}
+	if contract < mldsaGuardContract {
+		return nil, fmt.Errorf("AUTH_SIGNING_KEY_ML_DSA_87 is set, but the manifest declares guard contract %d, and the ML-DSA-87 assertion needs %d, whose guards strip a client's Remote-Assertion-ML-DSA-87. "+
+			"Copy deploy/auth.caddy from the gateway release into apps/auth/auth.caddy, render again and deploy, then set the key", contract, mldsaGuardContract)
+	}
+	signer, err := assertion.NewMLDSASigner(cfg.SigningKeyMLDSA87, origin)
+	if err != nil {
+		return nil, fmt.Errorf("AUTH_SIGNING_KEY_ML_DSA_87: %v", err)
+	}
+	line := assertion.KeyLineMLDSA87(signer.PublicKey())
+	if cfg.SigningKeysFileMLDSA87 == "" {
+		return nil, fmt.Errorf("AUTH_SIGNING_KEY_ML_DSA_87 is set but AUTH_SIGNING_KEYS_FILE_ML_DSA_87 is not, and an ML-DSA-87 key must be published before the gateway signs with it. "+
+			"Publish this line in the server repo's signing-keys-ml-dsa-87.pub, deploy it, and set AUTH_SIGNING_KEYS_FILE_ML_DSA_87 to that file: %s", line)
+	}
+	set, err := assertion.ReadKeySetMLDSA87(cfg.SigningKeysFileMLDSA87)
+	if err != nil {
+		return nil, fmt.Errorf("AUTH_SIGNING_KEYS_FILE_ML_DSA_87 %s: %v", cfg.SigningKeysFileMLDSA87, err)
+	}
+	if pub, ok := set[signer.KID()]; !ok || !bytes.Equal(pub.Bytes(), signer.PublicKey()) {
+		return nil, fmt.Errorf("AUTH_SIGNING_KEYS_FILE_ML_DSA_87 %s does not list the public half of AUTH_SIGNING_KEY_ML_DSA_87, so the apps would refuse every ML-DSA-87 assertion the gateway signs. "+
+			"Publish this line in the file and deploy it, or set AUTH_SIGNING_KEY_ML_DSA_87 back to a key the file lists: %s",
+			cfg.SigningKeysFileMLDSA87, line)
+	}
+	return assertion.NewNoteCache(signer), nil
+}
+
 // logSigner says at start-up whether the gateway signs, and with which key.
 func (s *Server) logSigner(logf func(string, ...any)) {
 	switch {
@@ -62,6 +120,9 @@ func (s *Server) logSigner(logf func(string, ...any)) {
 		logf("signed identity: /verify signs Remote-Assertion with key %s; AUTH_SIGNING_KEYS_FILE is not set, so the gateway has not checked that the apps were given this key", s.signer.KID())
 	default:
 		logf("signed identity: /verify signs Remote-Assertion with key %s, which %s lists", s.signer.KID(), s.cfg.SigningKeysFile)
+	}
+	if s.mldsa != nil {
+		logf("signed identity: /verify also signs Remote-Assertion-ML-DSA-87 with key %s, which %s lists", s.mldsa.Signer().KID(), s.cfg.SigningKeysFileMLDSA87)
 	}
 }
 
@@ -86,6 +147,11 @@ func (s *Server) admit(w http.ResponseWriter, app, user, roles, reader string, n
 	} else {
 		// Empty rather than absent, so that a guard's copy is empty too.
 		blankIdentity(w, headerAssertion)
+	}
+	if s.mldsa != nil {
+		h[headerAssertionMLDSA87] = []string{s.mldsa.Mint(app, user, roles, reader, now)}
+	} else {
+		blankIdentity(w, headerAssertionMLDSA87)
 	}
 	// The guard copies a renewed session cookie to the browser as one
 	// header, so the answer carries one (session.OneSessionCookie).

@@ -5,7 +5,7 @@
 #
 # The @contract line is the guard contract of the catalogue beside it
 # (deploy/auth.caddy, whose first line declares it), as the renderer copies it.
-@contract	1
+@contract	2
 
 caffeine	user	User	caffeine.{$DOMAIN}
 @label	caffeine	Caffeine

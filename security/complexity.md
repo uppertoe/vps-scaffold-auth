@@ -11,10 +11,10 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 
 | Package | Files | Lines | Code lines |
 |---|---:|---:|---:|
-| `internal/assertion` | 1 | 281 | 201 |
+| `internal/assertion` | 3 | 590 | 401 |
 | `internal/authz` | 1 | 258 | 177 |
 | `internal/breakglass` | 9 | 1947 | 1464 |
-| `internal/config` | 5 | 1375 | 930 |
+| `internal/config` | 5 | 1393 | 939 |
 | `internal/netsplit` | 1 | 130 | 91 |
 | `internal/otp` | 1 | 56 | 36 |
 | `internal/passkey` | 1 | 471 | 301 |
@@ -24,8 +24,8 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/secretbox` | 1 | 184 | 113 |
 | `internal/session` | 3 | 864 | 506 |
 | `internal/totp` | 2 | 291 | 208 |
-| `internal/server` (39 of its 99 files, below) | 39 | 11336 | 7771 |
-| **Total** | **68** | **18539** | **12722** |
+| `internal/server` (39 of its 99 files, below) | 39 | 11406 | 7816 |
+| **Total** | **70** | **18936** | **12976** |
 
 The files of `internal/server` counted:
 
@@ -60,11 +60,11 @@ The files of `internal/server` counted:
 | `route_access.go` | 147 | 114 |
 | `sealed_reseal.go` | 68 | 47 |
 | `seen_browser.go` | 117 | 70 |
-| `server.go` | 385 | 277 |
+| `server.go` | 389 | 279 |
 | `session_legacy.go` | 239 | 131 |
 | `sessions.go` | 449 | 319 |
 | `sessions_end.go` | 326 | 243 |
-| `signed_identity.go` | 94 | 64 |
+| `signed_identity.go` | 160 | 107 |
 | `signed_out_mark.go` | 90 | 56 |
 | `signin_code.go` | 737 | 435 |
 | `totp_replay.go` | 75 | 46 |
@@ -264,7 +264,7 @@ those two functions that calls either is a way in, and is listed here.
 The environment variables `internal/config` reads, found by its calls to `getenv`, `getbool`, `getint`,
 `getdur`, `gethexkey` and `getrate`, its rate-limit table, and `os.Getenv` and `os.LookupEnv`.
 
-57 settings are read by name, and 3 more are named after an app or a group.
+59 settings are read by name, and 3 more are named after an app or a group.
 
 | Setting |
 |---|
@@ -276,6 +276,8 @@ The environment variables `internal/config` reads, found by its calls to `getenv
 | `AUTH_PUBLIC_URL` |
 | `AUTH_SIGNING_KEY` |
 | `AUTH_SIGNING_KEYS_FILE` |
+| `AUTH_SIGNING_KEYS_FILE_ML_DSA_87` |
+| `AUTH_SIGNING_KEY_ML_DSA_87` |
 | `BRAND_NAME` |
 | `BREAKGLASS_SESSION_TTL` |
 | `BREAKGLASS_WEBHOOK_TIMEOUT` |

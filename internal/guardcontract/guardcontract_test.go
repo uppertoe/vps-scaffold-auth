@@ -60,7 +60,7 @@ func TestCheckServer(t *testing.T) {
 		}
 		return string(b)
 	}
-	if n, p := CheckServer(read("../../deploy/auth.caddy")); n != 1 || len(p) != 0 {
+	if n, p := CheckServer(read("../../deploy/auth.caddy")); n != 2 || len(p) != 0 {
 		t.Errorf("deploy/auth.caddy: version %d, problems %q", n, p)
 	}
 	if _, p := CheckServer(read("../../deploy/standalone/Caddyfile")); !slices.Contains(p, "(role_gate) is missing") {

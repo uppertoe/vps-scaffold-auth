@@ -230,6 +230,17 @@ type Config struct {
 	// when it is set, the gateway refuses to start without SigningKey, or
 	// unless its own key is in it.
 	SigningKeysFile string
+	// SigningKeyMLDSA87 is the ML-DSA-87 seed (32 bytes, from
+	// AUTH_SIGNING_KEY_ML_DSA_87 in hex) that signs the second assertion,
+	// Remote-Assertion-ML-DSA-87 (contract version 2). Optional: without
+	// it, that header is sent empty and nothing is signed with ML-DSA.
+	SigningKeyMLDSA87 []byte
+	// SigningKeysFileMLDSA87 is the published ML-DSA-87 key file
+	// (AUTH_SIGNING_KEYS_FILE_ML_DSA_87, signing-keys-ml-dsa-87.pub in a
+	// server repo). The gateway refuses to sign with SigningKeyMLDSA87
+	// unless this file is set and lists its key, and refuses the file
+	// without the key.
+	SigningKeysFileMLDSA87 string
 
 	OTPTTL         time.Duration
 	OTPLength      int
@@ -453,6 +464,13 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 		return nil, err
 	}
 	c.SigningKeysFile = strings.TrimSpace(getenv("AUTH_SIGNING_KEYS_FILE", ""))
+	if c.SigningKeyMLDSA87, err = gethexkey("AUTH_SIGNING_KEY_ML_DSA_87", "the gateway's -gen-signing-key-ml-dsa-87 flag"); err != nil {
+		return nil, err
+	}
+	c.SigningKeysFileMLDSA87 = strings.TrimSpace(getenv("AUTH_SIGNING_KEYS_FILE_ML_DSA_87", ""))
+	if len(c.SigningKeyMLDSA87) > 0 && hmac.Equal(c.SigningKeyMLDSA87, c.SigningKey) {
+		return nil, fmt.Errorf("AUTH_SIGNING_KEY_ML_DSA_87 is the same as AUTH_SIGNING_KEY: each algorithm needs its own key, so set AUTH_SIGNING_KEY_ML_DSA_87 to a new key from -gen-signing-key-ml-dsa-87")
+	}
 	if c.OTPTTL, err = getdur("OTP_TTL", 10*time.Minute); err != nil {
 		return nil, err
 	}

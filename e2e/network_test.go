@@ -53,9 +53,9 @@ func TestNetworkGates(t *testing.T) {
 	})
 
 	t.Run("a network reader reaches the app with an assertion that names nobody", func(t *testing.T) {
-		h := appSees(t, newBrowser(t).get("https://warehouse."+domain+"/home", map[string]string{
-			"Remote-User": "boss@admins.example", "Remote-Assertion": forgedAssertion,
-		}))
+		h := appSees(t, newBrowser(t).get("https://warehouse."+domain+"/home", withUnderscores(map[string]string{
+			"Remote-User": "boss@admins.example", "Remote-Assertion": forgedAssertion, "Remote-Assertion-ML-DSA-87": forgedMLDSAAssertion,
+		})))
 		if h.Get("Remote-User") != "" || h.Get("Remote-Roles") != "user" {
 			t.Errorf("a network reader at the app: Remote-User %q, Remote-Roles %q", h.Get("Remote-User"), h.Get("Remote-Roles"))
 		}
