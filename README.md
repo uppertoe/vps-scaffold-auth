@@ -94,6 +94,9 @@ Sessions are kept by the gateway: the cookie carries a random token, and the
 sessions table holds only the token's hash with the session itself. Persisted
 state (sessions, single-use OTP codes, admin TOTP secrets, DB-managed groups,
 and break-glass codes + their audit log) lives in a small **SQLite** file. No Postgres, no Redis.
+One gateway serves each organisation, with its sessions in memory and its
+database locked to that one process; [Scaling](docs/scaling.md) explains why,
+how far one small server goes, and what comes next.
 Reversible secrets in that file (break-glass tokens, TOTP seeds) are **encrypted
 at rest** with AES-256-GCM.
 

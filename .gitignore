@@ -26,3 +26,9 @@ e2e/.signing-keys-ml-dsa-87.pub
 # Local test and drill output
 *.log
 .drill-test.log
+
+# Written by scripts/bench-e2e.sh
+scripts/bench-e2e/.env*
+scripts/bench-e2e/.auth.caddy
+scripts/bench-e2e/.signing-keys*.pub
+scripts/bench-e2e/benchload
