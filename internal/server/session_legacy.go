@@ -13,10 +13,10 @@ import (
 // The conversion of old-format session cookies, which carried the whole
 // identity in a signed envelope and kept no record on the gateway. This file
 // goes, with session.ReadLegacySession, the cutoff writes in endSessions and
-// the session_cutoffs rows other than groupsKey, once SESSION_MAX_AGE has
-// passed since legacyCutoff: no old cookie can be honoured after that, since
-// none outlives SESSION_MAX_AGE from its sign-in. The test
-// TestOldCookieConversionIsRemovedAfter1March2027 is the reminder.
+// the session_cutoffs rows other than groupsKey, after 6 January 2027: no old
+// cookie can be converted after legacyCutoff plus legacyLongestTTL
+// (30 December 2026 12:00Z), since none may claim a later expiry. The test
+// TestOldCookieConversionIsRemovedAfter6January2027 is the reminder.
 // signInEnded's check of the stored cutoffs, to the second, goes with them;
 // its check of cutoffAt, written in memory by every ending, stays.
 //
@@ -50,11 +50,44 @@ import (
 // The latest of these, 28 November 11:42Z, plus two days for any deploy lag,
 // rounded up, is 30 November 2026 12:00Z. An old cookie whose sign-in or issue
 // time is not before it can only have been signed by someone holding
-// SESSION_SECRET, and is refused. A forged cookie must therefore claim a
-// sign-in before the cutoff, so SESSION_MAX_AGE ends it, and the route closes
-// by itself once SESSION_MAX_AGE has passed since the cutoff: at the latest on
-// 28 February 2027 12:00Z, with the longest cap on a live server (90 days).
+// SESSION_SECRET, and is refused. legacyForged refuses the rest of what a
+// forger could claim (an admin step after the cookie's issue, a lifetime or
+// an expiry no genuine cookie had), so the route closes by itself on
+// 30 December 2026 12:00Z, when no old cookie can still be unexpired. A
+// cookie converted before then is a session like any other: SESSION_MAX_AGE
+// from its claimed sign-in ends it, and "Sign out everyone" ends it at once.
 var legacyCutoff = time.Date(2026, time.November, 30, 12, 0, 0, 0, time.UTC)
+
+// legacyLongestTTL is the longest lifetime a genuine old cookie could carry:
+// every live gateway had SESSION_REMEMBER_TTL at 720h when it last issued
+// one, and no other lifetime (SESSION_TTL, a break-glass card's) was longer.
+// No genuine old cookie therefore expires after legacyCutoff plus it,
+// 30 December 2026 12:00Z, and none is converted after that.
+const legacyLongestTTL = 720 * time.Hour
+
+// legacyForged reports whether an old cookie holds what no build before the
+// sessions table could have written, and so was signed by someone holding
+// SESSION_SECRET. That build set Iat to the moment it issued the cookie, its
+// expiry to Iat plus its TTL, and Step to the moment of an earlier admin
+// step, so Step is never after Iat. The checks on Auth and Iat against
+// legacyCutoff are in legacyEnded; with them, Step before Iat already puts
+// Step before the cutoff, and the check on the cutoff here keeps this
+// function's refusals complete on their own.
+func legacyForged(id *session.Identity, exp time.Time) bool {
+	cut := legacyCutoff.Unix()
+	if id.Step > id.Iat || id.Step >= cut {
+		return true
+	}
+	if id.TTL < 0 || id.TTL > int64(legacyLongestTTL.Seconds()) {
+		return true
+	}
+	// The expiry was Iat plus the TTL, in whole seconds; one second is
+	// allowed for a TTL that was not a whole number of seconds.
+	if id.TTL > 0 && exp.Unix() > id.Iat+id.TTL+1 {
+		return true
+	}
+	return exp.After(legacyCutoff.Add(legacyLongestTTL))
+}
 
 // everyoneKey is the cutoff "sign out everyone" writes. It has no "@", so it
 // is never a person's address.
@@ -64,10 +97,14 @@ const everyoneKey = "everyone"
 // error means the cookie is not, or is no longer, a session.
 func (s *Server) convertLegacy(r *http.Request, value, token string, now time.Time) (*store.Session, error) {
 	id, exp, ok := s.sessions.ReadLegacySession(value, now)
-	if !ok || !knownSessionKind(id.Kind) {
+	if !ok || !knownSessionKind(id.Kind) || legacyForged(id, exp) {
 		return nil, nil
 	}
-	ttl := s.sessions.SessionTTL(id)
+	// The row's lifetime is capped at the longest a genuine old cookie could
+	// hold, for a cookie with no lifetime of its own on a gateway whose
+	// SESSION_TTL is now longer. Its expiry needs no cap: legacyForged has
+	// refused any expiry after legacyCutoff plus that lifetime.
+	ttl := min(s.sessions.SessionTTL(id), legacyLongestTTL)
 	x := store.Session{
 		Hash: session.TokenHash(token), Email: id.Email, Kind: id.Kind, Groups: id.Groups,
 		TOTP: id.TOTP, Step: id.Step, Passkey: id.PK, Card: id.Card,

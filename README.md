@@ -861,12 +861,13 @@ most every five minutes.
 an earlier release is checked as before (including any "sign out on every
 device", removed passkey or withdrawn card), then becomes a session row at its
 next request, keeping its sign-in time and lifetime, and `/verify` hands the
-browser the new cookie. Only an old cookie claiming a sign-in and issue time
-before 30 November 2026 12:00 UTC is converted: every server had stopped
-issuing them by then, so a later one could only have been signed with a
-leaked `SESSION_SECRET`. The old format is therefore accepted until
-`SESSION_MAX_AGE` after that time, and a release after 1 March 2027 removes
-it.
+browser the new cookie. Only an old cookie whose sign-in, issue time and
+admin step are before 30 November 2026 12:00 UTC, and whose lifetime and
+expiry are no longer than a genuine cookie's, is converted: every server had
+stopped issuing them by then, so any other could only have been signed with a
+leaked `SESSION_SECRET`. No old cookie can be converted after 30 December
+2026 12:00 UTC, when the last genuine one has expired, and a release after
+6 January 2027 removes the conversion.
 Rolling back to an earlier release signs out everyone whose cookie has been
 converted.
 

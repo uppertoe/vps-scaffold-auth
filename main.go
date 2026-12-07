@@ -200,13 +200,6 @@ func run() error {
 	}
 }
 
-// runTOTPEnroll provisions an admin's TOTP secret from the command line, for
-// emergencies only: administrators set up their own authenticators at the
-// admin door with a setup code, or the first one with TOTP_SETUP_CODE
-// (internal/server/totp_setup.go). Run it in the same container and
-// environment as the server so it uses the same at-rest encryption key, e.g.
-// `docker compose exec auth /app -totp-enroll you@example.com`. It prints the
-// secret once; treat that output as sensitive.
 // logCookieDomain names, at the start and in -check-config, the domain the
 // session cookie is sent to when COOKIE_DOMAIN is unset: every host under
 // DOMAIN, whether or not it is behind the gateway's Caddy.
@@ -216,6 +209,13 @@ func logCookieDomain(cfg *config.Config) {
 	}
 }
 
+// runTOTPEnroll provisions an admin's TOTP secret from the command line, for
+// emergencies only: administrators set up their own authenticators at the
+// admin door with a setup code, or the first one with TOTP_SETUP_CODE
+// (internal/server/totp_setup.go). Run it in the same container and
+// environment as the server so it uses the same at-rest encryption key, e.g.
+// `docker compose exec auth /app -totp-enroll you@example.com`. It prints the
+// secret once; treat that output as sensitive.
 func runTOTPEnroll(rawEmail string) int {
 	emailAddr := strings.ToLower(strings.TrimSpace(rawEmail))
 	cfg, err := config.Load()

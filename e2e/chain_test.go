@@ -167,11 +167,30 @@ func (b *browser) setCookie(host, name, value string) {
 }
 
 // oldCookieIssued is when the old-format cookies these tests mint claim to
-// have been issued: before the gateway's legacyCutoff (30 November 2026 12:00
-// UTC), since the gateway refuses an old cookie issued later as a forgery.
-// The gateway's SESSION_MAX_AGE in e2e/compose.yml reaches from then to now
-// until the conversion is removed after 1 March 2027.
-var oldCookieIssued = time.Date(2026, time.November, 29, 0, 0, 0, 0, time.UTC)
+// have been issued: an hour before the gateway's legacyCutoff (30 November
+// 2026 12:00 UTC), since the gateway refuses an old cookie issued later as a
+// forgery. Each is minted as a build before the sessions table did, for
+// oldCookieTTL (the longest lifetime a genuine one could hold), so it
+// expires at oldCookieIssued plus oldCookieTTL, 30 December 2026 11:00 UTC.
+// No old cookie can be converted after that, so the tests that need one skip
+// from then until the conversion is removed after 6 January 2027.
+var oldCookieIssued = time.Date(2026, time.November, 30, 11, 0, 0, 0, time.UTC)
+
+const oldCookieTTL = 720 * time.Hour
+
+// mintOldCookie is an old-format session cookie for email, signed in an
+// hour before oldCookieIssued, as the gateway's legacy conversion accepts.
+func mintOldCookie(t *testing.T, m *session.Manager, email string) string {
+	t.Helper()
+	if time.Now().Add(15 * time.Minute).After(oldCookieIssued.Add(oldCookieTTL)) {
+		t.Skip("no old-format cookie can be converted after 30 December 2026 11:00 UTC; remove this test with the conversion, after 6 January 2027")
+	}
+	v, err := m.EncodeLegacySession(session.Identity{Email: email, Groups: "user", Iat: oldCookieIssued.Unix(), Auth: oldCookieIssued.Add(-time.Hour).Unix(), TTL: int64(oldCookieTTL.Seconds())}, oldCookieIssued.Add(oldCookieTTL))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
 
 var reHidden = regexp.MustCompile(`<input type="hidden" name="([^"]+)" value="([^"]*)">`)
 
@@ -634,12 +653,8 @@ func TestChain(t *testing.T) {
 	t.Run("a session cookie from before the sessions table is converted, and the browser keeps the new one", func(t *testing.T) {
 		// The cookie every earlier release issued: the whole identity in a
 		// signed envelope. Upgrading must sign nobody out.
-		now := time.Now()
 		m := session.NewManager([]byte(os.Getenv("E2E_SESSION_SECRET")), 10*time.Minute, 3*time.Second, "."+domain, false)
-		old, err := m.EncodeLegacySession(session.Identity{Email: "alice@example.org", Groups: "user", Iat: oldCookieIssued.Unix(), Auth: oldCookieIssued.Add(-time.Hour).Unix(), TTL: 600}, now.Add(10*time.Minute))
-		if err != nil {
-			t.Fatal(err)
-		}
+		old := mintOldCookie(t, m, "alice@example.org")
 		b := newBrowser(t)
 		u, _ := url.Parse(authHost + "/")
 		b.jar.SetCookies(u, []*http.Cookie{{Name: cookieKey, Value: old, Path: "/", Domain: domain}})
@@ -661,12 +676,8 @@ func TestChain(t *testing.T) {
 		// address at no staff domain, begun before this gateway first ran.
 		// It is not signed out: it becomes a guest's, reaching the public app
 		// with the guests' role and nothing else.
-		now := time.Now()
 		m := session.NewManager([]byte(os.Getenv("E2E_SESSION_SECRET")), 10*time.Minute, 3*time.Second, "."+domain, false)
-		old, err := m.EncodeLegacySession(session.Identity{Email: "member.of.public@outside.example", Groups: "user", Iat: oldCookieIssued.Unix(), Auth: oldCookieIssued.Add(-time.Hour).Unix(), TTL: 600}, now.Add(10*time.Minute))
-		if err != nil {
-			t.Fatal(err)
-		}
+		old := mintOldCookie(t, m, "member.of.public@outside.example")
 		b := newBrowser(t)
 		u, _ := url.Parse(authHost + "/")
 		b.jar.SetCookies(u, []*http.Cookie{{Name: cookieKey, Value: old, Path: "/", Domain: domain}})

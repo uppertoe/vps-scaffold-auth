@@ -60,15 +60,14 @@ func TestSessionCookieNamesUnderTLS(t *testing.T) {
 	app := "https://app." + domain + "/"
 	m := session.NewManager([]byte(os.Getenv("E2E_SESSION_SECRET")), 10*time.Minute, 3*time.Second, "."+domain, true)
 	// mint is the cookie a release before the sessions table issued, which
-	// the gateway converts to a session at its first request.
+	// the gateway converts to a session at its first request. The step sends
+	// no code, so the conversion is its only way to a session: from
+	// 30 December 2026, when no old cookie can be converted, the whole test
+	// skips (mintOldCookie), and the old name is left to the unit tests in
+	// internal/session until it is removed.
 	mint := func(email string) string {
 		t.Helper()
-		now := time.Now()
-		v, err := m.EncodeLegacySession(session.Identity{Email: email, Groups: "user", Iat: oldCookieIssued.Unix(), Auth: oldCookieIssued.Unix(), TTL: 600}, now.Add(10*time.Minute))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return v
+		return mintOldCookie(t, m, email)
 	}
 	// withOldName is a browser holding value under the old name only, as
 	// the release before the prefix left it.
