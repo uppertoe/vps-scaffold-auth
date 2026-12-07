@@ -331,6 +331,34 @@ type Store interface {
 	EndSessionsBefore(ctx context.Context, key string, at time.Time) error
 	// ListSessionCutoffs returns every cutoff, Unix seconds by key.
 	ListSessionCutoffs(ctx context.Context) (map[string]int64, error)
+	// --- The access review (access_review.go) ---
+
+	// RecordRoleUse records that email was admitted to app at at.
+	RecordRoleUse(ctx context.Context, email, app string, at time.Time) error
+	// ListRoleUse returns every person's last use of every app.
+	ListRoleUse(ctx context.Context) (map[RoleUseKey]time.Time, error)
+	// LastRoleUse returns when email last used app, or the zero time.
+	LastRoleUse(ctx context.Context, email, app string) (time.Time, error)
+	// MarkUnusedNotice records a notice before an unused grant's removal,
+	// and reports false when it had been recorded already.
+	MarkUnusedNotice(ctx context.Context, n UnusedNotice) (bool, error)
+	// ListUnusedNotices returns every recorded notice.
+	ListUnusedNotices(ctx context.Context) ([]UnusedNotice, error)
+	// MarkAccessSummary records a week's summary, and reports false when it
+	// had been recorded already.
+	MarkAccessSummary(ctx context.Context, week string, at time.Time) (bool, error)
+	// ListAdminEventsBy returns actor's admin events at or after since,
+	// oldest first.
+	ListAdminEventsBy(ctx context.Context, actor string, since time.Time) ([]AdminEvent, error)
+	// RemoveUnusedGrants removes the person grants in take that are still
+	// as they were read, each with its event, and returns those removed.
+	RemoveUnusedGrants(ctx context.Context, take []RoleAssignment, events []AdminEvent) ([]RoleAssignment, error)
+	// AccessSummarySent reports whether a week's summary has been recorded.
+	AccessSummarySent(ctx context.Context, week string) (bool, error)
+	// PruneAccessReview deletes the access review's records older than
+	// before.
+	PruneAccessReview(ctx context.Context, before time.Time) error
+
 	// FirstRun returns when the release name first ran on this database,
 	// recording now if it never has.
 	FirstRun(ctx context.Context, name string, now time.Time) (time.Time, error)

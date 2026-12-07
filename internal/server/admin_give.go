@@ -359,7 +359,10 @@ func (s *Server) evalGive(ctx context.Context, w *rolesWorld, in giveInput) (*gi
 	}
 	f.long = true
 	f.reach = giveStepCheck + 1
-	f.same = heldAsIs(w, f.change.A)
+	// A role the access review has put on its way to removal can be given
+	// again as it is: saving starts its clock again (G86).
+	_, due := s.reviewDue(ctx, w, f.change.A)
+	f.same = heldAsIs(w, f.change.A) && !due
 	return f, nil
 }
 
@@ -856,7 +859,10 @@ func (s *Server) giveSummary(ctx context.Context, w *rolesWorld, a *roles.App, c
 		if !as.Until.IsZero() {
 			last = s.longDate(as.Until.Add(-time.Second))
 		}
+		removeOn, due := s.reviewDue(ctx, w, as)
 		switch {
+		case current != nil && current.Until.Equal(as.Until) && due:
+			sum.Head = fmt.Sprintf(msgSumPersonDue, as.Ref, role, a.Label, s.longDate(removeOn), as.Ref, a.Label, as.Ref)
 		case current != nil && current.Until.Equal(as.Until) && last == "":
 			sum.Head = fmt.Sprintf(msgSumPersonSameAny, as.Ref, role, a.Label)
 		case current != nil && current.Until.Equal(as.Until):

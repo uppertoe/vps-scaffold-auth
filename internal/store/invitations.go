@@ -291,7 +291,7 @@ func (s *SQLite) AcceptInvitation(ctx context.Context, id int64, email string, n
 	case !until.IsZero() && had > until.Unix():
 		until = time.Unix(had, 0)
 	}
-	a := RoleAssignment{App: v.App, Role: v.Role, Kind: AssignPerson, Ref: v.Email, Until: until, How: AssignedByInvite, CreatedBy: v.CreatedBy}
+	a := RoleAssignment{App: v.App, Role: v.Role, Kind: AssignPerson, Ref: v.Email, Until: until, How: AssignedByInvite, CreatedBy: v.CreatedBy, CreatedAt: now}
 	if err := checkAssignment(ctx, tx, &a); err != nil {
 		return Invitation{}, err
 	}

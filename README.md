@@ -491,6 +491,8 @@ for the annotated list. Key ones:
 | `MEMBER_READER_TOKEN_<APP>_NEXT` | Set only while an app's token is being replaced: the token the app moves to. See [Rotating a reader's token](#rotating-a-readers-token) |
 | `AUTH_SIGNING_KEY` | Optional. The Ed25519 seed, 32 bytes in hex, that signs `Remote-Assertion`; make one with `-gen-signing-key`. See [Signed identity for apps](#signed-identity-for-apps) |
 | `AUTH_SIGNING_KEYS_FILE` | Optional. The published public-key set (`signing-keys.pub`). When it is set, the gateway refuses to start unless `AUTH_SIGNING_KEY` is set and the file lists its key |
+| `ACCESS_REVIEW_UNUSED` | Optional. The number of days, from 30 to 365, after which a role given to one person that the person has not used is removed; 180 when unset, and `off` removes nothing. See [Unused roles](#unused-roles) |
+| `ACCESS_REVIEW_NOTICE` | Optional. How many days before the removal the person is emailed; 14 when unset, and at most half of `ACCESS_REVIEW_UNUSED` |
 | `LOG_DECISIONS` | Optional. `all` writes one line to the process log for every `/verify` decision; unset, the log records refusals within an allowance and the access log records admissions by the hour. See [The process log](#the-process-log) |
 | `DOMAIN` | The server domain (provided by the server `.env`) |
 
@@ -939,6 +941,31 @@ self-hosted script adds live results. The content policy allows that script
 and the page's own inline script only, by exact address and hash, on the
 origin of `AUTH_PUBLIC_URL`, which must be a bare origin such as
 `https://auth.example.org`, with no path. Every state-changing action needs a signed CSRF token.
+
+### Unused roles
+
+The gateway removes a role given to one person once the person has not used
+the app for `ACCESS_REVIEW_UNUSED` days (180 by default). Roles held through a
+domain group, a list, a network, guests or a break-glass card are never
+removed. Any admission of the person to the app through `/verify` counts as
+use, and is recorded at most once a day for each person and app.
+
+A grant's clock starts at the latest of the day it was given, the person's
+last use of the app, and the day this feature first ran on the database, so
+nothing is removed until `ACCESS_REVIEW_UNUSED` days after the upgrade.
+`ACCESS_REVIEW_NOTICE` days before the removal (14 by default), the person is
+emailed once with a link to the app; if they use the app before the date,
+the role stays and the clock starts again. Any edit to a person's role, such as a
+new end date, restarts its 180 days, and an administrator who gives the
+role again in Give access also starts the clock again. The removal is recorded in the
+admin audit with the actor `access review`, and reaches a live session at its
+next request. Afterwards the person meets the usual refusal, and an
+administrator gives the role again.
+
+Each week, every address in `ADMIN_EMAILS` is sent a summary: the roles the
+gateway removed that week, the roles due for removal, and who holds each
+app's roles. The summary replaces a manual access review. With
+`ACCESS_REVIEW_UNUSED=off` nothing is removed and the summary is still sent.
 
 ### Break-the-glass QR codes
 

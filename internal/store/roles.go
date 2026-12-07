@@ -333,24 +333,34 @@ func checkAssignment(ctx context.Context, q querier, a *RoleAssignment) error {
 	return nil
 }
 
+// insertAssignment saves a, at a.CreatedAt or now when it is zero. Giving a
+// role that is held already replaces its until, how and created_by, and its
+// created_at too: giving it again is a fresh decision, so the access
+// review's clock starts again from it (G86).
 func insertAssignment(ctx context.Context, q querier, a RoleAssignment) error {
 	var until int64
 	if !a.Until.IsZero() {
 		until = a.Until.Unix()
 	}
+	created := a.CreatedAt
+	if created.IsZero() {
+		created = time.Now()
+	}
 	_, err := q.ExecContext(ctx,
 		`INSERT INTO role_assignments (app, role, kind, ref, until, how, created_by, created_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(app, role, kind, ref) DO UPDATE SET
-		   until = excluded.until, how = excluded.how, created_by = excluded.created_by`,
-		a.App, a.Role, a.Kind, a.Ref, until, a.How, a.CreatedBy, time.Now().Unix())
+		   until = excluded.until, how = excluded.how, created_by = excluded.created_by,
+		   created_at = excluded.created_at`,
+		a.App, a.Role, a.Kind, a.Ref, until, a.How, a.CreatedBy, created.Unix())
 	return err
 }
 
 // ApplyRoleChanges removes the take assignments and adds the give ones in
 // one transaction, recording events with them: every change and its record
 // is saved, or none is. Each give is checked by checkAssignment, and adding
-// the same assignment again replaces its until, how and created_by.
+// the same assignment again replaces its until, how, created_by and
+// created_at.
 func (s *SQLite) ApplyRoleChanges(ctx context.Context, give, take []RoleAssignment, events []AdminEvent) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

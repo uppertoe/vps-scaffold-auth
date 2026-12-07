@@ -582,6 +582,7 @@ func (s *Server) saveRoleChanges(r *http.Request, world *rolesWorld, a *roles.Ap
 				c.A.How = store.AssignedByAdmin
 			}
 			c.A.CreatedBy = actor
+			c.A.CreatedAt = s.now()
 			give = append(give, c.A)
 		} else {
 			take = append(take, c.A)
