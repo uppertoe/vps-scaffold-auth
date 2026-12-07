@@ -5,12 +5,15 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
@@ -641,29 +644,75 @@ func TestSummaryRetriedUntilSent(t *testing.T) {
 	}
 }
 
-// A long summary is cut: at most summaryRows rows a section and
-// summaryHolders holders a role, each ended by a count of the rest.
+// A long summary is cut: each section lists at most summaryRows rows and
+// ends with its own count line (the removed section points to the Audit
+// page, the due and holders sections to the Apps page), and a holders row
+// names at most summaryHolders holders, then a count of the rest.
 func TestSummaryIsBounded(t *testing.T) {
-	srv, _, ml, base := reviewServer(t, "")
-	for i := 0; i < summaryRows+5; i++ {
-		mustAssign(t, srv, personGrant("enquiries", "user", fmt.Sprintf("p%02d@metro.example", i)))
+	const apps = summaryRows + 5
+	var manifest strings.Builder
+	for i := 0; i < apps; i++ {
+		fmt.Fprintf(&manifest, "app%02d\tuser\tUser\tapp%02d.{$DOMAIN}\n", i, i)
 	}
-	for i := 0; i < summaryHolders+3; i++ {
-		mustAssign(t, srv, personGrant("caffeine", "admin", fmt.Sprintf("c%02d@metro.example", i)))
+	path := filepath.Join(t.TempDir(), "app-roles.tsv")
+	if err := os.WriteFile(path, []byte(manifest.String()), 0o600); err != nil {
+		t.Fatal(err)
 	}
-	runAt(srv, base.Add(166*day))
-	got := reviewMail(ml, func(m email.Message) bool { return strings.HasPrefix(m.Subject, "Access summary") })
-	if len(got) != 1 {
-		t.Fatalf("summaries = %d", len(got))
+	srv, _ := testServerWith(t, func(c *config.Config) { c.AppRolesFile = path })
+	srv.cfg.AccessReviewUnused, srv.cfg.AccessReviewNotice = 180*day, 14*day
+	now := time.Now()
+	srv.now = func() time.Time { return now }
+	var due []reviewGrant
+	var events []store.AdminEvent
+	for i := 0; i < apps; i++ {
+		app := fmt.Sprintf("app%02d", i)
+		g := personGrant(app, "user", "p@metro.example")
+		mustAssign(t, srv, g)
+		due = append(due, reviewGrant{a: g, removeOn: now.Add(14 * day)})
+		events = append(events, store.AdminEvent{Actor: actorAccessReview, Action: store.AdminActionRoleTake,
+			Target: app + ":user", Detail: "person gone@metro.example", CreatedAt: now.Add(-day)})
 	}
-	text := got[0].Text
-	if !strings.Contains(text, "- "+fmt.Sprintf(msgSummaryMoreRows, 5+summaryHolders+3)+"\n") {
-		t.Errorf("the due list is not cut with its count:\n%s", text)
+	for i := 0; i < summaryHolders+2; i++ {
+		mustAssign(t, srv, personGrant("app00", "user", fmt.Sprintf("c%02d@metro.example", i)))
 	}
-	if !strings.Contains(text, ", "+fmt.Sprintf(msgSummaryMoreHolders, 3)+"\n") {
-		t.Errorf("the holders row is not cut with its count:\n%s", text)
+	if err := srv.store.ApplyRoleChanges(context.Background(), nil, nil, events); err != nil {
+		t.Fatal(err)
 	}
-	if n := strings.Count(text, "· removed\n") + strings.Count(text, "\n- "); n > 3*(summaryRows+1) {
-		t.Errorf("summary has %d rows", n)
+	msg, err := srv.accessSummaryEmail(context.Background(), "admin@example.com", due, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The sections, in order: removed, due, holders.
+	var lists [][]string
+	for _, block := range strings.Split(msg.Text, "\n\n") {
+		var rows []string
+		for _, l := range strings.Split(block, "\n") {
+			if r, ok := strings.CutPrefix(l, "- "); ok {
+				rows = append(rows, r)
+			}
+		}
+		if len(rows) > 0 {
+			lists = append(lists, rows)
+		}
+	}
+	if len(lists) != 3 {
+		t.Fatalf("lists = %d, want 3:\n%s", len(lists), msg.Text)
+	}
+	// The holders section has one row for each app, the harness's own
+	// staff app included.
+	want := []string{
+		fmt.Sprintf(msgSummaryMoreRemoved, apps-summaryRows),
+		fmt.Sprintf(msgSummaryMoreRows, apps-summaryRows),
+		fmt.Sprintf(msgSummaryMoreRows, len(srv.appRoles.Apps)-summaryRows),
+	}
+	for i, rows := range lists {
+		if len(rows) != summaryRows+1 || rows[summaryRows] != want[i] {
+			t.Errorf("list %d: %d rows ending %q; want %d ending %q", i, len(rows), rows[len(rows)-1], summaryRows+1, want[i])
+		}
+	}
+	first := lists[2][0]
+	if !strings.HasPrefix(first, "app00 · User · ") || !strings.HasSuffix(first, ", "+fmt.Sprintf(msgSummaryMoreHolders, 3)) ||
+		strings.Count(first, "@") != summaryHolders {
+		t.Errorf("the holders row is not cut at %d holders with its count: %q", summaryHolders, first)
 	}
 }

@@ -38,13 +38,14 @@ const (
 	msgSummaryHoldersJoin = ", "
 )
 
-// PLACEHOLDER WORDING, NOT YET APPROVED (proposed 7 December 2026). The
-// owner must approve these two strings before the pull request is marked
-// ready. msgSummaryMoreRows ends a summary list cut at summaryRows rows; its
-// %d is the rows left out. msgSummaryMoreHolders ends a holders row cut at
-// summaryHolders holders, after the last name and a comma; its %d is the
-// holders left out.
+// The summary's cut lists, approved by the owner on 7 December 2026. A list
+// cut at summaryRows rows ends with msgSummaryMoreRows (the due and holders
+// sections) or msgSummaryMoreRemoved (the removed section); each %d is the
+// rows left out. A holders row cut at summaryHolders holders ends, after the
+// last name and a comma, with msgSummaryMoreHolders; its %d is the holders
+// left out.
 const (
 	msgSummaryMoreRows    = "The summary leaves out %d more. The Apps page lists every role and who holds it."
+	msgSummaryMoreRemoved = "The summary leaves out %d more. The Audit page lists every removal."
 	msgSummaryMoreHolders = "and %d more"
 )

@@ -431,14 +431,14 @@ func (s *Server) accessSummaryEmail(ctx context.Context, to string, due []review
 	}
 	var blocks []emailBlock
 	var text strings.Builder
-	section := func(lead, none string, lines []string) {
+	section := func(lead, none, more string, lines []string) {
 		if len(lines) == 0 {
 			blocks = append(blocks, para(none))
 			text.WriteString(none + "\n\n")
 			return
 		}
 		if len(lines) > summaryRows {
-			lines = append(lines[:summaryRows:summaryRows], fmt.Sprintf(msgSummaryMoreRows, len(lines)-summaryRows))
+			lines = append(lines[:summaryRows:summaryRows], fmt.Sprintf(more, len(lines)-summaryRows))
 		}
 		blocks = append(blocks, para(lead), emailBlock{Kind: blockList, Items: lines})
 		text.WriteString(lead + "\n")
@@ -460,16 +460,16 @@ func (s *Server) accessSummaryEmail(ctx context.Context, to string, due []review
 			app, r := label(appName, role)
 			lines = append(lines, cells(strings.TrimPrefix(e.Detail, store.AssignPerson+" "), app, r))
 		}
-		section(fmt.Sprintf(msgSummaryRemovedLead, int(s.cfg.AccessReviewUnused/(24*time.Hour))), msgSummaryRemovedNone, lines)
+		section(fmt.Sprintf(msgSummaryRemovedLead, int(s.cfg.AccessReviewUnused/(24*time.Hour))), msgSummaryRemovedNone, msgSummaryMoreRemoved, lines)
 		sort.Slice(due, func(i, j int) bool { return due[i].removeOn.Before(due[j].removeOn) })
 		lines = nil
 		for _, g := range due {
 			app, r := label(g.a.App, g.a.Role)
 			lines = append(lines, cells(g.a.Ref, app, r, s.longDate(g.removeOn)))
 		}
-		section(msgSummaryDueLead, msgSummaryDueNone, lines)
+		section(msgSummaryDueLead, msgSummaryDueNone, msgSummaryMoreRows, lines)
 	}
-	section(msgSummaryHoldersLead, msgSummaryHoldersNone, s.holderLines(world, cells))
+	section(msgSummaryHoldersLead, msgSummaryHoldersNone, msgSummaryMoreRows, s.holderLines(world, cells))
 	link := s.cfg.PublicURL + "/admin/apps"
 	blocks = append(blocks, button("", msgSummaryOpen, link))
 	text.WriteString(msgSummaryOpen + ": " + link + "\n")
