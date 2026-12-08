@@ -9,9 +9,12 @@ lastmod: 2026-12-08
 ---
 
 This page is a proposal. It describes no running behaviour, and nothing in it
-has been built. It was written from `origin/main` at `ea3af81`, the bays
-decision on the `bay-definition` branch, and the reference model on the
-`r01-reference-model` branch.
+has been built. It was written from `origin/main` at `ea3af81`, the bays decision in [Bays](../bays.md), and the reference model on the
+`r01-reference-model` branch. The guarantees that this proposal must keep, and
+the tests that hold them, are in [Bay invariants](bay-invariants.md). This page
+uses the same terms as those two pages: a bay, its lead, the administrators,
+`access.yaml`, and the decision stages suspended, may enter the app, may enter
+the bay, which roles, and the record.
 
 ## The approved philosophy
 
@@ -130,7 +133,7 @@ keeps the guarantee after the change.
 | Activity: sign-ins, access and the admin audit | The records of who signed in, what they reached and what administrators changed. | Understand | Unchanged, with one year's retention. |
 | The access review (`ACCESS_REVIEW_UNUSED`, 180 days) | Removes a person grant that has gone unused, after a notice, and emails a weekly summary. | Oversee; the period is declared | G86 and SM100 to SM105 are unchanged for app-wide grants. For bays, see the answer to question (e). |
 | Reminders seven days before a role ends | Emails the person and the administrator who gave the role. | Oversee | Unchanged. Home lists access ending within 14 days. |
-| Home, "Waiting on you" | Lists what needs an administrator, each with one button. | Oversee | Its sources change: the unused domain group and the feed-group-with-includes items go with their concepts, and suspensions still declared in the repository are added. |
+| Home, "Waiting on you" | Lists what needs an administrator, each with one button. | Oversee | Its sources change: the unused domain group and the feed-group-with-includes items go with their concepts, and any active emergency brake and any person suspended for more than 30 days are added. |
 | Notices after an action | A short-lived cookie that shows a confirmation. | Keep | It is an implementation detail with no control. |
 
 ### Workspaces, to become bays
@@ -138,7 +141,7 @@ keeps the guarantee after the change.
 | Item today | What it does | Class | Guarantee and how it survives |
 |---|---|---|---|
 | Make a workspace | Only an administrator makes one, on the app's page. | Act, by any person who may start a bay, who becomes its lead | G99 is unchanged. Interlock generates the ID, as the bays decision says. |
-| Add or remove a member; give or take a role | Changes a workspace's members and roles. | Act, by the bay's lead or an administrator | SM437, SM438, SM458 and SM459 are unchanged. A lead's change is audited and notified as an administrator's is. |
+| Add or remove a member; give or take a role | Changes a workspace's members and roles. | Act, by the bay's lead or an administrator | SM437, SM438, SM458 and SM459 are unchanged. A lead's change is audited and notified as an administrator's is. A lead adds only a person whom the Theatre already admits and gives only a role the app declares delegable. An administrator alone may add someone the Theatre does not admit, as a direct grant with an end date. |
 | Retire a workspace | Closes it, removing every member and role. | Act, by a lead or an administrator | SM441 and SM444 are unchanged. Closing retires and never deletes at once. |
 | The per-role access review clock for workspaces | Removes a workspace role that has gone unused. | Replaced, as question (e) proposes | SM446, SM447 and SM463 are replaced by entries for the new clock. |
 
@@ -146,67 +149,82 @@ keeps the guarantee after the change.
 
 | Item | What it does | Class | Guarantee |
 |---|---|---|---|
-| Suspend and lift a suspension | Removes access from a person, a group, a domain, a network or one app's public access at once, without a deploy. | Act | Question (a) below. |
+| Suspend and lift a suspension | Removes access from a person at once and until lifted. Removes access from a whole group, domain, network or one app's public access as an emergency brake that lapses after 24 hours. | Act | Question (a) below. |
 | Rules | Shows the declared file in words, with the commit and date it came from. | Understand | It changes nothing. |
-| The summary of effective changes after a deploy | Emails the administrators what a deploy changed in who can reach what. | Oversee | It replaces the email that each crowd grant sent the other administrators. |
+| The summary of effective changes | Lists what a deploy changes in who can reach what. The deploy computes it before the release is switched, and Interlock emails it to the administrators. | Oversee | It replaces the email that each crowd grant sent the other administrators. |
 
 ## The questions
 
 ### (a) Suspending a person, a group or a domain without a deploy
 
-**Proposal.** Every source of access gets a Suspend button: a person's page, a
-group's page, and each trusted domain, network and public app on the Rules
-page. A suspension only ever removes authority. It is kept in Interlock's
-database with the administrator who made it, the reason they gave and the
-time, and it takes effect at the next request, because the role cache is
-dropped as it is for any change today.
+**Proposal.** An administrator can suspend one person at once, and can apply an
+emergency brake to a whole source of access. Each is a button: on a person's
+page for a person, and on a group's page and on each trusted domain, network and
+public app on the Rules page for the brake. A suspension only ever removes
+authority. It is kept in Interlock's database with the administrator who made
+it, the reason they gave and the time, and it takes effect at the next request,
+because the role cache is dropped as it is for any change today.
+
+The two kinds differ in how long they last, and in what they ask of the
+administrator.
+
+- **Suspending one person** is immediate and lasts until an administrator lifts
+  it. It needs the administrator's ordinary admin step.
+- **The emergency brake on a whole group, domain, network or one app's public
+  access** may be applied only by an administrator who has just confirmed with
+  their authenticator. It lapses after 24 hours unless the repository is
+  changed to make it permanent, which means a signed commit that removes or
+  narrows the source in `access.yaml`. While a brake is active, the home page
+  shows it prominently, with the time at which it lapses.
 
 | Suspended | What stops |
 |---|---|
 | A person | Every role the person holds, from every source, in every app and bay. Their sessions end at once. The sign-in page treats the address as one that may not sign in, with the same page as any other address (G11). If the person is an administrator, they also lose the admin tier at their next request. |
-| A group | Everything the group confers. The members stay, so lifting the suspension restores the group exactly. |
-| A domain | Everything the domain confers. Addresses at the domain stop counting as staff (G33), unless they hold access some other way. |
-| A network | Everything the network confers. |
-| One app's public access | Guest sign-in to that app, and every guest session there. |
+| A group (brake) | Everything the group confers. The members stay, so lifting the brake, or its lapse, restores the group exactly. |
+| A domain (brake) | Everything the domain confers. Addresses at the domain stop counting as staff (G33), unless they hold access some other way. |
+| A network (brake) | Everything the network confers. |
+| One app's public access (brake) | Guest sign-in to that app, and every guest session there. |
 
-**How "never grants" is kept.** The suspensions are one more input to
-`policy.Decide`, applied after `roles.Held` as a filter. A property test runs
-the reference model's generated inputs with and without any set of
-suspensions and requires that the roles admitted with them are always a subset
-of those admitted without. A mutation entry breaks the filter and must be
-caught. Two refusals protect the admin pages: an administrator cannot suspend
-themselves, and cannot suspend the last administrator who is not suspended.
-A suspension is a removal, so it is recorded in the restore ledger before it
-is saved, and a restore of an older database makes it again (G87). Lifting a
-suspension is a grant, so a restore never replays it.
+**How "never grants" is kept.** Suspension is the first stage of
+`policy.Decide`, ahead of every other stage. The order is suspended, may enter
+the app, may enter the bay, which roles, and, in Circuit, the record. A
+suspended person is therefore refused with the reason `suspended`, and no grant,
+membership, lead appointment, self-grant or invitation can admit them. A
+property test runs the reference model's generated inputs with and without any
+set of suspensions and requires that what is admitted with them is always a
+subset of what is admitted without. A mutation entry moves the stage after role
+resolution and must be caught. Two refusals protect the admin pages: an
+administrator cannot suspend themselves, and cannot suspend the last
+administrator who is not suspended. A suspension is a removal, so it is recorded
+in the restore ledger before it is saved, and a restore of an older database
+makes it again (G87). Lifting a suspension is a grant, so a restore never
+replays it.
 
 **What a suspension cannot do.** A person who is suspended can still reach an
 app that admits the organisation's network, while they are on that network,
-because the network admits requests without naming anyone. The person's page
-says so when it is relevant, and offers to suspend the network as well.
+because the network admits requests without naming anyone. A network admission
+carries no identity, so it cannot be refused by name. The person's page says so
+when it is relevant, and offers the emergency brake on the network.
 
-**Reconciling with the file.** A suspension of a declared source stays until
-an administrator lifts it or a deploy removes the source from the file. When
-Interlock starts with a file that no longer declares the suspended source, it
-marks the suspension as settled, records that in the audit, and tells the
-administrators. Until then Home lists the suspension as "suspended here, still
-declared in the server repository", and the weekly summary repeats it, so a
-suspension is never forgotten as a silent second policy. The deploy's summary
-of effective changes says so when a deploy declares something that is
-suspended, and the suspension continues to apply. A person's suspension never
-settles by itself, because the person may hold access through a domain that
-stays declared. After 30 days, Home asks an administrator to lift it or to
-remove the person's access.
+**Reconciling with the file.** The brake lapses by itself after 24 hours, so it
+cannot become a second, hidden policy. If the repository changes the source
+within that time, the change takes over and the brake is recorded as settled in
+the audit. The deploy's summary of effective changes says so when a deploy
+declares something that a brake is suspending, and the brake continues to apply
+until it lapses. A person's suspension never settles by itself, because the
+person may hold access through a domain that stays declared. After 30 days,
+Home asks an administrator to lift it or to remove the person's access.
 
 ### (b) Saying what access remains when a direct grant is removed
 
 **Proposal.** Removing a person's role, or a person from a group, ends with a
 confirmation that lists what the person can still open in that app, and from
-which source. The list comes from one new function, `roles.Explain`, which
-returns each source behind each role the person holds. A property test over
-the reference model's generator requires that the roles `Explain` returns are
-exactly the roles `Held` returns, so the explanation cannot drift from the
-decision.
+which source. The list is not produced by a second function. `policy.Decide`
+returns the deciding stage and the source of each role it grants, and the
+confirmation renders those. The evaluator that enforces is therefore the
+evaluator that explains, and the explanation cannot drift from the decision. A
+unit test requires that the confirmation's lines equal `Decide`'s sources for
+the same person and guard.
 
 The confirmation reads like these examples.
 
@@ -223,9 +241,10 @@ The confirmation reads like these examples.
 > Caffeine while she is on that network.
 
 The same lines appear before the change, so the administrator can stop and
-choose Suspend instead. A bay lead sees only the sources inside the bay. The
-confirmation never tells a lead what the person can open elsewhere in the
-organisation, because a lead's view must not reach outside the bay.
+choose Suspend instead. A bay lead sees only the sources inside the bay, because `Decide`'s sources
+are filtered to the bay for a lead. The confirmation never tells a lead what
+the person can open elsewhere in the organisation, because a lead's view must
+not reach outside the bay.
 
 ### (c) The shape of the declared file
 
@@ -234,7 +253,7 @@ repository, mounted read-only into Interlock beside `app-roles.tsv`. It holds
 a version, the organisation, the trusted domains, the networks, the groups
 and, for each app, who holds which role. It has no expressions, no
 templating other than the domain placeholder already used in the manifest,
-and no way to name a person. It replaces `NETWORK_RANGES`, `GROUP_FEEDS`,
+and no way to name a person. It is the second of the three places that the bays decision names: the server's repository holds it and the deploy checks it. It replaces `NETWORK_RANGES`, `GROUP_FEEDS`,
 `GROUP_FEED_ROTATING`, `GROUP_FEED_AUTO_APPLY_AFTER`, the access review's
 period, the break-glass settings and the App feeds approvals. The feed tokens
 stay in the encrypted settings.
@@ -334,11 +353,16 @@ again when Interlock starts, which refuses to start on a file it would refuse
 The validator warns, and does not refuse, when a domain or group confers
 nothing, when a role is left with no declared source, when an app is newly
 open to the public or the network, or when an app in the manifest is missing
-from the file. It also prints a summary of effective changes against the
-previous release's file, which Interlock emails to the administrators after
-it starts.
+from the file. The deploy also runs `-simulate-access`, which computes who can reach what
+before and after the change, with the same loader and the same `Decide` that
+the running gateway uses. This happens before the release is switched. The
+summary reports people gaining and losing each app, new roles other than User,
+and changes to public and network admission. It reports a rule about a domain,
+a network or the public as a class of people, and lists the number of
+identities observed in that class separately. Interlock emails the finished
+summary to the administrators once it starts, and computes nothing itself.
 
-**One point for the owner.** Structural changes move from "an administrator
+**Decided by the owner on 8 December 2026.** Structural changes move from "an administrator
 with a second factor, with the other administrators emailed" to "a signed
 commit to the server repository, deployed by the release tree, with the
 administrators emailed a summary". Signed pushes and the verified-HEAD wrapper
@@ -361,7 +385,8 @@ feeds and no app reading a group.
    before app roles.
 2. **Validate and commit.** The owner reads the file and the report, and
    commits the file. The validator must pass.
-3. **Compare decisions.** A second command, `-compare-access`, builds the
+3. **Compare decisions.** A second command, `-compare-access`, which becomes
+   the permanent `-simulate-access` that the deploy runs, builds the
    `policy.Grants` that the database gives today and the `policy.Grants` that
    the file plus the remaining person grants give, and calls `policy.Decide`
    on both for every subject and every guard. The subjects are every address
@@ -405,7 +430,9 @@ fixed cell for each app that the bay spans and a missing role shown as
 missing; a Give access form for one person, with the role in each app, an
 optional end date and "Email an invitation"; and the removal confirmation
 from (b), limited to the bay for a lead. An administrator's bay page adds
-Appoint a lead and Close the bay, and shows each bay's leads. The bay page is
+Close the bay and shows each bay's leads. Appoint a lead is on the bay page for
+a lead as well as for an administrator, and offers only the bay's current
+members. The bay page is
 `/bays/<bay>` on Interlock's own host, and an app links to it from its own
 navigation. Circuit provides the link builder, so an app author writes no
 membership screen at all.
@@ -428,6 +455,22 @@ The premise is refuted only for what belongs to the app: sharing within a
 record, such as who may edit one document, and the word the app uses for a
 bay stay in the app's code, as the bays decision already says.
 
+**What a lead may give.** A lead gives only the roles that the app's code
+declares delegable, and a card role is never delegable. A lead adds or invites
+only a person whom the Theatre already admits to sign in, apart from any bay
+membership, so a bay's membership admits nobody to sign in. Only an
+administrator may add someone the Theatre does not otherwise admit, and does so
+as a direct grant to that person with an end date. Nothing a lead does changes
+an app-wide grant, a group, another bay, a card, a suspension or the set of
+roles.
+
+**An administrator's access to a bay.** Administrators manage every bay and
+hold no standing access to its records. An administrator reaches a bay's
+records only through a self-grant. A self-grant is temporary, lasting 8 hours
+by default and 12 at most, and needs a reason. The audit records it as its own
+kind of change, and Interlock always emails the other administrators and the
+bay's lead. No setting turns that email off.
+
 **A lead's sign-in.** A lead acts with their own session, which must be a
 person's own sign-in. A card's session never qualifies. Every change needs a
 sign-in within the last 15 minutes, as ending sessions does under G72, and a
@@ -447,7 +490,7 @@ This replaces the per-role clock that SM446, SM447 and SM463 cover today.
 
 | Page | What it is for |
 |---|---|
-| Home | Home lists what is waiting on an administrator, each item with one button: access ending soon, held or failing feeds, cards used or opening nothing, suspensions still declared, leftovers, open invitations and administrators without an authenticator. |
+| Home | Home lists what is waiting on an administrator, each item with one button, and shows any emergency brake prominently while it is active: access ending soon, held or failing feeds, cards used or opening nothing, people suspended for more than 30 days, leftovers, open invitations and administrators without an authenticator. |
 | People | People finds a person by address and lists the people seen lately. |
 | A person | A person's page shows what the person can open, why and until when, and is where their access is given, extended, removed or suspended and their sessions and passkeys are ended. |
 | Apps | Apps lists every app with how widely it is open, in one line each. |
@@ -455,12 +498,12 @@ This replaces the per-role clock that SM446, SM447 and SM463 cover today.
 | Groups | Groups lists each declared group with its members, its feed's state and what it confers. |
 | A group | A group's page is where hand-kept members are added and removed, a held feed change is accepted or declined, and the group is suspended. |
 | Bays | Bays lists every bay with its leads, members and last use. |
-| A bay | A bay's page is where a lead or an administrator manages the bay's members and roles, and where an administrator appoints a lead or closes the bay. |
+| A bay | A bay's page is where a lead or an administrator manages the bay's members and roles and appoints a lead from the bay's members, and where an administrator closes the bay. |
 | Cards | Cards lists every card with its app, place and last use. |
 | A card | A card's page is where a card is replaced or withdrawn and its PDF is downloaded. |
 | New card | New card issues a card for one app, role and page. |
 | Activity | Activity shows sign-ins, access and every administrator's change, and holds Sign out everyone. |
-| Rules | Rules shows the declared file in words, with the commit it came from and any suspension of a declared source. |
+| Rules | Rules shows the declared file in words, with the commit it came from, and is where the emergency brake is applied to a domain, network or public app. |
 | Administrators' authenticators | This page issues and resets the administrators' second factors. |
 
 The search results page stays as the form behind the search box.
@@ -496,8 +539,8 @@ reads which group, and the card and review settings.
 `admin_give.go`, `admin_app_review.go`, `admin_role_rows.go`,
 `admin_roles_view.go`, the include handling in `admin_group_lists.go` and the
 store, the uploads in `admin_settings.go`, and the separate Invitations and
-Sessions pages. The validator, suspension, `roles.Explain` and the bay pages
-would add about 1,500, so the net is about 3,000 fewer lines.
+Sessions pages. The validator, suspension, the stage and sources that `Decide` returns and the
+bay pages would add about 1,500, so the net is about 3,000 fewer lines.
 
 **Security mutation catalogue.** The catalogue (337 entries) covers the admin
 pages lightly, so few entries retire. These would be retired: SM78, because
@@ -507,23 +550,30 @@ already collapses into one rule. SM466 retires under the bays plan. SM446,
 SM447 and SM463 are replaced by entries for the per-bay clock. SM423 and
 SM436 keep their runtime check and gain a twin in the validator. About 14
 entries would be added: one for each validator refusal in (c), one for the
-suspension filter, one for the last-administrator refusal, one for a lead's
-scope and one for the agreement of `Explain` with `Held`. Five kinds in the
+suspension stage, one for the last-administrator refusal, one for a lead's
+scope and one for the agreement of the confirmation with `Decide`'s sources. Five kinds in the
 restore ledger retire: group, include, domain, reader and crowd grant.
 
-## Decisions for the owner
+## Decisions
 
-1. Whether structural changes may rest on a signed commit and a deploy,
-   rather than on an administrator's second factor, as (c) describes.
-2. Whether card designs and the uploaded logo give way to the brand pack in
-   the repository.
-3. Whether a bay lead's changes need only a recent sign-in, and not an
-   authenticator.
-4. Whether the bay review keeps one clock for each person in each bay, rather
-   than one for each role.
-5. Whether a suspended person is also refused at sign-in, as (a) proposes.
-6. Whether to remove Sync now.
-7. How to treat any include that an app reads, if the export finds one.
-8. The wording of "administrators always reach every bay", which the bays
-   decision has left awaiting confirmation, since G99 gives an administrator
-   no role in a bay by being an administrator.
+The owner decided questions 1 to 8 on 8 December 2026, and the later answers on
+the same day.
+
+1. Structural changes rest on a signed commit and a deploy, with no
+   administrator second factor, as (c) describes.
+2. Card designs and the uploaded logo give way to the brand pack in the
+   repository.
+3. A bay lead's changes need only a recent sign-in, and not an authenticator.
+4. The bay review keeps one clock for each person in each bay.
+5. A suspended person is also refused at sign-in.
+6. Sync now is removed.
+7. Any include that an app reads is settled if the migration export finds one.
+8. Administrators manage every bay but hold no standing access to its records.
+   A self-grant is temporary, needs a reason, is recorded distinctly in the
+   audit and is always emailed to the other administrators and the bay's lead.
+9. Suspending a person is immediate and lasts until lifted. Suspending a whole
+   group, domain, network or public app is an emergency brake with the limits
+   in (a).
+10. A self-grant lasts 8 hours by default and 12 at most.
+11. Only an administrator may add someone the Theatre does not otherwise
+    admit, as a direct grant with an end date. A lead may not.
