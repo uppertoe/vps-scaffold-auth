@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/restoreguard"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
@@ -445,9 +446,10 @@ func (s *Server) adminError(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// normalizeGroupName lowercases and trims a group name.
+// normalizeGroupName is authz.CanonicalGroupName: the form in which the store
+// keeps and returns every list and group name.
 func normalizeGroupName(s string) string {
-	return strings.ToLower(strings.TrimSpace(s))
+	return authz.CanonicalGroupName(s)
 }
 
 func trimField(s string) string { return strings.TrimSpace(s) }

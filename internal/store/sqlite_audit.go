@@ -276,6 +276,7 @@ func (s *SQLite) ListMemberReaderApprovals(ctx context.Context) ([]MemberReaderA
 		if err := rows.Scan(&a.App, &a.Group, &a.ApprovedBy, &at); err != nil {
 			return nil, err
 		}
+		a.Group = canonGroup(a.Group)
 		a.ApprovedAt = time.Unix(at, 0)
 		out = append(out, a)
 	}
@@ -286,7 +287,7 @@ func (s *SQLite) ListMemberReaderApprovals(ctx context.Context) ([]MemberReaderA
 func (s *SQLite) MemberReaderApproved(ctx context.Context, app, group string) (bool, error) {
 	var one int
 	err := s.db.QueryRowContext(ctx,
-		`SELECT 1 FROM member_reader_approvals WHERE app = ? AND group_name = ?`, app, group).Scan(&one)
+		`SELECT 1 FROM member_reader_approvals WHERE app = ? AND group_name = ? COLLATE NOCASE`, app, canonGroup(group)).Scan(&one)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
@@ -297,6 +298,10 @@ func (s *SQLite) MemberReaderApproved(ctx context.Context, app, group string) (b
 // and nothing is recorded for a group that does not exist, so an approval can
 // never outlive a group deleted at the same moment.
 func (s *SQLite) ApproveMemberReader(ctx context.Context, app, group, by string, at time.Time) (bool, error) {
+	group, err := storedGroupName(ctx, s.db, group)
+	if err != nil {
+		return false, err
+	}
 	res, err := s.db.ExecContext(ctx,
 		`INSERT INTO member_reader_approvals (app, group_name, approved_by, approved_at)
 		 SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM groups WHERE name = ?)
@@ -311,7 +316,7 @@ func (s *SQLite) ApproveMemberReader(ctx context.Context, app, group, by string,
 // WithdrawMemberReader removes an approval.
 func (s *SQLite) WithdrawMemberReader(ctx context.Context, app, group string) (bool, error) {
 	res, err := s.db.ExecContext(ctx,
-		`DELETE FROM member_reader_approvals WHERE app = ? AND group_name = ?`, app, group)
+		`DELETE FROM member_reader_approvals WHERE app = ? AND group_name = ? COLLATE NOCASE`, app, canonGroup(group))
 	if err != nil {
 		return false, err
 	}

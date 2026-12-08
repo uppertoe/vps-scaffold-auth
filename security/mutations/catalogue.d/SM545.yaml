@@ -1,0 +1,14 @@
+# A session's groups are read back with canonical names (internal/store/sqlite_groups.go)
+
+- id: SM545
+  control: "The groups a session is built from name every list in the canonical form."
+  row: G34
+  asvs: V8.2.1
+  file: internal/store/sqlite_groups.go
+  package: ./internal/store
+  tests:
+    - TestStoreReadsGroupNamesCanonically
+  find: |
+    		out = append(out, canonGroup(name))
+  replace: |
+    		out = append(out, name)

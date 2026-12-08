@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -198,7 +199,8 @@ func unseedStaff(t *testing.T, srv *Server) {
 // sign in.
 func testServerNoStaff(t testing.TB, adjust func(*config.Config)) (*Server, *captureSender) {
 	t.Helper()
-	st, err := store.OpenSQLite(filepath.Join(t.TempDir(), "auth.db"))
+	dbPath := filepath.Join(t.TempDir(), "auth.db")
+	st, err := store.OpenSQLite(dbPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +247,32 @@ func testServerNoStaff(t testing.TB, adjust func(*config.Config)) (*Server, *cap
 	// one from before the release.
 	srv.guestsReleasedAt = time.Time{}
 	testServers.Store(sender, srv)
+	testDBPaths.Store(srv, dbPath)
 	return srv, sender
+}
+
+// testDBPaths records each test server's database file, for a test that
+// writes rows the gateway itself never would (testRawSQL).
+var testDBPaths sync.Map
+
+// testRawSQL runs statements directly on srv's database, as an operator's
+// manual SQL would.
+func testRawSQL(t testing.TB, srv *Server, stmts ...string) {
+	t.Helper()
+	p, ok := testDBPaths.Load(srv)
+	if !ok {
+		t.Fatal("no database path recorded for this server")
+	}
+	db, err := sql.Open("sqlite", "file:"+p.(string)+"?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	for _, q := range stmts {
+		if _, err := db.Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
 }
 
 func TestAdminGetsAdminGroup(t *testing.T) {

@@ -1,0 +1,18 @@
+# The role assignments are read back with canonical list names (internal/store/roles.go)
+
+- id: SM544
+  control: "A list assignment stored in another case is read back naming the list in the canonical form."
+  row: G34
+  asvs: V8.2.1
+  file: internal/store/roles.go
+  package: ./internal/store
+  tests:
+    - TestStoreReadsGroupNamesCanonically
+  find: |
+    		if a.Kind == AssignList || a.Kind == AssignDomainGroup {
+    			a.Ref = canonGroup(a.Ref)
+    		}
+  replace: |
+    		if a.Kind == "" {
+    			a.Ref = canonGroup(a.Ref)
+    		}

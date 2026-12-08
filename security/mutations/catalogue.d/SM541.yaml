@@ -1,0 +1,15 @@
+# A session's lists are folded to the canonical form before they are compared (internal/policy/policy.go)
+
+- id: SM541
+  control: "A session's groups are folded to the canonical form before a list assignment is matched against them."
+  row: G34
+  asvs: V8.2.1
+  file: internal/policy/policy.go
+  package: ./internal/policy
+  tests:
+    - TestListsAreCanonical
+    - TestMixedCaseStaffOnlyList
+  find: |
+    if g = authz.CanonicalGroupName(g); g != "" && !authz.IsReservedGroup(g) {
+  replace: |
+    if g = strings.TrimSpace(g); g != "" && !authz.IsReservedGroup(g) {
