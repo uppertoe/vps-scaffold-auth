@@ -30,6 +30,7 @@ import (
 // gone). The authenticator replay guard and the rate limits are held in
 // memory and are emptied by any restart, restore or not (G85).
 func TestRestoringABackupRevivesNothing(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	w := newWorld(t, sfRand{rand.New(rand.NewSource(1))}, "restore")
 	by := func(name string) *sfBrowser {
@@ -220,6 +221,7 @@ func TestRestoringABackupRevivesNothing(t *testing.T) {
 // (totpReplay), because the last step accepted is kept in the database
 // (totp_secrets.last_step, G6).
 func TestAuthenticatorCodeRefusedAgainAfterARestart(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	w := newWorld(t, sfRand{rand.New(rand.NewSource(1))}, "replay")
 	secret := w.m.totp["admin@example.com"]

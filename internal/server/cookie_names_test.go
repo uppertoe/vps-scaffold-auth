@@ -50,6 +50,7 @@ func asOldRelease(t *testing.T, srv *Server, signedIn *client) *client {
 // expires the old name, with the cookie domain and Path=/ so the expiry
 // takes.
 func TestSignInSetsTheSecureNameAndExpiresTheOld(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := tlsServer(t)
 	c := newClient(t, srv.Handler())
@@ -75,7 +76,6 @@ func TestSignInSetsTheSecureNameAndExpiresTheOld(t *testing.T) {
 // browser, outranked, until it expires or an answer from the sign-in host
 // expires it.
 func TestOldSessionNameStaysSignedInAndMovesAtRenewal(t *testing.T) {
-	standardOnly(t)
 	srv, sender := tlsServer(t)
 	guard := anyGuard(t, srv)
 	signedIn := newClient(t, srv.Handler())
@@ -139,7 +139,6 @@ func TestOldSessionNameStaysSignedInAndMovesAtRenewal(t *testing.T) {
 // read only in a browser that holds no new one, as any planted cookie was
 // before the release. Two under the new name are still no session.
 func TestOldSessionNameBesideTheNewIsIgnored(t *testing.T) {
-	standardOnly(t)
 	srv, sender := tlsServer(t)
 	guard := anyGuard(t, srv)
 	amy, eve := newClient(t, srv.Handler()), newClient(t, srv.Handler())
@@ -186,7 +185,6 @@ func TestOldSessionNameBesideTheNewIsIgnored(t *testing.T) {
 // sign-out mark under both, so the sites that read only the old name still
 // see it.
 func TestSignOutClearsBothNames(t *testing.T) {
-	standardOnly(t)
 	srv, sender := tlsServer(t)
 	for _, held := range []string{"the new name", "the old name", "both names"} {
 		c := newClient(t, srv.Handler())
@@ -224,7 +222,6 @@ func TestSignOutClearsBothNames(t *testing.T) {
 // A session ended elsewhere, held under the old name, is cleared under both
 // names on the way to sign-in and marked under both.
 func TestEndedSessionUnderTheOldNameIsClearedAndMarked(t *testing.T) {
-	standardOnly(t)
 	srv, sender := tlsServer(t)
 	guard := anyGuard(t, srv)
 	phone, laptop := newClient(t, srv.Handler()), newClient(t, srv.Handler())

@@ -19,6 +19,7 @@ import (
 // fetches the address on its own, so the page asks for a button press, and
 // the fetch is recorded only as "viewed". The button's POST grants.
 func TestBreakGlassScanAsksBeforeGranting(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	token := mintCode(t, srv, "Lab 1", "g")
@@ -61,6 +62,7 @@ func TestBreakGlassScanAsksBeforeGranting(t *testing.T) {
 // The grant refuses a post from another site, and a post with no token or a
 // wrong one gets the neutral page.
 func TestBreakGlassPostRefusesCrossSiteAndBadTokens(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	token := mintCode(t, srv, "Lab 1", "g")
@@ -92,6 +94,7 @@ func TestBreakGlassPostRefusesCrossSiteAndBadTokens(t *testing.T) {
 // activation are all refused with the neutral page, each scan is recorded,
 // and the card is never marked tested.
 func TestGroupCardOpensNothing(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()
@@ -201,6 +204,7 @@ func assertCardRefused(t *testing.T, srv *Server, token string) {
 // A card for a declared app but a role other than User is refused: a card
 // holds only the User role, whatever its row says.
 func TestCardForAnotherRoleIsRefused(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, _ := cardsAdmin(t)
 	assertCardRefused(t, srv, mintCardAs(t, srv, "Stores", "notebook", "editor"))
@@ -208,6 +212,7 @@ func TestCardForAnotherRoleIsRefused(t *testing.T) {
 
 // A card with the User role but no app is refused.
 func TestCardForUserWithNoAppIsRefused(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, _ := cardsAdmin(t)
 	assertCardRefused(t, srv, mintCardAs(t, srv, "Stores", "", store.RoleUser))

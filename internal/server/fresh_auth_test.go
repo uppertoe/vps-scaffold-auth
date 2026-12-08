@@ -123,6 +123,7 @@ func TestRecentSignInWindow(t *testing.T) {
 // sign-in, with the address already filled in, returns to the confirmation,
 // and the action then goes ahead.
 func TestEndingASessionNeedsARecentSignIn(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	clock := testClock(srv)
@@ -200,6 +201,7 @@ func TestEndingASessionNeedsARecentSignIn(t *testing.T) {
 // returns to the sign-out page, where every device can be chosen once signed
 // in again. Signing out this browser alone needs nothing more.
 func TestSignOutEverywhereNeedsARecentSignIn(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	clock := testClock(srv)
@@ -253,7 +255,6 @@ func TestSignOutEverywhereNeedsARecentSignIn(t *testing.T) {
 // ended, the person is told so and keeps the cookie (G61), and is not sent
 // to the sign-in page.
 func TestStaleSignOutEverywhereSignsOutThisBrowser(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	clock := testClock(srv)
 	c, other := newClient(t, srv.Handler()), newClient(t, srv.Handler())
@@ -296,6 +297,7 @@ func TestStaleSignOutEverywhereSignsOutThisBrowser(t *testing.T) {
 
 // A stale request ends nothing, and so emails nothing.
 func TestStaleRequestsSendNoEmail(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	clock := testClock(srv)
@@ -330,6 +332,7 @@ func TestStaleRequestsSendNoEmail(t *testing.T) {
 // guest's sign-in returns to the deletion page, where DEFAULT_REDIRECT is
 // closed to guests.
 func TestDeletingAGuestAccountNeedsARecentSignIn(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	clock := testClock(srv)
@@ -369,6 +372,7 @@ func TestDeletingAGuestAccountNeedsARecentSignIn(t *testing.T) {
 // anyone as DEFAULT_REDIRECT. Each returns to the confirmation as the same
 // kind of person.
 func TestSignInAgainReturnsEachKindOfPerson(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	type person struct{ addr, via, kind string }
 	shapes := map[string]struct {
@@ -454,7 +458,7 @@ func TestSignInAgainReturnsEachKindOfPerson(t *testing.T) {
 // gives guests a role, a stranger is sent a decoy, and its answer is the
 // same as a real code's.
 func TestGatewayPagesAreOpenWhileGuestsHoldARole(t *testing.T) {
-	standardOnly(t)
+	standardOnly(t)               // passkeys are closed in the demonstration build
 	srv, sender := guestServer(t) // DEFAULT_REDIRECT is closed to guests
 	testGuardApp(t, srv, "closed")
 	mustAssign(t, srv, store.RoleAssignment{App: "closed", Role: "user", Kind: store.AssignPerson, Ref: "p@elsewhere.org", How: store.AssignedByAdmin})
@@ -530,6 +534,7 @@ func TestGatewayPagesAreOpenWhileGuestsHoldARole(t *testing.T) {
 // guest, now with no session, still gets a code where DEFAULT_REDIRECT is
 // closed to guests, comes back to the sign-out page and signs out everywhere.
 func TestStaleGuestSignsOutEverywhere(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	clock := testClock(srv)
@@ -569,6 +574,7 @@ func TestStaleGuestSignsOutEverywhere(t *testing.T) {
 // A guest's passkey signs them in again towards Your sessions, where
 // DEFAULT_REDIRECT is closed to guests, and a passkey sign-in is recent.
 func TestGuestPasskeySignsInAgain(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := guestServerWith(t, func(c *config.Config) { c.PasskeysEnabled = true })
 	clock := testClock(srv)
@@ -603,6 +609,7 @@ func TestGuestPasskeySignsInAgain(t *testing.T) {
 // sign-in page is not filled in, and its sign-out signs out only itself,
 // whatever it posts, without being sent to sign in.
 func TestCardSessionSignsOutAsBefore(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	clock := testClock(srv)
@@ -633,6 +640,7 @@ func TestCardSessionSignsOutAsBefore(t *testing.T) {
 // the new token that signing out on every other device gives, not renewal,
 // and not an old-format cookie claiming a recent sign-in that it cannot sign.
 func TestFreshnessCannotBeClaimed(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	clock := testClock(srv)
@@ -704,6 +712,7 @@ func flip(s string) string {
 // The sign-in page ticks "Keep me signed in" for a session that was kept, so
 // signing in again does not shorten it, and for no other.
 func TestSignInAgainKeepsTheRememberedLifetime(t *testing.T) {
+	// Standard build only: the demonstration build serves its own /login page.
 	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) { c.SessionRememberTTL = 30 * 24 * time.Hour })
 	kept, short := newClient(t, srv.Handler()), newClient(t, srv.Handler())
@@ -720,6 +729,7 @@ func TestSignInAgainKeepsTheRememberedLifetime(t *testing.T) {
 // The sign-in page says why the person was sent there, by a fixed code: one
 // of the owner's three lines, or nothing for any other code.
 func TestSignInPageSaysWhy(t *testing.T) {
+	// Standard build only: the demonstration build serves its own /login page.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	c := newClient(t, srv.Handler())

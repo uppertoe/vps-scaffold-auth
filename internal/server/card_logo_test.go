@@ -60,6 +60,7 @@ func failDrawings(t *testing.T) (restore func()) {
 // stored bytes, the same bytes the rasteriser draws, and no public page
 // calls into any drawing.
 func TestNoPublicRequestDraws(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 	if rec := serveAs(c, uploadFile(t, "/admin/branding", csrfOf(t, c, "/admin/settings"), "logo", "logo.svg", []byte(drawableSVG))); rec.Code != http.StatusFound {
@@ -132,6 +133,7 @@ func legacyDesign(t *testing.T, srv *Server) (store.CardDesign, string) {
 // in the same bytes the scan page drew before, and removes drawings no
 // design uses.
 func TestScanLogoDrawnInTheBackground(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, c := cardsAdmin(t)
 	ctx := context.Background()
@@ -217,7 +219,6 @@ func (brandingUnreadable) GetBranding(context.Context) (store.Branding, bool, er
 // A pass prunes only from a complete list: while a design's logo cannot be
 // resolved (here the site logo cannot be read), nothing is deleted.
 func TestScanLogoPassPrunesOnlyFromACompleteList(t *testing.T) {
-	standardOnly(t)
 	srv, _, _ := cardsAdmin(t)
 	ctx := context.Background()
 	grace := scanLogoPruneGrace
@@ -248,6 +249,7 @@ func TestScanLogoPassPrunesOnlyFromACompleteList(t *testing.T) {
 // the background pass goes on, gives its slot back, and no later pass tries
 // the logo again.
 func TestScanLogoPassRecordsALogoThatCannotBeDrawn(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	for name, draw := range map[string]func() ([]byte, bool){
 		"cannot be drawn": func() ([]byte, bool) { return nil, false },
@@ -284,6 +286,7 @@ func TestScanLogoPassRecordsALogoThatCannotBeDrawn(t *testing.T) {
 // for a year under its version and revalidates by ETag otherwise, and is
 // limited per client address.
 func TestCardLogo(t *testing.T) {
+	// Standard build only: card logos are closed in the demonstration build.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	ctx := context.Background()

@@ -90,7 +90,6 @@ func groupGuard(t *testing.T, srv *Server, g string) map[string]string {
 }
 
 func TestPerAppGroupGate(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()
 	if err := srv.store.CreateGroup(ctx, "dashboard", ""); err != nil {
@@ -113,7 +112,6 @@ func TestPerAppGroupGate(t *testing.T) {
 // A denial must not disturb the session: the user keeps access to apps they
 // are allowed on, and the denial page offers a working sign-in link.
 func TestDeniedPreservesSessionAndOffersLogin(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
@@ -150,6 +148,7 @@ func TestDeniedPreservesSessionAndOffersLogin(t *testing.T) {
 // Break-glass is deny-by-default: a role given to guests does not admit it,
 // nor another app's role; only its card's app does.
 func TestBreakGlassScopedToItsGroup(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	token := mintCode(t, srv, "Assembly Lab 1", "bg_plant")
@@ -185,7 +184,6 @@ func TestBreakGlassScopedToItsGroup(t *testing.T) {
 // A guard that names no app (a hand-rolled one, or an older guard left in a
 // snippet) is denied, whatever else it sends, while a role guard admits.
 func TestGuardWithNoAppFailsClosed(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
@@ -210,6 +208,7 @@ func TestGuardWithNoAppFailsClosed(t *testing.T) {
 // A person added to a group after signing in is let through at once: the
 // refused request re-reads their groups and renews the session cookie.
 func TestGroupGateAdmitsNewMemberWithoutRelogin(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()
@@ -250,7 +249,6 @@ func TestGroupGateAdmitsNewMemberWithoutRelogin(t *testing.T) {
 // A refusal with unchanged groups issues no cookie, so a person repeatedly
 // refused does not slide their session forward.
 func TestGroupGateRefusalWithUnchangedGroupsKeepsCookie(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
@@ -267,7 +265,6 @@ func TestGroupGateRefusalWithUnchangedGroupsKeepsCookie(t *testing.T) {
 // The refusal-path renewal keeps the scheduled renewal's guarantees.
 
 func TestGroupRecheckClearsRevokedPrincipal(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()
 	if err := srv.store.CreateGroup(ctx, "team", ""); err != nil {
@@ -293,7 +290,6 @@ func TestGroupRecheckClearsRevokedPrincipal(t *testing.T) {
 // reaches a group just given to them, but without the admin tier: that needs
 // the second step at the admin door.
 func TestGroupRecheckGivesNewAdminNoAdminTier(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) { c.TOTPEnabled = true })
 	ctx := context.Background()
 	if err := srv.store.CreateGroup(ctx, "team", ""); err != nil {
@@ -312,6 +308,7 @@ func TestGroupRecheckGivesNewAdminNoAdminTier(t *testing.T) {
 }
 
 func TestGroupRecheckKeepsGuestKind(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	ctx := context.Background()
@@ -337,6 +334,7 @@ func TestGroupRecheckKeepsGuestKind(t *testing.T) {
 }
 
 func TestGroupRecheckSkipsBreakGlass(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	token := mintCode(t, srv, "Warehouse 4", "bg_warehouse")
@@ -365,7 +363,6 @@ func (groupsReadFails) GroupsForEmail(context.Context, string) ([]string, error)
 }
 
 func TestGroupRecheckRefusesOnDatabaseError(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
@@ -391,7 +388,6 @@ func (c countingGroups) GroupsForEmail(ctx context.Context, email string) ([]str
 }
 
 func TestGroupRecheckRemembersUnchanged(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
@@ -409,7 +405,6 @@ func TestGroupRecheckRemembersUnchanged(t *testing.T) {
 // (no dot before the "@") is told the app needs their firstname.lastname
 // address; someone signed in with such an address sees the ordinary line.
 func TestDeniedPageHintsAtNameAddress(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	for _, tc := range []struct {
 		email string

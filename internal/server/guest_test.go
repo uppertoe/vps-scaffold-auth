@@ -123,6 +123,7 @@ func noEmailSent(sender *captureSender) bool {
 // is sent, but a code is stored so /verify-code behaves the same as for a
 // permitted address (a wrong guess is a mismatch, not "no code").
 func TestRequestSendsGuestCodeOnlyForOpenHost(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	ctx := context.Background()
@@ -167,6 +168,7 @@ func TestRequestDecoyWhenNoOpenHostsConfigured(t *testing.T) {
 }
 
 func TestVerifyCodeMintsGuestSession(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	c := newClient(t, srv.Handler())
@@ -196,6 +198,7 @@ func TestVerifyCodeMintsGuestSession(t *testing.T) {
 // A code obtained via the open host does not mint a guest session if the code
 // is then submitted for a destination that is not open.
 func TestVerifyCodeDeniesGuestForClosedHost(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	c := newClient(t, srv.Handler())
@@ -215,6 +218,7 @@ func TestVerifyCodeDeniesGuestForClosedHost(t *testing.T) {
 
 // The state cookie's rd is the fallback when the form posts none.
 func TestVerifyCodeGuestFromStateCookieRD(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	c := newClient(t, srv.Handler())
@@ -231,6 +235,7 @@ func TestVerifyCodeGuestFromStateCookieRD(t *testing.T) {
 // A role held by guests admits a guest, and so does a list the guest has
 // been placed in.
 func TestVerifyGuestRoles(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	ctx := context.Background()
@@ -262,7 +267,6 @@ func TestVerifyGuestRoles(t *testing.T) {
 
 // A role held by guests admits a department user as well.
 func TestGuestRoleAdmitsNormalUsers(t *testing.T) {
-	standardOnly(t)
 	srv, sender := guestServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", url.Values{"rd": {openHostRD}})
@@ -277,6 +281,7 @@ func TestGuestRoleAdmitsNormalUsers(t *testing.T) {
 // Renewal must not end a guest session because Role says deny: it renews
 // with kind guest and a recomputed group set.
 func TestGuestSessionRenews(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	c := newClient(t, srv.Handler())
@@ -310,6 +315,7 @@ func TestGuestSessionRenews(t *testing.T) {
 // A guest never carries the admin tier: not at /verify, not in the admin UI,
 // not on /welcome, and not even with a forged "admin" in its groups.
 func TestGuestNeverAdmin(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	srv.cfg.TOTPEnabled = true
@@ -339,6 +345,7 @@ func TestGuestNeverAdmin(t *testing.T) {
 // The denial page tells a guest what they are signed in as and offers sign-out
 // (carrying rd), never the emergency or admin paths.
 func TestDeniedPageForGuest(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	c := newClient(t, srv.Handler())
@@ -368,6 +375,7 @@ func TestDeniedPageForGuest(t *testing.T) {
 // Sign-out from the guest denial page still carries rd through to the login
 // page, so the person can come straight back with an approved address.
 func TestGuestLogoutCarriesRedirect(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	c := newClient(t, srv.Handler())
@@ -389,6 +397,7 @@ func TestGuestLogoutCarriesRedirect(t *testing.T) {
 // The login page for an open host does not tell strangers that it is only for
 // the allow-listed domain.
 func TestOpenHostLoginHasNoDomainHint(t *testing.T) {
+	// Standard build only: the demonstration build serves its own /login page.
 	standardOnly(t)
 	srv, _ := guestServer(t)
 	c := newClient(t, srv.Handler())
@@ -406,6 +415,7 @@ func TestOpenHostLoginHasNoDomainHint(t *testing.T) {
 
 // Guest app access is recorded with its kind and shown as "guest" to admins.
 func TestGuestAccessShownInAdminLog(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	c := newClient(t, srv.Handler())
@@ -424,6 +434,7 @@ func TestGuestAccessShownInAdminLog(t *testing.T) {
 // to an offer: the guest denial page never shows the one-tap grant, so deferring
 // would strand them.
 func TestGuestBreakGlassScanGrantsDirectly(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	c := newClient(t, srv.Handler())
@@ -444,6 +455,7 @@ func TestGuestBreakGlassScanGrantsDirectly(t *testing.T) {
 // the way taking a domain group's last role ends a staff session: a guest
 // only exists because some app's role is held by guests.
 func TestGuestSessionEndsWhenNoHostIsOpen(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	c := newClient(t, srv.Handler())
@@ -468,6 +480,7 @@ func TestGuestSessionEndsWhenNoHostIsOpen(t *testing.T) {
 // Sessions are stateless, so this bounds how long an unwanted guest can hold a
 // cookie before renewal re-checks the host list.
 func TestGuestIgnoresRememberMe(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	srv.cfg.SessionRememberTTL = 720 * time.Hour
@@ -497,6 +510,7 @@ func TestGuestIgnoresRememberMe(t *testing.T) {
 // The admin groups page marks a member whose address the allow-list does not
 // admit: such a membership is a live door for a guest once any host is open.
 func TestGroupPageMarksMemberNotOnAllowList(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	ctx := context.Background()

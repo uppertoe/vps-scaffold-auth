@@ -339,6 +339,7 @@ func TestSmokeSessionInvisibleToPages(t *testing.T) {
 // No listing of sessions shows a smoke session: not the administrators'
 // Sessions page, not search, not the list behind every page.
 func TestSmokeSessionLeftOutOfListings(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	mintSmoke(t, srv)
@@ -366,6 +367,7 @@ func TestSmokeSessionLeftOutOfListings(t *testing.T) {
 // Sign out everyone ends a live smoke session, and the number reported
 // leaves it out.
 func TestSignOutEveryoneEndsTheSmokeSession(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	guard := anyGuard(t, srv)
@@ -398,7 +400,6 @@ func TestSignOutEveryoneEndsTheSmokeSession(t *testing.T) {
 // A restore found at start ends a smoke session made before it, and the
 // number reported leaves it out.
 func TestRestoreEndsTheSmokeSession(t *testing.T) {
-	standardOnly(t)
 	ctx := context.Background()
 	w := newRestoreWorld(t)
 	amy := newClient(t, w.srv.Handler())

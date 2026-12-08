@@ -189,6 +189,7 @@ func TestRoleGuardLoginHint(t *testing.T) {
 // domains and /request declines an address at none of them, sending nothing;
 // an address at one of them is sent a code.
 func TestRoleGuardDeclinesEarlyForDomainGroupsOnly(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := rolesServer(t, "")
 	assignDomains(t, srv, "enquiries", "admin", "rdh", "rdh.org.example")
@@ -222,6 +223,7 @@ func TestRoleGuardDeclinesEarlyForDomainGroupsOnly(t *testing.T) {
 // the ordinary code page, the same page a holder sees, so the page does not
 // reveal who holds the role.
 func TestRoleGuardWithOtherHoldersDoesNotDecline(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := rolesServer(t, "")
 	// The list holds User: a list that holds any other role is closed to an
@@ -266,6 +268,7 @@ func TestRoleGuardWithOtherHoldersDoesNotDecline(t *testing.T) {
 // A role guard with no domain group to hint suppresses the allow-list's
 // domains, which say nothing about who holds the role, as a group door does.
 func TestRoleGuardWithoutDomainsHintsNothing(t *testing.T) {
+	// Standard build only: the demonstration build serves its own /login page.
 	standardOnly(t)
 	srv, _ := rolesServer(t, "")
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignPerson, Ref: "p@partner.org", How: store.AssignedByAdmin})

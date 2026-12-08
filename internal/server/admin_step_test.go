@@ -58,6 +58,7 @@ func passDoor(t *testing.T, c *client, sender *captureSender, codes *doorCodes, 
 // The second-step page says why it is there and how long the step lasts, in
 // words taken from adminStepMaxAge, with and without a passkey offered.
 func TestStepUpPageSaysWhy(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	if got := renewWithin(adminStepMaxAge); got != "12 hours" {
 		t.Fatalf("adminStepMaxAge in words = %q, want 12 hours", got)
@@ -96,6 +97,7 @@ func TestStepUpPageSaysWhy(t *testing.T) {
 // passes the second step. That computer is not offered another; "Not now"
 // leads to the destination.
 func TestComputerIsOfferedAnAdminPasskeyAtTheDoor(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := pkNetworkServer(t, func(c *config.Config) { c.TOTPEnabled = true })
 	codes := &doorCodes{secret: provisionTOTP(t, srv, "admin@example.com")}
@@ -179,6 +181,7 @@ func TestComputerIsOfferedAnAdminPasskeyAtTheDoor(t *testing.T) {
 // A computer on a listed network is not offered an admin passkey at the
 // door: the code goes straight on, with no challenge minted.
 func TestComputerOnTheNetworkIsNotOfferedAnAdminPasskey(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := pkNetworkServer(t, func(c *config.Config) { c.TOTPEnabled = true })
 	codes := &doorCodes{secret: provisionTOTP(t, srv, "admin@example.com")}
@@ -198,6 +201,7 @@ func TestComputerOnTheNetworkIsNotOfferedAnAdminPasskey(t *testing.T) {
 // no admin passkey, whatever a computer holds, and not once it holds one. An
 // admin passkey on a phone does not stop a computer being offered its own.
 func TestAdminDoorOfferOnAPhoneIsUnchanged(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := pkNetworkServer(t, func(c *config.Config) { c.TOTPEnabled = true })
 	codes := &doorCodes{secret: provisionTOTP(t, srv, "admin@example.com")}

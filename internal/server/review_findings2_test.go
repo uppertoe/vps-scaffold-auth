@@ -14,6 +14,7 @@ import (
 
 // P6: legacy and odd cookie shapes never hold the admin tier.
 func TestReviewLegacyAdminCookies(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	srv.cfg.TOTPEnabled = true
@@ -59,6 +60,7 @@ func TestReviewLegacyAdminCookies(t *testing.T) {
 
 // P7: the admin door's rd cannot leave the domain.
 func TestReviewDoorRedirects(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.TOTPEnabled = true

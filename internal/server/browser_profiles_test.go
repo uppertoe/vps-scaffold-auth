@@ -76,6 +76,7 @@ func (c *client) postWith(path string, form url.Values, hdr map[string]string) *
 }
 
 func TestSignInCompletesForEveryBrowserProfile(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	for _, p := range signInProfiles {
 		t.Run(p.name, func(t *testing.T) {
@@ -107,6 +108,7 @@ func TestSignInCompletesForEveryBrowserProfile(t *testing.T) {
 }
 
 func TestSignInRefusedForForeignShapes(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	for _, p := range refusedProfiles {
 		t.Run(p.name, func(t *testing.T) {

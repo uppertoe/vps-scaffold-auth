@@ -183,6 +183,7 @@ func renderPaths(t *testing.T, srv *Server, c *client) []string {
 
 // Twenty drawings asked for at once run two at a time, and all are served.
 func TestRenderSlotsBoundConcurrentDrawings(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 	paths := renderPaths(t, srv, c)
@@ -209,6 +210,7 @@ func TestRenderSlotsBoundConcurrentDrawings(t *testing.T) {
 // draws nothing; so is every page that decodes a logo. Once a slot is free,
 // drawings are served again.
 func TestRenderSlotWaitEndsWith503(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 	paths := renderPaths(t, srv, c)
@@ -287,6 +289,7 @@ func TestRenderSlotWaitEndsWith503(t *testing.T) {
 
 // A drawing that fails gives its slot back.
 func TestRenderSlotReleasedOnError(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 	pdf := renderPaths(t, srv, c)[0]
@@ -308,6 +311,7 @@ func TestRenderSlotReleasedOnError(t *testing.T) {
 // once: none of them waits for a slot. The scan page's logo was drawn when
 // the site logo was saved, so the scan page shows it.
 func TestSignInNeverWaitsForARenderSlot(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, c := cardsAdmin(t)
 	if rec := serveAs(c, uploadLogo(t, c, "/admin/branding", csrfOf(t, c, "/admin/settings"), "logo")); rec.Code != http.StatusFound {
@@ -357,6 +361,7 @@ func slotsFree(t *testing.T, srv *Server) {
 // A drawing that cannot get a slot within renderWait is answered 503, even
 // when its client waits on.
 func TestRenderWaitEndsAWait(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 	pdf := renderPaths(t, srv, c)[0]
@@ -385,6 +390,7 @@ func TestRenderWaitEndsAWait(t *testing.T) {
 // Reading an upload gives its slot back, whether the upload is kept or
 // refused.
 func TestUploadReleasesItsSlot(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 	srv.renders = newRenderLimiter(renderSlotCount)
@@ -420,6 +426,7 @@ func serveRecovering(c *client, req *http.Request) (panicked bool) {
 
 // A drawing that panics gives its slot back.
 func TestPanickingDrawReturnsItsSlot(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 	if rec := serveAs(c, uploadLogo(t, c, "/admin/branding", csrfOf(t, c, "/admin/settings"), "logo")); rec.Code != http.StatusFound {
@@ -472,6 +479,7 @@ var badSVGs = map[string]string{
 }
 
 func TestBadStoredSVGs(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	for name, svg := range badSVGs {
 		t.Run(name, func(t *testing.T) {

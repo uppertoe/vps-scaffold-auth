@@ -26,6 +26,7 @@ func postApp(t *testing.T, c *client, action string, form url.Values) (int, stri
 // as typed ("pa.<role>", "pu.<role>"), goes through the same review and
 // save as the groups, once each.
 func TestPickerPeopleAreReviewedAndSaved(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	day := srv.now().AddDate(0, 2, 0).In(srv.tzloc()).Format("2006-01-02")
@@ -69,6 +70,7 @@ func TestPickerPeopleAreReviewedAndSaved(t *testing.T) {
 // A person who cannot be added is refused with the page's own wording, and
 // the other changes stay on the page, unsaved, rather than being lost.
 func TestPickerPersonRefusalKeepsTheOtherChanges(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	past := srv.now().AddDate(0, 0, -2).In(srv.tzloc()).Format("2006-01-02")
@@ -105,6 +107,7 @@ func TestPickerPersonRefusalKeepsTheOtherChanges(t *testing.T) {
 // token on the role's row with its end date, and one about to have it taken
 // away is a pending removal, so neither change is lost.
 func TestKeepEditingKeepsPeople(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignPerson, Ref: "old@example.org", How: store.AssignedByAdmin})
@@ -145,6 +148,7 @@ func TestKeepEditingKeepsPeople(t *testing.T) {
 // Without the page's script, a picker's Add sends the whole form to the edit
 // action, which shows the person on the row, with the ticks kept.
 func TestPickerAddWithoutScript(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	_, _, c := appsAdmin(t)
 	page := html.UnescapeString(c.get("/admin/apps/enquiries", nil).Body.String())
@@ -169,6 +173,7 @@ func TestPickerAddWithoutScript(t *testing.T) {
 // the review, the edit action or a forged save; the refusal keeps the
 // page's other changes without the refused one.
 func TestNetworkRefusalHoldsWithPeople(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	for _, action := range []string{"review", "edit"} {
@@ -191,6 +196,7 @@ func TestNetworkRefusalHoldsWithPeople(t *testing.T) {
 
 // An address that is not a full one is answered on the People page.
 func TestCheckAddressNotFull(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	_, _, c := appsAdmin(t)
 	page := html.UnescapeString(c.get("/admin/people?email=not-an-address", nil).Body.String())

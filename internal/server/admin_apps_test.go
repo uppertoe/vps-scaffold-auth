@@ -77,6 +77,7 @@ func changeValues(page string) []string {
 }
 
 func TestAppsOverview(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	mustDomainGroup(t, srv, "staff", "example.com")
@@ -114,6 +115,7 @@ func TestAppsOverview(t *testing.T) {
 }
 
 func TestReviewWarnings(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	mustDomainGroup(t, srv, "staff", "example.com")
@@ -162,6 +164,7 @@ func TestReviewWarnings(t *testing.T) {
 }
 
 func TestSaveIsAtomicAuditedAndEmailedOnce(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, c := appsAdmin(t)
 	mustDomainGroup(t, srv, "staff", "example.com")
@@ -223,7 +226,6 @@ func TestSaveIsAtomicAuditedAndEmailedOnce(t *testing.T) {
 
 // One failing change leaves every change and record unsaved.
 func TestApplyRoleChangesIsAllOrNothing(t *testing.T) {
-	standardOnly(t)
 	srv, _, _ := appsAdmin(t)
 	ctx := context.Background()
 	give := []store.RoleAssignment{
@@ -243,6 +245,7 @@ func TestApplyRoleChangesIsAllOrNothing(t *testing.T) {
 }
 
 func TestSaveRefusesForgedChanges(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, c := appsAdmin(t)
 	sender.reset()
@@ -268,6 +271,7 @@ func TestSaveRefusesForgedChanges(t *testing.T) {
 }
 
 func TestAppPageListsPeopleGroupsPathsAndOrphans(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignPerson, Ref: "p@example.org", How: store.AssignedByAdmin, CreatedBy: "smithteam@example.com"})
@@ -296,6 +300,7 @@ func TestAppPageListsPeopleGroupsPathsAndOrphans(t *testing.T) {
 }
 
 func TestDeleteGroupThatHoldsRolesIsRefused(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	ctx := context.Background()
@@ -320,6 +325,7 @@ func TestDeleteGroupThatHoldsRolesIsRefused(t *testing.T) {
 }
 
 func TestDomainGroupPages(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, c := appsAdmin(t)
 	ctx := context.Background()
@@ -405,6 +411,7 @@ func TestDomainGroupPages(t *testing.T) {
 // A user role with no holders of its own is still reached by the holders of
 // the app's other roles, so its row is not shown as closed.
 func TestUserRowCountsOtherRoles(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	mustDomainGroup(t, srv, "staff", "example.com")
@@ -424,6 +431,7 @@ func TestUserRowCountsOtherRoles(t *testing.T) {
 // A domain group's organisation name is set on the new-group form or on the
 // group's page. Setting it is audited and emails nobody; a list has none.
 func TestDomainGroupOrganisationName(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, c := appsAdmin(t)
 	ctx := context.Background()

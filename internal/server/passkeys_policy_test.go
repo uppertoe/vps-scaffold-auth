@@ -43,6 +43,7 @@ func storeAlgPasskey(t *testing.T, srv *Server, email string, alg int, adminGrad
 // outside the policy is not asked for it at the door, it is not counted as an
 // admin passkey, and a new one is offered after the code.
 func TestUnlistedAdminPasskeyOnAPhoneIsNotUsable(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	for _, alg := range policyAlgs {
 		t.Run(fmt.Sprint(alg), func(t *testing.T) {
@@ -68,6 +69,7 @@ func TestUnlistedAdminPasskeyOnAPhoneIsNotUsable(t *testing.T) {
 // A computer holding an admin passkey whose algorithm is outside the policy
 // is not asked for it at the door, and is offered its own after the code.
 func TestUnlistedAdminPasskeyOnAComputerIsNotUsable(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	for _, alg := range policyAlgs {
 		t.Run(fmt.Sprint(alg), func(t *testing.T) {
@@ -94,6 +96,7 @@ func TestUnlistedAdminPasskeyOnAComputerIsNotUsable(t *testing.T) {
 // Registration's excludeCredentials leaves out a passkey whose algorithm is
 // outside the policy, so the device holding it may replace it.
 func TestUnlistedPasskeyIsNotExcluded(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	for _, alg := range policyAlgs {
 		t.Run(fmt.Sprint(alg), func(t *testing.T) {
@@ -119,6 +122,7 @@ func TestUnlistedPasskeyIsNotExcluded(t *testing.T) {
 // logged with its own outcome, apart from a bad signature; the page and the
 // auth event, which the admin pages show, are those of a refused passkey.
 func TestUnlistedAlgorithmIsLoggedApart(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	for _, tc := range []struct {
 		alg     int

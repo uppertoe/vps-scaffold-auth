@@ -75,6 +75,7 @@ func mustGroup(t *testing.T, srv *Server, name string) {
 // A card made for a group before app roles no longer keeps the group in use,
 // since the card opens nothing.
 func TestOverviewUnusedGroupsCountEveryUse(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, c := rdhServerWith(t, func(c *config.Config) {
 		c.GroupFeeds = []config.GroupFeed{{Group: "rdh-fellows", URL: "https://feed.example.org/fellows", Token: testFeedToken}}
@@ -124,6 +125,7 @@ func TestOverviewUnusedGroupsCountEveryUse(t *testing.T) {
 // Every site behind a role guard is listed in "Who can reach what", pointing
 // to its app's page, beside the sites open by design.
 func TestAppsReachListsRoleGuardedSites(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	_, c := rdhServer(t)
 	body := c.get("/admin/apps", nil).Body.String()

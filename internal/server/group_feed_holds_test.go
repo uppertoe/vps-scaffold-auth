@@ -195,6 +195,7 @@ func TestAHoldFromBeforeTheWaitStartsItsWaitNow(t *testing.T) {
 // The Groups page shows when the change applies and offers to keep the
 // current members; the button records an audited keep.
 func TestGroupsPageOffersKeepCurrentMembers(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, body, _, _ := autoServer(t)
 	body.Store(emailsJSON(20, "x"))
@@ -419,6 +420,7 @@ func TestARotatingGroupChangesOverAfterTheWait(t *testing.T) {
 // labels for listed members only, never adds a member from them, and shows
 // them on the group page.
 func TestFeedAddedFromLabels(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	var body atomic.Value
 	var hits atomic.Int32

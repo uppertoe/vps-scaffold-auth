@@ -14,6 +14,7 @@ import (
 // feeds waiting, as Home and the Settings gear do; the Overview lists them
 // as needing attention; and the Access log keeps only a link to the page.
 func TestReadersPageMenuOverviewAndAccessLink(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := fileReadersServer(t)
 	c := newClient(t, srv.Handler())
@@ -56,7 +57,6 @@ func TestReadersPageMenuOverviewAndAccessLink(t *testing.T) {
 
 // Without any reader, neither the page nor its menu item nor the link exists.
 func TestReadersPageOffWithoutReaders(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
@@ -73,6 +73,7 @@ func TestReadersPageOffWithoutReaders(t *testing.T) {
 // One row per pair, waiting rows first, then feeding, each with the same four
 // cells; a missing group is shown as missing, with nothing to do.
 func TestReadersPageRows(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _ := testServerWith(t, func(c *config.Config) {
 		c.MemberReaders = []config.MemberReader{

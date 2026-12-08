@@ -65,6 +65,7 @@ func signInFromComputer(t *testing.T, c *client, a *passkeytest.Authenticator) (
 // on the passkeys page only once the person chooses to add one, behind the
 // warning. A phone's passkeys page is as it was.
 func TestComputerPasskeyIsOfferedOnlyOnRequest(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	c := newClient(t, srv.Handler())
@@ -106,6 +107,7 @@ func TestComputerPasskeyIsOfferedOnlyOnRequest(t *testing.T) {
 // passkeys page names it as this computer's. Only a computer that holds one
 // is asked for a passkey at sign-in.
 func TestComputerPasskeyRegisterAndSignIn(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	c := newClient(t, srv.Handler())
@@ -182,6 +184,7 @@ func TestComputerPasskeyRegisterAndSignIn(t *testing.T) {
 // as a phone reached over Bluetooth or a QR code, is refused and stores
 // nothing. A phone's registration is taken as it comes, as it always was.
 func TestComputerRefusesAPasskeyHeldElsewhere(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	for name, mut := range map[string]func(a *passkeytest.Authenticator){
 		"a phone over a QR code": func(a *passkeytest.Authenticator) { a.Attachment, a.Transports = "cross-platform", []string{"hybrid"} },
@@ -242,6 +245,7 @@ func TestComputerRefusesAPasskeyHeldElsewhere(t *testing.T) {
 // and for an administrator the second factor, which makes the passkey admin
 // grade. The admin door asks a computer only for the admin passkeys it holds.
 func TestComputerPasskeyRulesHold(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	t.Run("a sign-in that is not recent", func(t *testing.T) {
 		srv, sender := pkServer(t, nil)
@@ -326,6 +330,7 @@ func TestComputerPasskeyRulesHold(t *testing.T) {
 // computer's list, and the administrator's view names the kind of device.
 // A passkey the gateway no longer holds is dropped from the list at sign-in.
 func TestComputerPasskeyRemoval(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	c := newClient(t, srv.Handler())
@@ -406,6 +411,7 @@ func TestComputerPasskeyRemoval(t *testing.T) {
 // not asked to forget it until a sign-in with it is refused. Another
 // person's passkey on the same computer, still held, is kept.
 func TestPasskeyRemovedElsewhereIsDroppedQuietly(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	c := newClient(t, srv.Handler())
@@ -443,6 +449,7 @@ func TestPasskeyRemovedElsewhereIsDroppedQuietly(t *testing.T) {
 // wrong backup, never asks a browser to forget a passkey on a page load: the
 // computer's list is dropped quietly, and its passkeys stay in the browser.
 func TestEmptyDatabaseNeverAsksABrowserToForget(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	c := newClient(t, srv.Handler())
@@ -508,6 +515,7 @@ func TestPasskeysHereBounds(t *testing.T) {
 // could set for the whole domain, is ignored: it neither makes a computer
 // ask for a passkey nor hides the computer's own list.
 func TestPasskeysHereCookieCannotBePlanted(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := pkServer(t, func(c *config.Config) { c.CookieInsecure = false })
 	c := newClient(t, srv.Handler())

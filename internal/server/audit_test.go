@@ -17,7 +17,6 @@ import (
 // extended. Before the fix, handleVerify kept the stale groups and re-issued
 // the cookie, so an actively-used session was renewed forever.
 func TestRevokedPrincipalNotRenewed(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
@@ -49,7 +48,6 @@ func TestRevokedPrincipalNotRenewed(t *testing.T) {
 // A demotion (admin -> user) should still work: the user keeps access but loses
 // the admin group at renewal.
 func TestDemotedAdminLosesAdminGroupAtRenewal(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
@@ -74,6 +72,7 @@ func TestDemotedAdminLosesAdminGroupAtRenewal(t *testing.T) {
 // is a reserved role. Such a code would grant the admin UI to anyone who scans
 // the QR, with no second factor. No card can name a group at all now.
 func TestBreakGlassCannotTargetReservedGroup(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -92,6 +91,7 @@ func TestBreakGlassCannotTargetReservedGroup(t *testing.T) {
 // F2: a DB group must not be named after a reserved role either; a member of a
 // group literally named "admin" would otherwise get admin via Remote-Groups.
 func TestReservedGroupNameRejected(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -112,6 +112,7 @@ func TestReservedGroupNameRejected(t *testing.T) {
 // would inject a standalone "admin" token. ValidGroupName must reject it at
 // group creation, and a card cannot name a group at all.
 func TestGroupNameWithSeparatorRejected(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServerNoStaff(t, nil)
 	c := newClient(t, srv.Handler())
@@ -134,6 +135,7 @@ func TestGroupNameWithSeparatorRejected(t *testing.T) {
 // "admin" (as a card written directly to the DB once could), must not reach
 // the admin UI.
 func TestBreakGlassSessionRejectedFromAdminUI(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	token := mintCode(t, srv, "Sneaky", "warehouse")
@@ -180,6 +182,7 @@ func TestBreakGlassTTLCapped(t *testing.T) {
 // admin pages or make an admin change, manage passkeys, or hold a role given
 // to guests.
 func TestBreakGlassSessionCannotActOutsideItsCard(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, _ := pkServer(t, nil)
 	ctx := context.Background()
@@ -223,6 +226,7 @@ func TestBreakGlassSessionCannotActOutsideItsCard(t *testing.T) {
 // admin listing, and guests taken off every app all take effect at the next
 // request, as a group change does, not at the next scheduled renewal.
 func TestPolicyRemovalTakesEffectAtNextRequest(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	t.Run("domain", func(t *testing.T) {
 		srv, sender := testServer(t)

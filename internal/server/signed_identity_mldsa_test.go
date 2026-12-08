@@ -104,7 +104,6 @@ func checkMLDSAAssertion(t *testing.T, what string, srv *Server, rec *httptest.R
 // signed afresh when a role is given, so it never differs from the headers.
 // A refusal carries neither.
 func TestMLDSAAssertionFollowsTheHeaders(t *testing.T) {
-	standardOnly(t)
 	srv, sender := rolesServer(t, "rdh=10.0.0.0/8")
 	withSigner(t, srv)
 	withMLDSASigner(t, srv)
@@ -149,7 +148,6 @@ func TestMLDSAAssertionFollowsTheHeaders(t *testing.T) {
 // header is sent empty, as Remote-Assertion is without its key, so that a
 // guard's copy is empty rather than Caddy's placeholder text.
 func TestNoMLDSAKeyNoMLDSAAssertion(t *testing.T) {
-	standardOnly(t)
 	srv, sender := rolesServer(t, "")
 	if srv.mldsa != nil {
 		t.Fatal("an ML-DSA signer without AUTH_SIGNING_KEY_ML_DSA_87")

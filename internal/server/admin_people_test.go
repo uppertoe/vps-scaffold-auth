@@ -66,6 +66,7 @@ func peopleServer(t *testing.T) (*Server, *captureSender, *client) {
 // domain group and by a second domain), a member on a list, a guest, and a
 // person given a role directly.
 func TestPersonViewMatchesVerify(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, _ := peopleServer(t)
 	ctx := context.Background()
@@ -119,6 +120,7 @@ func TestPersonViewMatchesVerify(t *testing.T) {
 // The person view says why, one line for each way a role is held, and why
 // an app is closed.
 func TestPersonViewSaysWhy(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	_, _, c := peopleServer(t)
 	page := html.UnescapeString(c.get("/admin/people?email=AMY%40Example.com", nil).Body.String())
@@ -161,6 +163,7 @@ func TestPersonViewSaysWhy(t *testing.T) {
 
 // The index has the search, the people seen lately and the People sub-tabs.
 func TestPeopleIndex(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, c := peopleServer(t)
 	p := newClient(t, srv.Handler())
@@ -181,6 +184,7 @@ var formRe = regexp.MustCompile(`(?s)<form method="post" action="([^"]+)">(.*?)<
 // Every form on the person view posts, with the CSRF token, to a handler the
 // other admin pages use, and each returns to the person.
 func TestPersonActionsUseTheExistingHandlers(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, c := peopleServer(t)
 	ctx := context.Background()
@@ -255,6 +259,7 @@ func TestPersonActionsUseTheExistingHandlers(t *testing.T) {
 
 // The Apps page's old address check opens the person.
 func TestAppsCheckRedirectsToPeople(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	_, _, c := peopleServer(t)
 	for _, q := range []string{"check", "address"} {
@@ -275,6 +280,7 @@ func TestAppsCheckRedirectsToPeople(t *testing.T) {
 
 // The addresses on the main admin pages link to the person.
 func TestAddressesLinkToThePerson(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, c := peopleServer(t)
 	amy := newClient(t, srv.Handler())
@@ -316,6 +322,7 @@ func openInvitationTo(t *testing.T, srv *Server, addr string) {
 
 // Only an administrator sees the People page.
 func TestPeopleIsAdminOnly(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, _ := peopleServer(t)
 	anon := newClient(t, srv.Handler())
@@ -335,6 +342,7 @@ func TestPeopleIsAdminOnly(t *testing.T) {
 
 // The invitations to an address are listed on the person.
 func TestPersonInvitations(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := peopleServer(t)
 	openInvitationTo(t, srv, "new@else.org")
@@ -349,6 +357,7 @@ func TestPersonInvitations(t *testing.T) {
 // back=person returns to the person only with a whole address: anything
 // else returns where the handler always did.
 func TestPersonBackNeedsAWholeAddress(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	_, _, c := peopleServer(t)
 	csrf := csrfOf(t, c, "/admin/people?email=amy%40example.com")
@@ -361,7 +370,6 @@ func TestPersonBackNeedsAWholeAddress(t *testing.T) {
 // A network assignment of a role other than User, stored before the store
 // refused one, gives nothing, so the person view shows no line for it.
 func TestPersonViewIgnoresALegacyNetworkRole(t *testing.T) {
-	standardOnly(t)
 	srv, _, _ := peopleServer(t)
 	ctx := context.Background()
 	w, err := srv.loadRolesWorld(ctx)

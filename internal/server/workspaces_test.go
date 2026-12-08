@@ -512,7 +512,6 @@ func TestCardAndNetworkGetNoTenant(t *testing.T) {
 // A workspace change needs the admin step: without it the post changes
 // nothing.
 func TestWorkspaceChangeNeedsAdminStep(t *testing.T) {
-	standardOnly(t)
 	srv, sender, _ := wsServer(t, func(c *config.Config) { c.TOTPEnabled = true })
 	provisionTOTP(t, srv, "admin@example.com")
 	admin := newClient(t, srv.Handler())
@@ -532,7 +531,6 @@ func TestWorkspaceChangeNeedsAdminStep(t *testing.T) {
 // Each workspace change is recorded in the admin audit and emailed to the
 // other administrators, and none names a workspace in the email subject.
 func TestWorkspaceChangeIsAuditedAndEmailed(t *testing.T) {
-	standardOnly(t)
 	srv, sender, _ := wsServer(t, nil)
 	admin := newClient(t, srv.Handler())
 	loginAs(t, admin, sender, "admin@example.com", nil)
@@ -586,6 +584,7 @@ func TestWorkspaceChangeIsAuditedAndEmailed(t *testing.T) {
 // unknown keyword naming a workspace is skipped, and a @tenant app's card
 // lines are skipped wherever they stand.
 func TestManifestCannotGrantMembership(t *testing.T) {
+	// Standard build only: the demonstration build refuses workspaces and @tenant apps.
 	standardOnly(t)
 	path := filepath.Join(t.TempDir(), "app-roles.tsv")
 	m := wsAppRoles +
@@ -617,7 +616,6 @@ func TestManifestCannotGrantMembership(t *testing.T) {
 // a person, a list, a domain group, a network or guests on the app's page,
 // and an invitation.
 func TestAppWideGrantRefusedInTenantApp(t *testing.T) {
-	standardOnly(t)
 	srv, sender, _ := wsServer(t, nil)
 	mustDomainGroup(t, srv, "staff", "example.com")
 	admin := newClient(t, srv.Handler())
@@ -666,7 +664,6 @@ func TestAppWideGrantRefusedInTenantApp(t *testing.T) {
 // Taking a role in one workspace leaves the same person's role in another
 // workspace of the app as it was.
 func TestRemovingRoleInOneWorkspaceLeavesTheOther(t *testing.T) {
-	standardOnly(t)
 	srv, sender, _ := wsServer(t, nil)
 	mustWorkspace(t, srv, "ledger", "north")
 	mustWorkspace(t, srv, "ledger", "south")
@@ -696,7 +693,6 @@ func TestRemovingRoleInOneWorkspaceLeavesTheOther(t *testing.T) {
 
 // A workspace ID is never used twice in an app, retired or not.
 func TestRetiredIdNotReusable(t *testing.T) {
-	standardOnly(t)
 	srv, sender, _ := wsServer(t, nil)
 	admin := newClient(t, srv.Handler())
 	loginAs(t, admin, sender, "admin@example.com", nil)
@@ -870,7 +866,6 @@ func TestTenantAppAttentionLines(t *testing.T) {
 // A workspace role must be one the app declares; anything else is refused
 // and nothing is given.
 func TestWorkspaceRoleMustBeDeclared(t *testing.T) {
-	standardOnly(t)
 	srv, sender, _ := wsServer(t, nil)
 	mustWorkspace(t, srv, "ledger", "north")
 	mustMember(t, srv, "ledger", "north", "amy@example.com", time.Time{})

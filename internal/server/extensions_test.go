@@ -10,22 +10,36 @@ import (
 	"net/url"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/breakglass"
+	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/otp"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
-// loginAs runs the full email-OTP flow and leaves the client holding a session.
+// loginAs signs a person in and leaves the client holding a session. In the
+// standard build it runs the full email-OTP flow. The demonstration build
+// takes no typed address (/request is closed), and its own sign-in
+// (/demo/start, /demo/send and /verify-code) admits only a persona's address,
+// which is never one a test grants a role to, so there loginAs finishes the
+// sign-in at the point /verify-code does after a correct code: the same role
+// lookup, session and cookies (completeLogin), without the code. The
+// demonstration's own sign-in is tested in signin_demo_test.go.
 func loginAs(t *testing.T, c *client, sender *captureSender, email string, form url.Values) {
 	t.Helper()
 	if form == nil {
 		form = url.Values{}
 	}
 	form.Set("email", email)
+	if config.Build != "standard" {
+		loginWithoutCode(t, c, sender, email, form)
+		return
+	}
 	// Drop any code captured by a previous login so code() waits for this login's
 	// fresh message rather than racing on a stale last (sends are detached).
 	sender.reset()
@@ -40,8 +54,48 @@ func loginAs(t *testing.T, c *client, sender *captureSender, email string, form 
 	}
 }
 
+// testServers records the server each test sender belongs to, so loginAs can
+// find it in the demonstration build.
+var testServers sync.Map
+
+// loginWithoutCode is loginAs for a build that has no /request: it makes the
+// session /verify-code makes for a correct code, and the client keeps the
+// cookies as a browser would.
+func loginWithoutCode(t *testing.T, c *client, sender *captureSender, email string, form url.Values) {
+	t.Helper()
+	v, ok := testServers.Load(sender)
+	if !ok {
+		t.Fatalf("no test server is recorded for the sender of %s", email)
+	}
+	srv := v.(*Server)
+	req := httptest.NewRequest(http.MethodPost, "/verify-code", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.RemoteAddr = "10.0.0.1:1234"
+	for _, ck := range c.cookies {
+		req.AddCookie(ck)
+	}
+	now := srv.now()
+	rd := authz.SafeRedirect(form.Get("rd"), srv.cfg.Domain, "")
+	role := srv.loginRole(req.Context(), email, srv.openForSignIn(req, rd))
+	if role == authz.RoleDeny {
+		t.Fatalf("%s may not sign in", email)
+	}
+	rec := httptest.NewRecorder()
+	srv.recordAuth(req, email, store.AuthEventVerify, store.AuthOutcomeOK)
+	srv.completeLogin(rec, req, email, role, rd, form.Get("remember") != "", false, 0, now)
+	if rec.Code != http.StatusFound {
+		t.Fatalf("sign-in status = %d", rec.Code)
+	}
+	for _, ck := range rec.Result().Cookies() {
+		if ck.MaxAge < 0 {
+			delete(c.cookies, ck.Name)
+		} else {
+			c.cookies[ck.Name] = ck
+		}
+	}
+}
+
 func TestRememberMeExtendsCookie(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.SessionRememberTTL = 720 * time.Hour
 	c := newClient(t, srv.Handler())
@@ -58,7 +112,6 @@ func TestRememberMeExtendsCookie(t *testing.T) {
 }
 
 func TestDefaultSessionShortCookie(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
@@ -69,7 +122,6 @@ func TestDefaultSessionShortCookie(t *testing.T) {
 }
 
 func TestDBGroupsSurfacedInHeader(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()
 	if err := srv.store.CreateGroup(ctx, "whitelisted", ""); err != nil {
@@ -135,6 +187,7 @@ func mintCardFor(t *testing.T, srv *Server, label, group, app string) string {
 }
 
 func TestBreakGlassGrantsAndLogs(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	token := mintCode(t, srv, "Assembly Lab 1", "plant_room_break_glass")
@@ -178,6 +231,7 @@ func TestBreakGlassRevokedDenied(t *testing.T) {
 }
 
 func TestBreakGlassSessionNotRenewed(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	// Make any read past the renew threshold.
@@ -197,6 +251,7 @@ func TestBreakGlassSessionNotRenewed(t *testing.T) {
 }
 
 func TestAdminRequiresAdminGroup(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -225,6 +280,7 @@ func TestAdminRequiresAdminGroup(t *testing.T) {
 }
 
 func TestAdminCreateCodeCSRF(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 
@@ -246,6 +302,7 @@ func TestAdminCreateCodeCSRF(t *testing.T) {
 }
 
 func TestAppSettingsOverrideBreakGlassTTL(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	srv.cfg.BreakGlassSessionTTL = time.Hour // env default
@@ -267,6 +324,7 @@ func TestAppSettingsOverrideBreakGlassTTL(t *testing.T) {
 }
 
 func TestBrandingLogoServed(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()
@@ -310,6 +368,7 @@ func TestBrandingLogoServed(t *testing.T) {
 }
 
 func TestAdminSettingsPageAndSave(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -402,6 +461,7 @@ func TestLogoCacheHeaders(t *testing.T) {
 // A logo saved in the admin UI reaches the sign-in page at once, despite the
 // logo cache.
 func TestLogoCacheClearedOnBrandingSave(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())

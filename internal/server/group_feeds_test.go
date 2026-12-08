@@ -228,6 +228,7 @@ func TestFeedDoesNotFollowRedirects(t *testing.T) {
 }
 
 func TestSyncedGroupIsReadOnlyOnAdminPages(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	var body atomic.Value
 	var hits atomic.Int32
@@ -474,6 +475,7 @@ func TestAlertListNamesTenThenCounts(t *testing.T) {
 // must still list it, with the reason and the Sync now button, rather than
 // leaving the overview's "needs attention" notice pointing at nothing.
 func TestGroupsPageListsFeedGroupBeforeFirstSuccessfulSync(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	var body atomic.Value
 	var hits atomic.Int32

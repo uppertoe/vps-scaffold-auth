@@ -46,6 +46,7 @@ func postRoutes(t *testing.T, file string) []string {
 // with the CSRF page before it acts. A route that checked something else
 // first, or forgot the check, would answer differently and fail here.
 func TestEveryAdminPostRequiresCSRF(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	mintCode(t, srv, "Lab 1", "reports") // so {id}=1 exists
@@ -84,6 +85,7 @@ func TestEveryAdminPostRequiresCSRF(t *testing.T) {
 // policy or with the gateway's origin, are tested by every admin test and
 // the e2e suite.
 func TestEveryAdminPostRequiresSameOrigin(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	mintCode(t, srv, "Lab 1", "reports")
@@ -138,6 +140,7 @@ func TestEveryAdminPostRequiresSameOrigin(t *testing.T) {
 // its CSRF token. None may set a session cookie. A sign-in form sends the
 // signed-in visitor on instead, still without acting, and mails no code.
 func TestEveryPublicPostRefusesASiblingHost(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	// Passkeys on, so their routes are reached rather than answering 404.
 	srv, sender := testServerWith(t, func(c *config.Config) { c.PasskeysEnabled = true })
@@ -199,6 +202,7 @@ var signInForms = map[string]bool{"/request": true, "/verify-code": true, "/totp
 // cookie value or card token appears in it. Addresses may appear; secrets
 // may not.
 func TestSecretsNeverReachTheLog(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	buf := proclogtest.Capture(t)
 

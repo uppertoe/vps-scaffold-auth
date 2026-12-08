@@ -82,6 +82,7 @@ const (
 )
 
 func TestCardSettingsHiddenUntilACardIsMade(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, c := hideAdmin(t, testAppRolesWithPaths)
 	body := page(t, c, "/admin/settings")
@@ -96,6 +97,7 @@ func TestCardSettingsHiddenUntilACardIsMade(t *testing.T) {
 
 // A withdrawn card still counts: the feature has been used.
 func TestCardSettingsShownForAWithdrawnCard(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, c := hideAdmin(t, testAppRolesWithPaths)
 	if _, err := srv.store.CreateBreakGlassCode(context.Background(), store.BreakGlassCode{
@@ -111,6 +113,7 @@ func TestCardSettingsShownForAWithdrawnCard(t *testing.T) {
 // A manifest that declares a card page shows the card settings, the key's
 // red row and the picker's card heading before any card is made.
 func TestCardsShownWhenTheManifestDeclaresThem(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	_, c := hideAdmin(t, testAppRolesWithPaths+"@card-page\tcaffeine\t/\tHome\n")
 	checkShown(t, "settings", page(t, c, "/admin/settings"), true, cardSettingsText, logoCardText)
@@ -119,6 +122,7 @@ func TestCardsShownWhenTheManifestDeclaresThem(t *testing.T) {
 }
 
 func TestAppsKeyRedRowHiddenUntilACardIsMade(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, c := hideAdmin(t, testAppRolesWithPaths)
 	checkShown(t, "apps, no card", page(t, c, "/admin/apps"), false, redRowText)
@@ -127,6 +131,7 @@ func TestAppsKeyRedRowHiddenUntilACardIsMade(t *testing.T) {
 }
 
 func TestAppsKeyAmberRowHiddenUntilGuestsOrANetworkHoldARole(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	for _, holder := range []store.RoleAssignment{
 		{App: "caffeine", Role: "user", Kind: store.AssignGuests},
@@ -142,6 +147,7 @@ func TestAppsKeyAmberRowHiddenUntilGuestsOrANetworkHoldARole(t *testing.T) {
 
 // The picker offers no card here, so its heading names people only.
 func TestPickerHeadingNamesCardsOnlyWhenItOffersOne(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	_, c := hideAdmin(t, testAppRolesWithPaths)
 	body := page(t, c, "/admin/apps/caffeine")
@@ -150,6 +156,7 @@ func TestPickerHeadingNamesCardsOnlyWhenItOffersOne(t *testing.T) {
 }
 
 func TestInvitationsHeaderHiddenUntilAnInvitationIsSent(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	const header = `<div class="rrow colhead"><div>Address</div>`
 	srv, c := hideAdmin(t, testAppRolesWithPaths)
@@ -171,6 +178,7 @@ func TestInvitationsHeaderHiddenUntilAnInvitationIsSent(t *testing.T) {
 }
 
 func TestFeedWordingHiddenUntilAFeedIsConfigured(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	const (
 		f1   = "Each list is kept by hand."
@@ -191,6 +199,7 @@ func TestFeedWordingHiddenUntilAFeedIsConfigured(t *testing.T) {
 // What is kept: the sidebar's cards item, the Home tiles with the new card
 // wording, the Invitations tab, the Guests option and the reach ladder.
 func TestUnusedFeaturesKeptWhereProposed(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	_, c := hideAdmin(t, testAppRolesWithPaths)
 	home := page(t, c, "/admin/")

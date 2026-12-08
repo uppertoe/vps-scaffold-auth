@@ -126,7 +126,6 @@ func fixedClock(srv *Server) {
 // A person, a network reader and a refusal: the assertion's claims are the
 // headers of the same answer, and a refusal carries none.
 func TestAssertionForAPersonAndANetwork(t *testing.T) {
-	standardOnly(t)
 	srv, sender := rolesServer(t, "rdh=10.0.0.0/8")
 	withSigner(t, srv)
 	mustDomainGroup(t, srv, "staff", "example.com")
@@ -160,6 +159,7 @@ func TestAssertionForAPersonAndANetwork(t *testing.T) {
 // by policy.Decide and admit, which TestAssertionForAPersonAndANetwork
 // covers.)
 func TestAssertionForACard(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, _, admin := cardRolesAdmin(t, "RDH=10.0.0.0/8")
 	withSigner(t, srv)
@@ -177,6 +177,7 @@ func TestAssertionForACard(t *testing.T) {
 
 // A guest is a person in the app open to guests, and is refused elsewhere.
 func TestAssertionForAGuest(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	withSigner(t, srv)
@@ -193,7 +194,6 @@ func TestAssertionForAGuest(t *testing.T) {
 // Without AUTH_SIGNING_KEY, an admitted request's Remote-Assertion is empty,
 // so that a guard's copy is empty too, and nothing is signed.
 func TestNoSigningKeyNoAssertion(t *testing.T) {
-	standardOnly(t)
 	srv, sender := rolesServer(t, "")
 	if srv.signer != nil {
 		t.Fatal("a signer without AUTH_SIGNING_KEY")

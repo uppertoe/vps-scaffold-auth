@@ -42,6 +42,7 @@ func fromIP(ip string) map[string]string { return map[string]string{"X-Forwarded
 // sent, the right code is refused without being compared, and the page says
 // why. The next day the address signs in again.
 func TestDailyWrongCodeCapStopsFreshCodes(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender, tick := dailyWrongServer(t)
 	const addr = "user@example.com"
@@ -127,6 +128,7 @@ func codeTrace(t *testing.T, srv *Server, tick func(time.Duration), addr string)
 // sign in and one that may not (a decoy): every page, status and cookie
 // along the way matches.
 func TestDailyWrongCodeCapMatchesForDecoy(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender, tick := dailyWrongServer(t)
 	real := codeTrace(t, srv, tick, "user@example.com")
@@ -150,6 +152,7 @@ func TestDailyWrongCodeCapMatchesForDecoy(t *testing.T) {
 // Reaching the cap tells the administrators once, about an address that may
 // sign in only; a decoy address reaching it tells nobody.
 func TestDailyWrongCodeCapAlertsOnce(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, tick := dailyWrongServer(t)
 	codeTrace(t, srv, tick, "nobody@outsider.com")
@@ -170,6 +173,7 @@ func TestDailyWrongCodeCapAlertsOnce(t *testing.T) {
 // An invitation's code step uses the same cap: at the cap the right code is
 // refused on the invitation's own page, and "Send a new code" sends none.
 func TestDailyWrongCodeCapOnAnInvitation(t *testing.T) {
+	// Standard build only: invitations are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender, ml, c := inviteAdmin(t)
 	srv.cfg.OTPMaxAttempts = 10

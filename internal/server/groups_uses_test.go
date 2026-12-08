@@ -16,6 +16,7 @@ import (
 // groups that include it and the apps that read its members. A group with no
 // use at all is marked as not used by any app.
 func TestGroupsShowEveryUse(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	ctx := context.Background()
@@ -58,6 +59,7 @@ func TestGroupsShowEveryUse(t *testing.T) {
 }
 
 func TestGroupLabelEdit(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServerNoStaff(t, nil)
 	ctx := context.Background()

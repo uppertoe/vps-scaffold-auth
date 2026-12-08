@@ -244,10 +244,12 @@ func testServerNoStaff(t testing.TB, adjust func(*config.Config)) (*Server, *cap
 	// it on, so a session a test starts on a fake clock is never taken for
 	// one from before the release.
 	srv.guestsReleasedAt = time.Time{}
+	testServers.Store(sender, srv)
 	return srv, sender
 }
 
 func TestAdminGetsAdminGroup(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -270,6 +272,7 @@ func TestHealthz(t *testing.T) {
 // An administrator removed from ADMIN_EMAILS loses the admin UI at once, not
 // at cookie expiry: the admin gate re-checks the current policy.
 func TestRemovedAdminLosesAdminUI(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -291,6 +294,7 @@ func TestRemovedAdminLosesAdminUI(t *testing.T) {
 // looked as though the sign-in had failed. A visitor with no session is still
 // sent to sign in.
 func TestNonAdminSeesNoAccessOnAdminPages(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	user := newClient(t, srv.Handler())

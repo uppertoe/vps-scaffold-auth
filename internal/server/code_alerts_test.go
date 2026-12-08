@@ -39,6 +39,7 @@ func dailyServer(t *testing.T, daily int) (*Server, *captureSender) {
 // The daily ceiling bounds a flood that stays under the hourly one, and the
 // owner's usual network still gets a code.
 func TestDailyCeilingBoundsASlowFlood(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := dailyServer(t, 3)
 	loginAs(t, newClient(t, srv.Handler()), sender, "owner@example.com", nil) // from 10.0.0.1, spends one
@@ -58,6 +59,7 @@ func TestDailyCeilingBoundsASlowFlood(t *testing.T) {
 // Reaching the daily ceiling tells every administrator, once a day for the
 // address however often it is reached.
 func TestDailyCeilingAlertsAdministratorsOnce(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := dailyServer(t, 1)
 	srv.cfg.AdminEmails = []string{"admin@example.com", "boss@example.com"}
@@ -104,6 +106,7 @@ func TestNoCodeAlertForAnAddressNotPermitted(t *testing.T) {
 
 // Many addresses at once cannot flood the administrators.
 func TestCodeAlertsAreCappedPerDay(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := dailyServer(t, 1)
 	for a := 0; a < maxCodeAlertsPerDay+3; a++ {
@@ -130,6 +133,7 @@ func TestCodeAlertsAreCappedPerDay(t *testing.T) {
 // A code destroyed by wrong guesses from several networks tells the
 // administrators; wrong guesses short of the total do not.
 func TestBurnedCodeAlertsAdministrators(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) {
 		c.OTPMaxAttempts = 2

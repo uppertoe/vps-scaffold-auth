@@ -32,6 +32,7 @@ func sideNav(t *testing.T, page string) string {
 // of them is marked as the current page, the one the page belongs to. A
 // section of several pages shows them as sub-tabs, one of them current.
 func TestEveryAdminPageIsInTheShell(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	manifest := filepath.Join(t.TempDir(), "app-roles.tsv")
 	if err := os.WriteFile(manifest, []byte(testCardManifest), 0o600); err != nil {
@@ -133,6 +134,7 @@ func TestEveryAdminPageIsInTheShell(t *testing.T) {
 // The admin pages' fonts are served from this host, under the admin door,
 // and the admin pages' policy allows fonts from this host only.
 func TestAdminFontsServedFromSelf(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	anon := newClient(t, srv.Handler())

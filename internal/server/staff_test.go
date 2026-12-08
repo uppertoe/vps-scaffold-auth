@@ -126,6 +126,7 @@ func TestWhoIsStaff(t *testing.T) {
 // host is a guest. Removing the domain group's last role ends the staff
 // session at its next request.
 func TestStaffSignIn(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := staffServer(t, "")
 	if page := newClient(t, srv.Handler()).get("/login", nil).Body.String(); !strings.Contains(page, "This page is for <strong>example.com") {
@@ -240,6 +241,7 @@ func TestRefusedListsStrippedFromOutsiders(t *testing.T) {
 
 // The Groups page marks a stranger, and not a member of staff, as not staff.
 func TestGroupsPageMarksOutsiders(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := staffServer(t, "")
 	ctx := context.Background()
@@ -268,7 +270,6 @@ func TestGroupsPageMarksOutsiders(t *testing.T) {
 // whose domain leaves every domain group but who still holds a role becomes
 // a member.
 func TestDomainGroupChangesTheTierAtTheNextRequest(t *testing.T) {
-	standardOnly(t)
 	srv, sender := staffServer(t, "")
 	ctx := context.Background()
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignPerson, Ref: "p@elsewhere.org", How: store.AssignedByAdmin})
@@ -305,6 +306,7 @@ func TestDomainGroupChangesTheTierAtTheNextRequest(t *testing.T) {
 // signs in again. insights-admins is staff only, so the guest holds no role
 // through it and stays a guest rather than a member.
 func TestGuestStaysAGuestWhenItsDomainBecomesStaff(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := staffServer(t, "")
 	ctx := context.Background()
@@ -398,6 +400,7 @@ func TestStaffFromGroupsOrder(t *testing.T) {
 // deleting the group each apply at once, without waiting for the role
 // cache, and the other administrators are emailed about the group.
 func TestDomainGroupChangesApplyAtOnce(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	path := filepath.Join(t.TempDir(), "app-roles.tsv")
 	if err := os.WriteFile(path, []byte(testAppRolesWithPaths), 0o600); err != nil {
@@ -475,6 +478,7 @@ func (assignmentsReadFail) ListRoleAssignments(context.Context, string) ([]store
 // the members endpoint, fails a feed sync and says so at start; once the
 // data can be read, the same session works.
 func TestRoleDataNeverLoaded(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	var body atomic.Value
 	var hits atomic.Int32

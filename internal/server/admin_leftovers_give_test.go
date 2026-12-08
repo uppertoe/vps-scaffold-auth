@@ -10,6 +10,7 @@ import (
 )
 
 func TestRemovedAppPageGivesNothingOnReviewOrEdit(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	mustDomainGroup(t, srv, "staff", "example.com")

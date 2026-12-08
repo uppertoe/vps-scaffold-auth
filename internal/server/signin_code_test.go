@@ -19,6 +19,7 @@ import (
 )
 
 func TestFullLoginCycle(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -59,6 +60,7 @@ func TestFullLoginCycle(t *testing.T) {
 }
 
 func TestWrongCodeRejected(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -80,6 +82,7 @@ func TestWrongCodeRejected(t *testing.T) {
 // counter) intact, so a back-button / refresh / new-tab re-request can't reset
 // the brute-force cap or spam the inbox. The original code must still verify.
 func TestResendWithinCooldownIsNoOp(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.OTPResendCooldown = time.Minute
@@ -118,6 +121,7 @@ func TestResendWithinCooldownIsNoOp(t *testing.T) {
 // It burns attempts to one below the cap, resends within the cooldown, then
 // confirms the next wrong code locks out rather than starting a fresh budget.
 func TestResendWithinCooldownDoesNotResetAttempts(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	srv.cfg.OTPResendCooldown = time.Minute // OTPMaxAttempts stays at the default 5
@@ -151,6 +155,7 @@ func TestResendWithinCooldownDoesNotResetAttempts(t *testing.T) {
 // re-request behaves as normal: a fresh code is minted and emailed, and the
 // stale code is overwritten (SaveCode resets the row), so it no longer verifies.
 func TestResendAfterCooldownMintsFresh(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.OTPResendCooldown = time.Minute
@@ -191,6 +196,7 @@ func TestResendAfterCooldownMintsFresh(t *testing.T) {
 // path (insert-if-absent) rather than overwriting a code it can no longer
 // re-deliver. The still-live code must keep working.
 func TestResendOverSendLimitDoesNotClobber(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.OTPResendCooldown = time.Minute
@@ -222,6 +228,7 @@ func TestResendOverSendLimitDoesNotClobber(t *testing.T) {
 }
 
 func TestDisallowedEmailNoCodeButSameResponse(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -242,6 +249,7 @@ func TestDisallowedEmailNoCodeButSameResponse(t *testing.T) {
 // code page with "Incorrect code" — a difference that would reveal allow-list
 // (e.g. admin) membership.
 func TestVerifyCodeDoesNotEnumerate(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, _ := testServer(t)
 
@@ -272,6 +280,7 @@ func TestVerifyCodeDoesNotEnumerate(t *testing.T) {
 // attempt-cap state machine as a permitted one (rather than reporting ConsumeNoCode
 // forever), so the cap can't be used as a second enumeration signal.
 func TestDecoyAddressHitsAttemptCap(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -290,6 +299,7 @@ func TestDecoyAddressHitsAttemptCap(t *testing.T) {
 // cookie alone is fragile (it expires with OTP_TTL and a parallel /request
 // overwrites it), and the form is the only other place rd can survive.
 func TestCodeFormCarriesRedirect(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -337,6 +347,7 @@ func TestVerifyCodeLostStateCarriesRedirect(t *testing.T) {
 // an already-authenticated user lands on the login page (the "stuck on auth"
 // reports). The page CSP forbids JS, so this can only be fixed server-side.
 func TestVerifyCodeDoubleSubmitForwardsToApp(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -378,6 +389,7 @@ func TestVerifyCodeDoubleSubmitForwardsToApp(t *testing.T) {
 // the form the user actually completes (the posted rd), not whichever tab last
 // wrote the cookie.
 func TestVerifyCodePostedRedirectBeatsClobberedState(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -411,6 +423,7 @@ func TestVerifyCodePostedRedirectBeatsClobberedState(t *testing.T) {
 // A tampered posted rd must not become an open redirect: it is validated and,
 // when invalid, the state cookie's destination still governs.
 func TestVerifyCodeRejectsForeignPostedRedirect(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -431,6 +444,7 @@ func TestVerifyCodeRejectsForeignPostedRedirect(t *testing.T) {
 // under the session cookie's name it must not read as a session, let alone one
 // that renewal would upgrade to the claimed address's real groups.
 func TestStateCookieCannotBecomeSession(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -460,6 +474,7 @@ func TestStateCookieCannotBecomeSession(t *testing.T) {
 // within the cooldown neither resets its attempt counter, and after the
 // cooldown both do. Any difference would reveal allow-list membership.
 func TestResendTransitionsMatchForDecoy(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	srv.cfg.OTPMaxAttempts = 2
@@ -518,6 +533,7 @@ func (recentCheckFails) HasRecentCode(context.Context, string, time.Time) (bool,
 // and its attempt counters survive, so a transient error cannot hand a
 // guesser a fresh budget.
 func TestRecentCodeReadErrorKeepsCounters(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	srv.cfg.OTPMaxAttempts = 2

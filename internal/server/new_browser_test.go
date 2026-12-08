@@ -60,6 +60,7 @@ func codeSignIn(t *testing.T, c *client, sender *captureSender, addr string, hdr
 // is notified, with the approved wording, the device and how they signed in;
 // their first sign-in ever, and a browser that has signed in before, are not.
 func TestNewBrowserNoticeAfterACode(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	at := time.Date(2026, 12, 7, 10, 0, 0, 0, srv.loc)
@@ -98,6 +99,7 @@ func TestNewBrowserNoticeAfterACode(t *testing.T) {
 // Without a device summary, ", on <device>" is left out, as in the passkey
 // notices.
 func TestNewBrowserNoticeWithoutADevice(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	at := time.Date(2026, 12, 7, 10, 0, 0, 0, srv.loc)
@@ -113,6 +115,7 @@ func TestNewBrowserNoticeWithoutADevice(t *testing.T) {
 
 // A passkey sign-in on a new browser says so.
 func TestNewBrowserNoticeAfterAPasskey(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	at := time.Now().Truncate(time.Second)
@@ -139,6 +142,7 @@ func TestNewBrowserNoticeAfterAPasskey(t *testing.T) {
 // Accepting an invitation is a sign-in with a code: an address that had
 // signed in before is notified when it accepts on a new browser.
 func TestNewBrowserNoticeOnAnInvitation(t *testing.T) {
+	// Standard build only: invitations are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender, ml, c := inviteAdmin(t)
 	at := time.Now().Truncate(time.Second)
@@ -170,6 +174,7 @@ func TestNewBrowserNoticeOnAnInvitation(t *testing.T) {
 
 // A guest's sign-in, however many browsers it comes from, is never notified.
 func TestNewBrowserNoticeLeavesOutGuests(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	at := time.Now().Truncate(time.Second)
@@ -186,6 +191,7 @@ func TestNewBrowserNoticeLeavesOutGuests(t *testing.T) {
 
 // A card's session is never notified: it has no address to tell.
 func TestNewBrowserNoticeLeavesOutCards(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	at := time.Now().Truncate(time.Second)
@@ -211,6 +217,7 @@ func TestNewBrowserNoticeLeavesOutCards(t *testing.T) {
 // counted in the database: a new Server on the same database sends no second
 // one that day, and the next day sends again. Another address is unaffected.
 func TestNewBrowserNoticeOncePerDayAcrossARestart(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	at := time.Date(2026, 12, 7, 9, 0, 0, 0, srv.loc)
@@ -281,6 +288,7 @@ func (f *failingSender) Send(ctx context.Context, m email.Message) error {
 // A refused or slow notice neither fails nor delays the sign-in, and a
 // refused one is forgotten, so a later sign-in that day sends it.
 func TestNewBrowserNoticeFailureDoesNotAffectSignIn(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	at := time.Date(2026, 12, 7, 10, 0, 0, 0, srv.loc)
@@ -332,6 +340,7 @@ func (failingMarks) MarkNewBrowserNotice(context.Context, string, string) (bool,
 
 // A store that cannot record the day sends nothing and fails no sign-in.
 func TestNewBrowserNoticeStoreFailureDoesNotAffectSignIn(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	at := time.Date(2026, 12, 7, 10, 0, 0, 0, srv.loc)
@@ -365,6 +374,7 @@ func TestNewBrowserNoticeEscapes(t *testing.T) {
 // An administrator's removal of a person's passkeys tells the person, with
 // the approved wording; a removal that found none sends nothing.
 func TestAdminRemovingPasskeysNotifies(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	at := time.Date(2026, 12, 7, 10, 0, 0, 0, srv.loc)
@@ -439,6 +449,7 @@ func signedOutLater(srv *Server, c *client) *client {
 // days, with the session renewed in between, sends no notice. A new browser
 // still gets one.
 func TestNewBrowserNoticeRemembersTheBrowserForMonths(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) { c.SessionRememberTTL = 30 * 24 * time.Hour })
 	at := time.Date(2026, 1, 5, 9, 0, 0, 0, srv.loc)
@@ -482,6 +493,7 @@ func TestNewBrowserNoticeRemembersTheBrowserForMonths(t *testing.T) {
 // A shared computer that ten people sign in on is remembered for each of
 // them: after the first time, none is told the browser is new.
 func TestNewBrowserNoticeSharedBrowser(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	at := time.Date(2026, 12, 7, 8, 0, 0, 0, srv.loc)
@@ -511,6 +523,7 @@ func TestNewBrowserNoticeSharedBrowser(t *testing.T) {
 // another address, one changed by a character, one made with another key,
 // and one that is not an entry at all each leave the notice to be sent.
 func TestNewBrowserNoticeIgnoresForgedCookies(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	at := time.Date(2026, 12, 7, 8, 0, 0, 0, srv.loc)
@@ -579,6 +592,7 @@ func TestSeenBrowserKeepsTheNewest(t *testing.T) {
 // a browser that signed in before it, an intruder's included, causes a
 // notice at its next sign-in. An ordinary sign-out does not.
 func TestNewBrowserNoticeAfterSignOutEverywhere(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	at := time.Date(2026, 12, 7, 10, 0, 0, 0, srv.loc)

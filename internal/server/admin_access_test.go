@@ -51,6 +51,7 @@ func TestAccessLogFoldsEachSignInIntoOneRow(t *testing.T) {
 // A day of visits to one site is one row on the page, and the filters narrow
 // both the sites and the sign-ins.
 func TestAccessLogShowsOneRowPerPersonAndSite(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()
@@ -105,6 +106,7 @@ func TestAccessLogShowsOneRowPerPersonAndSite(t *testing.T) {
 // problem filters. A break-glass card, which has no person view, keeps the
 // Filter link.
 func TestAccessLogAddressOpensThePersonAndFilters(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()

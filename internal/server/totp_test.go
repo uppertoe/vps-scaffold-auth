@@ -51,6 +51,7 @@ func stepUp(t *testing.T, c *client, code, rd string) *httptest.ResponseRecorder
 // ordinary user's until the admin door. The admin pages send the
 // administrator to the door, which returns them where they were.
 func TestAdminSignsInWithoutTOTP(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.TOTPEnabled = true
@@ -78,6 +79,7 @@ func TestAdminSignsInWithoutTOTP(t *testing.T) {
 // The admin door with a provisioned secret: a valid code gives the session the
 // admin tier and returns to the page asked for.
 func TestAdminDoorGivesAdminTier(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.TOTPEnabled = true
@@ -116,6 +118,7 @@ func TestAdminDoorGivesAdminTier(t *testing.T) {
 // session lasts; then the admin group leaves the apps' headers at once and
 // the admin pages ask again. The session itself carries on.
 func TestAdminTierLapsesAfterTwelveHours(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.TOTPEnabled = true
@@ -143,6 +146,7 @@ func TestAdminTierLapsesAfterTwelveHours(t *testing.T) {
 // Removing an address from ADMIN_EMAILS takes the admin group out of the apps'
 // headers at the next request, not at the next scheduled renewal.
 func TestDemotedAdminLosesAdminGroupAtNextRequest(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.TOTPEnabled = true
@@ -165,6 +169,7 @@ func TestDemotedAdminLosesAdminGroupAtNextRequest(t *testing.T) {
 // nothing is self-enrolled from the inbox, and an attempt with nothing but
 // the session (an empty or guessed code) makes no secret.
 func TestTOTPNoSelfEnrolment(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.TOTPEnabled = true
@@ -194,6 +199,7 @@ func TestTOTPNoSelfEnrolment(t *testing.T) {
 // A TOTP code stays valid for its whole step; a second use of the same code is
 // refused, even in another session.
 func TestTOTPCodeCannotBeReplayed(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.TOTPEnabled = true
@@ -216,6 +222,7 @@ func TestTOTPCodeCannotBeReplayed(t *testing.T) {
 // refused on another browser after a restart, which empties the gateway's
 // memory (G84). Before the fix, the restart let it through.
 func TestTOTPCodeRefusedAfterARestart(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.TOTPEnabled = true
@@ -253,6 +260,7 @@ func (stepFails) UseTOTPStep(context.Context, string, string, int64, int64) (boo
 // before the admin step is granted, so a crash or a failed write cannot leave
 // a granted step whose code could be used again.
 func TestTOTPCodeStepUnrecordedGrantsNothing(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.TOTPEnabled = true
@@ -279,6 +287,7 @@ func TestTOTPCodeStepUnrecordedGrantsNothing(t *testing.T) {
 // A stored step far beyond the clock, as a clock that ran ahead would leave,
 // does not lock the administrator out: the next right code replaces it.
 func TestTOTPStepAheadOfTheClockIsReplaced(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.TOTPEnabled = true
@@ -301,6 +310,7 @@ func TestTOTPStepAheadOfTheClockIsReplaced(t *testing.T) {
 // step, whatever the memory guard decides, since the stored step is written
 // in one statement.
 func TestTOTPCodeRacedOnTwoBrowsers(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.TOTPEnabled = true
@@ -350,6 +360,7 @@ func TestTOTPCodeRacedOnTwoBrowsers(t *testing.T) {
 // The door's form needs its CSRF token and the same-origin check, and a POST
 // with no session goes to sign in with the door as the destination.
 func TestAdminDoorNeedsTokenAndSession(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.TOTPEnabled = true
@@ -379,6 +390,7 @@ func TestAdminDoorNeedsTokenAndSession(t *testing.T) {
 // Turning TOTP on takes the admin tier from every session that lacks the
 // second step, at its next request, and the admin door restores it.
 func TestEnablingTOTPReChallengesExistingAdminSession(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t) // TOTP off: the email code alone gives the admin tier
 	c := newClient(t, srv.Handler())
@@ -411,6 +423,7 @@ func TestEnablingTOTPReChallengesExistingAdminSession(t *testing.T) {
 // before the check, so there is no window in which every submission passes a
 // not-yet-updated counter.
 func TestTOTPAttemptCapHoldsUnderConcurrency(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.TOTPEnabled = true
@@ -472,6 +485,7 @@ func (reserveFails) ReserveTOTPAttempt(context.Context, string, time.Duration, t
 // must not switch off during a store outage. The admin gets a temporary
 // refusal and no admin tier, even with the correct code.
 func TestTOTPRefusesWhenAttemptCannotBeRecorded(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.TOTPEnabled = true
@@ -497,6 +511,7 @@ func TestTOTPRefusesWhenAttemptCannotBeRecorded(t *testing.T) {
 // cannot pass the step, even with a right code, the refusal is logged, and
 // the stored value is left as it was rather than sealed in place.
 func TestUnsealedTOTPSecretFailsClosed(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.TOTPEnabled = true
@@ -541,7 +556,6 @@ func TestUnsealedTOTPSecretFailsClosed(t *testing.T) {
 
 // A card whose stored code is in clear draws no QR, as before.
 func TestUnsealedCardCodeDrawsNoQR(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	id, err := srv.store.CreateBreakGlassCode(context.Background(), store.BreakGlassCode{
 		Label: "Workshop 9", App: "handbook", Role: store.RoleUser, TokenEnc: "in-clear", TokenHash: "h9",

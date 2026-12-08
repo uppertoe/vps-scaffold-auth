@@ -16,6 +16,7 @@ import (
 // written (the fixed bytes in passkeytest) signs in through the handler, so a
 // change to the verifier cannot quietly require everyone to add theirs again.
 func TestStoredPasskeySignsInThroughTheHandler(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, _ := pkServer(t, nil)
 	a := passkeytest.Stored()
@@ -44,6 +45,7 @@ func TestStoredPasskeySignsInThroughTheHandler(t *testing.T) {
 
 // The algorithm is stored with each passkey at registration.
 func TestRegistrationStoresTheAlgorithm(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	c := newClient(t, srv.Handler())
@@ -60,6 +62,7 @@ func TestRegistrationStoresTheAlgorithm(t *testing.T) {
 // sign-in with the usual wording, though its key and signature are good, so
 // withdrawing an algorithm needs no other change.
 func TestStoredPasskeyWithAnUnlistedAlgorithmIsRefused(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, _ := pkServer(t, nil)
 	a := passkeytest.Stored()

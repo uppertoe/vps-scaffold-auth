@@ -65,6 +65,7 @@ func noticesTo(sender *captureSender, to, subject string) int {
 // out one of the others after confirming it in place. The person is emailed
 // and the sign-in audit records it; the administrators are not emailed.
 func TestOwnSessionsPage(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServerWith(t, nil)
 	anyGuard(t, srv)
@@ -142,6 +143,7 @@ func TestOwnSessionsPage(t *testing.T) {
 // One person can neither see nor end another's sessions, whatever row ID
 // they post; nor can they end their own current session as "another".
 func TestOwnSessionsAreOnlyThePersons(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	anyGuard(t, srv)
@@ -192,6 +194,7 @@ func TestOwnSessionsAreOnlyThePersons(t *testing.T) {
 
 // Every post needs the form token and a same-origin form.
 func TestOwnSessionsPostsNeedTheFormToken(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	anyGuard(t, srv)
@@ -232,7 +235,6 @@ func TestOwnSessionsPostsNeedTheFormToken(t *testing.T) {
 // and keeps this browser signed in, under a new token, so a copy of this
 // browser's cookie ends too. It is audited and emailed to the person.
 func TestOwnSignOutEveryOtherDevice(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	anyGuard(t, srv)
 	phone, tablet, laptop, bob := newClient(t, srv.Handler()), newClient(t, srv.Handler()), newClient(t, srv.Handler()), newClient(t, srv.Handler())
@@ -292,6 +294,7 @@ func TestOwnSignOutEveryOtherDevice(t *testing.T) {
 // A session ended while the person's own request was on its way ends
 // nothing: a stolen copy that has been signed out cannot sign its owner out.
 func TestOwnSessionEndedMeanwhileEndsNothing(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	phone, laptop := newClient(t, srv.Handler()), newClient(t, srv.Handler())
@@ -314,6 +317,7 @@ func TestOwnSessionEndedMeanwhileEndsNothing(t *testing.T) {
 // through it; a guest's and a member's have the page. A guest ends only its
 // own sessions: a card's session is never one of them.
 func TestOwnSessionsRefuseCardsAndGuests(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	anyGuard(t, srv)
@@ -373,6 +377,7 @@ func TestOwnSessionsRefuseCardsAndGuests(t *testing.T) {
 // person's bare address: it is not listed, and neither "Sign out" nor "every
 // other device" ends it.
 func TestOwnSessionsNeverIncludeACardSession(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	amy := newClient(t, srv.Handler())
@@ -404,6 +409,7 @@ func TestOwnSessionsNeverIncludeACardSession(t *testing.T) {
 // the session at its next request. Both rotations are checked: the person's
 // "every other device" and an administrator's "Sign out everyone".
 func TestRotationKeepsGroupsStale(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	for _, admin := range []bool{false, true} {
 		srv, sender := testServer(t)
@@ -475,6 +481,7 @@ func (f *rotationFailStore) DeleteSessions(ctx context.Context, ids []int64) err
 // the person or administrator is told: every session goes on, including a
 // copy of this browser's cookie, and nothing is audited or emailed as done.
 func TestFailedRotationChangesNothing(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	for _, admin := range []bool{false, true} {
 		for _, failCreate := range []bool{true, false} {
