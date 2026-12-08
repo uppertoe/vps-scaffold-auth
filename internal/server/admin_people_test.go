@@ -89,11 +89,11 @@ func TestPersonViewMatchesVerify(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		sub, _, raw, err := srv.personSubject(ctx, who.addr)
+		sub, _, _, err := srv.personSubject(ctx, who.addr)
 		if err != nil {
 			t.Fatal(err)
 		}
-		apps, _ := srv.personReach(world, sub, raw)
+		apps := srv.personReach(world, sub)
 		if len(apps) != len(srv.appRoles.Apps) {
 			t.Fatalf("%s: %d apps listed, want %d", who.addr, len(apps), len(srv.appRoles.Apps))
 		}
@@ -117,40 +117,109 @@ func TestPersonViewMatchesVerify(t *testing.T) {
 	}
 }
 
-// The person view says why, one line for each way a role is held, and why
-// an app is closed.
-func TestPersonViewSaysWhy(t *testing.T) {
+// gridRow is one row of the person view's grid of roles, as its cells' text,
+// and whether it carries an End form.
+type gridRow struct {
+	Cells []string
+	End   bool
+	Icon  string
+}
+
+var (
+	gridRowRe  = regexp.MustCompile(`(?s)<div class="pv-grow">(.*?)\n    </div>`)
+	gridCellRe = regexp.MustCompile(`(?s)<div[^>]*>(.*?)</div>`)
+	tagRe      = regexp.MustCompile(`(?s)<[^>]*>`)
+	iconRe     = regexp.MustCompile(`<use href="#([a-z-]+)"`)
+)
+
+// personGrid reads the rows of the grid of roles from a person view.
+func personGrid(page string) []gridRow {
+	var out []gridRow
+	for _, m := range gridRowRe.FindAllStringSubmatch(page, -1) {
+		r := gridRow{End: strings.Contains(m[1], `name="take"`)}
+		if ic := iconRe.FindStringSubmatch(m[1]); ic != nil {
+			r.Icon = ic[1]
+		}
+		for _, c := range gridCellRe.FindAllStringSubmatch(m[1], -1) {
+			r.Cells = append(r.Cells, strings.TrimSpace(html.UnescapeString(tagRe.ReplaceAllString(c[1], ""))))
+		}
+		out = append(out, r)
+	}
+	return out
+}
+
+// gridFind is the row of an app and a source phrase.
+func gridFind(t *testing.T, rows []gridRow, app, source string) gridRow {
+	t.Helper()
+	for _, r := range rows {
+		if len(r.Cells) >= 5 && strings.HasSuffix(r.Cells[0], app) && strings.Contains(r.Cells[2], source) {
+			return r
+		}
+	}
+	t.Fatalf("no row for %s held through %q in %+v", app, source, rows)
+	return gridRow{}
+}
+
+// The person view has one row in the grid for each way a role is held, with
+// the approved phrase and icon for its source, and says what is not open.
+func TestPersonViewGridHasARowForEachSource(t *testing.T) {
 	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	_, _, c := peopleServer(t)
 	page := html.UnescapeString(c.get("/admin/people?email=AMY%40Example.com", nil).Body.String())
-	for _, want := range []string{
-		"<h1>amy@example.com</h1>",
-		"amy can open 4 of 7 apps and 1 more on the RDH network",
-		"as everyone at @example.com",
-		`on the list <a href="/admin/groups/team">Team</a>`,
-		"given directly until ",
-		"because anyone may sign up",
-		"on the RDH network, only while they are on it",
-		"Nobody has been given a role in shut.",
-		">Staff<", `<a href="/admin/groups/` + staffHarnessGroup + `">`,
-		">Seniors<", ">Team<",
-		"Only the last 30 days, the latest 200 sign-in records and the latest 250 admin actions are searched.",
-	} {
+	for _, want := range []string{"<h1>amy@example.com</h1>", ">Staff<", `<a href="/admin/groups/` + staffHarnessGroup + `">example.com</a>`,
+		"Staff, through the trusted organisation example.com", "Credentialed as", "Grant a role",
+		"Only the last 30 days, the latest 200 sign-in records and the latest 250 admin actions are searched."} {
 		if !strings.Contains(page, want) {
-			t.Errorf("amy's view lacks %q in %s", want, regexp.MustCompile(`\w+ can open \d+ of \d+ apps[^<]*`).FindString(page))
+			t.Errorf("amy's view lacks %q", want)
+		}
+	}
+	rows := personGrid(page)
+	for _, w := range []struct{ app, source, icon string }{
+		{"harness", "Everyone at example.com", "k-domain"},
+		{"lst", "The Team group", "k-list"},
+		{"per", "A grant to amy", "k-person"},
+		{"net", "The RDH network", "k-net"},
+	} {
+		if r := gridFind(t, rows, w.app, w.source); r.Icon != w.icon {
+			t.Errorf("%s through %q has icon %q, want %q", w.app, w.source, r.Icon, w.icon)
+		}
+	}
+	// Two roles in one app, from two sources, are two rows.
+	n := 0
+	for _, r := range rows {
+		if strings.HasSuffix(r.Cells[0], "per") {
+			n++
+		}
+	}
+	if n < 2 {
+		t.Errorf("per has %d rows, want one for each of its two sources: %+v", n, rows)
+	}
+	m := regexp.MustCompile(`amy holds roles in (\d+) of 7 apps`).FindStringSubmatch(page)
+	if m == nil {
+		t.Fatal("no heading")
+	}
+	if want := strconv.Itoa(distinctApps(rows)); m[1] != want {
+		t.Errorf("the heading counts %s apps, the grid has %s", m[1], want)
+	}
+	if !strings.Contains(page, "shut are not open to amy.") && !strings.Contains(page, "shut is not open to amy.") && !strings.Contains(page, " and shut are not open to amy.") {
+		t.Errorf("no line naming shut as not open: %s", regexp.MustCompile(`[^>]*not open to[^<]*`).FindString(page))
+	}
+	// A guest sees the guests' source.
+	page = html.UnescapeString(c.get("/admin/people?email=nobody%40else.org", nil).Body.String())
+	rows = personGrid(page)
+	if r := gridFind(t, rows, "apply", msgWhyGuests); r.Icon != "k-guest" {
+		t.Errorf("the guests' source has icon %q", r.Icon)
+	}
+	for _, want := range []string{">Guest<", "Guest</dd>", "This person is not on any list.", "This person is not signed in anywhere."} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the guest's view lacks %q", want)
 		}
 	}
 	page = html.UnescapeString(c.get("/admin/people?email=outsider%40else.org", nil).Body.String())
-	for _, want := range []string{">Member<", "The list Seniors is for staff only.", ">Staff only<", "outsider can open 2 of 7 apps and 1 more on the RDH network"} {
+	for _, want := range []string{">Member<", ">Staff only<", "Seniors</a>, kept by hand", "Team</a>, kept by hand"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the outsider's view lacks %q", want)
-		}
-	}
-	page = html.UnescapeString(c.get("/admin/people?email=nobody%40else.org", nil).Body.String())
-	for _, want := range []string{">Guest<", "nobody can open 1 of 7 apps and 1 more on the RDH network", "People on Team can open lst.", "This person is not on any list.", "This person is not signed in anywhere."} {
-		if !strings.Contains(page, want) {
-			t.Errorf("the guest's view lacks %q", want)
 		}
 	}
 	// An address that is not a whole one is answered, escaped, on the
@@ -377,11 +446,11 @@ func TestPersonViewIgnoresALegacyNetworkRole(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.as = append(w.as, store.RoleAssignment{App: "shut", Role: "admin", Kind: store.AssignNetwork, Ref: "rdh"})
-	sub, _, raw, err := srv.personSubject(ctx, "amy@example.com")
+	sub, _, _, err := srv.personSubject(ctx, "amy@example.com")
 	if err != nil {
 		t.Fatal(err)
 	}
-	apps, _ := srv.personReach(w, sub, raw)
+	apps := srv.personReach(w, sub)
 	for _, pa := range apps {
 		if pa.Name == "shut" && (pa.Open || len(pa.Lines) > 0) {
 			t.Errorf("shut is open through a legacy network role: %+v", pa)
@@ -389,19 +458,10 @@ func TestPersonViewIgnoresALegacyNetworkRole(t *testing.T) {
 	}
 }
 
-// The heading counts apps opened only on a network apart: by the network's
-// name when there is one, and as the organisation networks when there are more.
-func TestReachHeadCountsNetworkAppsApart(t *testing.T) {
-	for _, c := range []struct {
-		n    reachCount
-		want string
-	}{
-		{reachCount{Open: 3}, "amy can open 3 of 7 apps"},
-		{reachCount{Open: 3, OnNet: 1, Nets: []string{"RDH network"}}, "amy can open 3 of 7 apps and 1 more on the RDH network"},
-		{reachCount{Open: 0, OnNet: 2, Nets: []string{"RDH network", "MDH network"}}, "amy can open 0 of 7 apps and 2 more on the organisation networks"},
-	} {
-		if got := c.n.head("amy", 7); got != c.want {
-			t.Errorf("head(%+v) = %q, want %q", c.n, got, c.want)
-		}
+func distinctApps(rows []gridRow) int {
+	seen := map[string]bool{}
+	for _, r := range rows {
+		seen[r.Cells[0]] = true
 	}
+	return len(seen)
 }

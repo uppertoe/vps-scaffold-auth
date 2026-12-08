@@ -80,9 +80,10 @@ anything that needs an administrator, each with one button that deals with
 it, and "Your apps" shows how widely each app is open.
 
 People is the place to start with one person. A search finds an address, and
-the person's page shows what they can open and why, the lists they are on,
-where they are signed in, what has happened lately and their invitations,
-with Give access, Sign out everywhere and Add to a list beside them.
+the person's page shows how they are credentialed, each role they hold and
+the source it comes through, the groups and teams they are in, where they are
+signed in, what has happened lately and their invitations, with Grant a role,
+Sign out everywhere and Add to a list beside them.
 
 The search box at the top of every page finds people, apps, groups and cards
 as the administrator types, and Cmd-K or Ctrl-K reaches it from anywhere.
