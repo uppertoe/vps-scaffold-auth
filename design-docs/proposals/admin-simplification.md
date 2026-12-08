@@ -198,7 +198,10 @@ administrator cannot suspend themselves, and cannot suspend the last
 administrator who is not suspended. A suspension is a removal, so it is recorded
 in the restore ledger before it is saved, and a restore of an older database
 makes it again (G87). Lifting a suspension is a grant, so a restore never
-replays it.
+replays it. A restore never makes a lapsed emergency brake active again, and it
+never drops a brake that was active: the restore ledger records each brake and
+its end time before the brake is saved, and a restore applies only the brakes
+whose end time has not passed.
 
 **What a suspension cannot do.** A person who is suspended can still reach an
 app that admits the organisation's network, while they are on that network,
@@ -544,13 +547,14 @@ bay pages would add about 1,500, so the net is about 3,000 fewer lines.
 
 **Security mutation catalogue.** The catalogue (337 entries) covers the admin
 pages lightly, so few entries retire. These would be retired: SM78, because
-there would be one logo rather than a set of designs; and SM433 and SM434, the
+card designs and the logo upload give way to the brand pack; and SM433 and SM434, the
 app page's refusal of app-wide grants in a bay app, which the bays decision
 already collapses into one rule. SM466 retires under the bays plan. SM446,
 SM447 and SM463 are replaced by entries for the per-bay clock. SM423 and
-SM436 keep their runtime check and gain a twin in the validator. About 14
+SM436 keep their runtime check and gain a twin in the validator. About 17
 entries would be added: one for each validator refusal in (c), one for the
-suspension stage, one for the last-administrator refusal, one for a lead's
+suspension stage, three for the emergency brake (the fresh authenticator
+confirmation, the lapse and the restore), one for the last-administrator refusal, one for a lead's
 scope and one for the agreement of the confirmation with `Decide`'s sources. Five kinds in the
 restore ledger retire: group, include, domain, reader and crowd grant.
 
