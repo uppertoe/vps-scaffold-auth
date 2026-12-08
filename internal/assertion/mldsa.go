@@ -77,7 +77,7 @@ func (s *MLDSASigner) Mint(aud, sub, roles, reader, team string, now time.Time) 
 	c, err := json.Marshal(Claims{
 		Iss: s.iss, Aud: aud, Sub: sub, Roles: roles, Reader: reader,
 		Iat: iat, Exp: iat + int64(Lifetime/time.Second), Jti: b64.EncodeToString(jti[:]),
-		Team: team,
+		Team: team, Tenant: team,
 	})
 	if err != nil {
 		// Claims holds only strings and integers, which always encode.

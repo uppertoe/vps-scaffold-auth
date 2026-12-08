@@ -14,7 +14,7 @@ import (
 )
 
 const demoPersonaSchema = `
-CREATE TABLE IF NOT EXISTS demo_teams (
+CREATE TABLE IF NOT EXISTS demo_workspaces (
 	id         TEXT PRIMARY KEY,
 	created_at INTEGER NOT NULL,
 	expires_at INTEGER NOT NULL,
@@ -22,12 +22,12 @@ CREATE TABLE IF NOT EXISTS demo_teams (
 );
 CREATE TABLE IF NOT EXISTS demo_personas (
 	uid       TEXT PRIMARY KEY,
-	team TEXT NOT NULL REFERENCES demo_teams(id),
+	workspace TEXT NOT NULL REFERENCES demo_workspaces(id),
 	key       TEXT NOT NULL,
 	name      TEXT NOT NULL,
 	address   TEXT NOT NULL UNIQUE
 );
-CREATE INDEX IF NOT EXISTS idx_demo_personas_team ON demo_personas(team);
+CREATE INDEX IF NOT EXISTS idx_demo_personas_workspace ON demo_personas(workspace);
 -- Every address ever retired, so that none is issued again. A tombstone
 -- holds only the address and the time.
 CREATE TABLE IF NOT EXISTS demo_tombstones (
@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS demo_tombstones (
 -- single use, short-lived, and stored only as the SHA-256 of its token.
 CREATE TABLE IF NOT EXISTS demo_handoffs (
 	hash        BLOB PRIMARY KEY,
-	team   TEXT NOT NULL,
+	workspace   TEXT NOT NULL,
 	uid         TEXT NOT NULL,
 	rd          TEXT NOT NULL,
 	expires_at  INTEGER NOT NULL,
@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS demo_handoffs (
 	nonce       TEXT NOT NULL DEFAULT '',
 	consumed_at INTEGER NOT NULL DEFAULT 0
 );
-CREATE INDEX IF NOT EXISTS idx_demo_handoffs_team ON demo_handoffs(team);`
+CREATE INDEX IF NOT EXISTS idx_demo_handoffs_workspace ON demo_handoffs(workspace);`
 
 // demoTables makes the demonstration's tables in the schema's transaction.
 func demoTables(tx *sql.Tx) error {
@@ -93,7 +93,7 @@ func (s *SQLite) CreateDemoTeam(ctx context.Context, w DemoTeam, grants []RoleAs
 	}
 	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
 	var live int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM demo_teams WHERE revoked_at = 0`).Scan(&live); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM demo_workspaces WHERE revoked_at = 0`).Scan(&live); err != nil {
 		return err
 	}
 	if live >= max {
@@ -108,12 +108,12 @@ func (s *SQLite) CreateDemoTeam(ctx context.Context, w DemoTeam, grants []RoleAs
 			return ErrAddressTaken
 		}
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO demo_teams (id, created_at, expires_at) VALUES (?, ?, ?)`,
+	if _, err := tx.ExecContext(ctx, `INSERT INTO demo_workspaces (id, created_at, expires_at) VALUES (?, ?, ?)`,
 		w.ID, w.Created.Unix(), w.Expires.Unix()); err != nil {
 		return err
 	}
 	for _, p := range w.Personas {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO demo_personas (uid, team, key, name, address) VALUES (?, ?, ?, ?, ?)`,
+		if _, err := tx.ExecContext(ctx, `INSERT INTO demo_personas (uid, workspace, key, name, address) VALUES (?, ?, ?, ?, ?)`,
 			p.UID, w.ID, p.Key, p.Name, p.Address); err != nil {
 			if strings.Contains(err.Error(), "UNIQUE") {
 				return ErrAddressTaken
@@ -138,7 +138,7 @@ func (s *SQLite) CreateDemoTeam(ctx context.Context, w DemoTeam, grants []RoleAs
 func (s *SQLite) DemoTeamByID(ctx context.Context, id string) (DemoTeam, bool, error) {
 	w := DemoTeam{ID: id}
 	var created, expires, revoked int64
-	err := s.db.QueryRowContext(ctx, `SELECT created_at, expires_at, revoked_at FROM demo_teams WHERE id = ?`, id).Scan(&created, &expires, &revoked)
+	err := s.db.QueryRowContext(ctx, `SELECT created_at, expires_at, revoked_at FROM demo_workspaces WHERE id = ?`, id).Scan(&created, &expires, &revoked)
 	if errors.Is(err, sql.ErrNoRows) {
 		return w, false, nil
 	}
@@ -149,7 +149,7 @@ func (s *SQLite) DemoTeamByID(ctx context.Context, id string) (DemoTeam, bool, e
 	if revoked != 0 {
 		w.Revoked = time.Unix(revoked, 0)
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT uid, key, name, address FROM demo_personas WHERE team = ? ORDER BY rowid`, id)
+	rows, err := s.db.QueryContext(ctx, `SELECT uid, key, name, address FROM demo_personas WHERE workspace = ? ORDER BY rowid`, id)
 	if err != nil {
 		return w, false, err
 	}
@@ -177,7 +177,7 @@ func (s *SQLite) RetireDemoTeam(ctx context.Context, id string, now time.Time) (
 		return nil, err
 	}
 	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
-	rows, err := tx.QueryContext(ctx, `SELECT address FROM demo_personas WHERE team = ?`, id)
+	rows, err := tx.QueryContext(ctx, `SELECT address FROM demo_personas WHERE workspace = ?`, id)
 	if err != nil {
 		return nil, err
 	}
@@ -194,7 +194,7 @@ func (s *SQLite) RetireDemoTeam(ctx context.Context, id string, now time.Time) (
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM demo_handoffs WHERE team = ?`, id); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM demo_handoffs WHERE workspace = ?`, id); err != nil {
 		return nil, err
 	}
 	for _, a := range addrs {
@@ -218,7 +218,7 @@ func (s *SQLite) RetireDemoTeam(ctx context.Context, id string, now time.Time) (
 // ExpiredDemoTeams lists the live teams whose expiry has passed
 // at now.
 func (s *SQLite) ExpiredDemoTeams(ctx context.Context, now time.Time) ([]string, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id FROM demo_teams WHERE revoked_at = 0 AND expires_at <= ? ORDER BY expires_at`, now.Unix())
+	rows, err := s.db.QueryContext(ctx, `SELECT id FROM demo_workspaces WHERE revoked_at = 0 AND expires_at <= ? ORDER BY expires_at`, now.Unix())
 	if err != nil {
 		return nil, err
 	}
@@ -246,7 +246,7 @@ func (s *SQLite) DemoTombstoned(ctx context.Context, address string) (bool, erro
 func (s *SQLite) DemoPersonaByAddress(ctx context.Context, address string) (DemoPersona, string, bool, error) {
 	var p DemoPersona
 	var team string
-	err := s.db.QueryRowContext(ctx, `SELECT uid, key, name, address, team FROM demo_personas WHERE address = ?`, address).Scan(&p.UID, &p.Key, &p.Name, &p.Address, &team)
+	err := s.db.QueryRowContext(ctx, `SELECT uid, key, name, address, workspace FROM demo_personas WHERE address = ?`, address).Scan(&p.UID, &p.Key, &p.Name, &p.Address, &team)
 	if errors.Is(err, sql.ErrNoRows) {
 		return p, "", false, nil
 	}
@@ -263,7 +263,7 @@ func (s *SQLite) PruneDemoTombstones(ctx context.Context, cutoff time.Time) erro
 // MarkDemoTeamRevoked marks a team revoked, once; a later call
 // keeps the first time.
 func (s *SQLite) MarkDemoTeamRevoked(ctx context.Context, id string, now time.Time) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE demo_teams SET revoked_at = ? WHERE id = ? AND revoked_at = 0`, now.Unix(), id)
+	_, err := s.db.ExecContext(ctx, `UPDATE demo_workspaces SET revoked_at = ? WHERE id = ? AND revoked_at = 0`, now.Unix(), id)
 	return err
 }
 
@@ -290,20 +290,20 @@ func (s *SQLite) CreateDemoHandoff(ctx context.Context, hash []byte, h DemoHando
 	}
 	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
 	var n int
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM demo_personas p JOIN demo_teams w ON w.id = p.team
-		WHERE p.uid = ? AND p.team = ? AND w.revoked_at = 0 AND w.expires_at > ?`, h.UID, h.Team, now.Unix()).Scan(&n); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM demo_personas p JOIN demo_workspaces w ON w.id = p.workspace
+		WHERE p.uid = ? AND p.workspace = ? AND w.revoked_at = 0 AND w.expires_at > ?`, h.UID, h.Team, now.Unix()).Scan(&n); err != nil {
 		return false, err
 	}
 	if n == 0 {
 		return false, nil
 	}
-	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM demo_handoffs WHERE team = ? AND nonce = '' AND expires_at > ?`, h.Team, now.Unix()).Scan(&n); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM demo_handoffs WHERE workspace = ? AND nonce = '' AND expires_at > ?`, h.Team, now.Unix()).Scan(&n); err != nil {
 		return false, err
 	}
 	if n >= max {
 		return false, ErrHandoffsFull
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO demo_handoffs (hash, team, uid, rd, expires_at) VALUES (?, ?, ?, ?, ?)`,
+	if _, err := tx.ExecContext(ctx, `INSERT INTO demo_handoffs (hash, workspace, uid, rd, expires_at) VALUES (?, ?, ?, ?, ?)`,
 		hash, h.Team, h.UID, h.Redirect, h.Expires.Unix()); err != nil {
 		return false, err
 	}
@@ -322,7 +322,7 @@ func (s *SQLite) ConsumeDemoHandoff(ctx context.Context, hash []byte, nonce stri
 	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
 	var h DemoHandoff
 	var exp int64
-	err = tx.QueryRowContext(ctx, `UPDATE demo_handoffs SET nonce = ?, consumed_at = ? WHERE hash = ? AND nonce = '' RETURNING team, uid, rd, expires_at`,
+	err = tx.QueryRowContext(ctx, `UPDATE demo_handoffs SET nonce = ?, consumed_at = ? WHERE hash = ? AND nonce = '' RETURNING workspace, uid, rd, expires_at`,
 		nonce, now.Unix(), hash).Scan(&h.Team, &h.UID, &h.Redirect, &exp)
 	if errors.Is(err, sql.ErrNoRows) {
 		return h, DemoPersona{}, false, nil
@@ -338,8 +338,8 @@ func (s *SQLite) ConsumeDemoHandoff(ctx context.Context, hash []byte, nonce stri
 		return h, DemoPersona{}, false, nil
 	}
 	var p DemoPersona
-	err = s.db.QueryRowContext(ctx, `SELECT p.uid, p.key, p.name, p.address FROM demo_personas p JOIN demo_teams w ON w.id = p.team
-		WHERE p.uid = ? AND p.team = ? AND w.revoked_at = 0 AND w.expires_at > ?`, h.UID, h.Team, now.Unix()).Scan(&p.UID, &p.Key, &p.Name, &p.Address)
+	err = s.db.QueryRowContext(ctx, `SELECT p.uid, p.key, p.name, p.address FROM demo_personas p JOIN demo_workspaces w ON w.id = p.workspace
+		WHERE p.uid = ? AND p.workspace = ? AND w.revoked_at = 0 AND w.expires_at > ?`, h.UID, h.Team, now.Unix()).Scan(&p.UID, &p.Key, &p.Name, &p.Address)
 	if errors.Is(err, sql.ErrNoRows) {
 		return h, p, false, nil
 	}
@@ -362,7 +362,7 @@ func (s *SQLite) DemoHandoffStarted(ctx context.Context, nonce, address string, 
 		return false, nil
 	}
 	var n int
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM demo_handoffs h JOIN demo_personas p ON p.uid = h.uid AND p.team = h.team
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM demo_handoffs h JOIN demo_personas p ON p.uid = h.uid AND p.workspace = h.workspace
 		WHERE h.nonce = ? AND p.address = ? AND h.consumed_at >= ?`, nonce, address, since.Unix()).Scan(&n)
 	return n > 0, err
 }

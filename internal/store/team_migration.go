@@ -25,9 +25,6 @@ var oldNewTables = []struct{ old, new string }{
 	{"workspace_roles", "team_roles"},
 	{"workspace_members", "team_members"},
 	{"workspaces", "teams"},
-	// The demonstration build's table; the standard build holds none. Its
-	// other tables keep their names and only a column is renamed.
-	{"demo_workspaces", "demo_teams"},
 }
 
 // oldNewColumns are the renamed columns, by the table's new name.
@@ -37,15 +34,18 @@ var oldNewColumns = []struct{ table, old, new string }{
 	{"team_choices", "workspace", "team"},
 	{"team_use", "workspace", "team"},
 	{"team_unused_notices", "workspace", "team"},
-	{"demo_personas", "workspace", "team"},
-	{"demo_handoffs", "workspace", "team"},
 	// The team a session belongs to, for the signed note's team claim.
 	{"sessions", "tenant", "team"},
 }
 
-// oldIndexes are indexes that carried the old name; the schema makes each
-// again under its new one.
-var oldIndexes = []string{"idx_demo_personas_workspace", "idx_demo_handoffs_workspace"}
+// The demonstration build's tables (demo_workspaces, demo_personas and
+// demo_handoffs) keep their old names on disk; only their Go names are the
+// team's. A demonstration database must still open under a release from
+// before the rename, whose schema indexes demo_personas(workspace)
+// (TestDemoSchemaOpensUnderTheOldRelease).
+//
+// oldIndexes are indexes that carried the old name; none remain.
+var oldIndexes = []string{}
 
 func hasTable(tx *sql.Tx, name string) (bool, error) {
 	var n int

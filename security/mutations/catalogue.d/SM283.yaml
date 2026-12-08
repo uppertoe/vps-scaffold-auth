@@ -10,6 +10,6 @@
   tests:
     - TestDemoExpiredHandoffIsRefused
   find: |
-    		WHERE p.uid = ? AND p.team = ? AND w.revoked_at = 0 AND w.expires_at > ?`, h.UID, h.Team, now.Unix()).Scan(&p.UID, &p.Key, &p.Name, &p.Address)
+    		WHERE p.uid = ? AND p.workspace = ? AND w.revoked_at = 0 AND w.expires_at > ?`, h.UID, h.Team, now.Unix()).Scan(&p.UID, &p.Key, &p.Name, &p.Address)
   replace: |
-    		WHERE p.uid = ? AND p.team = ? AND w.revoked_at = 0 AND ? > 0`, h.UID, h.Team, now.Unix()).Scan(&p.UID, &p.Key, &p.Name, &p.Address)
+    		WHERE p.uid = ? AND p.workspace = ? AND w.revoked_at = 0 AND ? > 0`, h.UID, h.Team, now.Unix()).Scan(&p.UID, &p.Key, &p.Name, &p.Address)

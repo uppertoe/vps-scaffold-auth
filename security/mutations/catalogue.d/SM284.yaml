@@ -10,6 +10,6 @@
   tests:
     - TestDemoHandoffLimits
   find: |
-    		WHERE p.uid = ? AND p.team = ? AND w.revoked_at = 0 AND w.expires_at > ?`, h.UID, h.Team, now.Unix()).Scan(&n); err != nil {
+    		WHERE p.uid = ? AND p.workspace = ? AND w.revoked_at = 0 AND w.expires_at > ?`, h.UID, h.Team, now.Unix()).Scan(&n); err != nil {
   replace: |
-    		WHERE p.uid = ? AND (p.team = ? OR 1) AND w.revoked_at = 0 AND w.expires_at > ?`, h.UID, h.Team, now.Unix()).Scan(&n); err != nil {
+    		WHERE p.uid = ? AND (p.workspace = ? OR 1) AND w.revoked_at = 0 AND w.expires_at > ?`, h.UID, h.Team, now.Unix()).Scan(&n); err != nil {

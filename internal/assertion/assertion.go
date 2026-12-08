@@ -67,6 +67,12 @@ type Claims struct {
 	// no session with a team, so it never sends the claim. When
 	// present it matches ValidTeam.
 	Team string `json:"team,omitempty"`
+	// Tenant is the same value as Team, under the claim's name before the
+	// rename to team. It is deprecated: it is signed beside team so that an
+	// app that still reads tenant (Circuit before teams step 5) keeps its
+	// team scoping, and it is removed once Circuit reads team. Adding team
+	// beside it is additive, so the contract stays at version 1.
+	Tenant string `json:"tenant,omitempty"`
 }
 
 // ErrTeam is Mint's refusal of a team that ValidTeam refuses.
@@ -145,7 +151,7 @@ func (s *Signer) Mint(aud, sub, roles, reader, team string, now time.Time) (stri
 	c, err := json.Marshal(Claims{
 		Iss: s.iss, Aud: aud, Sub: sub, Roles: roles, Reader: reader,
 		Iat: iat, Exp: iat + int64(Lifetime/time.Second), Jti: b64.EncodeToString(jti[:]),
-		Team: team,
+		Team: team, Tenant: team,
 	})
 	if err != nil {
 		// Claims holds only strings and integers, which always encode.

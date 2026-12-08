@@ -206,3 +206,33 @@ func TestTeamNoteVerifies(t *testing.T) {
 		t.Fatal("the note does not verify")
 	}
 }
+
+// While Circuit still reads the claim's old name, every note signs tenant
+// beside team with the same value, and leaves both out when there is no
+// team. tenant goes when Circuit reads team (teams step 5).
+func TestTenantIsSignedBesideTeam(t *testing.T) {
+	ed, ml, c := teamSigners(t)
+	now := time.Unix(1_800_000_000, 0)
+	for _, team := range []string{"", "night-handover"} {
+		notes := map[string]string{
+			"EdDSA":         mustMint(ed.Mint("caffeine", "amy@example.com", "user", "person", team, now)),
+			"ML-DSA-87":     mustMint(ml.Mint("caffeine", "amy@example.com", "user", "person", team, now)),
+			"ML-DSA cached": mustMint(c.Mint("caffeine", "amy@example.com", "user", "person", team, now)),
+		}
+		for name, tok := range notes {
+			m := rawClaims(t, tok)
+			tm, hasTeam := m["team"]
+			tn, hasTenant := m["tenant"]
+			if team == "" {
+				if hasTeam || hasTenant {
+					t.Errorf("%s with no team carries team %s, tenant %s; want neither key", name, tm, tn)
+				}
+				continue
+			}
+			want := `"` + team + `"`
+			if string(tm) != want || string(tn) != want {
+				t.Errorf("%s: team = %s, tenant = %s; want both %s", name, tm, tn, want)
+			}
+		}
+	}
+}

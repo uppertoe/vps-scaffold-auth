@@ -1,0 +1,14 @@
+# The deprecated tenant claim is signed beside team (internal/assertion/assertion.go)
+
+- id: SM593
+  control: "While Circuit reads the claim's old name, the signed note carries tenant with the same value as team."
+  row: G94
+  asvs: V8.2.1
+  file: internal/assertion/assertion.go
+  package: ./internal/assertion
+  tests:
+    - TestTenantIsSignedBesideTeam
+  find: |
+    		Team: team, Tenant: team,
+  replace: |
+    		Team: team,

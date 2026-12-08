@@ -45,12 +45,12 @@ func TestDemoTeamCreate(t *testing.T) {
 	if err := s.CreateDemoTeam(ctx, w2, g2, 2); !errors.Is(err, ErrAddressTaken) {
 		t.Fatalf("a live address reused: %v", err)
 	}
-	if n := countRows(t, s, `SELECT COUNT(*) FROM demo_teams WHERE id = 'wtwo'`) + countRows(t, s, `SELECT COUNT(*) FROM demo_personas WHERE team = 'wtwo'`) +
+	if n := countRows(t, s, `SELECT COUNT(*) FROM demo_workspaces WHERE id = 'wtwo'`) + countRows(t, s, `SELECT COUNT(*) FROM demo_personas WHERE workspace = 'wtwo'`) +
 		countRows(t, s, `SELECT COUNT(*) FROM role_assignments WHERE ref = 'taylor.reid.bbbbbb@demo.example.invalid'`); n != 0 {
 		t.Fatalf("a refused team left %d rows", n)
 	}
 	// The index alone refuses a duplicate address.
-	if _, err := s.db.Exec(`INSERT INTO demo_personas (uid, team, key, name, address) VALUES ('px', 'wone', 'member', 'x', 'alex.morgan.aaaaaa@demo.example.invalid')`); err == nil {
+	if _, err := s.db.Exec(`INSERT INTO demo_personas (uid, workspace, key, name, address) VALUES ('px', 'wone', 'member', 'x', 'alex.morgan.aaaaaa@demo.example.invalid')`); err == nil {
 		t.Fatal("the UNIQUE index let a duplicate address in")
 	}
 	// The cap.

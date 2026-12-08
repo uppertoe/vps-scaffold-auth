@@ -100,7 +100,8 @@ yet, and `sub` remains the address.
 
 One claim is optional, and is described under version 2: `team`, the
 team a request is admitted within. The provider sends it only to an app
-that opts into teams with a `@team` line in its snippet.
+that opts into teams with a `@team` line in its snippet, together with the
+deprecated `tenant`, which holds the same value.
 
 An app ignores any claim it does not know, so a claim can be added without
 breaking an app.
@@ -258,8 +259,15 @@ there is no team the key is absent, never `""` or `null`. There is no
 team header: the provider sends no `Remote-Team`, the guards copy none,
 and the proxy deletes a client's copy on every route (C2, G94). The proxy
 deletes a client's `Remote-Tenant` as well, the header's name before the
-rename, and the claim was called `tenant` before it; a verifier reads `team`
-only.
+rename.
+
+The claim was called `tenant` before the rename. For the transition, both
+assertions also carry `tenant`, with the same value as `team`, and leave
+both keys out together when there is no team. `tenant` is deprecated: an app
+reads `team`, and may fall back to `tenant` only while the provider still
+sends it. The provider stops sending `tenant` once Circuit reads `team`
+(teams step 5). Since sending `team` beside `tenant` adds a claim and
+changes none, this is still version 1 of the contract.
 
 The standard build sends `team` only to an app whose snippet declares
 `@team` (the manifest line `@team<TAB>app`), and only for a person's own
