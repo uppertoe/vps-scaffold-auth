@@ -10,22 +10,35 @@ lastmod: 2026-12-08
 
 This page is a design-assurance proposal. It describes no running behaviour,
 and nothing in it has been built. It was written from `origin/main` at
-`cedea48`, the bays decision in pull request 230 (`design-docs/bays.md`), the
+`cedea48`, the bays decision in pull request 230 ([Bays](../bays.md)), the
 administration proposal in pull request 231
-(`design-docs/proposals/admin-simplification.md`), the reference model in
+([Simplifying Interlock's administration](admin-simplification.md)), the reference model in
 pull request 226 (`r01-reference-model`, still open), Circuit's held pull
 request 102, and the storage experiment in backbar-dev/examples pull
 request 36.
 
-The owner settled the eight questions of pull request 231 on 8 December 2026.
-This page treats those answers as decided. In short, access.yaml changes rest
+The owner settled the eight questions of pull request 231 on 8 December 2026,
+and answered this page's five questions the same day. This page treats those
+answers as decided, and the two other pages have been brought into line with
+them. In short, access.yaml changes rest
 on a signed commit and a deploy; the brand pack replaces card designs and the
 logo upload; a bay lead acts after a recent sign-in and needs no
 authenticator; the review keeps one clock for each person in each bay; a
 suspended person is also refused at sign-in; Sync now goes; includes are
 settled if the export finds any; and administrators manage every bay but hold
 no standing access to its records, with temporary, reasoned, distinctly
-audited and always-emailed self-grants.
+audited and always-emailed self-grants. The five later answers are these.
+Circuit asks Interlock whether a bay is open just before it runs a bay's
+background job, and Interlock pushes nothing. Suspending one person is
+immediate and lasts until lifted, while suspending a whole group, domain,
+network or public app without a deploy is an emergency brake that only an
+administrator who has just confirmed with their authenticator may apply, that
+lapses after 24 hours unless the repository is changed to make it permanent,
+and that the home page shows prominently. A self-grant lasts 8 hours by
+default and 12 at most. Only an administrator may add someone the Theatre does
+not otherwise admit, as a direct grant with an end date, and a lead may not.
+A stable internal person ID is built now, with bays, in the same signed-claim
+change as the rename.
 
 ## The principles this page holds the design to
 
@@ -38,7 +51,8 @@ checks.
 
 1. **Eligible, not active.** Administrators manage every bay but hold no
    standing access to its records. An administrator reaches a bay's records
-   only through a temporary self-grant with a reason, which the audit records
+   only through a temporary self-grant of 8 hours by default and 12 at most,
+   with a reason, which the audit records
    distinctly and which is always emailed to the other administrators and to
    the bay's leads.
 2. **Bounded delegation.** Holding a role and being allowed to grant it are
@@ -90,7 +104,7 @@ proposed below, or a drill on the test VPS.
 
 | ID | Guarantee | Scope | Mechanism | Verified by |
 |---|---|---|---|---|
-| BAY-01 | Every person has one internal ID that Interlock generates, and every membership, lead appointment, bay role, self-grant and suspension names that ID rather than an address. | Interlock | A `people` table with a random ID and the address as an attribute; bay tables keyed by the person ID. | Unit test that a change of address moves no membership; mutation entry. |
+| BAY-01 | Every person has one internal ID that Interlock generates, and every membership, lead appointment, bay role, self-grant and suspension names that ID rather than an address. Interlock builds the ID with bays, in the same signed-claim change as the rename. | Interlock | A `people` table with a random ID and the address as an attribute; bay tables keyed by the person ID. | Unit test that a change of address moves no membership; mutation entry. |
 | BAY-02 | Every bay has a random ID that Interlock generates, never accepts typed, and never reuses, and renaming a bay changes only its label. | Interlock | The bay-create handler draws the ID; the store refuses a supplied one. | Unit test; property test that IDs from a restored database never repeat; mutation entry. |
 | BAY-03 | The signed claim names the bay by its ID and the person by their ID, and Circuit keys records by those IDs, never by an address or a bay's label. | Interlock, Circuit | `bay` and `pid` claims in the note; Circuit's ownership columns. | Contract test in both repositories; kitgate against the bay image. |
 
@@ -98,7 +112,7 @@ proposed below, or a drill on the test VPS.
 
 | ID | Guarantee | Scope | Mechanism | Verified by |
 |---|---|---|---|---|
-| BAY-04 | `policy.Decide` is the only evaluator of admission, and every decision it returns names the deciding stage and, for an admission, the source of each role it grants. | Interlock | `Decision.Stage` and `Decision.Sources` filled by `Decide` itself. | Reference-model extension comparing stage and sources; mutation entry. |
+| BAY-04 | `policy.Decide` is the only evaluator of admission, and every decision it returns names the deciding stage and, for an admission, the source of each role it grants. There is no separate explanation function. | Interlock | `Decision.Stage` and `Decision.Sources` filled by `Decide` itself. | Reference-model extension comparing stage and sources; mutation entry. |
 | BAY-05 | `Decide` evaluates the stages in the fixed order suspended, app, bay, roles, and the first stage that refuses is the reason given. | Interlock | A single ordered function body, as today. | Reference-model property test over generated inputs. |
 | BAY-06 | A suspended person is refused at every guard and at sign-in whatever any grant, membership, lead appointment, self-grant or invitation says, and a network admission of their request carries no identity. | Interlock | A suspension stage at the top of `Decide` and in `MaySignIn`. | Property test that adding any suspension only removes admissions; mutation entries. |
 | BAY-07 | Every explanation an administrator or a lead sees is produced by calling `Decide`, so the explanation cannot differ from the decision. | Interlock | The removal confirmation and the person's page render `Decision` values. | Unit test; mutation entry that breaks a source label. |
@@ -111,7 +125,7 @@ proposed below, or a drill on the test VPS.
 |---|---|---|---|---|
 | BAY-10 | An administrator holds no role in any bay by being an administrator. | Interlock | G99; no admission path for `ADMIN_EMAILS` in `Decide`. | Existing SM422 and SM424; reference model. |
 | BAY-11 | An administrator can list a bay's members and leads, add and remove members, appoint a lead and close the bay without holding any role in it. | Interlock | Bay management routes behind the admin step. | Unit tests. |
-| BAY-12 | An administrator gains a role in a bay only through a self-grant that carries a reason and ends no later than a ceiling fixed in code, with eight hours as the default. | Interlock | A self-grant kind of bay role with a required reason and a code constant for the default and the ceiling. | Unit tests; mutation entries for the reason and the ceiling. |
+| BAY-12 | An administrator gains a role in a bay only through a self-grant that carries a reason and ends within 12 hours at most, with 8 hours as the default, both fixed in code. | Interlock | A self-grant kind of bay role with a required reason and a code constant for the default and the ceiling. | Unit tests; mutation entries for the reason and the ceiling. |
 | BAY-13 | The add-member and give-role forms refuse the acting administrator's own person ID, so a self-grant is the only path by which an administrator reaches a bay's records. | Interlock | A refusal in the bay change handlers. | Unit test; mutation entry. |
 | BAY-14 | Every self-grant is recorded under its own audit action and is committed in the same transaction as its notification to every other administrator and every lead of the bay, and no setting can turn that notification off. | Interlock | A distinct `AdminAction`; the notification enqueued in the grant's transaction. | Unit test; mutation entries for the audit kind and the recipients. |
 | BAY-15 | A self-grant stops counting at its end without any job running, and a restore never lengthens it. | Interlock | `Decide` compares the end with `Now`; the restore ledger's end kind. | Reference model; state-machine model; existing SM117 extended. |
@@ -121,7 +135,7 @@ proposed below, or a drill on the test VPS.
 
 | ID | Guarantee | Scope | Mechanism | Verified by |
 |---|---|---|---|---|
-| BAY-17 | A lead may add a member only when Interlock's admission policy already admits that person to sign in, apart from any bay membership. | Interlock | The lead's add path calls `roles.MaySignIn` without the bay grants. | Unit test; mutation entry. |
+| BAY-17 | A lead may add a member only when Interlock's admission policy already admits that person to sign in, apart from any bay membership. Only an administrator may add someone it does not admit, as a direct grant to that person with an end date. | Interlock | The lead's add path calls `roles.MaySignIn` without the bay grants. | Unit test; mutation entry. |
 | BAY-18 | A lead may give only a role the app's code declares delegable, and a card role is never delegable. | Interlock, Machine | A delegable marker in the app's manifest lines, refused by the manifest parser and the deploy check for a card role. | Unit test; manifest test; mutation entries. |
 | BAY-19 | A lead may appoint another lead from the bay's current members, and the lead appointment gives no app role by itself. | Interlock | A lead flag on the membership, separate from bay roles. | Unit test. |
 | BAY-20 | Nothing a lead does changes an app-wide grant, a group, another bay, a card, a suspension, the admission policy or the set of roles, and every lead route checks the actor's appointment in the bay its path names. | Interlock | One lead-change guard that loads the bay from the path and the actor's appointment of that bay. | Unit test per route; mutation entry for the guard. |
@@ -149,7 +163,7 @@ proposed below, or a drill on the test VPS.
 | BAY-32 | A change made outside a request, such as an expiry, a review or a feed sync, takes effect within the role cache's 15-second lifetime, and an end date takes effect at that instant. | Interlock | `roleCacheTTL`; `Decide` reads `Now`. | Existing cache tests; reference model. |
 | BAY-33 | A session's choice of bay counts only while the person is a current member of it, and a switch of bay never reuses another bay's note, roles, cookies or database handle. | Interlock, Circuit | The choice check (SM426, SM454); the note cache keyed by bay; Circuit's bay marker and request-scoped handle. | State-machine model; existing SM426, SM454, SM460, SM461; Circuit's switch tests. |
 | BAY-34 | Interlock never names a closed bay in a signed claim again. | Interlock | `MemberOf` reads only live bays. | Existing SM429; state-machine model. |
-| BAY-35 | Once Interlock has closed a bay, no request and no background job adds a record to that bay. | Circuit, Interlock | Claims stop at once; the bay's jobs are refused once Circuit learns of the closure (see gap G-6). | State-machine model; drill. |
+| BAY-35 | Once Interlock has closed a bay, no request and no background job adds a record to that bay. | Circuit, Interlock | Claims stop at once, and Circuit asks Interlock whether the bay is open just before it runs each of the bay's jobs and refuses the job if it is not. Interlock sends Circuit no notice. | State-machine model; drill. |
 | BAY-36 | A restore of Interlock's database never brings back a removed membership, a taken role, an ended lead appointment, a closed bay, an ended or shortened self-grant, or a suspension that was in force, and it never replays the lifting of a suspension. | Interlock | The restore ledger records each removal before it commits and replays it after a restore; grants are never ledgered. | Existing SM442 to SM445; new entries for leads, self-grants and suspensions; state-machine model. |
 | BAY-37 | A restore of a Circuit bay file for a closed bay gives nobody access to it. | Circuit, Interlock | Interlock never signs a claim for a closed bay (BAY-34). | Drill. |
 
@@ -171,7 +185,7 @@ proposed below, or a drill on the test VPS.
 
 | ID | Guarantee | Scope | Mechanism | Verified by |
 |---|---|---|---|---|
-| BAY-47 | A suspension only ever removes access, and lifting it restores exactly what it removed. | Interlock | The suspension stage removes and never adds. | Property test over the reference model's inputs. |
+| BAY-47 | A suspension only ever removes access, and lifting it restores exactly what it removed. Suspending one person is immediate and lasts until lifted. Suspending a whole group, domain, network or public app needs an administrator who has just confirmed with their authenticator, lapses after 24 hours unless the repository is changed to make it permanent, and is shown prominently on the home page while it is active. | Interlock | The suspension stage removes and never adds; the emergency brake carries an expiry that `Decide` compares with `Now`, and the confirmation is the admin step's fresh authenticator check. | Property test over the reference model's inputs; unit tests for the lapse and the confirmation; mutation entries. |
 | BAY-48 | An administrator cannot suspend themselves or the last administrator who is not suspended. | Interlock | A check in the suspend handler. | Unit test; mutation entries. |
 
 That makes 48 invariants.
@@ -185,9 +199,9 @@ requests 230 and 231 propose, and what is still missing or contradicted.
 
 | ID | Today | Proposed in 230 or 231 | Missing or contradicted |
 |---|---|---|---|
-| BAY-01 | Every grant, membership and workspace role is keyed by the address (`workspace_members.email`, `role_assignments`). There is no person ID. | Neither proposal mentions a person ID. | Missing. An address change would today strand every grant. The minimal fix is a `people` table for bay tables only, with the address kept as an attribute, so that app-wide grants can migrate later. |
+| BAY-01 | Every grant, membership and workspace role is keyed by the address (`workspace_members.email`, `role_assignments`). There is no person ID. | Bays step 1 now adds the person ID, as the owner decided. | Missing in code until built. An address change would today strand every grant. The `people` table serves bay tables only, with the address kept as an attribute, so that app-wide grants can migrate later. |
 | BAY-02 | An administrator types the ID (`assertion.ValidTenant`), and `ReserveWorkspaceID` keeps a used ID retired (SM439, SM466, SM467). | 230 generates IDs at random and removes the reservation and the `workspace-created` ledger kind. | Consistent. The new test must show that a random ID cannot collide across a restore, which replaces SM439 and SM466 to SM467. |
-| BAY-03 | The note carries `sub` as the address and `tenant` as the typed ID. | 230 renames `tenant` to `bay`. | Missing: a stable person claim. Circuit's ownership columns hold addresses today. |
+| BAY-03 | The note carries `sub` as the address and `tenant` as the typed ID. | 230 renames `tenant` to `bay`. | Bays step 1 adds the `pid` claim. Circuit's ownership columns hold addresses today and change to the person ID in step 5. |
 
 ### Decisions and explanations
 
@@ -204,7 +218,7 @@ requests 230 and 231 propose, and what is still missing or contradicted.
 | ID | Today | Proposed | Missing or contradicted |
 |---|---|---|---|
 | BAY-10, BAY-11 | G99 holds. Administrators make, fill and retire workspaces on the app page. | 230 keeps G99 and adds appointing a lead and closing. | Consistent. |
-| BAY-12 | An administrator can add themselves as a member and give themselves any role with no end, which is standing access. | 230's lifecycle text says the self-grant is "recorded in the audit like any other grant". The owner's decision of 8 December requires a temporary, reasoned self-grant. | **230's wording contradicts the decision.** Fix: replace the sentence with "An administrator may give themselves a role in a bay only for a limited time, eight hours unless they choose less, with a reason. The audit records the self-grant as its own kind of change, and Interlock emails the other administrators and the bay's leads every time." The ceiling needs the owner (see below). |
+| BAY-12 | An administrator can add themselves as a member and give themselves any role with no end, which is standing access. | 230's lifecycle text said the self-grant is "recorded in the audit like any other grant". The owner's decision of 8 December requires a temporary, reasoned self-grant. | **230's wording contradicted the decision, and 230 now carries the corrected rule.** The ceiling of 12 hours is the owner's answer. |
 | BAY-13 | Nothing refuses the actor's own address in `handleWorkspaceMember` or `handleWorkspaceRole`. | Not proposed. | Missing. Without it the self-grant is optional. Interlock cannot detect a second address the administrator controls, so this invariant deters and records; it does not wall off an administrator, which the bays decision already accepts. |
 | BAY-14 | `wsDone` emails the other administrators after the change commits, so a failed email leaves a grant with no notice. | The decision requires the email always. | Missing: a distinct audit action, the leads as recipients, and the notification enqueued in the grant's transaction. |
 | BAY-15, BAY-16 | Membership ends are honoured by `Decide` (SM428) and ledgered (SM445). | Not specific to self-grants. | Reuse the existing end and ledger kinds; add the mutation entries. |
@@ -213,7 +227,7 @@ requests 230 and 231 propose, and what is still missing or contradicted.
 
 | ID | Today | Proposed | Missing or contradicted |
 |---|---|---|---|
-| BAY-17 | A workspace membership that holds a role is itself a reason to sign in (SM451), so whoever adds a member admits a new person to the Theatre. | 231 (e) gives the lead a Give access form with "Email an invitation". | **Contradicts principle 2** for leads. Fix: the lead's add path and the lead's invitation accept only an address that `MaySignIn` admits without bay grants. An administrator's add keeps today's behaviour, which the owner may confirm. |
+| BAY-17 | A workspace membership that holds a role is itself a reason to sign in (SM451), so whoever adds a member admits a new person to the Theatre. | 231 (e) gives the lead a Give access form with "Email an invitation". | **Contradicts principle 2** for leads. Fix: the lead's add path and the lead's invitation accept only an address that `MaySignIn` admits without bay grants. An administrator's add keeps today's behaviour, which the owner confirmed on 8 December 2026 as a direct grant with an end date. |
 | BAY-18 | No delegable marker exists; an administrator may give any declared non-card role (SM450). | 231 (e): "the role in each app". | **Missing and contradicted.** Fix: a delegable marker in the app's manifest lines, the lead's form limited to delegable roles, and the parser refusing a delegable card role. |
 | BAY-19 | No lead exists. | 230 lists appointing a lead among the administrators' rights; 231 (e) says "an administrator's bay page adds Appoint a lead". | **Contradicts principle 2**, which lets a lead appoint another lead. Fix: Appoint a lead is on the lead's page as well, limited to the bay's current members. |
 | BAY-20, BAY-21 | Workspace routes are admin-only and take the app and workspace from the path. | 230 states "nothing a lead does reaches outside the bay". | Missing: one guard that every lead route calls, so a new route cannot skip it. |
@@ -238,7 +252,7 @@ requests 230 and 231 propose, and what is still missing or contradicted.
 | BAY-31, BAY-32 | Each change drops the role cache (SM452, SM463); the note cache is reached only after admission. | Unchanged. | Consistent; the state-machine model should hold it across all change kinds, leads and self-grants included. |
 | BAY-33 | Choices are forgotten when stale (SM454, SM455, SM460, SM461); the note cache key includes the tenant; #102 adds a marker cookie and sealed device cookies. | 230 keeps the stale-form check and moves the choice to one for all apps. | Missing in Circuit: a request-scoped handle (BAY-40). The bay-wide choice must still be checked against current membership in each app's admission. |
 | BAY-34 | `MemberOf` reads only live workspaces (SM429). | Unchanged. | Consistent. |
-| BAY-35 | Circuit's jobs carry the tenant, and the internal lifecycle handler (the `tenancy` package, behind its own bearer token) deletes a tenant's records and jobs on request. Nothing tells an app that a bay has closed. | 230 relies on Interlock being "the sole authority on which bays exist". | **Missing.** A job queued before the closure runs after it. See gap G-6 below. |
+| BAY-35 | Circuit's jobs carry the tenant, and the internal lifecycle handler (the `tenancy` package, behind its own bearer token) deletes a tenant's records and jobs on request. Nothing tells an app that a bay has closed. | 230 relies on Interlock being "the sole authority on which bays exist". | **Missing.** A job queued before the closure runs after it. The owner chose that Circuit asks Interlock before each job (see Gaps that needed a design choice). |
 | BAY-36 | Removals, role takes, retirements and ends are ledgered (SM442 to SM445). | 230 keeps the removal kinds; 231 (a) ledgers suspensions and never replays a lift. | Missing: ledger kinds for an ended lead appointment and a shortened self-grant. |
 | BAY-37 | Not applicable yet. | 230 states it. | Needs the drill in 230's step 6. |
 
@@ -248,70 +262,61 @@ requests 230 and 231 propose, and what is still missing or contradicted.
 |---|---|---|---|
 | BAY-38, BAY-39 | Row-level predicate on #102's branch. | 230: file per bay, created on the first signed claim. | Missing until built; the mapping function and its fuzz test are new. |
 | BAY-40 | Not applicable. | Not stated. | **Missing.** 230 and the experiment describe a pool with an idle timeout but not a handle that dies with its request. |
-| BAY-41 | Jobs carry the tenant in the main database. | Not stated. | Missing: whether a bay's jobs live in its own file or in the main queue with the bay ID. The bay's file is simpler, because deleting the file deletes its jobs. |
+| BAY-41 | Jobs carry the tenant in the main database. | Not stated. | Missing: whether a bay's jobs live in its own file or in the main queue with the bay ID. The bay's file is simpler, because deleting the file deletes its jobs, and Bays now says so. |
 | BAY-42 | Not applicable. | 230: idle closing and a compose open-file limit. | Missing: a bound inside Circuit, so that reaching the limit gives a 503 rather than failures in unrelated files. |
 | BAY-43 | On #102's branch. | Kept by 230. | Consistent. |
 | BAY-44 | Not applicable. | 230: "tables the author marks as such". | Missing: the separate named function for the main handle and a kitlint rule. |
-| BAY-45 | Not applicable. | 230: kept for a fixed period, then deleted. | Missing: the ordering, which depends on G-6. |
+| BAY-45 | Not applicable. | 230: kept for a fixed period, then deleted. | Missing: the ordering, which follows from the job check in BAY-35. |
 | BAY-46 | Machine backs up app volumes. | 230 step 6 drill. | Consistent once the bay directory is inside a backed-up volume. |
 
 ### Suspension
 
 | ID | Today | Proposed | Missing or contradicted |
 |---|---|---|---|
-| BAY-47, BAY-48 | No suspension. | 231 (a) proposes both, with a property test and mutation entries. | Consistent, apart from the stage order in BAY-05. |
+| BAY-47, BAY-48 | No suspension. | 231 (a) proposes both, with a property test and mutation entries, and now carries the owner's emergency-brake rule. | Consistent. |
 
-### Conflicts with the principles, and the minimal fix for each
+### Conflicts with the principles, and how each is settled
 
-1. **230, Lifecycle, first bullet.** The self-grant is "recorded in the audit
-   like any other grant". This contradicts principle 1 and the owner's
-   decision. The fix is the replacement sentence under BAY-12.
-2. **231 (b), `roles.Explain`.** A second function contradicts principle 4.
-   The fix is to have `Decide` return the stage and the sources, and to
-   render those.
-3. **231 (a), the suspension filter after `roles.Held`.** This contradicts the
-   precedence in principle 4. The fix is a first stage in `Decide`.
-4. **231 (a), suspension of a domain, a network or one app's public access
-   at run time.** Each of these is a click that removes access from a crowd
-   and becomes a second, runtime source of policy, which the proposal then
-   needs reconciliation machinery to keep visible ("suspended here, still
-   declared"). This sits against the rule that no runtime setting can break
-   access, and against principle 8. The minimal fix is to allow suspension of
-   a person only, and to change a crowd's access by a commit, which the
-   deploy simulates. The reconciliation rows on Home and in the weekly
-   summary then go. Group suspension can also go, because a hand-kept
-   group's members are removed individually and a feed's large change is
-   already held. This needs the owner, because 231 proposed it.
-5. **231 (e), the lead's Give access form.** "The role in each app" and
-   "Email an invitation" let a lead give any role and admit anyone. The fix
-   is BAY-17 and BAY-18.
-6. **230 and 231 (e), Appoint a lead.** Both give the appointment to
-   administrators only. Principle 2 lets a lead appoint another lead. The fix
-   is BAY-19.
-7. **231 (c), the effective-changes summary.** Interlock emails it after it
-   starts, which is after the release is live. The fix is BAY-27: the deploy
-   computes it before the switch, and Interlock only delivers it.
+The first seven are fixed in pull requests 230 and 231, and the owner decided
+the eighth's open point.
+
+1. **230, Lifecycle, first bullet.** The self-grant was "recorded in the audit
+   like any other grant". Pull request 230 now says that a self-grant is
+   temporary, needs a reason, has its own audit record and is always emailed
+   to the other administrators and the bay's lead.
+2. **231 (b), `roles.Explain`.** Pull request 231 drops it. `Decide` returns
+   the stage and the sources, and the confirmation renders those.
+3. **231 (a), the suspension filter after `roles.Held`.** Suspension is now the
+   first stage of `Decide`, in the order suspended, app, bay, roles, record.
+4. **231 (a), suspension of a domain, a network or one app's public access at
+   run time.** The owner kept it, as an emergency brake with limits: only an
+   administrator who has just confirmed with their authenticator may apply
+   it, it lapses after 24 hours unless the repository is changed, and the home
+   page shows it prominently. The lapse removes the second, permanent source of
+   policy that this page feared, and the reconciliation rows for these
+   suspensions go. A person's suspension stays immediate and lasts until
+   lifted.
+5. **231 (e), the lead's Give access form.** A lead gives only delegable roles
+   and adds only people whom the Theatre already admits (BAY-17, BAY-18).
+6. **230 and 231 (e), Appoint a lead.** A lead may appoint another lead from
+   the bay's current members, and an administrator may too (BAY-19).
+7. **231 (c), the effective-changes summary.** The deploy computes it before
+   the release switch with `-simulate-access`, and Interlock only delivers it
+   (BAY-27).
 8. **231 (d), seven days of shadow running.** This is acceptable as a
    one-off, provided it is a migration build and leaves no setting behind.
 
-### Gaps that need a design choice
+### Gaps that needed a design choice
 
-- **G-6, how Circuit learns that a bay has closed.** Interlock stops signing
-  claims for a closed bay at once, so requests stop. A job already queued,
-  and the deletion after the retention period, need Circuit to know. There
-  are two options. In the first, Interlock calls each opted-in app's existing
-  internal lifecycle handler when a bay closes, using the token Circuit
-  already defines, and retries until each app acknowledges; Home lists an app
-  that has not. This reuses a mechanism but adds an outbound call from
-  Interlock. In the second, Circuit reads the list of live bays from
-  Interlock's existing members endpoint before each job and each sweep. This
-  adds no call from Interlock but makes every bay job depend on the gateway
-  being up. The first option fits principle 8 better. This needs the owner.
+- **G-6, how Circuit learns that a bay has closed.** The owner decided on 8
+  December 2026 that Circuit asks Interlock whether a bay is open just before
+  it runs a bay's background job, and that Interlock pushes nothing. Every bay
+  job therefore depends on the gateway being up, which the owner accepted. The
+  same check runs before Circuit deletes a retired bay's file.
 - **Orphaned bay files.** Without the `workspace-created` ledger kind, a
   restore of Interlock from before a bay was made forgets the bay, and its
-  file in Circuit is never claimed again and never reaches a retention
-  clock. With option one of G-6, Interlock can send nothing for a bay it does
-  not know. The minimal fix is for Circuit's sweep to list on the operator's
+  file in Circuit is never named by a claim again and never reaches a
+  retention clock. The fix is for Circuit's sweep to list on the operator's
   Monitor any bay file that has had no claim for longer than the retention
   period, rather than delete it.
 
@@ -332,14 +337,15 @@ invariant whose test must kill it.
 | `TestSuspensionRefusesSignIn` | A suspended address cannot request a code, use a passkey or accept an invitation. | SM-B05: `MaySignIn` skips the suspension check. |
 | `TestSuspensionOnlyRemoves` (property) | Over the reference model's inputs, any set of suspensions admits a subset of what no suspension admits, and lifting restores the original. | SM-B06: the suspension stage admits on lift of an unrelated source. |
 | `TestCannotSuspendSelfOrLastAdministrator` | Both refusals hold. | SM-B07, SM-B08. |
+| `TestEmergencyBrakeNeedsFreshAuthenticatorAndLapses` | A brake on a group, domain, network or public app is refused without an authenticator confirmation made just before, stops applying after 24 hours, and a person's suspension does not lapse. | SM-B35: confirmation skipped. SM-B36: expiry ignored. |
 | `TestExplanationIsTheDecision` | The removal confirmation's lines equal `Decide`'s sources for the same subject and guard. | SM-B03. |
 | `TestLeadSeesOnlyBaySources` | A lead's confirmation omits sources outside the bay. | SM-B09: the lead filter removed. |
 | `TestAdministratorHoldsNoBayRole` | Kept from today. | SM422, SM424. |
-| `TestSelfGrantNeedsReasonAndEnds` | A self-grant with no reason, or beyond the ceiling, is refused, and the default is eight hours. | SM-B10: reason check removed. SM-B11: ceiling raised. |
+| `TestSelfGrantNeedsReasonAndEnds` | A self-grant with no reason, or beyond 12 hours, is refused, and the default is 8 hours. | SM-B10: reason check removed. SM-B11: ceiling raised. |
 | `TestAdministratorCannotAddThemselves` | The member and role forms refuse the actor's own person ID. | SM-B12. |
 | `TestSelfGrantIsAuditedAndMailedInOneTransaction` | The grant, its distinct audit action and its notification to the other administrators and the leads commit together. | SM-B13: ordinary audit action used. SM-B14: leads omitted. SM-B15: notification sent after commit. |
 | `TestSelfGrantNeedsAdminStepAndPerson` | A card session, or an expired admin step, cannot make a self-grant. | SM-B16. |
-| `TestLeadAddsOnlyAdmittedPeople` | A lead cannot add or invite an address that the admission policy does not admit without bays. | SM-B17: the lead path uses `Workspaces.MaySignIn`. |
+| `TestLeadAddsOnlyAdmittedPeople` | A lead cannot add or invite an address that the admission policy does not admit without bays, and an administrator can add one only as a direct grant with an end date. | SM-B17: the lead path uses `Workspaces.MaySignIn`. |
 | `TestLeadGivesOnlyDelegableRoles` | A lead's give of a non-delegable role is refused; an administrator's is not. | SM-B18. |
 | `TestDelegableCardRoleRefused` | The manifest parser and the deploy check refuse a card role marked delegable. | SM-B19. |
 | `TestLeadAppointsLeadWithinBay` | A lead appoints a current member and cannot appoint a non-member or act in another bay. | SM-B20: the guard checks lead of any bay. |
@@ -370,7 +376,8 @@ invariant whose test must kill it.
 | `TestStaleFormAfterSwitch` | Ported from #102. | Its existing entry. |
 | `TestOpenFileBound` | Past the bound, a new bay open answers 503. | KM-B05. |
 | `TestMainHandleOnlyForMarkedTables` | A bay request cannot reach an unmarked main table. | KM-B06. |
-| `TestClosedBayRefusesHandleBeforeDelete` | After a closure notice, jobs and handles are refused at once, and the file is deleted only after retention. | KM-B07. |
+| `TestJobAsksInterlockBeforeRunning` | Just before a bay's job runs, Circuit asks Interlock whether the bay is open and refuses the job if it is closed or the answer is missing. | KM-B07: the job runs without asking. |
+| `TestClosedBayRefusesHandleBeforeDelete` | Once Interlock reports a bay closed, handles are refused at once, and the file is deleted only after retention. | KM-B08. |
 
 ### Drills on the test VPS
 
@@ -379,6 +386,9 @@ invariant whose test must kill it.
   members stay removed (BAY-36, BAY-37, BAY-46).
 - Run 300 active bays and show that the container stays under the open-file
   limit and that idle files close (BAY-42).
+- Apply an emergency brake to a domain on the test VPS and confirm that the
+  home page shows it, that it lapses after 24 hours, and that a change to
+  `access.yaml` made in that time takes over (BAY-47).
 - Make a self-grant and confirm that the other administrators and the lead
   receive the email, and that the grant ends at its end time (BAY-12,
   BAY-14, BAY-15).
@@ -401,21 +411,27 @@ BAY-22, BAY-31, BAY-33, BAY-34, BAY-35, BAY-36, BAY-45 and BAY-47. A seeded
 run of some thousands of random sequences is fast enough for CI, and a
 failing seed is replayable.
 
-One small TLA+ specification is worth writing for a single question: the
-ordering of closure across the two processes, where Interlock closes a bay,
-Circuit learns of it later, a job is in flight, and a restore may happen at
-any point. That question has real concurrency, and the answer depends on the
-choice in G-6, so the specification should wait for that choice.
+One small TLA+ specification is worth writing for a single question: the ordering of closure across the two processes, where Interlock closes a bay,
+a job asks Interlock whether the bay is open just before it runs, and a restore
+may happen at any point. That question has real concurrency, and the owner's
+choice in G-6 now fixes its shape, so the specification can be written.
 
-## What needs the owner
+## Decisions recorded
 
-1. The choice in G-6 of how Circuit learns that a bay has closed.
-2. Whether suspension applies to people only, dropping domain, network,
-   public and group suspension from 231 (a), as conflict 4 recommends.
-3. The ceiling on a self-grant. This page proposes eight hours as the
-   default and twelve hours as the ceiling, to match the admin step's
-   lifetime.
-4. Whether an administrator may still add a person the admission policy does
-   not otherwise admit, as SM451 allows today, while a lead may not.
-5. Whether the stable person ID (BAY-01) is built with bays, for bay tables
-   only, or waits for a wider change to app-wide grants.
+The owner answered this page's five questions on 8 December 2026.
+
+1. Circuit asks Interlock whether a bay is open just before it runs a bay's
+   background job. Interlock pushes no notice (G-6, BAY-35).
+2. Suspending one person is immediate and lasts until lifted. Suspending a
+   whole group, domain, network or public app without a deploy is an emergency
+   brake: only an administrator who has just confirmed with their
+   authenticator may apply it, it lapses after 24 hours unless the repository
+   is changed to make it permanent, and the home page shows it prominently
+   while it is active (BAY-47).
+3. A self-grant lasts 8 hours by default and 12 at most (BAY-12).
+4. Only an administrator may add someone the Theatre does not otherwise admit,
+   as a direct grant to that person with an end date. A lead may not
+   (BAY-17).
+5. Interlock builds a stable internal person ID now, with bays, in the same
+   signed-claim change as the rename (BAY-01, BAY-03, and step 1 of the work
+   plan in Bays).
