@@ -1,0 +1,14 @@
+# A guest's address with a zero-width or look-alike character (internal/authz/authz.go)
+
+- id: SM308
+  control: "Only a printable ASCII address may be signed in, or kept signed in, as a guest."
+  row: G11
+  asvs: V6.3.8
+  file: internal/authz/authz.go
+  package: ./internal/authz
+  tests:
+    - TestGuestEligible
+  find: |
+    		if email[i] < 0x21 || email[i] > 0x7e {
+  replace: |
+    		if email[i] < 0x21 {

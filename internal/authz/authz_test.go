@@ -114,6 +114,15 @@ func TestGuestEligible(t *testing.T) {
 		"x@example.com.":           false, // trailing dot
 		"x@.example.com":           false, // leading dot
 		"x@example.123":            false, // numeric TLD
+		// Only printable ASCII: a guest's address is one the admin pages
+		// can name, and none reads as another in an app (CRM-018).
+		"us\u200ber@example.com": false, // zero-width space
+		"user@exam\u200bple.com": false,
+		"user@exam\u0440le.com":  false, // a Cyrillic er
+		"user@\uff45xample.com":  false, // a full-width e
+		"user@\u00e9xample.com":  false,
+		"a\u202e@example.com":    false, // a right-to-left override
+		"us er@example.com":      false,
 	}
 	for in, want := range cases {
 		if got := GuestEligible(in); got != want {

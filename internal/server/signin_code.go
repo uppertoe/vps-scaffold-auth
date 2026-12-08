@@ -49,7 +49,12 @@ func (s *Server) handleRequest(w http.ResponseWriter, r *http.Request) {
 	rqd := s.organisationDomains(r.Context(), r.PostFormValue("rqd"))
 	rqr, rhd := r.PostFormValue("rqr"), s.organisationDomains(r.Context(), r.PostFormValue("rhd"))
 
-	if !validEmail(emailAddr) {
+	// The page accepts only an address the admin pages can name
+	// (plainAddress): printable ASCII, a dotted domain, no IP literal. An
+	// address with a zero-width or look-alike character would otherwise be a
+	// subject no administrator could look up or sign out, with send limits
+	// of its own (CRM-018).
+	if !plainAddress(emailAddr) {
 		data := pageData{Error: "Please enter a valid email address.", Redirect: rd, Remember: remember}
 		applyAccessHint(&data, rqd)
 		applyRoleHint(&data, rqr, rhd)

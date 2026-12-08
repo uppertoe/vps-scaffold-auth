@@ -19,34 +19,47 @@ import (
 
 // The sign-in page refuses an address that is not a plain mailbox at a
 // domain name: no code and no decoy is made for it, and the page asks for
-// a valid address. The cases marked with a reason are accepted today; each
-// is skipped, naming it, until the fix lands in a separate change.
+// a valid address. The page accepts only what the admin pages accept
+// (plainAddress), so every subject a sign-in makes is one an administrator
+// can look up, sign out and take roles from.
 func TestSignInRefusesAddressShapes(t *testing.T) {
+	standardOnly(t) // the demo build serves no /request
 	cases := []struct {
-		addr, skip string
+		addr string
 	}{
-		{`user@[127.0.0.1]`, "an IP literal is accepted by validEmail today (CRM-018); the fix is a separate change"},
-		{`user@[IPv6:::1]`, "an IP literal is accepted by validEmail today (CRM-018); the fix is a separate change"},
-		{`"user"@example.com`, ""},
-		{`"user@evil.example"@example.com`, ""},
-		{`user@evil.example@example.com`, ""},
-		{`user@example.com@evil.example`, ""},
-		{`User <user@example.com>`, ""},
-		{`<user@example.com>`, ""},
-		{`user@example.com (staff)`, ""},
-		{`user(staff)@example.com`, ""},
-		{`user@example.com.`, ""},
-		{`user@.example.com`, ""},
-		{`user@example..com`, ""},
-		{`user@`, ""},
-		{`@example.com`, ""},
-		{"user@example.com\r\nBcc: x@evil.example", ""},
+		{`user@[127.0.0.1]`},
+		{`user@[IPv6:::1]`},
+		{`"user"@example.com`},
+		{`"user@evil.example"@example.com`},
+		{`user@evil.example@example.com`},
+		{`user@example.com@evil.example`},
+		{`User <user@example.com>`},
+		{`<user@example.com>`},
+		{`user@example.com (staff)`},
+		{`user(staff)@example.com`},
+		{`user@example.com.`},
+		{`user@.example.com`},
+		{`user@example..com`},
+		{`user@`},
+		{`@example.com`},
+		{"user@example.com\r\nBcc: x@evil.example"},
+		// Spellings the admin pages cannot name (plainAddress): each would be
+		// a subject that no administrator could look up or sign out by
+		// address, with a send limit of its own, and some read as another
+		// address in an app.
+		{"us\u200ber@example.com"},
+		{"user@exam\u200bple.com"},
+		{"\ufeffuser@example.com"},
+		{"user\u00a0@example.com"},
+		{"user@\uff45xample.com"},
+		{"user@e\u0301xample.com"},
+		{"user@\u00e9xample.com"},
+		{"user@exam\u0440le.com"},
+		{"a\u202e@example.com"},
+		{"user@example"},
 	}
 	for _, c := range cases {
 		t.Run(c.addr, func(t *testing.T) {
-			if c.skip != "" {
-				t.Skip(c.skip)
-			}
 			srv, sender := testServer(t)
 			cl := newClient(t, srv.Handler())
 			sender.reset()
@@ -64,6 +77,7 @@ func TestSignInRefusesAddressShapes(t *testing.T) {
 // A look-alike of a staff domain, or a staff domain inside a longer one, is
 // not that domain: the address is answered as a decoy, and no code is sent.
 func TestLookAlikeDomainsAreNotStaff(t *testing.T) {
+	standardOnly(t) // the demo build serves no /request
 	for _, addr := range []string{
 		"user@examрle.com", // a Cyrillic er for the p
 		"user@example.com.evil.example",
@@ -86,6 +100,7 @@ func TestLookAlikeDomainsAreNotStaff(t *testing.T) {
 // an address on one network and the address's ceiling across networks:
 // case and surrounding space are folded before either key is made.
 func TestSpellingsShareTheSendLimits(t *testing.T) {
+	standardOnly(t) // the demo build serves no /request
 	spellings := []string{"USER@EXAMPLE.COM", " User@Example.com ", "user@EXAMPLE.com"}
 	for _, lim := range []struct {
 		name   string
@@ -125,6 +140,7 @@ func TestSpellingsShareTheSendLimits(t *testing.T) {
 
 // Two spellings of one address share one daily cap on wrong codes.
 func TestSpellingsShareTheDailyWrongCodeCap(t *testing.T) {
+	standardOnly(t)                     // the demo build serves no /request
 	srv, _, tick := dailyWrongServer(t) // a cap of four wrong codes a day
 	for _, spelling := range []string{"user@example.com", "USER@example.com", "User@Example.Com", " user@example.com"} {
 		tick(2 * time.Second)

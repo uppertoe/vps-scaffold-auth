@@ -53,13 +53,22 @@ func (p *Policy) Role(email string) string {
 	return RoleDeny
 }
 
-// GuestEligible reports whether email may be signed in as a guest: it has a
-// local part and its domain passes validPublicDomain. This is a sanity gate,
+// GuestEligible reports whether email may be signed in as a guest: it is
+// printable ASCII, has a local part and its domain passes validPublicDomain. This is a sanity gate,
 // not a trust decision. What makes a guest safe is that the emailed code
 // proves mailbox control and a role guard admits a guest only where an app
 // role is held by guests.
 func GuestEligible(email string) bool {
 	email = strings.ToLower(strings.TrimSpace(email))
+	// Printable ASCII only, as the sign-in page and the admin pages accept:
+	// a guest whose address carried a zero-width or look-alike character
+	// could not be named by an administrator, and could read as another
+	// address in an app (CRM-018).
+	for i := 0; i < len(email); i++ {
+		if email[i] < 0x21 || email[i] > 0x7e {
+			return false
+		}
+	}
 	at := strings.LastIndex(email, "@")
 	if at <= 0 || at == len(email)-1 {
 		return false
