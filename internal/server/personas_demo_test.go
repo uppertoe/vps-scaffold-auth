@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -343,23 +344,14 @@ func rolesServerWithManifest(t *testing.T, manifest string) (*Server, *captureSe
 // workspace alone, and is idempotent. Each persona session carries its
 // workspace as its tenant, and B's notes are unchanged by A's revocation.
 func TestPersonasRevocation(t *testing.T) {
-	w := newPersonasWorld(t)
+	w := demoSignInWorld(t)
 	ctx := context.Background()
 	a, b := w.create(t), w.create(t)
-	alexA, alexB := a.Personas[0].Address, b.Personas[0].Address
+	alexA := a.Personas[0].Address
 	ca, cb := newClient(t, w.srv.Handler()), newClient(t, w.srv.Handler())
-	loginAs(t, ca, w.sender, alexA, nil)
-	loginAs(t, cb, w.sender, alexB, nil)
-	// As a demonstration sign-in will: each session belongs to its
-	// workspace.
-	for _, x := range w.srv.live.byID {
-		switch x.Email {
-		case alexA:
-			x.Tenant = a.ID
-		case alexB:
-			x.Tenant = b.ID
-		}
-	}
+	// Each sign-in gives the session its workspace as its tenant.
+	w.signInPersona(t, ca, a, 0)
+	w.signInPersona(t, cb, b, 0)
 	tenantOf := func(c *client) string {
 		rec := c.get("/verify", roleGuard("caffeine", ""))
 		if rec.Code != http.StatusOK {
@@ -376,10 +368,11 @@ func TestPersonasRevocation(t *testing.T) {
 		t.Fatalf("notes carry %q and %q", tenantOf(ca), tenantOf(cb))
 	}
 	// A code requested for Jamie in A before the revocation.
-	jamieA := a.Personas[1].Address
 	pending := newClient(t, w.srv.Handler())
+	_, h := w.handoffFor(t, a, 1, testRD)
+	start(pending, h, testFrontDesk)
 	w.sender.reset()
-	pending.postForm("/request", map[string][]string{"email": {jamieA}})
+	w.ownPost(pending, "/demo/send", nil)
 	code := w.sender.code()
 	if code == "" {
 		t.Fatal("no code for Jamie")
@@ -400,8 +393,11 @@ func TestPersonasRevocation(t *testing.T) {
 		}
 	}
 	wantLogin(t, "A's session after the revocation", ca.get("/verify", roleGuard("caffeine", "")))
-	if rec := pending.postForm("/verify-code", map[string][]string{"code": {code}}); rec.Code == http.StatusFound && strings.Contains(rec.Header().Get("Location"), "caffeine") {
-		t.Error("a code requested before the revocation signed Jamie in")
+	w.ownPost(pending, "/verify-code", url.Values{"code": {code}, "rd": {testRD}})
+	for _, x := range w.srv.live.byID {
+		if x.Email == a.Personas[1].Address {
+			t.Error("a code requested before the revocation signed Jamie in")
+		}
 	}
 	if tenantOf(cb) != b.ID {
 		t.Error("B's session changed with A's revocation")
@@ -435,15 +431,17 @@ func TestPersonasRevocation(t *testing.T) {
 // for a retired persona.
 func TestPersonasRevocationRacesASignIn(t *testing.T) {
 	for i := range 15 {
-		w := newPersonasWorld(t)
+		w := demoSignInWorld(t)
 		ws := w.create(t)
 		addr := ws.Personas[0].Address
 		c := newClient(t, w.srv.Handler())
+		_, h := w.handoffFor(t, ws, 0, testRD)
+		start(c, h, testFrontDesk)
 		w.sender.reset()
-		c.postForm("/request", map[string][]string{"email": {addr}})
+		w.ownPost(c, "/demo/send", nil)
 		code := w.sender.code()
 		var wg sync.WaitGroup
-		wg.Go(func() { c.postForm("/verify-code", map[string][]string{"code": {code}}) })
+		wg.Go(func() { w.ownPost(c, "/verify-code", url.Values{"code": {code}, "rd": {testRD}}) })
 		wg.Go(func() { w.p.Revoke(context.Background(), ws.ID) })
 		wg.Wait()
 		// Whatever the order, the revocation is complete and no session of

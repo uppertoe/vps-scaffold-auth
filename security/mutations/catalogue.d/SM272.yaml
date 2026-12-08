@@ -1,0 +1,15 @@
+# The demonstration sign-in (G98)
+
+- id: SM272
+  control: "A handoff works once."
+  row: G98
+  asvs: V8.2.1
+  file: internal/store/personas_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestDemoHandoffSignIn
+  find: |
+    	err = tx.QueryRowContext(ctx, `UPDATE demo_handoffs SET nonce = ?, consumed_at = ? WHERE hash = ? AND nonce = '' RETURNING workspace, uid, rd, expires_at`,
+  replace: |
+    	err = tx.QueryRowContext(ctx, `UPDATE demo_handoffs SET nonce = ?, consumed_at = ? WHERE hash = ? RETURNING workspace, uid, rd, expires_at`,

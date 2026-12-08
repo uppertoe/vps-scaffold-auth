@@ -1,0 +1,6 @@
+{{define "title"}}{{.Demo.Title}}{{end}}
+{{define "content"}}
+<h1>{{.Demo.Title}}</h1>
+<p class="sub">{{.Demo.Body}}</p>
+{{template "demo-frame" .Demo}}
+{{end}}

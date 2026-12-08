@@ -246,6 +246,7 @@ func TestRemovedAppPageIsAdminOnly(t *testing.T) {
 // the User role that any role admits, nor is sent to the app in
 // Remote-Roles. It still makes a list staff only.
 func TestUndeclaredRoleNeitherAdmitsNorIsSent(t *testing.T) {
+	standardOnly(t)
 	srv, sender := rolesServer(t, "")
 	ctx := context.Background()
 	mustDomainGroup(t, srv, "staff", "example.com")

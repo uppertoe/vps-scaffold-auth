@@ -16,6 +16,7 @@ import (
 // start-up if it is already saved, else at the first card use after it is.
 // The URL, which may carry a token, is never logged.
 func TestPlainWebhookWarnedOncePerStart(t *testing.T) {
+	standardOnly(t)
 	logged := proclogtest.Capture(t)
 	ctx := context.Background()
 	srv, _ := testServer(t)

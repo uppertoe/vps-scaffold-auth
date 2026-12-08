@@ -6,6 +6,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/uppertoe/vps-scaffold-auth/internal/demo"
 )
 
 // unset removes k from the environment for the test, restoring it after.
@@ -47,6 +49,7 @@ func setDemoValid(t *testing.T) {
 	t.Setenv("DEMO_PERSONAS_TOKEN_HASH", testTokenHash)
 	unset(t, "DEMO_PERSONAS_TOKEN_HASH_NEXT")
 	t.Setenv("DEMO_PERSONA_ROLES_FILE", "/etc/vps-auth/persona-roles.tsv")
+	t.Setenv("DEMO_CAPTURE_SMTP", "172.30.0.3:2525")
 	unset(t, "DEMO_WORKSPACE_MAX_AGE")
 	unset(t, "DEMO_MAX_WORKSPACES")
 }
@@ -215,6 +218,12 @@ func TestDemoBuildPersonasAPISettings(t *testing.T) {
 		{"DEMO_WORKSPACE_MAX_AGE", "10s", "DEMO_WORKSPACE_MAX_AGE must"},
 		{"DEMO_MAX_WORKSPACES", "0", "DEMO_MAX_WORKSPACES must"},
 		{"DEMO_MAX_WORKSPACES", "101", "DEMO_MAX_WORKSPACES must"},
+		{"DEMO_CAPTURE_SMTP", "", "DEMO_CAPTURE_SMTP must"},
+		{"DEMO_CAPTURE_SMTP", "172.30.0.3", "DEMO_CAPTURE_SMTP must"},
+		{"DEMO_CAPTURE_SMTP", "smtp.example.com:25", "DEMO_CAPTURE_SMTP must"},
+		{"DEMO_CAPTURE_SMTP", "8.8.8.8:25", "DEMO_CAPTURE_SMTP must"},
+		{"DEMO_CAPTURE_SMTP", "172.31.0.3:25", "DEMO_CAPTURE_SMTP must"},
+		{"DEMO_CAPTURE_SMTP", "172.30.0.3:0", "DEMO_CAPTURE_SMTP must"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.key+"="+tc.value, func(t *testing.T) {
@@ -248,5 +257,31 @@ func TestDemoBuildRefusesFourInSix(t *testing.T) {
 	t.Setenv("DEMO_PERSONAS_SUBNET", "::ffff:172.30.0.0/120")
 	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "DEMO_PERSONAS_SUBNET must be") {
 		t.Fatalf("a 4-in-6 subnet: %v", err)
+	}
+}
+
+// The Front desk and the sign-in pages must be one site by the public
+// suffix list.
+func TestDemoBuildRequiresOneSite(t *testing.T) {
+	setDemoValid(t)
+	if _, err := Load(); err != nil {
+		t.Fatalf("www.demo.test and auth.demo.test: %v", err)
+	}
+	// DEMO_DOMAIN backbar.run, with the frame on another registrable domain
+	// under it is impossible (Under), so the check is tested directly too.
+	for _, c := range []struct {
+		origin, host string
+		ok           bool
+	}{
+		{"https://www.backbar.run", "auth.backbar.run", true},
+		{"https://frontdesk.backbar.run", "backbar.run", true},
+		{"https://www.demo.test", "auth.demo.test", true},
+		{"https://www.backbar.run", "auth.demo.test", false},
+		{"https://evil.example", "auth.backbar.run", false},
+		{"https://user.github.io", "other.github.io", false},
+	} {
+		if err := demo.CheckSameSite(c.origin, c.host); (err == nil) != c.ok {
+			t.Errorf("%s and %s: %v, want ok=%v", c.origin, c.host, err, c.ok)
+		}
 	}
 }

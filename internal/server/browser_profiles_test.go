@@ -76,6 +76,7 @@ func (c *client) postWith(path string, form url.Values, hdr map[string]string) *
 }
 
 func TestSignInCompletesForEveryBrowserProfile(t *testing.T) {
+	standardOnly(t)
 	for _, p := range signInProfiles {
 		t.Run(p.name, func(t *testing.T) {
 			srv, sender := testServer(t)

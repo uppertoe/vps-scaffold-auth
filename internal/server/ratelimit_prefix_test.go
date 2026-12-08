@@ -91,6 +91,7 @@ func wantBuckets(t *testing.T, what string, fresh func() func(ip string) bool) {
 // /request's per-client limit is one allowance for an IPv6 /64, and one for
 // each IPv4 address.
 func TestRequestLimitKeyedByPrefix(t *testing.T) {
+	standardOnly(t)
 	wantBuckets(t, "/request", func() func(string) bool {
 		srv, _ := testServerWith(t, func(c *config.Config) {
 			c.RateLimitPerIP = config.RateLimit{Count: 1, Window: time.Hour}
@@ -115,6 +116,7 @@ func codeState(t *testing.T, h http.Handler, addr string) []*http.Cookie {
 
 // The per-client limit on wrong codes is one allowance for an IPv6 /64.
 func TestWrongCodeLimitKeyedByPrefix(t *testing.T) {
+	standardOnly(t)
 	wantBuckets(t, "/verify-code", func() func(string) bool {
 		srv, _ := testServerWith(t, func(c *config.Config) {
 			c.RateLimitWrongCodesPerIP = config.RateLimit{Count: 1, Window: time.Hour}
@@ -131,6 +133,7 @@ func TestWrongCodeLimitKeyedByPrefix(t *testing.T) {
 // The cap on wrong guesses at one code from one client is kept for an IPv6
 // /64, so a host cannot reset it by picking new addresses in its own /64.
 func TestCodeAttemptCapKeyedByPrefix(t *testing.T) {
+	standardOnly(t)
 	wantBuckets(t, "the attempt cap", func() func(string) bool {
 		srv, _ := testServerWith(t, func(c *config.Config) {
 			c.OTPMaxAttempts = 2 // the second wrong guess from one client reaches it
@@ -174,6 +177,7 @@ func TestSendLimitsKeyedByPrefix(t *testing.T) {
 // Scanning a card's address is limited per client, one allowance for an IPv6
 // /64.
 func TestCardScanLimitKeyedByPrefix(t *testing.T) {
+	standardOnly(t)
 	wantBuckets(t, "a card scan", func() func(string) bool {
 		srv, _ := testServerWith(t, func(c *config.Config) {
 			c.RateLimitBreakGlassPerIP = config.RateLimit{Count: 1, Window: time.Hour}
@@ -215,6 +219,7 @@ func TestMembersLimitKeyedByPrefix(t *testing.T) {
 // The limits are keyed by the /64, but the sign-in record that the Audit page
 // shows keeps the client's full address.
 func TestAuditKeepsFullIPv6Address(t *testing.T) {
+	standardOnly(t)
 	srv, _ := testServer(t)
 	h := srv.Handler()
 	cookies := codeState(t, h, "user@example.com")
@@ -249,6 +254,7 @@ func getFrom(h http.Handler, path, ip string) *httptest.ResponseRecorder {
 // card's sign-in and its activation, the card logo, and wrong passkey and
 // authenticator attempts.
 func TestOtherLimitsKeyedByPrefix(t *testing.T) {
+	standardOnly(t)
 	one := config.RateLimit{Count: 1, Window: time.Hour}
 	server := func(adjust func(*config.Config)) (*Server, http.Handler) {
 		srv, _ := testServerWith(t, adjust)

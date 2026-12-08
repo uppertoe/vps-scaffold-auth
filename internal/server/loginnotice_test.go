@@ -9,6 +9,7 @@ import (
 // and any HTML metacharacters are auto-escaped by html/template — a live
 // <script> must never reach the page (no stored/reflected XSS via the notice).
 func TestLoginNoticeRenderedAndEscaped(t *testing.T) {
+	standardOnly(t)
 	srv, _ := testServer(t)
 	srv.cfg.LoginNotice = `Use your <parking> "council" email & be primary<script>alert(1)</script>`
 	c := newClient(t, srv.Handler())

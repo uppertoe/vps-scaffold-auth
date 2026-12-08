@@ -1,0 +1,15 @@
+# The demonstration sign-in (G98)
+
+- id: SM280
+  control: "The Front desk and the sign-in host are one site by the public suffix list."
+  row: G98
+  asvs: V8.2.1
+  file: internal/demo/demo.go
+  package: ./internal/config
+  tags: demo
+  tests:
+    - TestDemoBuildRequiresOneSite
+  find: |
+    	if err1 != nil || err2 != nil || a != b {
+  replace: |
+    	if err1 != nil || err2 != nil || (a != b && false) {

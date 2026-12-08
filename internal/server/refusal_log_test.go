@@ -154,6 +154,7 @@ func TestRefusalLogIsBounded(t *testing.T) {
 // A request value cannot start a line of its own: line breaks and other
 // control characters become spaces, and a long value is cut (ASVS V16.4.1).
 func TestRefusalLogStripsLineBreaks(t *testing.T) {
+	standardOnly(t)
 	srv, _, _ := cardsAdmin(t)
 	logs := proclogtest.Capture(t)
 	anon := newClient(t, srv.Handler())

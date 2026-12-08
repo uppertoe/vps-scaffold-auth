@@ -29,6 +29,7 @@ func signedOutCookie(rec interface {
 // cookie their own script can read and that names nobody. No other response
 // sets it.
 func TestSignOutMarksTheMomentForTheSites(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) { c.CookieInsecure = false })
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
@@ -91,6 +92,7 @@ func markOn(t *testing.T, rec interface{ Result() *http.Response }) int64 {
 // for it. The mark is sent once: a browser that carries it already is not
 // sent it again.
 func TestEndedSessionIsMarkedOnTheWayToSignIn(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	phone, laptop := newClient(t, srv.Handler()), newClient(t, srv.Handler())
 	loginAs(t, phone, sender, "amy@example.com", nil)
@@ -188,6 +190,7 @@ func TestEveryEndingIsMarked(t *testing.T) {
 // offline reading. Nor is a cookie that names no session, and the record of
 // an ending is swept once the session would have expired.
 func TestExpiryIsNotMarked(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "amy@example.com", nil)
@@ -231,6 +234,7 @@ func TestExpiryIsNotMarked(t *testing.T) {
 // A person whose access is withdrawn has their session ended at its next
 // renewal, and that browser is marked as it is sent to sign in.
 func TestWithdrawnAccessIsMarked(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
@@ -251,6 +255,7 @@ func TestWithdrawnAccessIsMarked(t *testing.T) {
 // session goes on and is not marked, even at the sign-in page. Ended later,
 // it is marked at the later time.
 func TestFailedEndingIsNotMarked(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	anyGuard(t, srv)
 	c := newClient(t, srv.Handler())

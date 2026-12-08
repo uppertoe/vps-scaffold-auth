@@ -1,0 +1,15 @@
+# The demonstration sign-in (G98)
+
+- id: SM279
+  control: "A refusal by the capture listener is reported by its code alone."
+  row: G98
+  asvs: V8.2.1
+  file: internal/demo/capture.go
+  package: ./internal/demo
+  tags: demo
+  tests:
+    - TestCaptureLogsNoCodeOrReply
+  find: |
+    		return fmt.Errorf("capture: the listener refused %s with %d", step, te.Code)
+  replace: |
+    		return fmt.Errorf("capture: the listener refused %s with %d: %s", step, te.Code, te.Msg)

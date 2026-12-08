@@ -355,6 +355,7 @@ func withHeaders(r *http.Request, h map[string]string) *http.Request {
 // Signing out ends the session on the gateway: a copy of the cookie taken
 // before no longer works.
 func TestSignOutEndsTheSessionNotOnlyTheCookie(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "amy@example.com", nil)
@@ -369,6 +370,7 @@ func TestSignOutEndsTheSessionNotOnlyTheCookie(t *testing.T) {
 // last-seen time is written at most every few minutes; expired rows are
 // deleted.
 func TestSessionLifecycle(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	start := time.Now()
 	srv.now = func() time.Time { return start }
@@ -424,6 +426,7 @@ func TestSessionLifecycle(t *testing.T) {
 // kept, not signed out. (Whether a request is then admitted is for the role
 // data, which behaves as before.)
 func TestDatabaseUnavailable(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	beforeLegacyCutoff(srv)
 	c := newClient(t, srv.Handler())
@@ -619,6 +622,7 @@ func (f *failingStore) EndSessionsBefore(ctx context.Context, key string, at tim
 // When the sessions a passkey started cannot be ended, the person is told and
 // the passkey is kept, so removing it again works; nothing is lost.
 func TestPasskeyRemovalFailureIsNotLost(t *testing.T) {
+	standardOnly(t)
 	srv, _ := pkServer(t, nil)
 	fs := &failingStore{Store: srv.store}
 	srv.store = fs
@@ -669,6 +673,7 @@ func TestSignInRacingARemovalStartsNothing(t *testing.T) {
 
 // A session that has been ended stays ended after a restart.
 func TestRevocationSurvivesRestart(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "amy@example.com", nil)
@@ -750,6 +755,7 @@ func (c *touchCounter) TouchSession(ctx context.Context, id int64, at time.Time)
 
 // A failed last-seen write is not tried again at every request.
 func TestFailedLastSeenIsNotRetriedEveryRequest(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	start := time.Now()
 	srv.now = func() time.Time { return start }

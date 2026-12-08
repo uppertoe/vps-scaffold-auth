@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+
+	"golang.org/x/net/publicsuffix"
 )
 
 // Domains are the only domains a demonstration gateway may serve. backbar.run
@@ -67,6 +69,22 @@ func CheckFrameOrigin(origin, domain string) error {
 	// domain, so that nothing else can reach frame-ancestors.
 	if origin != "https://"+u.Host || !Under(u.Host, domain) {
 		return bad
+	}
+	return nil
+}
+
+// CheckSameSite refuses a frame origin whose registrable domain (eTLD+1, by
+// the public suffix list) differs from the sign-in host's: the two must be
+// one site, so that the session cookie, SameSite=Lax, is sent in the frame.
+func CheckSameSite(frameOrigin, authHost string) error {
+	u, err := url.Parse(frameOrigin)
+	if err != nil {
+		return errors.New("DEMO_FRAME_ORIGIN must be an https origin")
+	}
+	a, err1 := publicsuffix.EffectiveTLDPlusOne(u.Hostname())
+	b, err2 := publicsuffix.EffectiveTLDPlusOne(authHost)
+	if err1 != nil || err2 != nil || a != b {
+		return errors.New("DEMO_FRAME_ORIGIN must be on the same site as AUTH_PUBLIC_URL: their registrable domains must be the same")
 	}
 	return nil
 }

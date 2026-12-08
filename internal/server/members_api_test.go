@@ -436,6 +436,7 @@ func TestMembersFileReadsNeedApproval(t *testing.T) {
 
 // Someone who is not an administrator cannot approve.
 func TestMemberReaderApprovalNeedsAnAdministrator(t *testing.T) {
+	standardOnly(t)
 	srv, sender := fileReadersServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "amy@example.com", nil)

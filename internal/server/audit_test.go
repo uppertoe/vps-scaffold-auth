@@ -17,6 +17,7 @@ import (
 // extended. Before the fix, handleVerify kept the stale groups and re-issued
 // the cookie, so an actively-used session was renewed forever.
 func TestRevokedPrincipalNotRenewed(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
@@ -48,6 +49,7 @@ func TestRevokedPrincipalNotRenewed(t *testing.T) {
 // A demotion (admin -> user) should still work: the user keeps access but loses
 // the admin group at renewal.
 func TestDemotedAdminLosesAdminGroupAtRenewal(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
@@ -132,6 +134,7 @@ func TestGroupNameWithSeparatorRejected(t *testing.T) {
 // "admin" (as a card written directly to the DB once could), must not reach
 // the admin UI.
 func TestBreakGlassSessionRejectedFromAdminUI(t *testing.T) {
+	standardOnly(t)
 	srv, _ := testServer(t)
 	token := mintCode(t, srv, "Sneaky", "warehouse")
 	c := newClient(t, srv.Handler())
@@ -177,6 +180,7 @@ func TestBreakGlassTTLCapped(t *testing.T) {
 // admin pages or make an admin change, manage passkeys, or hold a role given
 // to guests.
 func TestBreakGlassSessionCannotActOutsideItsCard(t *testing.T) {
+	standardOnly(t)
 	srv, _ := pkServer(t, nil)
 	ctx := context.Background()
 	srv.store.CreateGroup(ctx, "warehouse", "")
@@ -219,6 +223,7 @@ func TestBreakGlassSessionCannotActOutsideItsCard(t *testing.T) {
 // admin listing, and guests taken off every app all take effect at the next
 // request, as a group change does, not at the next scheduled renewal.
 func TestPolicyRemovalTakesEffectAtNextRequest(t *testing.T) {
+	standardOnly(t)
 	t.Run("domain", func(t *testing.T) {
 		srv, sender := testServer(t)
 		c := newClient(t, srv.Handler())

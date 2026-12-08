@@ -1,0 +1,15 @@
+# The demonstration sign-in (G98)
+
+- id: SM271
+  control: "A handoff is taken only from the Front desk page, by an exact Origin."
+  row: G98
+  asvs: V8.2.1
+  file: internal/server/signin_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestDemoHandoffSignIn
+  find: |
+    	return len(o) == 1 && o[0] == s.cfg.DemoFrameOrigin
+  replace: |
+    	return len(o) <= 1

@@ -66,6 +66,7 @@ func peopleServer(t *testing.T) (*Server, *captureSender, *client) {
 // domain group and by a second domain), a member on a list, a guest, and a
 // person given a role directly.
 func TestPersonViewMatchesVerify(t *testing.T) {
+	standardOnly(t)
 	srv, sender, _ := peopleServer(t)
 	ctx := context.Background()
 	for _, who := range []struct {
@@ -360,6 +361,7 @@ func TestPersonBackNeedsAWholeAddress(t *testing.T) {
 // A network assignment of a role other than User, stored before the store
 // refused one, gives nothing, so the person view shows no line for it.
 func TestPersonViewIgnoresALegacyNetworkRole(t *testing.T) {
+	standardOnly(t)
 	srv, _, _ := peopleServer(t)
 	ctx := context.Background()
 	w, err := srv.loadRolesWorld(ctx)

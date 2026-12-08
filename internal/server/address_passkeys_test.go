@@ -59,6 +59,7 @@ func hasNotice(body string) bool {
 // Reloading the stop is safe. With no destination, or one that is refused,
 // the sign-in goes to the signed-in page, which has the notice itself.
 func TestAliasPasskeyStopsOnTheNotice(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")
 	a, _ := addPasskeyFromPage(t, srv, sender, "smithteam@example.com")
@@ -117,6 +118,7 @@ func TestAliasPasskeyStopsOnTheNotice(t *testing.T) {
 // The stop validates its destination afresh: a refused rd goes to the
 // signed-in page and is never Continue's link.
 func TestSignedInStopValidatesTheDestination(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")
 	c := newClient(t, srv.Handler())
@@ -134,6 +136,7 @@ func TestSignedInStopValidatesTheDestination(t *testing.T) {
 // form, an administrator's, a card's, or an alias after the form was
 // removed) goes straight to the destination.
 func TestSignedInStopWithoutANotice(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")
 	target := signedInPath + "?rd=" + url.QueryEscape(appRD)
@@ -168,6 +171,7 @@ func TestSignedInStopWithoutANotice(t *testing.T) {
 // A passkey for an address in the form, and an administrator's passkey for
 // an address that is not, go straight to the destination.
 func TestPasskeyStopOnlyForAnAliasThatIsNotAnAdministrator(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")
 	for _, addr := range []string{"first.last@example.com", "admin@example.com"} {
@@ -183,6 +187,7 @@ func TestPasskeyStopOnlyForAnAliasThatIsNotAnAdministrator(t *testing.T) {
 // straight on; an address in the form and an administrator's alias are
 // offered one as before.
 func TestNoPasskeyOfferForAnAlias(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")
 	c := newClient(t, srv.Handler())
@@ -222,6 +227,7 @@ func TestAdminDoorOfferUnchangedForAnAdministratorsAlias(t *testing.T) {
 // sign in again and come back, and shows none for an address in the form or
 // an administrator's alias.
 func TestYourPasskeysShowsTheNotice(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")
 	for addr, want := range map[string]bool{
@@ -252,6 +258,7 @@ func TestYourPasskeysShowsTheNotice(t *testing.T) {
 // page. The code page treats an administrator's address as it does any
 // other, so that it never shows which addresses are administrators'.
 func TestAdministratorExemptionOnlyAfterSignIn(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	setForm(t, srv, staffHarnessGroup, "first.last")
 
@@ -308,6 +315,7 @@ func TestNoNoticeOrStopForACardOrAGuest(t *testing.T) {
 // sibling host's no-cors fetch) gets the same redirect to the destination
 // whoever is signed in, so the answer tells another page nothing.
 func TestSignedInStopOnlyForANavigation(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")
 	target := signedInPath + "?rd=" + url.QueryEscape(appRD)
@@ -342,6 +350,7 @@ func TestSignedInStopOnlyForANavigation(t *testing.T) {
 // An alias's emailed-code sign-in to an app goes straight there: the stop is
 // only for a passkey sign-in, which skips the code page and its notice.
 func TestAliasEmailedCodeGoesStraightToTheApp(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")
 	for _, hdr := range []map[string]string{nil, phone} {

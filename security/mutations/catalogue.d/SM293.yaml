@@ -1,0 +1,15 @@
+# The demonstration sign-in (G98)
+
+- id: SM293
+  control: "The frame origin is under the demonstration domain."
+  row: G98
+  asvs: V8.2.1
+  file: internal/demo/demo.go
+  package: ./internal/demo
+  tags: demo
+  tests:
+    - TestCheckFrameOrigin
+  find: |
+    	if origin != "https://"+u.Host || !Under(u.Host, domain) {
+  replace: |
+    	if origin != "https://"+u.Host {

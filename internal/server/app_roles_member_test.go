@@ -18,6 +18,7 @@ import (
 // A person who may sign in only because of an app role is a member, decided
 // by their roles. An allow-listed person is unaffected.
 func TestRoleOnlyPersonIsAMember(t *testing.T) {
+	standardOnly(t)
 	srv, sender := rolesServer(t, "")
 	ctx := context.Background()
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignPerson, Ref: "p@partner.org", How: store.AssignedByAdmin})
@@ -83,6 +84,7 @@ func TestInviteeIsAMember(t *testing.T) {
 // ordinary session at once, and turns a normal session whose address is no
 // longer staff but holds a role into a member at once.
 func TestMemberTierAtRenewal(t *testing.T) {
+	standardOnly(t)
 	srv, sender := rolesServer(t, "")
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignPerson, Ref: "p@partner.org", How: store.AssignedByAdmin})
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignPerson, Ref: "amy@example.com", How: store.AssignedByAdmin})
@@ -128,6 +130,7 @@ func TestMemberTierAtRenewal(t *testing.T) {
 // in a session's groups, even if a group under a reserved name was given a
 // role behind the admin pages' back.
 func TestListAssignmentIgnoresTierToken(t *testing.T) {
+	standardOnly(t)
 	srv, sender := rolesServer(t, "")
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)

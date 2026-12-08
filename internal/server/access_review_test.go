@@ -95,6 +95,7 @@ func (c *countingStore) RecordRoleUse(ctx context.Context, email, app string, at
 // An admission of a person to an app is recorded at most once a day, and a
 // refusal, a card and a network are never recorded.
 func TestAdmissionRecordsRoleUseOncePerDay(t *testing.T) {
+	standardOnly(t)
 	srv, sender, _, base := reviewServer(t, "rdh=10.0.0.0/8")
 	cs := &countingStore{Store: srv.store}
 	srv.roleUse = newRoleUseLog(cs)
@@ -136,6 +137,7 @@ func TestAdmissionRecordsRoleUseOncePerDay(t *testing.T) {
 
 // A card's admission is not a person's, and is not recorded.
 func TestCardAdmissionIsNotRoleUse(t *testing.T) {
+	standardOnly(t)
 	srv, _, _, _ := reviewServer(t, "")
 	cs := &countingStore{Store: srv.store}
 	srv.roleUse = newRoleUseLog(cs)
@@ -155,6 +157,7 @@ func TestCardAdmissionIsNotRoleUse(t *testing.T) {
 // removed on the day, with an audit entry under the access review's name;
 // a live session then loses the role at its next request.
 func TestUnusedRoleNoticeThenRemoval(t *testing.T) {
+	standardOnly(t)
 	srv, sender, ml, base := reviewServer(t, "")
 	g := personGrant("enquiries", "admin", "p@metro.example")
 	mustAssign(t, srv, g)
@@ -221,6 +224,7 @@ func TestUnusedRoleNoticeThenRemoval(t *testing.T) {
 // Using the app after the notice resets the clock: the grant stays, and a
 // new notice is due 166 days after the use.
 func TestUseAfterNoticeResetsTheClock(t *testing.T) {
+	standardOnly(t)
 	srv, sender, ml, base := reviewServer(t, "")
 	g := personGrant("enquiries", "user", "p@metro.example")
 	mustAssign(t, srv, g)
@@ -613,6 +617,7 @@ func TestRemovalKeepsAGrantGivenDuringTheRun(t *testing.T) {
 // the app given to their address; a stranger admitted through the guests'
 // grant writes nothing.
 func TestGuestUseCountsOnlyThroughAPersonGrant(t *testing.T) {
+	standardOnly(t)
 	srv, sender := guestServer(t)
 	srv.cfg.AccessReviewUnused, srv.cfg.AccessReviewNotice = 180*day, 14*day
 	stranger, held := newClient(t, srv.Handler()), newClient(t, srv.Handler())
@@ -738,6 +743,7 @@ func TestSummaryIsBounded(t *testing.T) {
 // A grant that ends by itself before its removal is never due, so giving it
 // again as it is still saves nothing, as the review itself leaves it alone.
 func TestReviewDueKeepsTheReviewsExemption(t *testing.T) {
+	standardOnly(t)
 	srv, _, _ := giveServer(t)
 	srv.cfg.AccessReviewUnused, srv.cfg.AccessReviewNotice = 180*day, 14*day
 	now := time.Now().Truncate(time.Second)

@@ -1,0 +1,15 @@
+# The demonstration sign-in (G98)
+
+- id: SM274
+  control: "The demonstration build closes every route that takes a typed address or enrols a credential."
+  row: G98
+  asvs: V8.2.1
+  file: internal/server/signin_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestDemoClosedRoutes
+  find: |
+    	case demoClosed(r.URL.Path):
+  replace: |
+    	case false && demoClosed(r.URL.Path):

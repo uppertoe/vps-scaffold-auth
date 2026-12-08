@@ -1,0 +1,100 @@
+# The demonstration's end-to-end stack: the demonstration gateway (built with
+# GATEWAY_BUILD=demo), the production Caddy with deploy/auth.caddy and one
+# club app, and stand-ins for the Front desk and its capture listener on
+# their own private network. Run it with scripts/e2e-demo.sh.
+#
+# Caddy is on the default network only; the gateway is on both; the stand-ins
+# are on the Front desk network only. The personas API listens on the
+# gateway's address on the Front desk network, which Caddy cannot reach
+# (TestCaddyCannotReachThePersonasListener).
+services:
+  caddy:
+    image: caddy:2-alpine@sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5
+    environment:
+      - DOMAIN=demo.test
+    ports:
+      - "127.0.0.1:${E2E_PORT:-18444}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../../deploy/auth.caddy:/etc/caddy/auth.caddy:ro
+    networks: [default]
+    depends_on:
+      auth:
+        condition: service_healthy
+      whoami:
+        condition: service_started
+
+  auth:
+    build:
+      context: ../..
+      args:
+        GATEWAY_BUILD: demo
+    user: "65532:65532"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: ["/tmp:size=16m,noexec,nosuid,nodev"]
+    volumes:
+      - auth_data:/data
+      - ./app-roles.tsv:/etc/vps-auth/app-roles.tsv:ro
+      - ./persona-roles.tsv:/etc/vps-auth/persona-roles.tsv:ro
+    mem_limit: 128m
+    pids_limit: 128
+    environment:
+      - DEMO_MODE=on
+      - DEMO_DOMAIN=demo.test
+      - DOMAIN=demo.test
+      - COOKIE_DOMAIN=demo.test
+      - AUTH_PUBLIC_URL=https://auth.demo.test
+      - DEMO_FRAME_ORIGIN=https://www.demo.test
+      - EMAIL_BACKEND=capture
+      - DEMO_CAPTURE_SMTP=172.30.0.3:2525
+      - DEMO_PERSONAS_LISTEN=172.30.0.2:8082
+      - DEMO_PERSONAS_SUBNET=172.30.0.0/24
+      - DEMO_PERSONAS_TOKEN_HASH=${E2E_PERSONAS_TOKEN_HASH:?set by scripts/e2e-demo.sh}
+      - DEMO_PERSONA_ROLES_FILE=/etc/vps-auth/persona-roles.tsv
+      - APP_ROLES_FILE=/etc/vps-auth/app-roles.tsv
+      - SESSION_SECRET=${E2E_SESSION_SECRET:?set by scripts/e2e-demo.sh}
+      - DATA_ENCRYPTION_KEY=${E2E_DATA_KEY:?set by scripts/e2e-demo.sh}
+      - AUTH_SIGNING_KEY=${E2E_SIGNING_KEY:?set by scripts/e2e-demo.sh}
+      - OTP_LENGTH=6
+    networks:
+      default:
+      frontdesk:
+        ipv4_address: 172.30.0.2
+    healthcheck:
+      test: ["CMD", "/app", "-healthcheck"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  whoami:
+    image: traefik/whoami@sha256:c4717a8d1f0134a7444e24f881160e033991f23027c6c5a9a3f8fd22e70d1d44
+    networks: [default]
+
+  capture:
+    build: ./stub
+    command: ["capture"]
+    networks:
+      frontdesk:
+        ipv4_address: 172.30.0.3
+
+  frontdesk:
+    # The Front desk's stand-in: it only holds a place on the network, so
+    # the test can probe the personas API from where the Front desk sits.
+    build: ./stub
+    entrypoint: ["/stub", "capture"]
+    networks:
+      frontdesk:
+        ipv4_address: 172.30.0.4
+
+networks:
+  default:
+  frontdesk:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  auth_data:
