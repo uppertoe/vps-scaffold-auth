@@ -1,0 +1,14 @@
+# A choice of a workspace not held is taken up (internal/policy/policy.go)
+
+- id: SM426
+  control: "A session's choice counts only while the person is a current member of the chosen workspace."
+  row: G99
+  asvs: V8.2.2
+  file: internal/policy/policy.go
+  package: ./internal/policy
+  tests:
+    - TestDecideInWorkspace
+  find: |
+    	case in.Chosen != "" && slices.Contains(mine, in.Chosen):
+  replace: |
+    	case in.Chosen != "" && (slices.Contains(mine, in.Chosen) || true):

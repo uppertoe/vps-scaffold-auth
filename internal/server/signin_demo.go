@@ -88,10 +88,13 @@ func (s *Server) demoScripts(data pageData) []string {
 }
 
 // The routes the demonstration build closes: every page that takes a typed
-// address or enrols a credential. Each answers as an unknown path does.
+// address or enrols a credential, and the choice of workspace, since the
+// build refuses every @tenant app (refuseTenantApps). Each answers as an
+// unknown path does.
 var demoClosedExact = map[string]bool{
 	"/request": true, "/passkey/login": true, "/passkey.js": true, "/passkeys": true,
 	"/break": true, "/account/delete": true, "/totp": true, "/admin": true,
+	"/workspace": true,
 }
 
 var demoClosedPrefixes = []string{"/invite/", "/passkeys/", "/break/", "/totp/", "/admin/", "/card-logo/"}

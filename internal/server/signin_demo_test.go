@@ -353,7 +353,7 @@ func TestDemoClosedRoutes(t *testing.T) {
 		"/passkey/login", "/passkey.js", "/passkeys", "/passkeys/confirm", "/passkeys/register", "/passkeys/1/remove",
 		"/break", "/break/sometoken", "/break/activate", "/card-logo/1",
 		"/account/delete", "/totp", "/totp/setup", "/totp/setup/confirm",
-		"/admin", "/admin/", "/admin/people", "/admin/apps",
+		"/admin", "/admin/", "/admin/people", "/admin/apps", "/workspace",
 	})
 	// /login asks for no address.
 	rec := newClient(t, w.srv.Handler()).get("/login?rd="+url.QueryEscape(testRD), nil)

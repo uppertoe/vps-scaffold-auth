@@ -18,26 +18,26 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/netsplit` | 1 | 130 | 91 |
 | `internal/otp` | 1 | 56 | 36 |
 | `internal/passkey` | 1 | 553 | 355 |
-| `internal/policy` | 1 | 457 | 281 |
+| `internal/policy` | 1 | 519 | 319 |
 | `internal/ratelimit` | 1 | 398 | 254 |
-| `internal/roles` | 2 | 808 | 577 |
+| `internal/roles` | 2 | 954 | 678 |
 | `internal/secretbox` | 1 | 184 | 113 |
 | `internal/session` | 5 | 892 | 513 |
 | `internal/totp` | 2 | 291 | 208 |
-| `internal/server` (39 of its 106 files, below) | 39 | 11545 | 7885 |
-| **Total** | **74** | **19822** | **13511** |
+| `internal/server` (39 of its 109 files, below) | 39 | 11604 | 7925 |
+| **Total** | **74** | **20089** | **13690** |
 
 The files of `internal/server` counted:
 
 | File | Lines | Code lines |
 |---|---:|---:|
-| `account_delete.go` | 230 | 166 |
-| `admin.go` | 360 | 273 |
+| `account_delete.go` | 231 | 167 |
+| `admin.go` | 368 | 279 |
 | `admin_step.go` | 286 | 187 |
 | `admin_totp.go` | 406 | 334 |
-| `admission.go` | 167 | 124 |
-| `app_roles.go` | 421 | 285 |
-| `app_roles_signin.go` | 393 | 252 |
+| `admission.go` | 179 | 133 |
+| `app_roles.go` | 437 | 294 |
+| `app_roles_signin.go` | 395 | 254 |
 | `breakglass.go` | 280 | 174 |
 | `card_scan.go` | 581 | 447 |
 | `code_entry.go` | 99 | 67 |
@@ -45,10 +45,10 @@ The files of `internal/server` counted:
 | `dot_segments.go` | 93 | 60 |
 | `fresh_auth.go` | 129 | 56 |
 | `handlers.go` | 555 | 311 |
-| `invite_public.go` | 378 | 297 |
+| `invite_public.go` | 383 | 301 |
 | `key_rotation.go` | 318 | 226 |
 | `known_device.go` | 111 | 75 |
-| `members_api.go` | 325 | 241 |
+| `members_api.go` | 333 | 246 |
 | `new_browser.go` | 85 | 50 |
 | `own_sessions.go` | 387 | 311 |
 | `passkeys.go` | 473 | 254 |
@@ -60,7 +60,7 @@ The files of `internal/server` counted:
 | `route_access.go` | 147 | 114 |
 | `sealed_reseal.go` | 68 | 47 |
 | `seen_browser.go` | 117 | 70 |
-| `server.go` | 414 | 288 |
+| `server.go` | 421 | 292 |
 | `session_legacy.go` | 239 | 131 |
 | `sessions.go` | 479 | 333 |
 | `sessions_end.go` | 331 | 246 |
@@ -119,10 +119,10 @@ without a method answers every method.
 
 | Listener | Routes |
 |---|---:|
-| public | 42 |
-| admin (behind requireAdmin) | 75 |
+| public | 44 |
+| admin (behind requireAdmin) | 81 |
 | members listener | 2 |
-| **Total** | **129** |
+| **Total** | **137** |
 
 | Listener | Pattern | Handler |
 |---|---|---|
@@ -175,6 +175,8 @@ without a method answers every method.
 | public | `POST /sessions/end-others` | `s.handleOwnEndOtherSessions` |
 | public | `GET /account/delete` | `s.handleAccountDeletePage` |
 | public | `POST /account/delete` | `s.handleAccountDelete` |
+| public | `GET /workspace` | `s.handleWorkspace` |
+| public | `POST /workspace` | `s.handleWorkspaceChoose` |
 | public | `/admin/` | `s.requireAdmin(…)` |
 | public | `GET /admin` | `an inline function` |
 | public | `/` | `s.handleRoot` |
@@ -191,6 +193,12 @@ without a method answers every method.
 | admin (behind requireAdmin) | `POST /admin/apps/{app}/review` | `s.handleAdminAppReview` |
 | admin (behind requireAdmin) | `POST /admin/apps/{app}/edit` | `s.handleAdminAppEdit` |
 | admin (behind requireAdmin) | `POST /admin/apps/{app}/save` | `s.handleAdminAppSave` |
+| admin (behind requireAdmin) | `POST /admin/apps/{app}/workspaces` | `s.handleWorkspaceCreate` |
+| admin (behind requireAdmin) | `POST /admin/apps/{app}/workspaces/{ws}/retire` | `s.handleWorkspaceRetire` |
+| admin (behind requireAdmin) | `POST /admin/apps/{app}/workspaces/{ws}/members` | `s.handleWorkspaceMember` |
+| admin (behind requireAdmin) | `POST /admin/apps/{app}/workspaces/{ws}/members/remove` | `s.handleWorkspaceMemberRemove` |
+| admin (behind requireAdmin) | `POST /admin/apps/{app}/workspaces/{ws}/roles` | `s.handleWorkspaceRole` |
+| admin (behind requireAdmin) | `POST /admin/apps/{app}/workspaces/{ws}/roles/remove` | `s.handleWorkspaceRoleTake` |
 | admin (behind requireAdmin) | `GET /admin/invitations` | `s.handleAdminInvites` |
 | admin (behind requireAdmin) | `GET /admin/invitations/new` | `s.handleAdminNewInvite` |
 | admin (behind requireAdmin) | `POST /admin/invitations/check` | `s.handleAdminInviteCheck` |

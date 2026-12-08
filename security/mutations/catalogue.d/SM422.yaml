@@ -1,0 +1,16 @@
+# App-wide grants give roles in a @tenant app (internal/roles/resolve.go)
+
+- id: SM422
+  control: "No domain group, list, person, network, guests or card gives a role in a @tenant app."
+  row: G99
+  asvs: V8.2.1
+  file: internal/roles/resolve.go
+  package: ./internal/roles
+  tests:
+    - TestAppWideSourcesGiveNothingInTenantApp
+  find: |
+    	if ap == nil || ap.Tenant {
+    		return []string{}
+  replace: |
+    	if ap == nil {
+    		return []string{}

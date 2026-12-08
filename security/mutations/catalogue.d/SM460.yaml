@@ -1,0 +1,14 @@
+# Retiring a workspace keeps the sessions' choices of it (internal/store/workspaces.go)
+
+- id: SM460
+  control: "Retiring a workspace forgets every session's choice of it."
+  row: G99
+  asvs: V8.2.2
+  file: internal/store/workspaces.go
+  package: ./internal/store
+  tests:
+    - TestWorkspaceChoicesAreForgotten
+  find: |
+    `DELETE FROM workspace_choices WHERE app = ? AND workspace = ?`,
+  replace: |
+    `DELETE FROM workspace_choices WHERE 0 AND app = ? AND workspace = ?`,

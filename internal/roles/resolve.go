@@ -2,6 +2,7 @@ package roles
 
 import (
 	"net/netip"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -66,9 +67,11 @@ func Honoured(a store.RoleAssignment) bool {
 //     one;
 //   - a domain rule never matches a guest or a break-glass session;
 //   - a guests assignment admits any signed-in person who is not break-glass;
-//   - a person assignment counts until its end, and a list by membership.
+//   - a person assignment counts until its end, and a list by membership;
+//   - in a @tenant app nothing here gives a role: its roles are held only
+//     within a workspace (Workspaces.WorkspaceHeld).
 func Held(ap *App, s Subject, as []store.RoleAssignment, env Env) []string {
-	if ap == nil {
+	if ap == nil || ap.Tenant {
 		return []string{}
 	}
 	app := ap.Name
@@ -158,7 +161,7 @@ func MaySignIn(m Manifest, email string, lists map[string]bool, as []store.RoleA
 	}
 	domain := email[i+1:]
 	for _, a := range as {
-		if m.CardRole(a.App, a.Role) {
+		if m.CardRole(a.App, a.Role) || m.Tenant(a.App) {
 			continue
 		}
 		switch a.Kind {
@@ -190,7 +193,7 @@ func MaySignIn(m Manifest, email string, lists map[string]bool, as []store.RoleA
 // the role, and when there are no domains at all. Cards and invitations are
 // not assignments; the caller weighs them.
 func SignInDomains(ap *App, role string, as []store.RoleAssignment, env Env) (domains []string, onlyDomains bool) {
-	if ap == nil {
+	if ap == nil || ap.Tenant {
 		return nil, false
 	}
 	onlyDomains = true
@@ -220,6 +223,84 @@ func SignInDomains(ap *App, role string, as []store.RoleAssignment, env Env) (do
 	}
 	sort.Strings(domains)
 	return domains, onlyDomains && len(domains) > 0
+}
+
+// Workspaces are the workspace grants a decision reads, as the store holds
+// them: the workspaces, who is a member of each, and the roles each member
+// holds there.
+type Workspaces struct {
+	Spaces  []store.Workspace
+	Members []store.WorkspaceMember
+	Roles   []store.WorkspaceRole
+}
+
+// MemberOf returns the workspaces of app a that email is a current member
+// of, sorted: the workspace exists and is not retired, and the membership
+// has not reached its end. A nil app, or one that is not a @tenant app, has
+// none.
+func (w Workspaces) MemberOf(a *App, email string, now time.Time) []string {
+	if a == nil || !a.Tenant {
+		return nil
+	}
+	email = strings.ToLower(strings.TrimSpace(email))
+	if email == "" {
+		return nil
+	}
+	live := map[string]bool{}
+	for _, s := range w.Spaces {
+		if s.App == a.Name && s.RetiredAt.IsZero() {
+			live[s.ID] = true
+		}
+	}
+	var out []string
+	for _, m := range w.Members {
+		if m.App == a.Name && m.Email == email && live[m.Workspace] && (m.Until.IsZero() || now.Before(m.Until)) {
+			out = append(out, m.Workspace)
+		}
+	}
+	sort.Strings(out)
+	return slices.Compact(out)
+}
+
+// WorkspaceHeld returns the roles email holds in workspace ws of app a,
+// sorted: only while email is a current member of ws (MemberOf), only from
+// the grants made in ws itself, and only roles a declares that are not card
+// roles. A grant in any other workspace, of this app or another, gives
+// nothing here.
+func (w Workspaces) WorkspaceHeld(a *App, email, ws string, now time.Time) []string {
+	if ws == "" || !slices.Contains(w.MemberOf(a, email, now), ws) {
+		return []string{}
+	}
+	email = strings.ToLower(strings.TrimSpace(email))
+	held := map[string]bool{}
+	for _, r := range w.Roles {
+		if r.App != a.Name || r.Workspace != ws || r.Email != email || a.CardRole(r.Role) {
+			continue
+		}
+		if _, declared := a.Roles[r.Role]; declared {
+			held[r.Role] = true
+		}
+	}
+	out := make([]string, 0, len(held))
+	for r := range held {
+		out = append(out, r)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// MaySignIn reports whether email is a current member of a workspace of
+// some @tenant app in m and holds a role there, so that a workspace's
+// member may sign in as anyone else given a role may.
+func (w Workspaces) MaySignIn(m Manifest, email string, now time.Time) bool {
+	for _, a := range m.Apps {
+		for _, ws := range w.MemberOf(a, email, now) {
+			if len(w.WorkspaceHeld(a, email, ws, now)) > 0 {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func current(a store.RoleAssignment, now time.Time) bool {

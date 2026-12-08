@@ -1,0 +1,16 @@
+# The app page goes on to review an app-wide grant in a @tenant app (internal/server/admin_app_review.go)
+
+- id: SM434
+  control: "The app page refuses an app-wide grant in a @tenant app, and shows the refusal."
+  row: G99
+  asvs: V8.2.1
+  file: internal/server/admin_app_review.go
+  package: ./internal/server
+  tests:
+    - TestAppWideGrantRefusedInTenantApp
+  find: |
+    	if a.Tenant {
+    		kept := out[:0:0]
+  replace: |
+    	if false {
+    		kept := out[:0:0]

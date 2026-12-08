@@ -184,9 +184,10 @@ func (s *Server) handleInviteLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a, known := s.appRoles.Apps[v.App]
-	// An invitation to a role the app now keeps for cards gives nothing, so
-	// its link is answered as one the gateway does not recognise.
-	if !ok || !known || a.CardRole(v.Role) {
+	// An invitation to a role the app now keeps for cards, or to a role of an
+	// app that now uses workspaces, gives nothing, so its link is answered as
+	// one the gateway does not recognise.
+	if !ok || !known || a.CardRole(v.Role) || a.Tenant {
 		s.renderInvite(w, http.StatusNotFound, badInvitePage())
 		return
 	}
@@ -261,7 +262,7 @@ func (s *Server) handleInviteSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a, known := s.appRoles.Apps[v.App]
-	if !ok || !known || a.CardRole(v.Role) {
+	if !ok || !known || a.CardRole(v.Role) || a.Tenant {
 		s.renderInvite(w, http.StatusNotFound, badInvitePage())
 		return
 	}
@@ -339,6 +340,10 @@ func (s *Server) acceptInvite(r *http.Request, id int64, emailAddr string, now t
 	}
 	if s.appRoles.CardRole(v.App, v.Role) {
 		slog.Warn("accept invitation: the role is kept for cards, so it is not accepted", "id", id, "email", logValue(emailAddr), "app", logValue(v.App), "role", logValue(v.Role))
+		return
+	}
+	if s.appRoles.Tenant(v.App) {
+		slog.Warn("accept invitation: the app uses workspaces, so an app-wide role is not accepted", "id", id, "email", logValue(emailAddr), "app", logValue(v.App), "role", logValue(v.Role))
 		return
 	}
 	ev := store.AdminEvent{

@@ -1,0 +1,14 @@
+# An invitation to a @tenant app's role lets its address sign in (internal/server/app_roles.go)
+
+- id: SM469
+  control: "An open invitation to a role of a @tenant app is no reason to sign in."
+  row: G99
+  asvs: V8.2.1
+  file: internal/server/app_roles.go
+  package: ./internal/server
+  tests:
+    - TestTenantInvitationGivesNoSignIn
+  find: |
+    if v.Open(now) && s.appRoles.AppWide(v.App, v.Role) {
+  replace: |
+    if v.Open(now) && s.appRoles.Ordinary(v.App, v.Role) {

@@ -31,6 +31,14 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /admin/apps/{app}/review", s.handleAdminAppReview)
 	mux.HandleFunc("POST /admin/apps/{app}/edit", s.handleAdminAppEdit)
 	mux.HandleFunc("POST /admin/apps/{app}/save", s.handleAdminAppSave)
+	// The workspaces of a @tenant app (workspaces.go).
+	mux.HandleFunc("POST /admin/apps/{app}/workspaces", s.handleWorkspaceCreate)
+	mux.HandleFunc("POST /admin/apps/{app}/workspaces/{ws}/retire", s.handleWorkspaceRetire)
+	mux.HandleFunc("POST /admin/apps/{app}/workspaces/{ws}/members", s.handleWorkspaceMember)
+	mux.HandleFunc("POST /admin/apps/{app}/workspaces/{ws}/members/remove", s.handleWorkspaceMemberRemove)
+	mux.HandleFunc("POST /admin/apps/{app}/workspaces/{ws}/roles", s.handleWorkspaceRole)
+	mux.HandleFunc("POST /admin/apps/{app}/workspaces/{ws}/roles/remove", s.handleWorkspaceRoleTake)
+
 	mux.HandleFunc("GET /admin/invitations", s.handleAdminInvites)
 	mux.HandleFunc("GET /admin/invitations/new", s.handleAdminNewInvite)
 	mux.HandleFunc("POST /admin/invitations/check", s.handleAdminInviteCheck)

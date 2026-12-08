@@ -96,6 +96,7 @@ func emailSamples(t *testing.T) []emailSample {
 	change("session-one", fmt.Sprintf(msgSessSubjectOne, who), fmt.Sprintf(msgSessLineOne, who, "Safari on iPhone"))
 	change("session-person", fmt.Sprintf(msgSessSubjectPerson, who), fmt.Sprintf(msgSessLinePerson, who))
 	change("session-all", msgSessSubjectAll, fmt.Sprintf(msgSessLineAll, 12))
+	change("workspaces", fmt.Sprintf(msgWsChangeSubject, "Fellowship enquiries"), fmt.Sprintf(msgWsLineAddedTill, "jo.citizen@example.com", "north", "31 January 2027"))
 	change("totp-code", fmt.Sprintf(msgTOTPCodeSubject, "boss@example.com"), fmt.Sprintf(msgTOTPCodeLine, "boss@example.com", "8 December 2026 at 3:04 pm"))
 	change("totp-enrol", fmt.Sprintf(msgTOTPEnrolSubject, "boss@example.com"), fmt.Sprintf(msgTOTPEnrolLineOwn, "boss@example.com"))
 	change("totp-replace", fmt.Sprintf(msgTOTPReplaceSubject, "boss@example.com"), fmt.Sprintf(msgTOTPReplaceLine, "boss@example.com"))
@@ -276,7 +277,7 @@ var sampledBuilders = map[string]string{
 // sampledChangeSubjects are the subjects emailOtherAdmins is called with,
 // each sampled in emailSamples.
 var sampledChangeSubjects = map[string]bool{
-	"msgChangeSubject": true, "msgCardCreatedSubj": true, "msgCardWithdrawSub": true, "msgCardReplaceSubj": true,
+	"msgChangeSubject": true, "msgWsChangeSubject": true, "msgCardCreatedSubj": true, "msgCardWithdrawSub": true, "msgCardReplaceSubj": true,
 	"msgDomainSubject": true, "msgDesignSubject": true, "msgAddressFormSubject": true, "msgSessSubjectOne": true,
 	"msgSessSubjectPerson": true, "msgSessSubjectAll": true, "msgTOTPCodeSubject": true, "msgTOTPEnrolSubject": true,
 	"msgTOTPReplaceSubject": true, "msgTOTPRemoveSubject": true, "msgReaderSubject": true, "msgReaderClearSubject": true,

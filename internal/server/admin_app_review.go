@@ -273,6 +273,19 @@ func (s *Server) changesFromForm(r *http.Request, w *rolesWorld, a *roles.App) (
 			out = append(out, roleChange{A: as})
 		}
 	}
+	// A @tenant app takes no app-wide grant: each give is dropped, with the
+	// refusal, and only removals of what is left over go on to the review.
+	if a.Tenant {
+		kept := out[:0:0]
+		for _, c := range out {
+			if c.Give {
+				refuse(fmt.Sprintf(msgWsAppWideRole, a.Label))
+				continue
+			}
+			kept = append(kept, c)
+		}
+		out = kept
+	}
 	return out, warning
 }
 
@@ -451,6 +464,12 @@ func (s *Server) reviewWarnings(ctx context.Context, w *rolesWorld, a *roles.App
 // for adding a member or an include); a list a feed fills is warned of
 // instead (reviewWarnings), since the gateway cannot remove its members.
 func (s *Server) giveRefusal(ctx context.Context, w *rolesWorld, a *roles.App, as store.RoleAssignment) string {
+	// In a @tenant app every role is held within a workspace, so no
+	// app-wide grant is made: not to a person, a list, a domain group, a
+	// network or guests.
+	if a.Tenant {
+		return fmt.Sprintf(msgWsAppWideRole, a.Label)
+	}
 	if _, declared := a.Roles[as.Role]; !declared {
 		return msgGiveNoSuchRole
 	}

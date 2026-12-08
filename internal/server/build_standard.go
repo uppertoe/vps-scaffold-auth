@@ -7,6 +7,8 @@ import (
 	"html/template"
 	"net/http"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/policy"
+	"github.com/uppertoe/vps-scaffold-auth/internal/roles"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 )
 
@@ -48,3 +50,20 @@ func (s *Server) frameHeaders(w http.ResponseWriter, _ *http.Request) http.Respo
 
 // demoRedact leaves every value as it is in the standard build.
 func demoRedact(v string) string { return v }
+
+// tenantFor is the tenant an admission's notes carry in the standard build:
+// the workspace policy.Decide admitted the person within, and only when the
+// app declares @tenant and the session is a person's own (staff, a member or
+// a guest). A card, a network reader, the deploy check and an app that has
+// not opted in never carry one. The session's stored tenant, which only a
+// demonstration build writes, is never read here (G94).
+func (s *Server) tenantFor(d policy.Decision, id *session.Identity) string {
+	if !s.appRoles.Tenant(d.App) || !workspacePerson(id) || d.Reader != policy.ReaderPerson {
+		return ""
+	}
+	return d.Tenant
+}
+
+// refuseTenantApps accepts every manifest in the standard build, whose
+// workspaces serve @tenant apps (workspaces.go).
+func refuseTenantApps(roles.Manifest) error { return nil }
