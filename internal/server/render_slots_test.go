@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -241,9 +242,30 @@ func TestRenderSlotWaitEndsWith503(t *testing.T) {
 	)
 	before, _, _ := srv.store.GetBranding(context.Background())
 	for _, a := range asks {
+		// The client goes away 50 ms after the request starts waiting for a
+		// slot, not 50 ms after it was sent: a busy runner can spend longer
+		// than that on the work before the wait (the design save reads its
+		// design from the store first, which a cancelled context fails, giving
+		// a 500 instead of the 503 this test is about).
 		ctx, cancel := context.WithCancel(context.Background())
-		time.AfterFunc(50*time.Millisecond, cancel)
-		start := time.Now()
+		waits := srv.renders.waits.Load()
+		var waitStart atomic.Pointer[time.Time]
+		go func() {
+			for srv.renders.waits.Load() == waits {
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.After(time.Millisecond):
+				}
+			}
+			now := time.Now()
+			waitStart.Store(&now)
+			select {
+			case <-ctx.Done():
+			case <-time.After(50 * time.Millisecond):
+				cancel()
+			}
+		}()
 		rec := serveAs(c, a.req().WithContext(ctx))
 		cancel()
 		body := rec.Body.String()
@@ -257,7 +279,7 @@ func TestRenderSlotWaitEndsWith503(t *testing.T) {
 		if a.page != strings.Contains(body, "<html") {
 			t.Errorf("%s: page = %v, want %v", a.name, !a.page, a.page)
 		}
-		if time.Since(start) < 40*time.Millisecond {
+		if ws := waitStart.Load(); ws == nil || time.Since(*ws) < 40*time.Millisecond {
 			t.Errorf("%s did not wait for a slot", a.name)
 		}
 	}

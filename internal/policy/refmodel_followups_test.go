@@ -8,9 +8,12 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 	"github.com/uppertoe/vps-scaffold-auth/internal/testkit/refgen"
 )
@@ -158,5 +161,103 @@ func TestGeneratedMembersGainNothingFromTenantOrCardOnlyGroups(t *testing.T) {
 				t.Fatalf("seed %d index %d: the tenant-only and card-only grants changed the decision: %s", seed, i, differs(a, b))
 			}
 		}
+	}
+}
+
+// Look-alike names: a name a fuller Unicode fold would take for an ASCII one
+// is a different name. The model, Decide and the gateway's fold agree on it,
+// so it grants nothing that the ASCII name grants. The corpus must also be
+// sensitive to the difference: with each look-alike replaced by the ASCII
+// letter it resembles, some cases must decide differently.
+func TestDifferentialLookalikeListNames(t *testing.T) {
+	seeds, n := corpusParams(t)
+	var first string
+	count, sensitive := 0, 0
+	for _, seed := range seeds {
+		for i := 0; i < n; i++ {
+			c := refgen.GenCaseLookalike(seed, i)
+			want, got := Ref(c), decide(t, c)
+			if diff := differs(want, got); diff != "" {
+				if count++; count == 1 {
+					m := minimise(t, c)
+					first = fmt.Sprintf("seed=%d index=%d: %s\n%s  model:  %+v\n  Decide: %+v", seed, i, differs(Ref(m), decide(t, m)), describeCase(m), Ref(m), decide(t, m))
+				}
+			}
+			if i%20 == 0 { // the sensitivity check, on a sample
+				if f := asciiFolded(c); differs(Ref(f), want) != "" {
+					sensitive++
+				}
+			}
+		}
+	}
+	if count > 0 {
+		t.Fatalf("%d diverging cases. First, minimised:\n%s", count, first)
+	}
+	if sensitive == 0 {
+		t.Error("no case decides differently when its look-alikes are read as ASCII: the corpus proves nothing")
+	}
+}
+
+// asciiFolded reads every look-alike in c's list and domain-group names as
+// the ASCII letter it resembles, as a Unicode fold would.
+func asciiFolded(c Case) Case {
+	f := func(n string) string {
+		var b strings.Builder
+		for _, r := range n {
+			switch r {
+			case 'K':
+				r = 'k'
+			case 'ſ', 'Ｓ', 'ｓ':
+				r = 's'
+			case 'İ', 'Ｉ':
+				r = 'i'
+			case 'Ｔ', 'ｔ':
+				r = 't'
+			}
+			b.WriteRune(r)
+		}
+		return b.String()
+	}
+	c.Grants = slices.Clone(c.Grants)
+	for k := range c.Grants {
+		if c.Grants[k].Kind == gkList || c.Grants[k].Kind == gkDomain {
+			c.Grants[k].Ref = f(c.Grants[k].Ref)
+		}
+	}
+	c.Reader.Lists = slices.Clone(c.Reader.Lists)
+	for k := range c.Reader.Lists {
+		c.Reader.Lists[k] = f(c.Reader.Lists[k])
+	}
+	return c
+}
+
+// The reference fold and the production fold agree on look-alikes, and
+// neither maps one to the ASCII name.
+func TestCanonLookalikesAgreeAndStayDistinct(t *testing.T) {
+	cases := []struct{ in, ascii string }{
+		{"Kitchen", "kitchen"},
+		{"KITCHEN", "kitchen"},
+		{"ſenior", "senior"},
+		{"Senİor", "senior"},
+		{"senİor", "senior"},
+		{"Ｔeam", "team"},
+		{"ｔeam", "team"},
+		{"Ｓenior", "senior"},
+		{" Kitchen ", "kitchen"},
+	}
+	for _, c := range cases {
+		a, b := authz.CanonicalGroupName(c.in), refgen.Canon(c.in)
+		if a != b {
+			t.Errorf("%q: CanonicalGroupName %q, Canon %q", c.in, a, b)
+		}
+		if a == c.ascii || b == c.ascii {
+			t.Errorf("%q folds to the ASCII name %q", c.in, c.ascii)
+		}
+		if authz.CanonicalGroupName(c.ascii) != c.ascii || refgen.Canon(strings.ToUpper(c.ascii)) != c.ascii {
+			t.Errorf("the ASCII name %q is not itself canonical", c.ascii)
+		}
+	}
+	if authz.CanonicalGroupName("Kitchen") != "kitchen" {
+		t.Error("an ASCII capital K does not fold")
 	}
 }
