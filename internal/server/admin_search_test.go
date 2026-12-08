@@ -98,6 +98,7 @@ func searchHas(g *searchGroup, name, context, href string) bool {
 // Each kind is found by part of its name, ignoring case, with the line
 // under it and a link to its page.
 func TestSearchFindsEachKind(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, c, _, card := searchWorld(t)
 	_ = srv
@@ -156,6 +157,7 @@ func TestSearchFindsEachKind(t *testing.T) {
 // A whole address is always offered first, as Open {address}, whether the
 // gateway knows it or not; it is not listed again under People.
 func TestSearchEmailShortcut(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	_, c, _, _ := searchWorld(t)
 	res := searchJSON(t, c, " Nobody.Here@Elsewhere.org ")
@@ -186,6 +188,7 @@ func TestSearchEmailShortcut(t *testing.T) {
 // Each kind lists at most eight, with Show all to a page that lists them
 // all; that page returns to every kind.
 func TestSearchCaps(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, c, _, _ := searchWorld(t)
 	var many []string
@@ -219,6 +222,7 @@ func TestSearchCaps(t *testing.T) {
 
 // Only an administrator reaches the page, the lookup or the script.
 func TestSearchIsAdminOnly(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, sender, _ := searchWorld(t)
 	anon := newClient(t, srv.Handler())
@@ -239,6 +243,7 @@ func TestSearchIsAdminOnly(t *testing.T) {
 // search.json is an object of plain text and paths, sent as JSON that no
 // other origin may read, and refused to a request from another site.
 func TestSearchJSONShapeAndHeaders(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, c, _, _ := searchWorld(t)
 	if err := srv.store.CreateGroupOfKind(context.Background(), "odd", `<img src=x onerror=alert(1)>`, store.GroupKindList); err != nil {
@@ -309,6 +314,7 @@ func TestSearchJSONShapeAndHeaders(t *testing.T) {
 
 // The query is escaped in every box and line it appears in.
 func TestSearchEscapesTheQuery(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	_, c, _, _ := searchWorld(t)
 	q := `"><script>alert(1)</script>`
@@ -341,6 +347,7 @@ func cspDirectives(csp string) map[string][]string {
 // their exact addresses and nothing else beyond its own hashed script;
 // the public pages, the images and the lookup itself are unchanged.
 func TestSearchCSP(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, c, _, card := searchWorld(t)
 	want := "https://auth.example.com/admin/search.js"
@@ -459,6 +466,7 @@ func TestSearchCSPOrigin(t *testing.T) {
 // search.js is served as JavaScript, kept a year at its version, and its
 // version and integrity are its hashes.
 func TestSearchScriptServed(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	_, c, _, _ := searchWorld(t)
 	rec := c.get(searchScriptSrc(), nil)
@@ -508,6 +516,7 @@ func TestSearchScriptLint(t *testing.T) {
 
 // Without a script, the shell's box is a form that reaches the results.
 func TestSearchWorksWithoutScript(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	_, c, _, _ := searchWorld(t)
 	body := c.get("/admin/groups", nil).Body.String()

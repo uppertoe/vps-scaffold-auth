@@ -57,7 +57,6 @@ func noTenantIn(t *testing.T, what string, rec *httptest.ResponseRecorder) {
 // anything a client could send. Every kind of admission's notes have no
 // tenant key in the standard build.
 func TestNoRequestSetsATenant(t *testing.T) {
-	standardOnly(t)
 	srv, sender := rolesServer(t, "rdh=10.0.0.0/8")
 	withSigner(t, srv)
 	withMLDSASigner(t, srv)
@@ -88,6 +87,7 @@ func TestNoRequestSetsATenant(t *testing.T) {
 // is sent to sign in) and warns once, without the workspace, that a
 // demonstration database has reached it. A row without one is untouched.
 func TestStandardBuildRefusesATenantSession(t *testing.T) {
+	// Standard build only: the standard build refuses a tenant session, and the demonstration build keeps it.
 	standardOnly(t)
 	srv, sender := rolesServer(t, "")
 	withSigner(t, srv)
@@ -214,7 +214,6 @@ func TestAdmitSignsTheSessionTenant(t *testing.T) {
 // session's workspace: newSessionRow carries it from the identity, which
 // carries it from the row.
 func TestRotationKeepsTheTenant(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	fixedClock(srv)
 	ctx := context.Background()

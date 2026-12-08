@@ -34,6 +34,7 @@ func TestVerifyRedirectsWhenUnauthenticated(t *testing.T) {
 }
 
 func TestDirectLoginLandsOnWelcome(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -55,6 +56,7 @@ func TestDirectLoginLandsOnWelcome(t *testing.T) {
 }
 
 func TestApexRedirectFallsToWelcome(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -68,6 +70,7 @@ func TestApexRedirectFallsToWelcome(t *testing.T) {
 }
 
 func TestApexRedirectFollowedWhenAllowed(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.AllowApexRedirect = true
@@ -82,6 +85,7 @@ func TestApexRedirectFollowedWhenAllowed(t *testing.T) {
 }
 
 func TestRootRedirectsBySession(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -103,6 +107,7 @@ func TestRootRedirectsBySession(t *testing.T) {
 }
 
 func TestWelcomeAdminLink(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 
@@ -134,6 +139,7 @@ func TestWelcomeRequiresSession(t *testing.T) {
 }
 
 func TestLogoutGetConfirmsThenPostSignsOut(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -165,6 +171,7 @@ func TestLogoutGetConfirmsThenPostSignsOut(t *testing.T) {
 // reaches the login page, so the person returns to the app they left. Anything
 // off-domain or not https is dropped, as on the login page.
 func TestLogoutCarriesRedirectToLogin(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -285,6 +292,7 @@ func formActionAllows(t *testing.T, csp, self, target string) bool {
 // the header-only tests above cannot catch the policy and servedTarget
 // disagreeing, which is exactly how apex sign-ins broke on Safari.
 func TestPostLoginRedirectIsAllowedByCSP(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	for _, allowApex := range []bool{false, true} {
 		for _, rd := range []string{
@@ -317,6 +325,7 @@ func TestPostLoginRedirectIsAllowedByCSP(t *testing.T) {
 // browser through the sign-in flow on their behalf. A client that sends
 // neither header is not a browser and is unaffected.
 func TestLoginFormsRequireSameOrigin(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -364,6 +373,7 @@ func TestLoginFormsRequireSameOrigin(t *testing.T) {
 // An explicit default port in AUTH_PUBLIC_URL does not make a browser's
 // portless Origin look foreign.
 func TestSameOriginToleratesExplicitDefaultPort(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	srv.cfg.PublicURL = "https://auth.example.com:443"
@@ -432,7 +442,6 @@ func TestVerifyClearsUnreadableSessionCookie(t *testing.T) {
 // would carry the shared Domain and delete the real cookie while leaving the
 // planted one.
 func TestVerifyDoesNotClearAmbiguousSessionCookies(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)

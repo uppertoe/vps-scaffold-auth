@@ -28,6 +28,7 @@ func pickerOf(t *testing.T, page, role string) string {
 // Groups page's new-group form; with a group to offer, it has a quiet link
 // to the same form instead.
 func TestPickerGroupsLine(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	noGroups := fmt.Sprintf(msgPickerNoGroups, `<a href="`+newGroupHref+`">`+msgPickerGroupsPage+`</a>`)
@@ -72,6 +73,7 @@ func TestPickerGroupsLine(t *testing.T) {
 
 // The changes bar names the controls by the words on them.
 func TestChangesBarNamesTheControls(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignGuests})

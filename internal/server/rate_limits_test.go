@@ -31,7 +31,6 @@ func sentCount(s *captureSender) int {
 // Many people signing in correctly behind one address (an organisation's NAT) are
 // never throttled by the wrong-code limit: a correct code is refunded.
 func TestCorrectCodesBehindOneAddressAreFree(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) {
 		c.RateLimitWrongCodesPerIP = config.RateLimit{Count: 2, Window: time.Hour}
 	})
@@ -42,6 +41,7 @@ func TestCorrectCodesBehindOneAddressAreFree(t *testing.T) {
 
 // Wrong codes from one address are still limited.
 func TestWrongCodesLimitedPerAddress(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, _ := testServerWith(t, func(c *config.Config) {
 		c.RateLimitWrongCodesPerIP = config.RateLimit{Count: 2, Window: time.Hour}
@@ -58,6 +58,7 @@ func TestWrongCodesLimitedPerAddress(t *testing.T) {
 // A stranger who spends the send allowance for an address from their own IP
 // does not stop the owner, elsewhere, receiving a code.
 func TestStrangerCannotSpendOwnersSendAllowance(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) {
 		c.RateLimitPerEmail = config.RateLimit{Count: 2, Window: time.Hour}
@@ -78,6 +79,7 @@ func TestStrangerCannotSpendOwnersSendAllowance(t *testing.T) {
 
 // The per-address ceiling bounds a flood spread across many IPs.
 func TestEmailCeilingBoundsDistributedFlood(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) {
 		c.RateLimitPerEmailCeiling = config.RateLimit{Count: 2, Window: time.Hour}
@@ -95,6 +97,7 @@ func TestEmailCeilingBoundsDistributedFlood(t *testing.T) {
 // flood elsewhere cannot lock the owner out of their usual network; a new IP
 // for the same address is still bounded.
 func TestKnownDeviceBypassesCeiling(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) {
 		c.RateLimitPerEmailCeiling = config.RateLimit{Count: 1, Window: time.Hour}
@@ -120,6 +123,7 @@ func TestKnownDeviceBypassesCeiling(t *testing.T) {
 
 // One IP cannot cause more than its send cap across many addresses.
 func TestSendsPerIPCap(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) {
 		c.RateLimitSendsPerIP = config.RateLimit{Count: 2, Window: time.Hour}
@@ -137,6 +141,7 @@ func TestSendsPerIPCap(t *testing.T) {
 // or sent (RATELIMIT_PER_IP), and the limit of one address does not touch
 // another's. Found by the mutation catalogue (SM10): nothing tested it.
 func TestCodeRequestsLimitedPerAddress(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) {
 		c.RateLimitPerIP = config.RateLimit{Count: 2, Window: time.Hour}
@@ -166,6 +171,7 @@ func TestCodeRequestsLimitedPerAddress(t *testing.T) {
 // burns the owner's code and re-requests cannot make the owner's own request
 // from their usual IP a no-op.
 func TestOverLimitDecoyDoesNotBlockOwner(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) {
 		c.RateLimitPerEmailCeiling = config.RateLimit{Count: 1, Window: time.Hour}
@@ -185,6 +191,7 @@ func TestOverLimitDecoyDoesNotBlockOwner(t *testing.T) {
 
 // An IP that has filled its own send cap cannot spend an owner's ceiling.
 func TestFullSendCapDoesNotDrainCeiling(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) {
 		c.RateLimitSendsPerIP = config.RateLimit{Count: 2, Window: time.Hour}

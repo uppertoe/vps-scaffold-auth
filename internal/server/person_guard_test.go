@@ -50,7 +50,6 @@ func TestPersonGuardIsNotAnsweredByANetwork(t *testing.T) {
 // A person signed in as themselves passes the person guard exactly as the
 // ordinary guard, inside or outside a network.
 func TestPersonGuardAdmitsAPerson(t *testing.T) {
-	standardOnly(t)
 	srv, sender := rolesServer(t, "rdh=10.0.0.0/8")
 	mustDomainGroup(t, srv, "staff", "example.com")
 	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
@@ -69,6 +68,7 @@ func TestPersonGuardAdmitsAPerson(t *testing.T) {
 // A break-glass card is refused by the person guard and sent to the denial
 // page, which offers sign-in; the ordinary guard still admits it.
 func TestPersonGuardRefusesACard(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, _, admin := cardRolesAdmin(t, "")
 	_, token := newWarehouseCard(t, srv, admin, "Desk 21", "user", "/home")
@@ -83,6 +83,7 @@ func TestPersonGuardRefusesACard(t *testing.T) {
 // A card scanned inside a network that holds the User role is refused by the
 // person guard too: the card's fallback to the network does not apply.
 func TestPersonGuardRefusesACardInsideANetwork(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, _, admin := cardRolesAdmin(t, "RDH=10.0.0.0/8")
 	mustAssign(t, srv, store.RoleAssignment{App: "warehouse", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
@@ -109,7 +110,6 @@ func wantReader(t *testing.T, what string, rec interface {
 // Every admission says which kind of reader it admitted, and nothing else
 // about them.
 func TestVerifyNamesTheKindOfReader(t *testing.T) {
-	standardOnly(t)
 	srv, sender := rolesServer(t, "rdh=10.0.0.0/8")
 	mustDomainGroup(t, srv, "staff", "example.com")
 	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
@@ -124,6 +124,7 @@ func TestVerifyNamesTheKindOfReader(t *testing.T) {
 // A card is a card in its own app, and is answered as the network it is
 // inside in any other app.
 func TestVerifyNamesACardReader(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, _, admin := cardRolesAdmin(t, "RDH=10.0.0.0/8")
 	srv.appRoles = roles.ParseManifest(strings.NewReader(testCardRoleManifest+"nd\tuser\tUser\tnd.{$DOMAIN}\n"), "example.com", nil)
@@ -140,7 +141,6 @@ func TestVerifyNamesACardReader(t *testing.T) {
 // The person guard judges a signed-in person by what they hold themselves: a
 // role given to the network they are inside does not count.
 func TestPersonGuardIgnoresTheNetworkForASession(t *testing.T) {
-	standardOnly(t)
 	srv, sender := rolesServer(t, "rdh=10.0.0.0/8")
 	mustDomainGroup(t, srv, "staff", "example.com")
 	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignGuests})
@@ -165,6 +165,7 @@ func TestPersonGuardIgnoresTheNetworkForASession(t *testing.T) {
 // A card refused by the person guard is told the page needs a sign-in, not
 // that the card opens another app; the page still offers sign-in.
 func TestPersonGuardTellsACardToSignIn(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, _, admin := cardRolesAdmin(t, "")
 	_, token := newWarehouseCard(t, srv, admin, "Desk 24", "user", "/home")

@@ -39,6 +39,7 @@ func assertUntouched(t *testing.T, rec interface{ Result() *http.Response }, sen
 }
 
 func TestBackToSignInFormSendsSignedInBrowserOn(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	const caffeine = "https://caffeine.example.com/doses?x=1"
 	for _, p := range resentShapes {
@@ -68,6 +69,7 @@ func TestBackToSignInFormSendsSignedInBrowserOn(t *testing.T) {
 }
 
 func TestBackToSignInFormWithUnusableRDLandsOnWelcome(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	for _, rd := range []string{"", "https://evil.example.org/", "https://example.com/", "javascript:alert(1)", "//evil.example.org/"} {
 		for _, path := range []string{"/request", "/verify-code"} {
@@ -88,6 +90,7 @@ func TestBackToSignInFormWithUnusableRDLandsOnWelcome(t *testing.T) {
 
 // The destination may also ride in the query.
 func TestBackToSignInFormTakesRDFromQuery(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -101,6 +104,7 @@ func TestBackToSignInFormTakesRDFromQuery(t *testing.T) {
 // With no session, or a session the gateway no longer honours, the refusal
 // page is shown exactly as before and nothing is sent.
 func TestBackToSignInFormWithoutSessionIsRefused(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	for _, p := range resentShapes {
 		t.Run(p.name, func(t *testing.T) {
@@ -121,6 +125,7 @@ func TestBackToSignInFormWithoutSessionIsRefused(t *testing.T) {
 }
 
 func TestBackToSignInFormWithEndedSessionIsRefused(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -137,6 +142,7 @@ func TestBackToSignInFormWithEndedSessionIsRefused(t *testing.T) {
 // A break-glass card never signs in through these forms, so its browser is
 // shown the refusal as before, and its session is left alone.
 func TestBackToSignInFormWithCardSessionIsRefused(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	token := mintCardAs(t, srv, "Warehouse", staffHarnessApp, "user")
@@ -165,6 +171,7 @@ func TestBackToSignInFormWithCardSessionIsRefused(t *testing.T) {
 // hold the admin tier, so the second step is never skipped, and on to the
 // destination when it does. The code is not checked either way.
 func TestBackToTOTPForm(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) { c.TOTPEnabled = true })
 	c := newClient(t, srv.Handler())
@@ -195,7 +202,6 @@ func TestBackToTOTPForm(t *testing.T) {
 // The other forms that check the origin are unchanged: a signed-in browser
 // posting /logout from a sibling host is refused, not sent on.
 func TestLogoutStillRefusesSignedInForeignPost(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
@@ -210,6 +216,7 @@ func TestLogoutStillRefusesSignedInForeignPost(t *testing.T) {
 // with a 303, without acting. Without a session, or with a card's, the
 // refusal is shown as before.
 func TestBackToPasskeyForm(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")

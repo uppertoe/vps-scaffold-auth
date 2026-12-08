@@ -70,6 +70,7 @@ func accountData(t *testing.T, srv *Server, addr string) (passkeys int, code boo
 // recorded. A second tab, a second press and the other browser then delete
 // nothing more, and the address can sign in again as a new guest.
 func TestGuestDeletesTheirAccount(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, tab, other := guestAccount(t)
 	ctx := context.Background()
@@ -155,6 +156,7 @@ func TestGuestDeletesTheirAccount(t *testing.T) {
 // Two presses at once, from two tabs of one browser, delete once: the second
 // finds the guest's own session ended under the lock.
 func TestAccountDeleteTwoTabsAtOnce(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, _, tab, _ := guestAccount(t)
 	id := readSession(t, srv, tab)
@@ -172,6 +174,7 @@ func TestAccountDeleteTwoTabsAtOnce(t *testing.T) {
 // form token and one with a wrong token. A missing or wrong token gets the
 // approved expiry message.
 func TestAccountDeleteRefusesForgedPosts(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, tab, _ := guestAccount(t)
 	csrf := adminCSRF(t, tab, "/account/delete")
@@ -201,6 +204,7 @@ func TestAccountDeleteRefusesForgedPosts(t *testing.T) {
 // and delete nothing with a valid form token. A guest session whose address
 // has since become a member is refused too.
 func TestAccountDeleteIsForGuestsOnly(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	ctx := context.Background()
@@ -255,6 +259,7 @@ func TestAccountDeleteIsForGuestsOnly(t *testing.T) {
 
 // The Activity page names the event.
 func TestAccountDeleteInActivity(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, tab, _ := guestAccount(t)
 	tab.postForm("/account/delete", url.Values{"csrf": {adminCSRF(t, tab, "/account/delete")}})

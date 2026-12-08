@@ -101,6 +101,7 @@ func warehouseGuard(role string) map[string]string { return roleGuard("warehouse
 // card role's. Its Remote-Roles is the card role alone, and it is named as
 // the card's location.
 func TestCardRoleCardReachesOnlyItsRole(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, _, admin := cardRolesAdmin(t, "")
 	code, token := newWarehouseCard(t, srv, admin, "Desk 7", "emergency", "/emergency/start")
@@ -134,6 +135,7 @@ func TestCardRoleCardReachesOnlyItsRole(t *testing.T) {
 // path, never an administrator's. It also reaches a card role's paths,
 // since User is an ordinary role.
 func TestUserCardBehavesAsBefore(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, _, admin := cardRolesAdmin(t, "")
 	code, token := newWarehouseCard(t, srv, admin, "Desk 8", "", "/home")
@@ -154,7 +156,6 @@ func TestUserCardBehavesAsBefore(t *testing.T) {
 // A named person with an ordinary role, and a visitor on a network given
 // the User role, both reach a card role's paths.
 func TestOrdinaryRolesReachCardRolePaths(t *testing.T) {
-	standardOnly(t)
 	srv, sender, _ := cardRolesAdmin(t, "RDH=10.0.0.0/8")
 	mustAssign(t, srv, store.RoleAssignment{App: "warehouse", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
 
@@ -176,6 +177,7 @@ func TestOrdinaryRolesReachCardRolePaths(t *testing.T) {
 // The new-card form offers the app's card roles, checks the role and the
 // page it opens, and caps the location's length.
 func TestNewCardRoleChoiceAndRefusals(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, c := cardRolesAdmin(t, "")
 	ctx := context.Background()
@@ -230,6 +232,7 @@ func TestNewCardRoleChoiceAndRefusals(t *testing.T) {
 // The card's page and the cards list show the card's role; replacing a card
 // keeps it.
 func TestCardRoleShownAndKeptOnReplace(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := cardRolesAdmin(t, "")
 	ctx := context.Background()
@@ -261,6 +264,7 @@ func TestCardRoleShownAndKeptOnReplace(t *testing.T) {
 // cards that open nothing, offered no replacement. A manifest change can
 // narrow a card but never widen it.
 func TestCardRoleUndeclaredOpensNothing(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, admin := cardRolesAdmin(t, "")
 	code, token := newWarehouseCard(t, srv, admin, "Desk 10", "emergency", "/emergency/start")
@@ -316,6 +320,7 @@ func TestCardRoleUndeclaredOpensNothing(t *testing.T) {
 // network or guests: the page offers no picker for it, and a crafted form
 // is refused at review and dropped at save.
 func TestCardRoleCannotBeGiven(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := cardRolesAdmin(t, "RDH=10.0.0.0/8")
 	ctx := context.Background()
@@ -383,6 +388,7 @@ func TestCardRoleCannotBeGiven(t *testing.T) {
 // are listed apart with their Remove, keep a list staff only, and make
 // nobody staff or able to sign in.
 func TestCardRoleLeftoversGiveNothing(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, c := cardRolesAdmin(t, "")
 	ctx := context.Background()
@@ -456,6 +462,7 @@ func TestCardRoleLeftoversGiveNothing(t *testing.T) {
 // The Apps overview counts everyone who reaches a card role's paths in its
 // widest access, but never counts a card role as reaching the User paths.
 func TestCardRoleWidestAccess(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := cardRolesAdmin(t, "")
 	newWarehouseCard(t, srv, c, "Desk 11", "emergency", "/emergency/start")
@@ -487,7 +494,6 @@ func TestCardRoleWidestAccess(t *testing.T) {
 // nobody in: its link is not recognised, and the address may not sign in
 // by it.
 func TestCardRoleInvitationGivesNothing(t *testing.T) {
-	standardOnly(t)
 	srv, _, _ := cardRolesAdmin(t, "")
 	ctx := context.Background()
 	now := time.Now()
@@ -511,6 +517,7 @@ func TestCardRoleInvitationGivesNothing(t *testing.T) {
 // reason not to decline an address on that role's paths, but not on the
 // User paths; a card that holds the User role is a reason on both.
 func TestCardRoleSignInHint(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, admin := cardRolesAdmin(t, "")
 	visitor := newClient(t, srv.Handler())
@@ -541,6 +548,7 @@ func TestCardRoleSignInHint(t *testing.T) {
 // A card holds exactly its one role: an Emergency card scanned inside a
 // network given the User role gains nothing from the network.
 func TestCardRoleCardInsideANetwork(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, _, admin := cardRolesAdmin(t, "RDH=10.0.0.0/8")
 	mustAssign(t, srv, store.RoleAssignment{App: "warehouse", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
@@ -587,6 +595,7 @@ func swapToAdminCardRole(srv *Server) {
 // it has, and is not accepted by a code sent before the change; resending it
 // is refused.
 func TestInvitationToARoleThatBecomesACardRole(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, admin := cardRolesAdmin(t, "")
 	ctx := context.Background()
@@ -645,6 +654,7 @@ func TestInvitationToARoleThatBecomesACardRole(t *testing.T) {
 // organisation on a withdrawn card's page, and is no role in the address
 // check.
 func TestCardRoleLeftoverRemindersAndSentences(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, admin := cardRolesAdmin(t, "")
 	ctx := context.Background()
@@ -679,7 +689,6 @@ func TestCardRoleLeftoverRemindersAndSentences(t *testing.T) {
 // At start, the gateway warns about each card role that still has
 // assignments or open invitations, with their count.
 func TestCardRoleAssignmentsWarnedAtStart(t *testing.T) {
-	standardOnly(t)
 	srv, _, _ := cardRolesAdmin(t, "")
 	ctx := context.Background()
 	if err := srv.store.CreateGroupOfKind(ctx, "exec", "Executive", store.GroupKindList); err != nil {
@@ -711,6 +720,7 @@ func TestCardRoleAssignmentsWarnedAtStart(t *testing.T) {
 // role to admits it, with no identity, so that app never sees the card's
 // label; outside the network the card reaches nothing there.
 func TestCardInAnotherAppIsAnAnonymousVisitor(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, _, admin := cardRolesAdmin(t, "RDH=10.0.0.0/8")
 	srv.appRoles = roles.ParseManifest(strings.NewReader(testCardRoleManifest+"lab\tuser\tUser\tlab.{$DOMAIN}\n@path\tlab\t*\tuser\n"), "example.com", nil)

@@ -53,7 +53,6 @@ const signOutRD = "https://app.example.com/"
 // session is gone from memory and the database. Pressing the button twice is
 // harmless.
 func TestSignOutFailureKeepsThePersonSignedIn(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	guard := anyGuard(t, srv)
 	proclogtest.Capture(t)

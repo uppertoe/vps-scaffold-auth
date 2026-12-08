@@ -46,6 +46,7 @@ func pkNetworkServer(t *testing.T, adjust func(*config.Config)) (*Server, *captu
 // A network written as an IPv4-mapped range refuses a computer at the IPv4
 // address it names.
 func TestComputerOnAMappedNetworkRange(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	ranges, err := config.ParseNetworkRanges("RDH=::ffff:192.168.0.0/112")
 	if err != nil {
@@ -64,6 +65,7 @@ func TestComputerOnAMappedNetworkRange(t *testing.T) {
 // A computer on a listed network is not offered a passkey, and is told why,
 // on the passkeys page and on the add page; no ceremony is started.
 func TestComputerOnTheNetworkIsNotOfferedAPasskey(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := pkNetworkServer(t, nil)
 	c := newClient(t, srv.Handler())
@@ -88,6 +90,7 @@ func TestComputerOnTheNetworkIsNotOfferedAPasskey(t *testing.T) {
 // The registration is refused on the network whichever side of it the
 // challenge was minted on, and minting none there.
 func TestComputerRegistrationIsRefusedOnTheNetwork(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	t.Run("minted off the network, posted on it", func(t *testing.T) {
 		srv, sender := pkNetworkServer(t, nil)
@@ -132,6 +135,7 @@ func TestComputerRegistrationIsRefusedOnTheNetwork(t *testing.T) {
 // already holds; and with no ranges set, a computer at the same address is
 // offered a passkey as before.
 func TestPasskeyNetworkRuleLeavesTheRestAlone(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := pkNetworkServer(t, nil)
 	p := newClient(t, srv.Handler())
@@ -188,6 +192,7 @@ func phoneSignInWith(t *testing.T, c *client, sender *captureSender, email strin
 // confirmation to the passkeys page, which says why, before any code is
 // asked for or spent. A phone there is unchanged.
 func TestAdminComputerOnTheNetworkSpendsNoCode(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := pkNetworkServer(t, func(c *config.Config) { c.TOTPEnabled = true })
 	secret := provisionTOTP(t, srv, "admin@example.com")
@@ -220,6 +225,7 @@ func TestAdminComputerOnTheNetworkSpendsNoCode(t *testing.T) {
 // computer (whose passkey may be a synced one on a shared machine) and any
 // sign-in from a known network get the ordinary session.
 func TestPasskeyOnOwnDeviceIsRemembered(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := pkNetworkServer(t, func(c *config.Config) { c.SessionRememberTTL = 720 * time.Hour })
 	setup := newClient(t, srv.Handler())

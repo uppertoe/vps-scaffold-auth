@@ -16,6 +16,7 @@ import (
 // A person whose end date has passed holds nothing: the overview counts
 // nobody, the app is closed, and the app page names the row as ended.
 func TestEndedPersonHoldsNothing(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignPerson, Ref: "ended@example.com",
@@ -38,6 +39,7 @@ func TestEndedPersonHoldsNothing(t *testing.T) {
 // without the script, and a token clicked on the overview is marked and is
 // the last to be hidden.
 func TestOverviewTokensCappedAndMatched(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	for _, g := range []string{"a-staff", "b-staff", "c-staff", "d-staff", "e-staff"} {
@@ -75,6 +77,7 @@ func openInvitation(t *testing.T, srv *Server, addr string, sent time.Time) {
 // address; each role's picker has its own fields to add a person, and its
 // close control.
 func TestAppPageWithdrawIsConfirmed(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	openInvitation(t, srv, "k.lee@metro.example", srv.now())
@@ -96,6 +99,7 @@ func TestAppPageWithdrawIsConfirmed(t *testing.T) {
 // The Invitations page shows the same invitation lines as the Apps page,
 // and Resend and Withdraw are confirmed first.
 func TestInvitationsLinesAndConfirmations(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	openInvitation(t, srv, "k.lee@metro.example", srv.now().Add(-8*24*time.Hour))
@@ -123,6 +127,7 @@ func TestInvitationsLinesAndConfirmations(t *testing.T) {
 // The Overview lists what the Apps, Invitations and Cards pages list, and
 // leaves out the ROUTE_GROUPS_FILE note once app roles are on.
 func TestOverviewAgreesWithTheOtherPages(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	openInvitation(t, srv, "k.lee@metro.example", srv.now().Add(-8*24*time.Hour))
@@ -143,6 +148,7 @@ func TestOverviewAgreesWithTheOtherPages(t *testing.T) {
 // Removing a domain is confirmed first, naming the roles and apps the group
 // holds; a group that holds roles says so in place of a Delete button.
 func TestDomainRemovalAndDeleteConfirmations(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	ctx := context.Background()
@@ -174,6 +180,7 @@ func TestDomainRemovalAndDeleteConfirmations(t *testing.T) {
 // admits them wherever the list guards an older app; the list's facts say
 // which roles it holds.
 func TestOutsideListMemberIsMarkedEvenWithARole(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	ctx := context.Background()
@@ -205,6 +212,7 @@ func TestOutsideListMemberIsMarkedEvenWithARole(t *testing.T) {
 // A network or guests are offered and accepted for the User role only; an
 // older assignment to another role is listed apart and gives nothing.
 func TestNetworkAndGuestsOnlyForUser(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	page := c.get("/admin/apps/enquiries", nil).Body.String()

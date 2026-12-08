@@ -104,6 +104,7 @@ func TestRetiredSettingsWarnAtStart(t *testing.T) {
 // endpoint. A member of staff on the same list is counted. The Groups page
 // marks the outsider as not staff.
 func TestOutsiderIsNeverAMemberOfAStaffOnlyList(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := staffOnlyListServer(t, func(c *config.Config) {
 		c.MemberReaders = []config.MemberReader{{App: "digest", Token: digestToken, Groups: []string{"planka-admins", "planka-users"}}}
@@ -152,6 +153,7 @@ func TestOutsiderIsNeverAMemberOfAStaffOnlyList(t *testing.T) {
 // A member who stays signed in loses a list at the next request once the
 // list becomes staff only, and keeps the roles held another way.
 func TestMemberLosesAListAtTheNextRequestOnceItIsStaffOnly(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := staffOnlyListServer(t, nil)
 	openToGuestsForTest(t, srv, "apply")
@@ -181,6 +183,7 @@ func TestMemberLosesAListAtTheNextRequestOnceItIsStaffOnly(t *testing.T) {
 // not sign in, rather than signing the person in and ending the session at
 // once. An outsider on a list that holds only User still signs in as a member.
 func TestOutsiderWithOnlyAStaffOnlyListIsSentNoCode(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := staffOnlyListServer(t, nil)
 	ctx := context.Background()
@@ -218,6 +221,7 @@ func TestOutsiderWithOnlyAStaffOnlyListIsSentNoCode(t *testing.T) {
 // directly or through another group, since the staff-only list would then admit
 // them. Staff are added as usual.
 func TestOutsiderRefusedOnAListAStaffOnlyListIncludes(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := staffOnlyListServer(t, nil)
 	ctx := context.Background()
@@ -267,6 +271,7 @@ func neverLoaded(srv *Server) {
 // hand-added outsider, and an include is not kept, while staff are still
 // added.
 func TestNeverLoadedRefusesTargetsOutsidersAndIncludes(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := staffOnlyListServer(t, nil)
 	ctx := context.Background()

@@ -46,6 +46,7 @@ func requestCodeAt(t *testing.T, srv *Server, sender *captureSender, c *client, 
 // stranger is sent a decoy and no session. A direct visit is decided by
 // DEFAULT_REDIRECT.
 func TestGuestsOpenSignInOnTheirAppsHosts(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := guestServer(t)
 	testGuardApp(t, srv, "closed")
@@ -106,6 +107,7 @@ func TestGuestsOpenSignInOnTheirAppsHosts(t *testing.T) {
 // still refuses the guest; and guests given a role other than User hold
 // nothing through it.
 func TestGuestReachWhereHostsAreShared(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServerWith(t, nil)
 	testGuardApp(t, srv, "open")
@@ -227,6 +229,7 @@ func guestOnlyServer(t *testing.T, released time.Time) (*Server, *captureSender)
 // cookie converts and carries over as well. A remembered session gives up the
 // remember-me lifetime.
 func TestUpgradeSignsNobodyOutOnAGuestOnlyServer(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	// Old cookies were issued only before legacyCutoff.
 	now := legacyCutoff.Add(-time.Hour)
@@ -303,7 +306,6 @@ func TestUpgradeSignsNobodyOutOnAGuestOnlyServer(t *testing.T) {
 // The carry-over is only for sessions from before the release, only for a
 // staff session, and only while some app's role is held by guests.
 func TestCarryOverIsOnlyForOldStaffSessions(t *testing.T) {
-	standardOnly(t)
 	now := time.Now()
 	released := now.Add(-time.Hour)
 	guard := guardFor("p")
@@ -354,6 +356,7 @@ func TestCarryOverIsOnlyForOldStaffSessions(t *testing.T) {
 // network). It is never admin grade. Signing in with it gives a guest
 // session where an emailed code would, and nothing anywhere else.
 func TestGuestPasskeys(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := pkNetworkServer(t, func(c *config.Config) { c.DefaultRedirect = openHostRD })
 	openToGuestsForTest(t, srv, "apply")
@@ -456,6 +459,7 @@ func TestManifestUnreadableOrEmptyRefusesStart(t *testing.T) {
 // the app again brings them back; taking guests off the app on purpose ends
 // them as before.
 func TestGuestsStrandedByTheManifestAreKept(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	now := time.Now()
 	released := now.Add(-time.Hour)
@@ -521,6 +525,7 @@ func TestGuestsStrandedByTheManifestAreKept(t *testing.T) {
 // direct visit could; the person lands back on the page. Where
 // DEFAULT_REDIRECT is closed to guests, so is the auth host.
 func TestGuestSignsInTowardsTheGatewaysOwnPages(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := guestOnlyServer(t, time.Now().Add(-time.Hour))
 	// A signed-out visit to Your sessions is sent to sign in with the page
@@ -635,6 +640,7 @@ func TestDomainGroupServerUpgradeChangesNothing(t *testing.T) {
 // look-alike, not another scheme, and not a host whose app gives guests
 // nothing. Case and a port do not matter, as a browser reads them.
 func TestOpenHostVariants(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := domainGroupServer(t, time.Now().Add(-time.Hour))
 	i := 0
@@ -663,6 +669,7 @@ func TestOpenHostVariants(t *testing.T) {
 // A code asked for on the way to the open host, entered with a closed host
 // as the destination, makes no session: the verify step decides afresh.
 func TestRequestOpenVerifyClosedMakesNoSession(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := domainGroupServer(t, time.Now().Add(-time.Hour))
 	c := newClient(t, srv.Handler())
@@ -696,6 +703,7 @@ func TestOnlyAnAdministratorsPasskeyIsAdminGrade(t *testing.T) {
 // an admin-grade passkey whose person has left ADMIN_EMAILS signs in as
 // staff, with no second step recorded.
 func TestAdminGradePasskeyOfAFormerAdministratorGivesNoSecondStep(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := pkServer(t, func(c *config.Config) { c.TOTPEnabled = true })
 	secret := provisionTOTP(t, srv, "admin@example.com")

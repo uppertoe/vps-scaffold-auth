@@ -28,6 +28,7 @@ func (h *hookStore) ClearTOTPFailures(ctx context.Context, email string) error {
 // that lands while the admin door's code is being checked ends the session:
 // the admin step starts no new session in its place.
 func TestStepUpRacingSignOutEverywhere(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.TOTPEnabled = true
@@ -58,6 +59,7 @@ func TestStepUpRacingSignOutEverywhere(t *testing.T) {
 // The same, with an administrator ending that one session from the Sessions
 // page.
 func TestStepUpRacingEndThisSession(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.TOTPEnabled = true

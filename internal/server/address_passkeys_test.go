@@ -59,6 +59,7 @@ func hasNotice(body string) bool {
 // Reloading the stop is safe. With no destination, or one that is refused,
 // the sign-in goes to the signed-in page, which has the notice itself.
 func TestAliasPasskeyStopsOnTheNotice(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")
@@ -118,7 +119,6 @@ func TestAliasPasskeyStopsOnTheNotice(t *testing.T) {
 // The stop validates its destination afresh: a refused rd goes to the
 // signed-in page and is never Continue's link.
 func TestSignedInStopValidatesTheDestination(t *testing.T) {
-	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")
 	c := newClient(t, srv.Handler())
@@ -136,6 +136,7 @@ func TestSignedInStopValidatesTheDestination(t *testing.T) {
 // form, an administrator's, a card's, or an alias after the form was
 // removed) goes straight to the destination.
 func TestSignedInStopWithoutANotice(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")
@@ -171,6 +172,7 @@ func TestSignedInStopWithoutANotice(t *testing.T) {
 // A passkey for an address in the form, and an administrator's passkey for
 // an address that is not, go straight to the destination.
 func TestPasskeyStopOnlyForAnAliasThatIsNotAnAdministrator(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")
@@ -187,6 +189,7 @@ func TestPasskeyStopOnlyForAnAliasThatIsNotAnAdministrator(t *testing.T) {
 // straight on; an address in the form and an administrator's alias are
 // offered one as before.
 func TestNoPasskeyOfferForAnAlias(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")
@@ -205,6 +208,7 @@ func TestNoPasskeyOfferForAnAlias(t *testing.T) {
 // With the admin second step on, an administrator's alias is offered a
 // passkey at the admin door as before.
 func TestAdminDoorOfferUnchangedForAnAdministratorsAlias(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := pkServer(t, func(c *config.Config) { c.TOTPEnabled = true })
 	setForm(t, srv, staffHarnessGroup, "first.last")
@@ -227,6 +231,7 @@ func TestAdminDoorOfferUnchangedForAnAdministratorsAlias(t *testing.T) {
 // sign in again and come back, and shows none for an address in the form or
 // an administrator's alias.
 func TestYourPasskeysShowsTheNotice(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")
@@ -258,6 +263,7 @@ func TestYourPasskeysShowsTheNotice(t *testing.T) {
 // page. The code page treats an administrator's address as it does any
 // other, so that it never shows which addresses are administrators'.
 func TestAdministratorExemptionOnlyAfterSignIn(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	setForm(t, srv, staffHarnessGroup, "first.last")
@@ -315,7 +321,6 @@ func TestNoNoticeOrStopForACardOrAGuest(t *testing.T) {
 // sibling host's no-cors fetch) gets the same redirect to the destination
 // whoever is signed in, so the answer tells another page nothing.
 func TestSignedInStopOnlyForANavigation(t *testing.T) {
-	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")
 	target := signedInPath + "?rd=" + url.QueryEscape(appRD)
@@ -350,6 +355,7 @@ func TestSignedInStopOnlyForANavigation(t *testing.T) {
 // An alias's emailed-code sign-in to an app goes straight there: the stop is
 // only for a passkey sign-in, which skips the code page and its notice.
 func TestAliasEmailedCodeGoesStraightToTheApp(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	setForm(t, srv, staffHarnessGroup, "first.last")

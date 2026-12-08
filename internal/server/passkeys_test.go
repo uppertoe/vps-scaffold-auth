@@ -123,6 +123,7 @@ func readSession(t *testing.T, srv *Server, c *client) *session.Identity {
 // The whole staff journey: an email code on a phone, the offer, a passkey,
 // then a sign-in with the passkey alone that names it in the session.
 func TestPasskeyOfferRegisterAndSignIn(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	c := newClient(t, srv.Handler())
@@ -163,6 +164,7 @@ func TestPasskeyOfferRegisterAndSignIn(t *testing.T) {
 // The offer is for phones, for anyone who signs in with an email code
 // (staff, administrators, members and guests), and once per phone.
 func TestPasskeyOfferOnlyWhereItHelps(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	openToGuestsForTest(t, srv, "apply")
@@ -192,6 +194,7 @@ func TestPasskeyOfferOnlyWhereItHelps(t *testing.T) {
 
 // Off by default: no script, no routes, and the CSP keeps forbidding scripts.
 func TestPasskeysOffByDefault(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -219,6 +222,7 @@ func TestPasskeysOffByDefault(t *testing.T) {
 // whether the owner or an administrator removes it, at the session's next
 // request. Sessions started with an email code are not affected.
 func TestRemovingAPasskeyEndsItsSessions(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	for _, by := range []string{"owner", "administrator"} {
 		t.Run(by, func(t *testing.T) {
@@ -277,6 +281,7 @@ func TestRemovingAPasskeyEndsItsSessions(t *testing.T) {
 // Adding a passkey needs a recent sign-in, so a stolen session cookie cannot
 // be turned into a lasting passkey.
 func TestAddingAPasskeyNeedsARecentSignIn(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	start := time.Now()
@@ -310,6 +315,7 @@ func TestAddingAPasskeyNeedsARecentSignIn(t *testing.T) {
 // grade and its sign-in needs no authenticator code. Added when the sign-in is
 // no longer recent, it needs the code with the request.
 func TestAdminPasskeys(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := pkServer(t, func(c *config.Config) { c.TOTPEnabled = true })
 	secret := provisionTOTP(t, srv, "admin@example.com")
@@ -411,6 +417,7 @@ func TestAdminPasskeys(t *testing.T) {
 // session's cookie could have been planted); instead the door offers a new
 // admin passkey, made on the phone in front of the person.
 func TestPasskeyFromBeforePromotionIsReplacedAtTheDoor(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	c := newClient(t, srv.Handler())
@@ -453,6 +460,7 @@ func TestPasskeyFromBeforePromotionIsReplacedAtTheDoor(t *testing.T) {
 
 // The checks that hold the ceremony to this host and this moment.
 func TestPasskeySignInRefusals(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	c := newClient(t, srv.Handler())
@@ -507,6 +515,7 @@ func TestPasskeySignInRefusals(t *testing.T) {
 
 // A registration challenge is bound to the address it was minted for.
 func TestRegistrationChallengeIsBoundToItsAccount(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	victim := newClient(t, srv.Handler())
@@ -529,6 +538,7 @@ func newPolicyFor(c *config.Config) *authz.Policy {
 // A capital in AUTH_PUBLIC_URL does not break passkeys: browsers write the
 // origin in lower case.
 func TestPasskeysWithCapitalisedPublicURL(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := pkServer(t, func(c *config.Config) { c.PublicURL = "https://Auth.Example.com" })
 	c := newClient(t, srv.Handler())
@@ -574,6 +584,7 @@ func TestChallengeGuardExpiryRestartAndCap(t *testing.T) {
 // Adding a passkey emails the account holder, in the approved wording, with a
 // link to their passkeys page.
 func TestAddingAPasskeySendsANotice(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	srv.loc = time.UTC
@@ -627,6 +638,7 @@ func TestAddingAPasskeySendsANotice(t *testing.T) {
 // Removing a passkey emails the account holder, in the approved wording,
 // laid out like the notice for an addition.
 func TestRemovingAPasskeySendsANotice(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	srv.loc = time.UTC
@@ -700,6 +712,7 @@ func TestPasskeyNoticeEscapesTheBrandName(t *testing.T) {
 // the authenticator code first, so that every administrator's passkey is one
 // added under the second factor.
 func TestAdminWithoutSecondStepCannotAddPasskeyDirectly(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := pkServer(t, func(c *config.Config) { c.TOTPEnabled = true })
 	provisionTOTP(t, srv, "admin@example.com")

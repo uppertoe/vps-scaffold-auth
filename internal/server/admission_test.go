@@ -19,6 +19,7 @@ import (
 // The admission step is given a card's status from the role data, so that
 // policy.Decide admits a withdrawn card's session as a card nowhere.
 func TestDecisionInputCarriesTheCardStatus(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 	id, _ := newCard(t, srv, c, "Assembly Lab 1", "/")
@@ -54,7 +55,6 @@ func TestDecisionInputCarriesTheCardStatus(t *testing.T) {
 // case, which refuses it at every guard. A kind the switch does not know is
 // refused, never decided as a request with no session.
 func TestDecisionInputMapsEverySessionKind(t *testing.T) {
-	standardOnly(t)
 	fset := token.NewFileSet()
 	entries, err := os.ReadDir("../session")
 	if err != nil {

@@ -238,6 +238,7 @@ func TestRetriesStopWithTheGateway(t *testing.T) {
 
 // The Groups page says a retry is waiting, and when it runs.
 func TestGroupsPageShowsAWaitingRetry(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	var body atomic.Value
 	var hits atomic.Int32

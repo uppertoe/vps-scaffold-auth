@@ -82,6 +82,7 @@ func TestHomeGreetingName(t *testing.T) {
 // Home greets the administrator by the hour in the display timezone, under
 // the date there.
 func TestHomeHeaderUsesTheDisplayTimezone(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	loc, err := time.LoadLocation("Australia/Melbourne")
 	if err != nil {
@@ -104,6 +105,7 @@ func TestHomeHeaderUsesTheDisplayTimezone(t *testing.T) {
 // Home is for administrators only: someone signed out is sent to sign in,
 // and someone signed in without the admin role is told they have no access.
 func TestHomeIsAdminOnly(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	anon := newClient(t, srv.Handler())
@@ -123,6 +125,7 @@ func TestHomeIsAdminOnly(t *testing.T) {
 // With nothing to do, Home says so and shows no count. The search, the
 // four tasks and the apps are there.
 func TestHomeNothingWaiting(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -152,6 +155,7 @@ func TestHomeNothingWaiting(t *testing.T) {
 // one action: a link to the place to deal with it, or a form that posts with
 // the CSRF token and comes back to Home.
 func TestHomeWaitingRowsAndActions(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	ctx := context.Background()
@@ -242,6 +246,7 @@ func TestHomeWaitingRowsAndActions(t *testing.T) {
 // Several invitations a week old are one row, naming the addresses, with
 // Open invitations.
 func TestHomeGathersWaitingInvitations(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	for _, addr := range []string{"a@metro.example", "b@metro.example", "c@metro.example", "d@metro.example", "e@metro.example"} {
@@ -262,6 +267,7 @@ func TestHomeGathersWaitingInvitations(t *testing.T) {
 // A card never tested, and a card used three times in 30 days, each open
 // the card.
 func TestHomeCardRows(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 	quiet, _ := newCard(t, srv, c, "Workshop 4", "/")
@@ -285,6 +291,7 @@ func TestHomeCardRows(t *testing.T) {
 // A feed in trouble, and a synced group that still includes another, each
 // open the group.
 func TestHomeFeedGroupRows(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	var body atomic.Value
 	var hits atomic.Int32
@@ -316,6 +323,7 @@ func TestHomeFeedGroupRows(t *testing.T) {
 
 // An administrator without two-factor sign-in has a row that opens Admin 2FA.
 func TestHomeAdminWithoutTOTPRow(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) {
 		c.TOTPEnabled = true

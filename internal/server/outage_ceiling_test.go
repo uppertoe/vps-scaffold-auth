@@ -296,6 +296,7 @@ func TestOutageCeilingRefusesRenewal(t *testing.T) {
 // read succeeds, the code entered during the outage still signs in, so it was
 // not spent.
 func TestOutageCeilingOutsideVerify(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	var body atomic.Value
 	var hits atomic.Int32
@@ -376,6 +377,7 @@ func TestOutageCeilingOutsideVerify(t *testing.T) {
 // as before the role data has ever been read; once a read succeeds, the same
 // passkey signs in.
 func TestOutageCeilingRefusesPasskeySignIn(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	a, _ := addPasskeyFromPage(t, srv, sender, "user@example.com")

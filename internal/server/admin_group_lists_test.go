@@ -25,6 +25,7 @@ func adminWithGroups(t *testing.T, groups ...string) (*Server, *client, string) 
 }
 
 func TestBulkAddShowsConfirmationThenAddsTicked(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, c, tok := adminWithGroups(t, "team")
 	ctx := context.Background()
@@ -67,6 +68,7 @@ func TestBulkAddShowsConfirmationThenAddsTicked(t *testing.T) {
 }
 
 func TestSingleValidAddressIsAddedDirectly(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, c, tok := adminWithGroups(t, "team")
 	rec := c.postForm("/admin/groups/team/members", url.Values{"csrf": {tok}, "emails": {"a@example.com"}})
@@ -79,6 +81,7 @@ func TestSingleValidAddressIsAddedDirectly(t *testing.T) {
 }
 
 func TestGroupListRoutesNeedCSRFAndRealGroups(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	_, c, tok := adminWithGroups(t, "team", "other")
 	for _, p := range []string{"/admin/groups/team/members", "/admin/groups/team/members/confirm", "/admin/groups/team/includes", "/admin/groups/team/includes/delete"} {
@@ -95,6 +98,7 @@ func TestGroupListRoutesNeedCSRFAndRealGroups(t *testing.T) {
 }
 
 func TestIncludedGroupAdmitsThroughGate(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, admin, tok := adminWithGroups(t, "planka-users", "rdh-advisers")
 	ctx := context.Background()

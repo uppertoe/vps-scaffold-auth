@@ -25,7 +25,6 @@ func adminCSRF(t *testing.T, c *client, page string) string {
 // "Sign out on every device" on the sign-out page ends the person's sessions
 // everywhere, and nobody else's; they can sign in again at once.
 func TestSignOutEverywhere(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	phone, laptop, other := newClient(t, srv.Handler()), newClient(t, srv.Handler()), newClient(t, srv.Handler())
 	loginAs(t, phone, sender, "amy@example.com", nil)
@@ -72,6 +71,7 @@ func TestSignOutEverywhere(t *testing.T) {
 // An administrator can sign a person out on every device from the access
 // log, and the action is audited. The cutoff survives a restart.
 func TestAdminSignsAPersonOutEverywhere(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	user, admin := newClient(t, srv.Handler()), newClient(t, srv.Handler())
@@ -117,7 +117,6 @@ func TestAdminSignsAPersonOutEverywhere(t *testing.T) {
 
 // No session outlives SESSION_MAX_AGE from sign-in, however often it renews.
 func TestSessionMaxAge(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.SessionMaxAge = 48 * time.Hour
 	start := time.Now()
@@ -146,6 +145,7 @@ func TestSessionMaxAge(t *testing.T) {
 // Removing someone from a group takes effect at their next request, not at
 // their next scheduled renewal.
 func TestGroupRemovalTakesEffectAtOnce(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()
@@ -173,6 +173,7 @@ func TestGroupRemovalTakesEffectAtOnce(t *testing.T) {
 // Revoking or re-minting a break-glass card ends the sessions it granted;
 // another card's sessions are unaffected.
 func TestRevokingACardEndsItsSessions(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	for _, action := range []string{"revoke", "remint"} {
 		t.Run(action, func(t *testing.T) {
@@ -212,6 +213,7 @@ func TestRevokingACardEndsItsSessions(t *testing.T) {
 // Replacing or removing an administrator's authenticator ends every session
 // it passed; setting up a first one ends nothing.
 func TestReplacingAnAuthenticatorEndsSessions(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	admin, elsewhere := newClient(t, srv.Handler()), newClient(t, srv.Handler())
@@ -311,6 +313,7 @@ func TestMailSendsAreBounded(t *testing.T) {
 // A removal from a group is enforced after a restart, and when it falls in the
 // same second as the session's groups were worked out.
 func TestGroupRemovalSurvivesRestartAndSameSecond(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	for _, tc := range []string{"restart", "same second"} {
 		t.Run(tc, func(t *testing.T) {
@@ -352,6 +355,7 @@ func TestGroupRemovalSurvivesRestartAndSameSecond(t *testing.T) {
 
 // An administrator who ends their own sessions is still named in the audit.
 func TestAuditNamesAnAdminWhoEndsTheirOwnSessions(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	admin := newClient(t, srv.Handler())
@@ -388,6 +392,7 @@ func TestNoticesHaveTheirOwnSlots(t *testing.T) {
 // time, so the flood (which only permitted addresses can cause) cannot be
 // seen, and through it the allow-list.
 func TestCodeRequestDuringAFloodCannotBeSeen(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	// The gateway's clock is held still: HasRecentCode compares whole

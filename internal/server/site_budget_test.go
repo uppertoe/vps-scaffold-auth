@@ -102,6 +102,7 @@ func codeFrom(t *testing.T, c *client, sender *captureSender, addr, ip string) s
 
 // Under the budget, a code works from any network.
 func TestSiteBudgetUnderBudgetCodesWorkEverywhere(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender, tick := siteServer(t)
 	for _, ip := range []string{"198.51.100.7", orgNetIP} {
@@ -123,6 +124,7 @@ func TestSiteBudgetUnderBudgetCodesWorkEverywhere(t *testing.T) {
 // the address before, and a passkey all still sign in. The administrators
 // are told once, and a new Server on the same database is still paused.
 func TestSiteBudgetPausesNewDevicesOnly(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender, tick := siteServer(t)
 	// Before the pause: a passkey for one person, a sign-in from a device
@@ -217,6 +219,7 @@ func TestSiteBudgetPausesNewDevicesOnly(t *testing.T) {
 
 // An address at its own cap is told so, even while the site is paused.
 func TestSiteBudgetAddressCapComesFirst(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, _, tick := siteServer(t)
 	srv.cfg.OTPMaxDailyWrong = 2
@@ -238,6 +241,7 @@ func TestSiteBudgetAddressCapComesFirst(t *testing.T) {
 // While paused, an address that may sign in and one that may not are
 // answered alike, page for page; a decoy address simply has no known device.
 func TestSiteBudgetMatchesForDecoy(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, _, tick := siteServer(t)
 	spendSiteBudget(t, srv, tick)
@@ -274,6 +278,7 @@ func TestSiteBudgetMatchesForDecoy(t *testing.T) {
 
 // An invitation's code step follows the same rule.
 func TestSiteBudgetOnAnInvitation(t *testing.T) {
+	// Standard build only: invitations are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender, ml, c := inviteAdmin(t)
 	srv.cfg.OTPMaxDailyWrongSite = 2
@@ -302,6 +307,7 @@ func TestSiteBudgetOnAnInvitation(t *testing.T) {
 // has signed in there and for one that never could. The record vouches only
 // for its own address, cannot be forged or extended, and lasts 30 days.
 func TestSiteBudgetKnownDeviceIsTheBrowserNotTheIP(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender, tick := siteServer(t)
 	const shared = "198.51.100.80"
@@ -384,6 +390,7 @@ func TestSiteBudgetKnownDeviceIsTheBrowserNotTheIP(t *testing.T) {
 // A browser keeps the newest few addresses, one entry each, and a guest's
 // sign-in marks nothing.
 func TestKnownDeviceCookieKeepsTheNewestAddresses(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender, tick := siteServer(t)
 	c := newClient(t, srv.Handler())

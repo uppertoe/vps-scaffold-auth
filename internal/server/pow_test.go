@@ -101,6 +101,7 @@ func isCompared(rec *httptest.ResponseRecorder) bool {
 // sends the code, and the code with a second proof signs in. The pages
 // allow exactly the worker that solves the challenge.
 func TestPoWNewDeviceSignsInWhilePaused(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender, tick := powServer(t)
 	spendSiteBudget(t, srv, tick)
@@ -157,6 +158,7 @@ func TestPoWNewDeviceSignsInWhilePaused(t *testing.T) {
 // Only a good proof replaces the refusal: one forged, expired, spent
 // already, made for another address, or too easy is refused as no proof is.
 func TestPoWRefusesBadProofs(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, _, tick := powServer(t)
 	spendSiteBudget(t, srv, tick)
@@ -278,6 +280,7 @@ func TestPoWRefusesBadProofs(t *testing.T) {
 // towards the address's cap and the site's budget, and an address at its
 // cap is told so with a proof as without.
 func TestPoWStillCounts(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, _, tick := powServer(t)
 	srv.cfg.OTPMaxDailyWrong = 2
@@ -311,6 +314,7 @@ func TestPoWStillCounts(t *testing.T) {
 // from the listed network, and from a browser that has signed in with the
 // address.
 func TestPoWExemptRequestsSkipThePuzzle(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender, tick := powServer(t)
 	known := newClient(t, srv.Handler())
@@ -360,6 +364,7 @@ func TestPoWExemptRequestsSkipThePuzzle(t *testing.T) {
 // the same fields, the same difficulty, the same token length, and the same
 // automatic send.
 func TestPoWMatchesForDecoy(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, _, tick := powServer(t)
 	spendSiteBudget(t, srv, tick)
@@ -415,6 +420,7 @@ func TestPoWMatchesForDecoy(t *testing.T) {
 // An invitation's code step takes the proof of work too: the held send and
 // the code each with a proof accept the invitation.
 func TestPoWOnAnInvitation(t *testing.T) {
+	// Standard build only: invitations are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender, ml, c := inviteAdmin(t)
 	srv.cfg.OTPMaxDailyWrongSite = 2

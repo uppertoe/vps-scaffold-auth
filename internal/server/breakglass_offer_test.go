@@ -19,6 +19,7 @@ import (
 // cookie is set for the one-tap follow-through, and the scan is audited as
 // "redirected" rather than "granted".
 func TestBreakGlassScanWithSessionRedirectsNotGrants(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -54,6 +55,7 @@ func TestBreakGlassScanWithSessionRedirectsNotGrants(t *testing.T) {
 // and — deliberately, since time is critical — does NOT offer the email-login
 // detour.
 func TestDeniedPageOffersEmergencyOnly(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -72,6 +74,7 @@ func TestDeniedPageOffersEmergencyOnly(t *testing.T) {
 // Activating a pending offer mints the emergency session, clears the offer, and
 // audits a grant. The resulting session reaches only the card's group.
 func TestBreakGlassActivateGrants(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -99,6 +102,7 @@ func TestBreakGlassActivateGrants(t *testing.T) {
 // make the browser send the Lax offer cookie on a forged POST, but cannot read
 // or guess the CSRF token. A missing/forged token is rejected and grants nothing.
 func TestBreakGlassActivateRejectsForgedCSRF(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -120,6 +124,7 @@ func TestBreakGlassActivateRejectsForgedCSRF(t *testing.T) {
 // With a valid CSRF token but no pending offer, activation grants nothing and
 // bounces to sign-in (the normal session, if any, is left untouched).
 func TestBreakGlassActivateWithoutOffer(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -143,6 +148,7 @@ func TestBreakGlassActivateWithoutOffer(t *testing.T) {
 // forced activation is refused and grants nothing. They must re-scan the physical
 // code, which grants directly.
 func TestBreakGlassActivateRequiresLiveSession(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -203,6 +209,7 @@ func plantFlowCookies(t *testing.T, srv *Server, c *client, token string) string
 // card's token could force emergency access into a browser that has no
 // session.
 func TestBreakGlassActivateNeedsANormalSessionEvenWithAValidToken(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	token := mintCode(t, srv, "Lab 1", "g")
@@ -230,6 +237,7 @@ func TestBreakGlassActivateNeedsANormalSessionEvenWithAValidToken(t *testing.T) 
 
 // A card revoked between scan and activation grants nothing.
 func TestBreakGlassActivateRevokedCode(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -253,6 +261,7 @@ func TestBreakGlassActivateRevokedCode(t *testing.T) {
 // An existing break-glass session has no richer identity to preserve, so a
 // further scan mints a fresh grant rather than deferring.
 func TestBreakGlassScanOverBreakGlassGrantsFresh(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -305,6 +314,7 @@ func denialCSRF(t *testing.T, c *client) string {
 
 // An offer made before a card is re-minted cannot be activated after it.
 func TestBreakGlassActivateRefusedAfterRemint(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())

@@ -97,6 +97,7 @@ func TestListIsStaffOnlyWhileItHoldsSuchARole(t *testing.T) {
 // confirmation page or by a direct request; a member of staff can, and the
 // stranger can still join a list that holds only User.
 func TestGuestMembershipRefusedForAppRoleGroup(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := staffOnlyListServer(t, nil)
 	ctx := context.Background()
@@ -154,6 +155,7 @@ func TestGuestMembershipRefusedForAppRoleGroup(t *testing.T) {
 // A feed-filled group takes no hand-added member at all, so neither a card
 // nor a membership can sidestep the feed.
 func TestFeedGroupTakesNoHandAddedMember(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := feedServer(t, "https://feed.example.com/list", "")
 	ctx := context.Background()
@@ -176,6 +178,7 @@ func TestFeedGroupTakesNoHandAddedMember(t *testing.T) {
 // are worked out, so the app's guard refuses them. A member of staff in the
 // same included group keeps the role.
 func TestGuestCannotReachAppRoleThroughInclude(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := staffOnlyListServer(t, nil)
 	openToGuestsForTest(t, srv, "apply")
@@ -218,6 +221,7 @@ func TestGuestCannotReachAppRoleThroughInclude(t *testing.T) {
 // through a group that the list includes, is refused and undone; an include
 // of staff only goes ahead.
 func TestIncludeBringingOutsidersIntoAppRoleRefused(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := staffOnlyListServer(t, nil)
 	ctx := context.Background()
@@ -265,6 +269,7 @@ func TestIncludeBringingOutsidersIntoAppRoleRefused(t *testing.T) {
 // A card label that could pass for an address or split a header list is
 // refused; an ordinary label with punctuation is accepted.
 func TestCardLabelRefusesAtCommaAndLineBreak(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 	form := func(label string) url.Values {

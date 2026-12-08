@@ -83,7 +83,6 @@ func wantDenied(t *testing.T, what string, rec interface {
 }
 
 func TestRoleGuardDomainGroup(t *testing.T) {
-	standardOnly(t)
 	srv, sender := rolesServer(t, "")
 	mustDomainGroup(t, srv, "staff", "example.com")
 	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
@@ -109,7 +108,6 @@ func TestRoleGuardDomainGroup(t *testing.T) {
 }
 
 func TestRoleGuardRefusesMisconfiguredGuards(t *testing.T) {
-	standardOnly(t)
 	srv, sender := rolesServer(t, "")
 	mustDomainGroup(t, srv, "staff", "example.com")
 	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
@@ -131,7 +129,6 @@ func TestRoleGuardRefusesMisconfiguredGuards(t *testing.T) {
 // refuse it too, so only the log line tells the two apart; the mutation
 // catalogue (SM39) found that nothing held the earlier refusal.
 func TestUndeclaredRoleGuardIsRefusedAsAGuard(t *testing.T) {
-	standardOnly(t)
 	srv, sender := rolesServer(t, "")
 	mustDomainGroup(t, srv, "staff", "example.com")
 	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
@@ -151,7 +148,6 @@ func TestUndeclaredRoleGuardIsRefusedAsAGuard(t *testing.T) {
 }
 
 func TestRoleGuardRefusedWhenModelOff(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
@@ -159,7 +155,6 @@ func TestRoleGuardRefusedWhenModelOff(t *testing.T) {
 }
 
 func TestAnyRoleAdmitsTheUserRole(t *testing.T) {
-	standardOnly(t)
 	srv, sender := rolesServer(t, "")
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignPerson, Ref: "user@example.com", How: store.AssignedByAdmin})
 	c := newClient(t, srv.Handler())
@@ -234,6 +229,7 @@ func TestRoleGuardNetworkWrittenAsMappedRange(t *testing.T) {
 }
 
 func TestRoleGuardBreakGlassCard(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
 	standardOnly(t)
 	srv, _ := rolesServer(t, "")
 	mustDomainGroup(t, srv, "everyone", "example.com")
@@ -258,7 +254,6 @@ func TestRoleGuardBreakGlassCard(t *testing.T) {
 }
 
 func TestSignInByRole(t *testing.T) {
-	standardOnly(t)
 	srv, sender := rolesServer(t, "")
 	ctx := context.Background()
 	now := time.Now()
@@ -304,7 +299,6 @@ func TestSignInByRole(t *testing.T) {
 
 // Remote-Roles lists every role held, separated by commas, as the apps split it.
 func TestRemoteRolesAreCommaSeparated(t *testing.T) {
-	standardOnly(t)
 	srv, sender := rolesServer(t, "")
 	for _, role := range []string{"admin", "user"} {
 		mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: role, Kind: store.AssignPerson, Ref: "user@example.com", How: store.AssignedByAdmin})
@@ -322,7 +316,6 @@ func TestRemoteRolesAreCommaSeparated(t *testing.T) {
 // app sees the same roles for a gateway administrator as for anyone else
 // (owner's choice, 2026-11-19; Planka re-applies roles on every request).
 func TestAppRolesIgnoreTheAdminStep(t *testing.T) {
-	standardOnly(t)
 	path := filepath.Join(t.TempDir(), "app-roles.tsv")
 	if err := os.WriteFile(path, []byte(testAppRoles), 0o600); err != nil {
 		t.Fatal(err)
@@ -358,7 +351,6 @@ func TestAppRolesIgnoreTheAdminStep(t *testing.T) {
 // session admits nobody through a network and is sent to sign in with the
 // role guard's mark alone, as for an undeclared app.
 func TestRoleGuardBoundToTheAppsHosts(t *testing.T) {
-	standardOnly(t)
 	srv, sender := rolesServer(t, "rdh=10.0.0.0/8")
 	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignPerson, Ref: "user@example.com", How: store.AssignedByAdmin})

@@ -12,6 +12,7 @@ import (
 // the email placeholder from them, so the bare login page still tells the
 // user which domain to use.
 func TestDirectVisitHintsConfiguredDomain(t *testing.T) {
+	// Standard build only: the demonstration build serves its own /login page.
 	standardOnly(t)
 	srv, _ := testServerNoStaff(t, nil)
 	seedStaff(t, srv, "metrohealth.example")
@@ -28,6 +29,7 @@ func TestDirectVisitHintsConfiguredDomain(t *testing.T) {
 // A domain-gated route still wins over the configured-domain fallback: the
 // route's domain is what's hinted and drives the placeholder.
 func TestRouteDomainWinsOverConfiguredFallback(t *testing.T) {
+	// Standard build only: the demonstration build serves its own /login page.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	hintDomains(t, srv, "rdh.org.example")

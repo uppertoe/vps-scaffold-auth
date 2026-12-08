@@ -14,6 +14,7 @@ import (
 // Content-Security-Policy allows from this host only; the field says how
 // long the code is. A page without one loads no script.
 func TestCodePagesLoadTheCodeScript(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -46,6 +47,7 @@ func TestCodePagesLoadTheCodeScript(t *testing.T) {
 // The code page reads the same for an address that may sign in and one that
 // may not: it says a code was emailed, and what to do if none arrives.
 func TestCodePageWording(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	for _, addr := range []string{"user@example.com", "stranger@elsewhere.org"} {
@@ -65,6 +67,7 @@ func TestCodePageWording(t *testing.T) {
 // A refused code marks the field as invalid and ties it to the message, so a
 // screen reader reads the message with the field.
 func TestWrongCodeMarksTheField(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -96,6 +99,7 @@ func resendState(t *testing.T, body string) (attrs, label string) {
 // sends a new code to the address in the sign-in state, which works; the old
 // one no longer does. Pressed early, it sends nothing.
 func TestSendANewCode(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.OTPResendCooldown = time.Minute
@@ -188,6 +192,7 @@ func TestSendANewCodeLeaksNothing(t *testing.T) {
 // whole wait, not the time left on the code someone else asked for, so it
 // cannot tell that anyone is signing in.
 func TestSendANewCodeIsNotAnActivityOracle(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.OTPResendCooldown = time.Minute

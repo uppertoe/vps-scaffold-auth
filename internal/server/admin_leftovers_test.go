@@ -32,6 +32,7 @@ func roleTakeEvents(t *testing.T, srv *Server) map[string][]store.AdminEvent {
 // declares are listed apart on the app's page, each with its own Remove, and
 // removing them goes through the review and is recorded like any removal.
 func TestLeftoverRolesShownAndRemovable(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	ctx := context.Background()
@@ -125,6 +126,7 @@ func TestLeftoverRolesShownAndRemovable(t *testing.T) {
 // that names no assignment of this app is dropped, and one for another app's
 // assignment is not reached from this app's page.
 func TestLeftoverRemoveTakesOnlyWhatItNames(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "editor", Kind: store.AssignPerson, Ref: "daniel@example.org", How: store.AssignedByAdmin})
@@ -148,6 +150,7 @@ func TestLeftoverRemoveTakesOnlyWhatItNames(t *testing.T) {
 // The Apps page and the Overview link to its page, which lists them for
 // removal and gives nothing; once they are gone, the page is gone too.
 func TestRemovedAppLeftoversCanBeFoundAndRemoved(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	ctx := context.Background()
@@ -214,6 +217,7 @@ func TestRemovedAppLeftoversCanBeFoundAndRemoved(t *testing.T) {
 // post without the form token does nothing, and a person who is not an
 // administrator is sent to the no-access page.
 func TestRemovedAppPageIsAdminOnly(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, c := appsAdmin(t)
 	mustAssign(t, srv, store.RoleAssignment{App: "cms", Role: "editor", Kind: store.AssignPerson, Ref: "daniel@example.org", How: store.AssignedByAdmin})
@@ -246,7 +250,6 @@ func TestRemovedAppPageIsAdminOnly(t *testing.T) {
 // the User role that any role admits, nor is sent to the app in
 // Remote-Roles. It still makes a list staff only.
 func TestUndeclaredRoleNeitherAdmitsNorIsSent(t *testing.T) {
-	standardOnly(t)
 	srv, sender := rolesServer(t, "")
 	ctx := context.Background()
 	mustDomainGroup(t, srv, "staff", "example.com")

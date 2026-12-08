@@ -144,6 +144,7 @@ func wantOut(t *testing.T, page, what string, unwanted ...string) {
 // A person, from the People page: each step in turn, then Save, which
 // returns to the person.
 func TestGivePersonEndToEnd(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, c := giveServer(t)
 	back := "person:new@partner.org"
@@ -202,6 +203,7 @@ func TestGivePersonEndToEnd(t *testing.T) {
 // A person with no end date skips nothing; the same person again with an
 // end date is told the end changes.
 func TestGivePersonNoEnd(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := giveServer(t)
 	res := giveSave(t, c, url.Values{"kind": {"person"}, "ref": {"amy@example.com"}, "app": {"planka"}, "role": {"user"}, "end": {"none"}})
@@ -219,6 +221,7 @@ func TestGivePersonNoEnd(t *testing.T) {
 
 // A list: no How long, what changes in numbers, and the return to the list.
 func TestGiveListEndToEnd(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := giveServer(t)
 	mustAssign(t, srv, store.RoleAssignment{App: "planka", Role: "user", Kind: store.AssignPerson, Ref: "amy@example.com", How: store.AssignedByAdmin})
@@ -247,6 +250,7 @@ func TestGiveListEndToEnd(t *testing.T) {
 
 // A list that other apps use says so, and how many already have access.
 func TestGiveListOtherAppsAndCounts(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	_, _, c := giveServer(t)
 	page := givePage(t, c, url.Values{"kind": {"list"}, "ref": {"fellows"}, "app": {"planka"}, "role": {"user"}})
@@ -258,6 +262,7 @@ func TestGiveListOtherAppsAndCounts(t *testing.T) {
 // Everyone at a domain: what changes, the warning that the domain becomes
 // staff, and the return to the app the flow was opened from.
 func TestGiveDomainEndToEnd(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := giveServer(t)
 	page := givePage(t, c, url.Values{"app": {"planka"}, "back": {"app:planka"}})
@@ -284,6 +289,7 @@ func TestGiveDomainEndToEnd(t *testing.T) {
 // Save refuses every change the flow would not offer, whatever its fields
 // say, and saves nothing.
 func TestGiveRefusals(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, c := giveServer(t)
 	before := len(assignmentsOf(t, srv))
@@ -353,6 +359,7 @@ func withCSRF(t *testing.T, c *client, form url.Values) url.Values {
 
 // Save needs the form token, and the flow is for administrators only.
 func TestGiveCSRFAndAdminOnly(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, c := giveServer(t)
 	form := url.Values{"kind": {"list"}, "ref": {"team"}, "app": {"planka"}, "role": {"user"}}
@@ -380,6 +387,7 @@ func TestGiveCSRFAndAdminOnly(t *testing.T) {
 
 // Walking every step, Check included, changes nothing.
 func TestGiveNoChangeBeforeSave(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, c := giveServer(t)
 	before := assignmentsOf(t, srv)
@@ -414,6 +422,7 @@ func TestGiveNoChangeBeforeSave(t *testing.T) {
 // The flow's Save records and emails a change exactly as the app page's
 // Save does.
 func TestGiveMatchesAppPageSave(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, c := giveServer(t)
 	day := time.Now().AddDate(0, 3, 0).In(srv.tzloc()).Format("2006-01-02")
@@ -460,6 +469,7 @@ func TestGiveMatchesAppPageSave(t *testing.T) {
 
 // Every way into the flow names what it knows, and lands on the right step.
 func TestGiveEntryPoints(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	_, _, c := giveServer(t)
 	for _, tc := range []struct {
@@ -505,6 +515,7 @@ func TestGiveEntryPoints(t *testing.T) {
 // has people on it who are not staff, with the guided flow's wording, at
 // review and again at save; nothing is saved.
 func TestAppPageRefusesStaffOnlyRoleForListWithOutsiders(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, c := giveServer(t)
 	before := len(assignmentsOf(t, srv))
@@ -537,6 +548,7 @@ func TestAppPageRefusesStaffOnlyRoleForListWithOutsiders(t *testing.T) {
 // A list a feed fills is warned of, not refused, on the app page as in the
 // guided flow.
 func TestAppPageWarnsOfFeedListWithOutsiders(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := giveServer(t)
 	srv.feeds.feeds["fellows"] = config.GroupFeed{Group: "fellows", URL: "https://feed.invalid/", Token: testFeedToken}
@@ -559,6 +571,7 @@ func TestAppPageWarnsOfFeedListWithOutsiders(t *testing.T) {
 // refused, with nothing written, logged or sent. A different end can be
 // saved.
 func TestGiveNothingToChange(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, c := giveServer(t)
 	day := time.Now().AddDate(0, 2, 0).In(srv.tzloc()).Format("2006-01-02")
@@ -603,6 +616,7 @@ func TestGiveNothingToChange(t *testing.T) {
 // A who or a last day longer than any real one is refused, not cut short:
 // cut, it could name a different address or day.
 func TestGiveRefusesOverLongInput(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := giveServer(t)
 	before := len(assignmentsOf(t, srv))
@@ -642,6 +656,7 @@ func TestGiveRefusesOverLongInput(t *testing.T) {
 // A forged give to a part address on the app page's save is refused by
 // giveRefusal's whole-address test: nothing is saved, logged or sent.
 func TestAppPageSaveRefusesForgedPartAddress(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, c := giveServer(t)
 	before := len(assignmentsOf(t, srv))
@@ -673,7 +688,6 @@ func (failingMembers) GroupMembersResolved(context.Context, string) ([]string, b
 // The hand-kept-list rule fails closed: when the list's members cannot be
 // read, a role other than User is refused.
 func TestGiveRefusalFailsClosedOnStoreError(t *testing.T) {
-	standardOnly(t)
 	srv, _, _ := giveServer(t)
 	ctx := context.Background()
 	w, err := srv.loadRolesWorld(ctx)
@@ -696,6 +710,7 @@ func TestGiveRefusalFailsClosedOnStoreError(t *testing.T) {
 // A list that is already staff only does not count its outsiders as
 // members, so another role other than User can be given to it.
 func TestGiveRefusalAllowsAStaffOnlyListWithOutsiders(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := giveServer(t)
 	ctx := context.Background()
@@ -718,6 +733,7 @@ func TestGiveRefusalAllowsAStaffOnlyListWithOutsiders(t *testing.T) {
 // The flow's role list reads a list's members once, however many roles it
 // shows.
 func TestGiveRoleListReadsTheListOnce(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := giveServer(t)
 	counting := &countingMembers{Store: srv.store}

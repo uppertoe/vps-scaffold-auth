@@ -313,6 +313,7 @@ func TestSeedGroupKindClash(t *testing.T) {
 // The authenticator secret is sealed with DATA_ENCRYPTION_KEY, as
 // -totp-enroll seals it, and passes the admin step.
 func TestSeedAdminTOTP(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := seedServer(t)
 	const secret = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"

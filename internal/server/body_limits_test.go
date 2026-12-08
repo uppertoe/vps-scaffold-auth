@@ -107,6 +107,7 @@ func TestDeclaredOversizeIsRefused(t *testing.T) {
 // An over-size branding upload from an admin reaches the handler's own page,
 // not a bare 413, and saves nothing.
 func TestOversizeBrandingShowsAdminPage(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -132,6 +133,7 @@ func TestOversizeBrandingShowsAdminPage(t *testing.T) {
 
 // The admin ceiling leaves room for a real branding upload.
 func TestBrandingUploadFitsUnderAdminCeiling(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -163,6 +165,7 @@ func TestBrandingUploadFitsUnderAdminCeiling(t *testing.T) {
 
 // A small file declaring huge dimensions is refused, and nothing is saved.
 func TestBrandingRefusesHugeDimensions(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -187,6 +190,7 @@ func TestBrandingRefusesHugeDimensions(t *testing.T) {
 
 // A 16-bit PNG, which decodes at twice the size, is refused.
 func TestBrandingRefuses16BitImages(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
@@ -211,6 +215,7 @@ func TestBrandingRefuses16BitImages(t *testing.T) {
 
 // A refused image is not saved.
 func TestRefusedImageSavesNothing(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())

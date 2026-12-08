@@ -17,6 +17,7 @@ import (
 )
 
 func TestAdminHomeOverview(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()
@@ -41,6 +42,7 @@ func TestAdminHomeOverview(t *testing.T) {
 }
 
 func TestAdminNoticeComesFromTheActionNotTheURL(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()
@@ -70,6 +72,7 @@ func TestAdminNoticeComesFromTheActionNotTheURL(t *testing.T) {
 }
 
 func TestAdminAddMemberRefusesBadEmailWithWarning(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()
@@ -93,6 +96,7 @@ func TestAdminAddMemberRefusesBadEmailWithWarning(t *testing.T) {
 }
 
 func TestAdminOpenGroupMustExist(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	if err := srv.store.CreateGroup(context.Background(), "team", ""); err != nil {
@@ -122,6 +126,7 @@ func TestRedirectDoneDropsMalformedGroup(t *testing.T) {
 }
 
 func TestCreateGroupCapsLabel(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServerNoStaff(t, nil)
 	c := newClient(t, srv.Handler())
@@ -138,6 +143,7 @@ func TestCreateGroupCapsLabel(t *testing.T) {
 }
 
 func TestAuditShowsReadableActions(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	if err := srv.store.RecordAdminEvent(context.Background(), store.AdminEvent{Actor: "admin@example.com", Action: store.AdminActionGroupAddMember, Target: "team"}); err != nil {
@@ -170,7 +176,6 @@ func TestNoticeCookieAttributesWithTLS(t *testing.T) {
 }
 
 func TestLogoutClearsNotice(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
@@ -181,6 +186,7 @@ func TestLogoutClearsNotice(t *testing.T) {
 }
 
 func TestMembershipChangesClearGroupRecheck(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()

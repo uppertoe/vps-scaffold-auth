@@ -102,7 +102,7 @@ func requestPage(t *testing.T, srv *Server, addr string) (int, string) {
 // domain group expects first.last, when the address is not in that form,
 // and for no other address.
 func TestAddressNoticeOnTheCodePage(t *testing.T) {
-	standardOnly(t)
+	standardOnly(t)         // signs in through /request, which the demonstration build closes
 	srv, _ := testServer(t) // example.com is staff through staffHarnessGroup
 	mustDomainGroup(t, srv, "other", "other.org")
 	mustAssign(t, srv, store.RoleAssignment{App: staffHarnessApp, Role: "user", Kind: store.AssignDomainGroup, Ref: "other"})
@@ -141,6 +141,7 @@ func TestAddressNoticeOnTheCodePage(t *testing.T) {
 // names neither its domains nor its organisation, so its form and its name
 // show nothing, even on a domain another group's role makes staff.
 func TestAddressNoticeNeedsAGroupThatHoldsARole(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	ctx := context.Background()
@@ -200,6 +201,7 @@ func TestAddressFormPrecedence(t *testing.T) {
 // Two groups that both hold a role and both set a form, created in the same
 // second: the one first by name decides, and its organisation is named.
 func TestAddressFormPrecedenceThroughTheServer(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	ctx := context.Background()
@@ -231,6 +233,7 @@ func TestAddressFormPrecedenceThroughTheServer(t *testing.T) {
 // cooldown, the send limit) get the same page, and a permitted and a
 // refused address at a domain that is not staff both get no notice.
 func TestAddressNoticeIsTheSameWhetherOrNotACodeWasSent(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) {
 		c.RateLimitPerEmail = config.RateLimit{Count: 1, Window: time.Hour}
@@ -293,6 +296,7 @@ func mustListWith(t *testing.T, srv *Server, name string, members ...string) {
 // A wrong code redraws the code page with the notice; the signed-in page
 // shows it again, and shows nothing for an address in the form.
 func TestAddressNoticeAfterAWrongCodeAndOnTheWelcomePage(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	setForm(t, srv, staffHarnessGroup, "first.last")
@@ -340,6 +344,7 @@ func withCookies(c *client) *http.Request {
 // The setting is on a domain group's page. Saving it needs the CSRF token,
 // takes only a known form, is audited and emails the other administrators.
 func TestAddressFormSetting(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, c := appsAdmin(t)
 	ctx := context.Background()
@@ -459,6 +464,7 @@ func FuzzMatchFirstLast(f *testing.F) {
 // link returns to the sign-in page with the same destination, on the code
 // page and on the signed-in page.
 func TestAddressNoticeWordingAndLink(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	setForm(t, srv, staffHarnessGroup, "first.last")
@@ -498,6 +504,7 @@ func TestAddressNoticeWordingAndLink(t *testing.T) {
 
 // The per-IP wrong-code limit redraws the code page with the notice.
 func TestAddressNoticeOnTheWrongCodeLimitPage(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	srv.cfg.OTPMaxDailyWrong = 1000 // so the per-IP limit is reached first
@@ -528,6 +535,7 @@ func TestAddressNoticeOnTheWrongCodeLimitPage(t *testing.T) {
 // Saving the form or the organisation name through the admin pages shows at
 // once on the code page, without waiting for the role data to be read again.
 func TestAddressFormSavesClearTheRoleData(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	mustDomainGroup(t, srv, "rdh", "rdh.org.example")

@@ -34,6 +34,7 @@ func refusalLines(t *testing.T, logs *proclogtest.Buffer, kind string) []string 
 // failed, and a guarded path with a dot segment (ASVS V16.3.2, V16.3.3).
 // No line holds the session cookie, the form token or the path.
 func TestRefusalsAreLogged(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, admin := cardsAdmin(t)
 	logs := proclogtest.Capture(t)
@@ -96,6 +97,7 @@ func TestRefusalsAreLogged(t *testing.T) {
 // kind silences no other, and a flood of anonymous posts to /logout does
 // not silence an admin page's refusal.
 func TestRefusalLogIsBounded(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, admin := cardsAdmin(t)
 	logs := proclogtest.Capture(t)
@@ -154,7 +156,6 @@ func TestRefusalLogIsBounded(t *testing.T) {
 // A request value cannot start a line of its own: line breaks and other
 // control characters become spaces, and a long value is cut (ASVS V16.4.1).
 func TestRefusalLogStripsLineBreaks(t *testing.T) {
-	standardOnly(t)
 	srv, _, _ := cardsAdmin(t)
 	logs := proclogtest.Capture(t)
 	anon := newClient(t, srv.Handler())

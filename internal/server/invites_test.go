@@ -109,6 +109,7 @@ func adminInviteForm(addrs string) url.Values {
 }
 
 func TestInvitationAcceptedByLinkAndCode(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, ml, c := inviteAdmin(t)
 	invite(t, c, adminInviteForm("k.lee@metro.example"))
@@ -214,6 +215,7 @@ func TestInvitationAcceptedByLinkAndCode(t *testing.T) {
 // code with the token, and offers no other address. A wrong code shows the
 // page again with its own sentence; the right one lands on the accepted page.
 func TestInvitationCodePage(t *testing.T) {
+	// Standard build only: invitations are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender, ml, c := inviteAdmin(t)
 	invite(t, c, adminInviteForm("k.lee@metro.example"))
@@ -289,6 +291,7 @@ func TestInvitationCodePage(t *testing.T) {
 // After too many wrong codes the code step ends: the invitation's page says
 // so, offers a new code and no longer shows the code form.
 func TestInvitationCodeLockedOut(t *testing.T) {
+	// Standard build only: invitations are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender, ml, c := inviteAdmin(t)
 	invite(t, c, adminInviteForm("k.lee@metro.example"))
@@ -321,6 +324,7 @@ func withHost(h map[string]string, host string) map[string]string {
 // code (a decoy, as for any address that may not sign in), so an invitation
 // alone never makes a session.
 func TestOpenInvitationSignsInOnlyThroughItsCodeStep(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender, _, c := inviteAdmin(t)
 	invite(t, c, adminInviteForm("k.lee@metro.example"))
@@ -338,6 +342,7 @@ func TestOpenInvitationSignsInOnlyThroughItsCodeStep(t *testing.T) {
 }
 
 func TestInvitationLinkWrongAddress(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, ml, c := inviteAdmin(t)
 	invite(t, c, adminInviteForm("k.lee@metro.example"))
@@ -356,6 +361,7 @@ func TestInvitationLinkWrongAddress(t *testing.T) {
 }
 
 func TestResendAndWithdrawEndTheOldLink(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, ml, c := inviteAdmin(t)
 	invite(t, c, adminInviteForm("k.lee@metro.example"))
@@ -406,6 +412,7 @@ func TestResendAndWithdrawEndTheOldLink(t *testing.T) {
 }
 
 func TestExpiredInvitation(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, ml, c := inviteAdmin(t)
 	invite(t, c, adminInviteForm("k.lee@metro.example"))
@@ -429,6 +436,7 @@ func TestExpiredInvitation(t *testing.T) {
 }
 
 func TestInvitationCheckStep(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, ml, c := inviteAdmin(t)
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignPerson, Ref: "has@metro.example", How: store.AssignedByAdmin})
@@ -478,6 +486,7 @@ func TestInvitationCheckStep(t *testing.T) {
 }
 
 func TestUndeliveredInvitation(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	_, _, ml, c := inviteAdmin(t)
 	ml.fail = "bounce@metro.example"
@@ -497,6 +506,7 @@ func TestUndeliveredInvitation(t *testing.T) {
 // is sent through it, and it no longer counts for the address, at once. Send again gives a new link and a new fortnight, and reopens the
 // invitation once the email is delivered.
 func TestFailedDeliveryClosesTheInvitation(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, ml, c := inviteAdmin(t)
 	ctx := context.Background()
@@ -569,6 +579,7 @@ func TestFailedDeliveryClosesTheInvitation(t *testing.T) {
 }
 
 func TestInvitationWaitingAWeek(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, _, c := inviteAdmin(t)
 	sent := time.Now().Add(-8 * 24 * time.Hour)
@@ -589,7 +600,6 @@ func TestInvitationWaitingAWeek(t *testing.T) {
 }
 
 func TestRemindersSentOnce(t *testing.T) {
-	standardOnly(t)
 	srv, _, ml, _ := inviteAdmin(t)
 	now := time.Now()
 	srv.now = func() time.Time { return now }

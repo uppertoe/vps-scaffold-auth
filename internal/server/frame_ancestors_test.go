@@ -15,6 +15,7 @@ import (
 // the QR code, the card and design drawings, the card logo on the scan page
 // and the proof-of-work worker.
 func TestEveryPolicyForbidsFraming(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 	ctx := context.Background()

@@ -9,6 +9,7 @@ import (
 
 // The login page shows the expected domain and carries it as a hidden field.
 func TestLoginPageShowsDomainHint(t *testing.T) {
+	// Standard build only: the demonstration build serves its own /login page.
 	standardOnly(t)
 	srv, _ := testServer(t)
 	hintDomains(t, srv, "rdh.org.example")
@@ -25,6 +26,7 @@ func TestLoginPageShowsDomainHint(t *testing.T) {
 // A pure domain-gated app declines a non-matching address before sending a
 // code, with a clear message — and sends one when the domain matches.
 func TestRequestEarlyDeniesDomainMismatch(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	hintDomains(t, srv, "other.com")
@@ -65,6 +67,7 @@ func hintDomains(t *testing.T, srv *Server, domains ...string) {
 // the domains of an organisation in the store, and drops anything else
 // without a word, so a crafted link cannot make the page say what it likes.
 func TestLoginHintShowsOnlyOrganisationDomains(t *testing.T) {
+	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	hintDomains(t, srv, "rdh.org.example")

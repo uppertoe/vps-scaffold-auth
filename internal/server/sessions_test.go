@@ -147,6 +147,7 @@ func TestOldCookieIsConvertedWithoutSigningAnyoneOut(t *testing.T) {
 // revoked: deleting the row refuses the old cookie too, rather than
 // converting it again.
 func TestConvertedOldCookieIsRevocable(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	now := beforeLegacyCutoff(srv)
@@ -211,6 +212,7 @@ func TestOldCookieGainsNoTime(t *testing.T) {
 // past SESSION_MAX_AGE, is refused and not converted. A revocation made after
 // the deploy reaches an old cookie that has not yet been seen.
 func TestOldCookieIsCheckedBeforeConversion(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) { c.SessionMaxAge = 7 * 24 * time.Hour })
 	now := beforeLegacyCutoff(srv)
@@ -265,6 +267,7 @@ func TestOldCookieIsCheckedBeforeConversion(t *testing.T) {
 // session but the administrator's own. Each action is confirmed in place,
 // audited and emailed to the other administrators.
 func TestAdminSessionsPage(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) {
 		c.AdminEmails = []string{"admin@example.com", "other@example.com"}
@@ -355,7 +358,6 @@ func withHeaders(r *http.Request, h map[string]string) *http.Request {
 // Signing out ends the session on the gateway: a copy of the cookie taken
 // before no longer works.
 func TestSignOutEndsTheSessionNotOnlyTheCookie(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "amy@example.com", nil)
@@ -370,7 +372,6 @@ func TestSignOutEndsTheSessionNotOnlyTheCookie(t *testing.T) {
 // last-seen time is written at most every few minutes; expired rows are
 // deleted.
 func TestSessionLifecycle(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	start := time.Now()
 	srv.now = func() time.Time { return start }
@@ -426,7 +427,6 @@ func TestSessionLifecycle(t *testing.T) {
 // kept, not signed out. (Whether a request is then admitted is for the role
 // data, which behaves as before.)
 func TestDatabaseUnavailable(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	beforeLegacyCutoff(srv)
 	c := newClient(t, srv.Handler())
@@ -622,6 +622,7 @@ func (f *failingStore) EndSessionsBefore(ctx context.Context, key string, at tim
 // When the sessions a passkey started cannot be ended, the person is told and
 // the passkey is kept, so removing it again works; nothing is lost.
 func TestPasskeyRemovalFailureIsNotLost(t *testing.T) {
+	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, _ := pkServer(t, nil)
 	fs := &failingStore{Store: srv.store}
@@ -673,7 +674,6 @@ func TestSignInRacingARemovalStartsNothing(t *testing.T) {
 
 // A session that has been ended stays ended after a restart.
 func TestRevocationSurvivesRestart(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "amy@example.com", nil)
@@ -692,6 +692,7 @@ func TestRevocationSurvivesRestart(t *testing.T) {
 // Signing everyone out gives the administrator's own session a new token, so
 // a copy of their cookie ends with everyone else's.
 func TestSignOutEveryoneRotatesTheAdministratorsToken(t *testing.T) {
+	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
 	admin := newClient(t, srv.Handler())
@@ -715,6 +716,7 @@ func TestSignOutEveryoneRotatesTheAdministratorsToken(t *testing.T) {
 // Passing the admin second step starts a new session under a new token and
 // deletes the one before, keeping the sign-in time.
 func TestAdminStepStartsANewSession(t *testing.T) {
+	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServerWith(t, func(c *config.Config) { c.TOTPEnabled = true })
 	codes := &doorCodes{secret: provisionTOTP(t, srv, "admin@example.com")}
@@ -755,7 +757,6 @@ func (c *touchCounter) TouchSession(ctx context.Context, id int64, at time.Time)
 
 // A failed last-seen write is not tried again at every request.
 func TestFailedLastSeenIsNotRetriedEveryRequest(t *testing.T) {
-	standardOnly(t)
 	srv, sender := testServer(t)
 	start := time.Now()
 	srv.now = func() time.Time { return start }
