@@ -1,6 +1,7 @@
 package email
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -10,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"net/mail"
+	"net/textproto"
 	"strconv"
 	"strings"
 	"sync"
@@ -227,6 +229,49 @@ func TestBuildMIMETextOnlyIsPlainText(t *testing.T) {
 	body, _ := io.ReadAll(m.Body)
 	if !strings.Contains(string(body), "Location: Lab 1") {
 		t.Fatalf("body lacks the text: %q", body)
+	}
+}
+
+// A body carrying a bare CR or a bare LF reaches the relay with every line
+// ended by CRLF. net/smtp's DATA writer stuffs a dot only after an LF, so a
+// bare CR followed by a dot would otherwise arrive unstuffed: "<CR>.<CR><LF>"
+// is a sequence some servers take as the end of the message, which would let
+// the rest of the body be read as SMTP commands (SMTP smuggling). Each body
+// field and both message shapes are checked, as the DATA stream carries them.
+func TestBuildMIMEEndsEveryLineWithCRLF(t *testing.T) {
+	smuggle := "Lab\r.\r\nMAIL FROM:<ceo@example.org>\r\nRCPT TO:<victim@example.net>\r\nDATA\r\nforged\n.\r" +
+		"\n.\nRSET\r\n"
+	for name, msg := range map[string]Message{
+		"text only":      {To: "a@example.com", Subject: "s", Text: smuggle},
+		"text with html": {To: "a@example.com", Subject: "s", Text: smuggle, HTML: "<p>ok</p>"},
+		"html":           {To: "a@example.com", Subject: "s", Text: "t", HTML: "<p>" + smuggle + "</p>"},
+	} {
+		raw := buildMIME("auth@example.com", msg)
+		for i, c := range raw {
+			if c == '\r' && (i+1 >= len(raw) || raw[i+1] != '\n') {
+				t.Fatalf("%s: bare CR at byte %d: %q", name, i, raw)
+			}
+			if c == '\n' && (i == 0 || raw[i-1] != '\r') {
+				t.Fatalf("%s: bare LF at byte %d: %q", name, i, raw)
+			}
+		}
+		// On the wire, after the DATA writer's dot-stuffing, the only line
+		// that is a lone dot is the terminator the writer adds.
+		var wire bytes.Buffer
+		w := textproto.NewWriter(bufio.NewWriter(&wire))
+		dw := w.DotWriter()
+		if _, err := dw.Write(raw); err != nil {
+			t.Fatal(err)
+		}
+		if err := dw.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if n := strings.Count(wire.String(), "\r\n.\r\n"); n != 1 || !strings.HasSuffix(wire.String(), "\r\n.\r\n") {
+			t.Fatalf("%s: the DATA stream ends the message %d times: %q", name, n, wire.String())
+		}
+		if strings.Contains(wire.String(), "\r.") {
+			t.Fatalf("%s: a dot follows a bare CR on the wire: %q", name, wire.String())
+		}
 	}
 }
 
