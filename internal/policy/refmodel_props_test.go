@@ -21,8 +21,7 @@ import (
 //  4. Removing a grant never increases privilege, on the model and on
 //     Decide, except where the removed grant is a list's and the reader is an
 //     outsider on that list: there the reader must be on the list and every
-//     gained role must come from it (the rule itself awaits an owner
-//     decision and is not encoded).
+//     gained role must come from it (the shape is filtered until the new evaluator ships: see the comment at the filter).
 //
 // On authentication strength. policy.Decide has no input for it: the admin
 // tier (TOTP or a passkey) is decided by the session layer before admission,
@@ -148,16 +147,18 @@ func TestRefModelProperties(t *testing.T) {
 							t.Fatalf("%s: %s: removing %+v gained %s, which does not come from that list: %+v -> %+v", where(), side.name, removed, role, side.before, side.after)
 						}
 					}
-					// PENDING OWNER DECISION: whether removing a privileged assignment
-					// from a staff-only list opens the list to external members. No
-					// rule about it is encoded here: a case of that shape is counted
-					// and left out, whichever way the owner decides.
+					// Filtered, by the owner's decision of 8 December 2026: staff-only is
+					// to be declared on the list and not derived from the roles it holds
+					// (design-docs/proposals/admin-simplification.md), so that removing a
+					// grant can only take access away. Until the new evaluator ships this
+					// shape is counted and left out; remove this filter when it does.
+					// No rule about the old behaviour is encoded.
 					filtered++
 				}
 			}
 		}
 	}
-	t.Logf("monotonicity: %d single removals (model and Decide); %d raised privilege in the pending-decision shape and were left out", removals, filtered)
+	t.Logf("monotonicity: %d single removals (model and Decide); %d raised privilege in the filtered shape and were left out", removals, filtered)
 }
 
 func stripUser(d mDecision) mDecision {
