@@ -45,6 +45,10 @@ export E2E_SESSION_SECRET E2E_DATA_KEY E2E_TOTP_SETUP_CODE
 { read -r E2E_SIGNING_KEY; read -r E2E_SIGNING_PUB; } < <(go run . -gen-signing-key)
 printf '# e2e signing key, made by scripts/zap.sh\n%s\n' "$E2E_SIGNING_PUB" > "$ROOT/e2e/.signing-keys.pub"
 export E2E_SIGNING_KEY E2E_SIGNING_PUB
+# The same for the ML-DSA-87 assertion, as in scripts/e2e.sh.
+{ read -r E2E_SIGNING_KEY_ML_DSA_87; read -r E2E_SIGNING_PUB_ML_DSA_87; } < <(go run . -gen-signing-key-ml-dsa-87)
+printf '# e2e ML-DSA-87 signing key, made by scripts/zap.sh\n%s\n' "$E2E_SIGNING_PUB_ML_DSA_87" > "$ROOT/e2e/.signing-keys-ml-dsa-87.pub"
+export E2E_SIGNING_KEY_ML_DSA_87 E2E_SIGNING_PUB_ML_DSA_87
 export E2E_NETWORK_RANGES=
 
 cleanup() {
@@ -54,7 +58,7 @@ cleanup() {
     $E2E_COMPOSE logs --no-color auth 2>/dev/null | tail -50 >&2 || true
   fi
   $E2E_COMPOSE down -v --remove-orphans >/dev/null 2>&1 || true
-  rm -rf "$WORK" "$ROOT/e2e/.signing-keys.pub"
+  rm -rf "$WORK" "$ROOT/e2e/.signing-keys.pub" "$ROOT/e2e/.signing-keys-ml-dsa-87.pub"
   exit "$status"
 }
 trap cleanup EXIT
