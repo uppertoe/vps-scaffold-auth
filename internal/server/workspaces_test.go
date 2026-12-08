@@ -1,7 +1,6 @@
 package server
 
 import (
-	"bytes"
 	"context"
 	"html"
 	"log/slog"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
+	"github.com/uppertoe/vps-scaffold-auth/internal/proclog/proclogtest"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
@@ -735,7 +735,7 @@ func TestRetiredIdNotReusable(t *testing.T) {
 // No log line names a workspace: the refusals, the choice and the admission
 // write the app and the address at most.
 func TestNoTenantInLogs(t *testing.T) {
-	var buf bytes.Buffer
+	var buf proclogtest.Buffer
 	prev := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	t.Cleanup(func() { slog.SetDefault(prev) })
