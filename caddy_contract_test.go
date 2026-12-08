@@ -94,7 +94,7 @@ func TestGuardContractCheckRefusesEachChange(t *testing.T) {
 	}
 	text := string(raw)
 	snips := contractCatalogues["deploy/auth.caddy"].snippets
-	if p := guardcontract.Problems(text, 2, snips); len(p) != 0 {
+	if p := guardcontract.Problems(text, 3, snips); len(p) != 0 {
 		t.Fatalf("deploy/auth.caddy fails unchanged: %q", p)
 	}
 	const (
@@ -130,7 +130,11 @@ func TestGuardContractCheckRefusesEachChange(t *testing.T) {
 		{"the person guard on another gate", "(role_gate_person) {", "import auth_gate_person", "import auth_gate_static"},
 		{"a renamed guard", "(role) {", "(role) {", "(role_v2) {"},
 		// The helpers.
-		{"a strip dropped", "(strip_client_identity) {", "\trequest_header -Remote-Tenant\n", ""},
+		{"a strip dropped", "(strip_client_identity) {", "\trequest_header -Remote-Team\n", ""},
+		// Version 3: the header's new name beside its old one.
+		{"the old team strip dropped", "(strip_client_identity) {", "\trequest_header -Remote-Tenant\n", ""},
+		{"the public team strip dropped", "(strip_public) {", "\theader_up -Remote-Team\n", ""},
+		{"the public old team strip dropped", "(strip_public) {", "\theader_up -Remote-Tenant", ""},
 		{"a public strip dropped", "(strip_public) {", "\theader_up -X-Auth-App\n", ""},
 		// Version 2: the ML-DSA-87 assertion and the underscore spellings.
 		{"the ML-DSA-87 strip dropped from a guard", "(role) {", "\t\trequest_header -Remote-Assertion-ML-DSA-87\n", ""},
@@ -153,15 +157,15 @@ func TestGuardContractCheckRefusesEachChange(t *testing.T) {
 		{"a duplicate X-Forwarded-For", site, "\t\theader_up X-Forwarded-For {http.request.remote.host}\n", "\t\theader_up X-Forwarded-For {http.request.remote.host}\n\t\theader_up X-Forwarded-For {http.request.header.X-Forwarded-For}\n"},
 		{"another X-Forwarded-For", site, "\t\theader_up X-Forwarded-For {http.request.remote.host}\n", "\t\theader_up X-Forwarded-For {http.request.remote.host}\n\t\theader_up +X-Forwarded-For 10.0.0.1\n"},
 	} {
-		if p := guardcontract.Problems(inBlock(t, text, e.header, e.old, e.new), 2, snips); len(p) == 0 {
-			t.Errorf("%s: the catalogue still passes guard contract 2", e.name)
+		if p := guardcontract.Problems(inBlock(t, text, e.header, e.old, e.new), 3, snips); len(p) == 0 {
+			t.Errorf("%s: the catalogue still passes guard contract 3", e.name)
 		}
 	}
 
 	// A snippet defined twice, the second with a forged header, is refused.
 	twice := text + "\n(role_redir) {\n\troute {\n\t\tredir https://example.org\n\t}\n}\n"
-	if p := guardcontract.Problems(twice, 2, snips); len(p) == 0 {
-		t.Error("a second (role_redir) still passes guard contract 2")
+	if p := guardcontract.Problems(twice, 3, snips); len(p) == 0 {
+		t.Error("a second (role_redir) still passes guard contract 3")
 	}
 
 	// Changes Caddy reads the same pass: other indentation and spacing, a
@@ -169,7 +173,7 @@ func TestGuardContractCheckRefusesEachChange(t *testing.T) {
 	// another name.
 	same := inBlock(t, text, gateRole, "\t\tmethod GET\n", "  method   GET # always GET\n\n")
 	same += "\n(open_icons) {\n\theader Cache-Control \"public, max-age=86400\"\n}\n"
-	if p := guardcontract.Problems(same, 2, snips); len(p) != 0 {
+	if p := guardcontract.Problems(same, 3, snips); len(p) != 0 {
 		t.Errorf("changes Caddy reads the same fail: %q", p)
 	}
 
