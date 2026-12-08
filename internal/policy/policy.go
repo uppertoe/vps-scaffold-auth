@@ -296,7 +296,7 @@ func Decide(in Input) Decision {
 		if in.RoleDataUnavailable {
 			return d.unavailable()
 		}
-		if d.byNetwork(in) {
+		if d.byNetwork(in, false) {
 			return d
 		}
 		return d.signIn()
@@ -316,7 +316,10 @@ func Decide(in Input) Decision {
 		d.Refusals = append(d.Refusals, Refusal{Kind: RefusedPersonOnly})
 		return d.refuse(DeniedPersonOnly, ReasonPersonOnly)
 	}
-	if rd.Kind == Card && !cardForGuard(in) && d.byNetwork(in) {
+	// An active card in its own app is refused by the guard check below when
+	// the guard is not allowed, which logs the problem; the network is tried
+	// without a second line. A card elsewhere is logged at both steps.
+	if rd.Kind == Card && !cardForGuard(in) && d.byNetwork(in, ownAppCard(in)) {
 		return d
 	}
 	_, _, problem := GuardProblem(in.Manifest, g)
@@ -390,14 +393,24 @@ func cardForGuard(in Input) bool {
 	return problem == "" && c != nil && c.Active && c.App == app
 }
 
+// ownAppCard reports whether the reader holds an active card for the app the
+// guard asks for.
+func ownAppCard(in Input) bool {
+	c := in.Reader.Card
+	return c != nil && c.Active && c.App == in.Guard.App
+}
+
 // byNetwork admits the request with no identity when a network the client
 // is inside holds a role that admits it, and reports whether it did. A
-// guard the manifest does not allow is noted as a refusal and admits
-// nobody.
-func (d *Decision) byNetwork(in Input) bool {
+// guard the manifest does not allow admits nobody, and is noted as a
+// refusal unless quiet, which the caller sets when it notes the refusal
+// itself.
+func (d *Decision) byNetwork(in Input, quiet bool) bool {
 	_, _, problem := GuardProblem(in.Manifest, in.Guard)
 	if problem != "" {
-		d.guardRefusal(problem)
+		if !quiet {
+			d.guardRefusal(problem)
+		}
 		return false
 	}
 	ap := in.Manifest.Apps[d.App]

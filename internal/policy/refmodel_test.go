@@ -372,11 +372,7 @@ func RefWith(c Case, o opts) mDecision {
 	if r.Kind == rkCard && !cardAsAnonymous {
 		// The card in its own app.
 		if problem != "" {
-			// AMBIGUOUS: the documents give the double log only for a card in
-			// another app; the model first read a card in its own app as
-			// logged once, and Decide logs it twice (F1 in the PR); this line
-			// now follows Decide.
-			return deny("denied", problem, "guard/card", refusalFor(problem), refusalFor(problem))
+			return deny("denied", problem, "guard/card", refusalFor(problem))
 		}
 		var held []string
 		if a.declares(r.CardRole) && (r.CardRole == "user" || a.isCardRole(r.CardRole)) {

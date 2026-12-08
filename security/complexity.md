@@ -18,14 +18,14 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/netsplit` | 1 | 130 | 91 |
 | `internal/otp` | 1 | 56 | 36 |
 | `internal/passkey` | 1 | 553 | 355 |
-| `internal/policy` | 1 | 519 | 319 |
+| `internal/policy` | 1 | 532 | 325 |
 | `internal/ratelimit` | 1 | 398 | 254 |
 | `internal/roles` | 2 | 954 | 678 |
 | `internal/secretbox` | 1 | 184 | 113 |
 | `internal/session` | 5 | 892 | 513 |
 | `internal/totp` | 2 | 291 | 208 |
 | `internal/server` (39 of its 109 files, below) | 39 | 11609 | 7925 |
-| **Total** | **74** | **20103** | **13695** |
+| **Total** | **74** | **20116** | **13701** |
 
 The files of `internal/server` counted:
 
