@@ -13,20 +13,11 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/policy"
 	"github.com/uppertoe/vps-scaffold-auth/internal/roles"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
+	"github.com/uppertoe/vps-scaffold-auth/internal/testkit/refgen"
 )
 
 func manifestFor(t testing.TB, apps []mApp) roles.Manifest {
-	var b strings.Builder
-	for _, a := range apps {
-		for _, r := range a.Roles {
-			fmt.Fprintf(&b, "%s\t%s\t%s\t%s\n", a.Name, r, strings.ToUpper(r[:1])+r[1:], strings.Join(a.Hosts, ","))
-		}
-		for _, r := range a.CardRoles {
-			fmt.Fprintf(&b, "@card-role\t%s\t%s\n", a.Name, r)
-		}
-	}
-	m := roles.ParseManifest(strings.NewReader(b.String()), "example.com", func(f string, a ...any) { t.Fatalf("manifest: "+f, a...) })
-	return m
+	return roles.ParseManifest(strings.NewReader(refgen.ManifestText(apps)), "example.com", func(f string, a ...any) { t.Fatalf("manifest: "+f, a...) })
 }
 
 var kindOf = map[int]policy.Kind{rkNone: policy.NoSession, rkStaff: policy.Staff, rkMember: policy.Member,
@@ -52,7 +43,7 @@ func toInput(t testing.TB, c Case) policy.Input {
 		Guard:    policy.Guard{Named: g.Named, App: g.App, Role: g.Role, Person: g.Person, Host: g.Host, DotSegment: g.DotSegment, OlderGuard: g.OlderGuard},
 		Reader:   rd,
 		Manifest: manifestFor(t, c.Apps),
-		Grants:   policy.Grants{Assignments: as, Domains: c.Domains, Networks: c.Networks, StaffOnly: StaffOnlyLists(c.Grants)},
+		Grants:   policy.Grants{Assignments: as, Domains: c.Domains, Networks: c.Networks, StaffOnly: refgen.StaffOnlyLists(c.Grants)},
 	}
 }
 
@@ -62,7 +53,7 @@ var outcomeName = map[policy.Outcome]string{policy.Allow: "allow", policy.SignIn
 // fromDecision maps an implementation decision into the model's vocabulary.
 func fromDecision(d policy.Decision) mDecision {
 	m := mDecision{Outcome: outcomeName[d.Outcome], Reason: d.Reason, Reader: d.Reader, User: d.User,
-		Roles: d.Roles, MayRecheck: d.MayRecheck, App: d.App, Role: d.Role}
+		Roles: d.Roles, Groups: d.Groups, MayRecheck: d.MayRecheck, App: d.App, Role: d.Role}
 	if d.Outcome > policy.ChooseWorkspace {
 		m.Outcome = "?"
 	}
@@ -89,9 +80,8 @@ func fromDecision(d policy.Decision) mDecision {
 }
 
 // differs says where the model and the implementation disagree, or "".
-// The compared fields are the ones the handler acts on and logs. Groups is
-// not compared: the documents say what it holds only in prose ("the
-// session's groups, without the staff-only lists").
+// The compared fields are the ones the handler acts on and logs, and the
+// session's groups ("without the staff-only lists").
 func differs(want, got mDecision) string {
 	var d []string
 	chk := func(name string, a, b any) {
@@ -104,6 +94,7 @@ func differs(want, got mDecision) string {
 	chk("reader", want.Reader, got.Reader)
 	chk("user", want.User, got.User)
 	chk("roles", want.Roles, got.Roles)
+	chk("groups", want.Groups, got.Groups)
 	chk("mayRecheck", want.MayRecheck, got.MayRecheck)
 	chk("refusals", want.Refusals, got.Refusals)
 	if want.Outcome == "allow" {

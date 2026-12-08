@@ -17,100 +17,38 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
-	"time"
+
+	"github.com/uppertoe/vps-scaffold-auth/internal/testkit/refgen"
 )
 
 // ---- the world the model speaks about ----------------------------------
+//
+// The types and the generator live in internal/testkit/refgen, shared with
+// the server tests; the model keeps its old names for them.
 
-type mApp struct {
-	Name      string
-	Hosts     []string
-	Roles     []string // every declared role, the user role included
-	CardRoles []string // the declared roles only a card can hold
-}
-
-func (a *mApp) declares(role string) bool { return slices.Contains(a.Roles, role) }
-func (a *mApp) isCardRole(role string) bool {
-	return slices.Contains(a.CardRoles, role)
-}
-func (a *mApp) serves(host string) bool { return host != "" && slices.Contains(a.Hosts, host) }
-
-// Grant kinds, as the documents name them (design-docs/who-can-reach-what.md).
-const (
-	gkPerson  = "person"
-	gkList    = "list"
-	gkDomain  = "domain"
-	gkNetwork = "network"
-	gkGuests  = "guests"
+type (
+	mApp    = refgen.App
+	mGrant  = refgen.Grant
+	mReader = refgen.Reader
+	mGuard  = refgen.Guard
+	Case    = refgen.Case
 )
 
-type mGrant struct {
-	App, Role, Kind, Ref string
-	// Until ends a person grant; zero means it never ends. Only a person
-	// grant is given an end (the documents give no end to the others).
-	Until time.Time
-}
-
-// current: "a person assignment counts until its end". AMBIGUOUS at the
-// instant of the end itself: the model reads the end as the first instant
-// the grant no longer counts.
-func (g mGrant) current(now time.Time) bool { return g.Until.IsZero() || now.Before(g.Until) }
-
 const (
-	rkNone = iota
-	rkStaff
-	rkMember
-	rkGuest
-	rkCard
-	rkUnknown
-	rkSmoke
+	gkPerson  = refgen.GkPerson
+	gkList    = refgen.GkList
+	gkDomain  = refgen.GkDomain
+	gkNetwork = refgen.GkNetwork
+	gkGuests  = refgen.GkGuests
+
+	rkNone    = refgen.RkNone
+	rkStaff   = refgen.RkStaff
+	rkMember  = refgen.RkMember
+	rkGuest   = refgen.RkGuest
+	rkCard    = refgen.RkCard
+	rkUnknown = refgen.RkUnknown
+	rkSmoke   = refgen.RkSmoke
 )
-
-type mReader struct {
-	Kind  int
-	Email string // or a card's label
-	Lists []string
-	Addr  netip.Addr
-	// Marker words the session's groups also carry (user, admin, guest).
-	// The model never looks at them: they are not lists.
-	Markers []string
-	// The card, for a card session. HasCard false means the role data holds
-	// no card by the session's card ID.
-	HasCard    bool
-	CardApp    string
-	CardRole   string
-	CardActive bool
-	Renewed    bool
-}
-
-type mGuard struct {
-	Named      bool
-	App, Role  string // Role "" means the user role
-	Host       string
-	Person     bool
-	DotSegment bool
-	OlderGuard bool
-}
-
-type Case struct {
-	Now         time.Time
-	Apps        []mApp
-	Domains     map[string][]string // domain group -> domains
-	Networks    map[string][]netip.Prefix
-	Grants      []mGrant
-	Reader      mReader
-	Guard       mGuard
-	Unavailable bool
-}
-
-func (c Case) app(name string) *mApp {
-	for i := range c.Apps {
-		if c.Apps[i].Name == name {
-			return &c.Apps[i]
-		}
-	}
-	return nil
-}
 
 // ---- the model's answer -------------------------------------------------
 
@@ -123,6 +61,10 @@ type mDecision struct {
 	MayRecheck bool
 	Refusals   []string // kinds in order: no_app, person_only, guard, dot_segment, role
 	App, Role  string
+	// Groups are the session's groups as decided from: an outsider's (a guest's
+	// or a member's) without the lists that are staff only, the tier words
+	// kept, once the guard has passed the manifest.
+	Groups string
 
 	// Explanation, used by the coverage measure and the property checks.
 	Rule    string
@@ -145,15 +87,7 @@ type opts struct {
 // StaffOnlyLists: "A list that holds any app role other than User, for an
 // app or role the manifest declares or not, and a card role included, is
 // staff only" (G34).
-func StaffOnlyLists(gs []mGrant) map[string]bool {
-	out := map[string]bool{}
-	for _, g := range gs {
-		if g.Kind == gkList && g.Role != "user" {
-			out[g.Ref] = true
-		}
-	}
-	return out
-}
+func StaffOnlyLists(gs []mGrant) map[string]bool { return refgen.StaffOnlyLists(gs) }
 
 func inNetwork(c Case, name string, addr netip.Addr) bool {
 	if !addr.IsValid() {
@@ -180,7 +114,7 @@ func domainOf(email string) string {
 
 // heldBySession returns the roles a signed-in person holds in app a, sorted,
 // and the grants that gave them.
-func (c Case) heldBySession(a *mApp, o opts) ([]string, []mGrant) {
+func heldBySession(c Case, a *mApp, o opts) ([]string, []mGrant) {
 	r := c.Reader
 	email := strings.ToLower(r.Email)
 	staffOnly := StaffOnlyLists(c.Grants)
@@ -192,12 +126,12 @@ func (c Case) heldBySession(a *mApp, o opts) ([]string, []mGrant) {
 		wit = append(wit, g)
 	}
 	for _, g := range c.Grants {
-		if g.App != a.Name || !a.declares(g.Role) || a.isCardRole(g.Role) {
+		if g.App != a.Name || !a.Declares(g.Role) || a.IsCardRole(g.Role) {
 			continue // another app, a retired role, or a card role: nothing
 		}
 		switch g.Kind {
 		case gkPerson:
-			if g.Ref == email && (g.current(c.Now) || o.ignoreExpiry) {
+			if g.Ref == email && (g.Current(c.Now) || o.ignoreExpiry) {
 				give(g) // whatever the session's kind (owner's decision 2026-12-07)
 			}
 		case gkList:
@@ -258,10 +192,10 @@ func (c Case) heldBySession(a *mApp, o opts) ([]string, []mGrant) {
 
 // networkRoles: what a request holds by the network alone (no session, or
 // a card that is answered as an anonymous visitor).
-func (c Case) networkRoles(a *mApp) ([]string, []mGrant) {
+func networkRoles(c Case, a *mApp) ([]string, []mGrant) {
 	var wit []mGrant
 	for _, g := range c.Grants {
-		if g.App == a.Name && g.Kind == gkNetwork && g.Role == "user" && a.declares("user") && inNetwork(c, g.Ref, c.Reader.Addr) {
+		if g.App == a.Name && g.Kind == gkNetwork && g.Role == "user" && a.Declares("user") && inNetwork(c, g.Ref, c.Reader.Addr) {
 			wit = append(wit, g)
 		}
 	}
@@ -286,9 +220,9 @@ func admits(a *mApp, held []string, role string) bool {
 	if slices.Contains(held, role) {
 		return true
 	}
-	if role == "user" || a.isCardRole(role) {
+	if role == "user" || a.IsCardRole(role) {
 		for _, h := range held {
-			if !a.isCardRole(h) {
+			if !a.IsCardRole(h) {
 				return true
 			}
 		}
@@ -300,14 +234,14 @@ func admits(a *mApp, held []string, role string) bool {
 // "dot_segment", or "" when it allows it.
 // AMBIGUOUS: when a guard has both a manifest problem and a dot segment the
 // documents do not say which is named; the model names the manifest problem.
-func (c Case) guardProblem() string {
+func guardProblem(c Case) string {
 	g := c.Guard
 	role := g.Role
 	if role == "" {
 		role = "user"
 	}
-	a := c.app(g.App)
-	if g.OlderGuard || a == nil || !a.declares(role) || !a.serves(g.Host) {
+	a := c.AppNamed(g.App)
+	if g.OlderGuard || a == nil || !a.Declares(role) || !a.Serves(g.Host) {
 		return "guard"
 	}
 	if g.DotSegment {
@@ -320,6 +254,20 @@ func (c Case) guardProblem() string {
 func Ref(c Case) mDecision { return RefWith(c, opts{}) }
 
 func RefWith(c Case, o opts) mDecision {
+	d := refDecide(c, o)
+	r := c.Reader
+	groups := slices.Concat(r.Markers, r.Lists)
+	// A guest's or member's staff-only lists are left out once the guard has
+	// passed the manifest, which only a person's own sign-in gets to.
+	if (r.Kind == rkGuest || r.Kind == rkMember) && (d.Rule == "allow/person" || d.Rule == "deny/session") {
+		staffOnly := StaffOnlyLists(c.Grants)
+		groups = slices.DeleteFunc(slices.Clone(groups), func(x string) bool { return !reservedName(x) && staffOnly[x] })
+	}
+	d.Groups = strings.Join(groups, ",")
+	return d
+}
+
+func refDecide(c Case, o opts) mDecision {
 	g, r := c.Guard, c.Reader
 	role := g.Role
 	if role == "" {
@@ -362,8 +310,8 @@ func RefWith(c Case, o opts) mDecision {
 	if r.Kind == rkCard && g.Person {
 		return deny("denied_person_only", "person_only", "person_only", "person_only")
 	}
-	problem := c.guardProblem()
-	a := c.app(g.App)
+	problem := guardProblem(c)
+	a := c.AppNamed(g.App)
 
 	// 5. A card outside its own app, withdrawn, or unknown to the role data
 	// is answered as an anonymous visitor at its address would be, except
@@ -379,7 +327,7 @@ func RefWith(c Case, o opts) mDecision {
 			return deny("denied", problem, "guard/card", refusalFor(problem), refusalFor(problem))
 		}
 		var held []string
-		if a.declares(r.CardRole) && (r.CardRole == "user" || a.isCardRole(r.CardRole)) {
+		if a.Declares(r.CardRole) && (r.CardRole == "user" || a.IsCardRole(r.CardRole)) {
 			held = []string{r.CardRole}
 		}
 		if admits(a, held, role) {
@@ -401,7 +349,7 @@ func RefWith(c Case, o opts) mDecision {
 			// twice (TestDecideRefusalsInOrder).
 			return deny("denied", problem, "guard/card_elsewhere", refusalFor(problem), refusalFor(problem))
 		}
-		held, wit := c.networkRoles(a)
+		held, wit := networkRoles(c, a)
 		if g.Person {
 			held = nil
 		}
@@ -418,7 +366,7 @@ func RefWith(c Case, o opts) mDecision {
 	if problem != "" {
 		return deny("denied", problem, "guard/session", refusalFor(problem))
 	}
-	held, wit := c.heldBySession(a, o)
+	held, wit := heldBySession(c, a, o)
 	if admits(a, held, role) {
 		d.Outcome, d.Reason, d.Reader, d.User, d.Roles, d.Witness = "allow", "role", "person", r.Email, held, wit
 		d.Rule = "allow/person"

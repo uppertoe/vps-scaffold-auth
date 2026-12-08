@@ -8,8 +8,8 @@ import (
 )
 
 // TestRefModelProperties checks, on the model, the invariants the documents
-// state, over the generated corpus. The metamorphic ones (3) are also run on
-// policy.Decide itself.
+// state, over the generated corpus. The metamorphic ones (3, 4) are also run
+// on policy.Decide itself.
 //
 //  1. Expired grants confer nothing: every grant that explains an admission
 //     is current, and dropping every expired grant changes no decision.
@@ -18,8 +18,11 @@ import (
 //  3. Untrusted metadata cannot influence the decision: the marker words in
 //     a session's groups (user, admin, guest) and the case of an address
 //     change nothing. Both are strings a client or an upstream could shape.
-//  4. Removing a grant never increases privilege, except in the one place
-//     the semantics are not monotonic (see nonMonotone).
+//  4. Removing a grant never increases privilege, on the model and on
+//     Decide, except where the removed grant is a list's and the reader is an
+//     outsider on that list: there the reader must be on the list and every
+//     gained role must come from it (the rule itself awaits an owner
+//     decision and is not encoded).
 //
 // On authentication strength. policy.Decide has no input for it: the admin
 // tier (TOTP or a passkey) is decided by the session layer before admission,
@@ -30,7 +33,7 @@ import (
 // checks exactly that, and no more.
 func TestRefModelProperties(t *testing.T) {
 	seeds, n := corpusParams(t)
-	var nonMonotone, removals int
+	var filtered, removals int
 	for _, seed := range seeds {
 		for i := 0; i < n; i++ {
 			c := GenCase(seed, i)
@@ -39,14 +42,14 @@ func TestRefModelProperties(t *testing.T) {
 
 			// 1. expiry
 			for _, w := range d.Witness {
-				if !w.current(c.Now) {
+				if !w.Current(c.Now) {
 					t.Fatalf("%s: an expired grant explains an admission: %+v", where(), w)
 				}
 			}
 			noExpired := c
 			noExpired.Grants = nil
 			for _, g := range c.Grants {
-				if g.current(c.Now) {
+				if g.Current(c.Now) {
 					noExpired.Grants = append(noExpired.Grants, g)
 				}
 			}
@@ -60,16 +63,16 @@ func TestRefModelProperties(t *testing.T) {
 					if role == "user" {
 						continue
 					}
-					a := c.app(d.App)
+					a := c.AppNamed(d.App)
 					switch {
 					case d.Reader == "network":
 						t.Fatalf("%s: a network holds %s", where(), role)
 					case d.Reader == "card":
-						if role != c.Reader.CardRole || !a.isCardRole(role) {
+						if role != c.Reader.CardRole || !a.IsCardRole(role) {
 							t.Fatalf("%s: a card holds %s, not its own card role", where(), role)
 						}
 					case d.Reader == "person":
-						if a.isCardRole(role) {
+						if a.IsCardRole(role) {
 							t.Fatalf("%s: a person holds the card role %s", where(), role)
 						}
 						ok := false
@@ -110,28 +113,60 @@ func TestRefModelProperties(t *testing.T) {
 				}
 			}
 
-			// 4. monotonicity, for every single removal
+			// 4. monotonicity, for every single removal, on the model and on Decide
+			dd := decide(t, c)
 			for k := range c.Grants {
 				less := c
 				less.Grants = slices.Delete(slices.Clone(c.Grants), k, k+1)
-				x := Ref(less)
-				removals++
-				if raises(d, x) {
-					if !makesListStaffOnly(c.Grants[k], c.Grants) {
-						t.Fatalf("%s: removing %+v raised privilege: %+v -> %+v", where(), c.Grants[k], d, x)
+				removed := c.Grants[k]
+				for _, side := range []struct {
+					name          string
+					before, after mDecision
+				}{{"model", d, Ref(less)}, {"Decide", dd, decide(t, less)}} {
+					removals++
+					if (removed.Kind == gkNetwork || removed.Kind == gkGuests) && removed.Role != "user" && !sameModel(side.before, side.after) {
+						// 6b. The store refuses such a grant (TestStoreRefusesNetworkAndGuestsAboveUser),
+						// so a stray one gives nothing and its removal changes nothing.
+						t.Fatalf("%s: %s: removing %+v changed the decision: %+v -> %+v", where(), side.name, removed, side.before, side.after)
 					}
-					nonMonotone++
+					if !raises(side.before, side.after) {
+						continue
+					}
+					// Removal raised privilege. Say what happened, without judging it:
+					// the reader is an outsider on the list the removed grant named,
+					// and every role gained is held through that list.
+					if removed.Kind != gkList || !(c.Reader.Kind == rkGuest || c.Reader.Kind == rkMember) || !slices.Contains(c.Reader.Lists, removed.Ref) {
+						t.Fatalf("%s: %s: removing %+v raised privilege, and the reader is not an outsider on that list: %+v -> %+v", where(), side.name, removed, side.before, side.after)
+					}
+					for _, role := range side.after.Roles {
+						if slices.Contains(side.before.Roles, role) {
+							continue
+						}
+						if !slices.ContainsFunc(less.Grants, func(o mGrant) bool {
+							return o.Kind == gkList && o.Ref == removed.Ref && o.App == c.Guard.App && o.Role == role
+						}) {
+							t.Fatalf("%s: %s: removing %+v gained %s, which does not come from that list: %+v -> %+v", where(), side.name, removed, role, side.before, side.after)
+						}
+					}
+					// PENDING OWNER DECISION: whether removing a privileged assignment
+					// from a staff-only list opens the list to external members. No
+					// rule about it is encoded here: a case of that shape is counted
+					// and left out, whichever way the owner decides.
+					filtered++
 				}
 			}
 		}
 	}
-	t.Logf("monotonicity: %d single removals; %d raised privilege, every one the removal of the last non-User role that made a list staff only", removals, nonMonotone)
-	if nonMonotone == 0 {
-		t.Errorf("the corpus never reached the one known non-monotone case; the generator has lost its aim")
-	}
+	t.Logf("monotonicity: %d single removals (model and Decide); %d raised privilege in the pending-decision shape and were left out", removals, filtered)
 }
 
-func stripUser(d mDecision) mDecision { d.User = ""; d.Rule = ""; d.Witness = nil; return d }
+func stripUser(d mDecision) mDecision {
+	d.User = ""
+	d.Groups = ""
+	d.Rule = ""
+	d.Witness = nil
+	return d
+}
 
 func sameModel(a, b mDecision) bool { return differs(a, b) == "" }
 
@@ -148,22 +183,4 @@ func raises(d, x mDecision) bool {
 		}
 	}
 	return false
-}
-
-// makesListStaffOnly: removing g can turn a staff-only list back into an
-// ordinary one, which an outsider on it may then use. This is the one place
-// removing a grant can raise privilege. The documents choose it on purpose:
-// a list is staff only because it holds a non-User role anywhere, and it
-// fails closed while that is true (G34). Removing the grant that made it so
-// returns the list to its other grants.
-func makesListStaffOnly(g mGrant, all []mGrant) bool {
-	if g.Kind != gkList || g.Role == "user" {
-		return false
-	}
-	for _, o := range all {
-		if o.Kind == gkList && o.Ref == g.Ref && o.Role != "user" && o != g {
-			return false // another grant keeps it staff only
-		}
-	}
-	return true
 }
