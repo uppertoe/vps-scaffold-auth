@@ -1,14 +1,14 @@
-# A stale choice of workspace is kept (internal/server/workspaces.go)
+# A stale choice of team is kept (internal/server/teams.go)
 
 - id: SM454
-  control: "A choice of a workspace the person is not a current member of is forgotten, so a membership given back later does not take it up."
+  control: "A choice of a team the person is not a current member of is forgotten, so a membership given back later does not take it up."
   row: G99
   asvs: V8.2.2
-  file: internal/server/workspaces.go
+  file: internal/server/teams.go
   package: ./internal/server
   tests:
     - TestExpiredChoiceIsNotRevived
   find: |
-    		if err := s.store.ClearWorkspaceChoice(ctx, id.SID, a.Name); err != nil {
+    		if err := s.store.ClearTeamChoice(ctx, id.SID, a.Name); err != nil {
   replace: |
     		if err := error(nil); err != nil {

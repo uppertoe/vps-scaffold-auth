@@ -268,7 +268,7 @@ func TestStartDemoSplitsTheListeners(t *testing.T) {
 		AppRolesFile:            write("app-roles.tsv", "club\tuser\tUser\tclub.{$DOMAIN}\n"),
 		DemoPersonaRolesFile:    write("persona-roles.tsv", "member\tclub\tuser\nvolunteer\tclub\tuser\nadmin\tclub\tuser\n"),
 		DemoPersonasTokenHashes: []string{strings.Repeat("ab", 32)},
-		DemoWorkspaceMaxAge:     time.Hour, DemoMaxWorkspaces: 5,
+		DemoTeamMaxAge:          time.Hour, DemoMaxTeams: 5,
 		OTPLength: 6, OTPTTL: 10 * time.Minute, OTPMaxAttempts: 5,
 	}
 	cfg.DemoPersonasSubnet = mustPrefix(t, "127.0.0.0/8")

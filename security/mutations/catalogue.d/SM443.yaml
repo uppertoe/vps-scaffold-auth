@@ -1,14 +1,14 @@
-# A workspace role's removal is not recorded in the restore ledger (internal/restoreguard/wrap.go)
+# A team role's removal is not recorded in the restore ledger (internal/restoreguard/wrap.go)
 
 - id: SM443
-  control: "A workspace role's removal is recorded first, so a restore makes it again."
+  control: "A team role's removal is recorded first, so a restore makes it again."
   row: G99
   asvs: V8.2.1
   file: internal/restoreguard/wrap.go
   package: ./internal/restoreguard
   tests:
-    - TestWorkspaceRemovalSurvivesARestore
+    - TestTeamRemovalSurvivesARestore
   find: |
-    		one(KindWorkspaceRole, app, ws, strings.ToLower(email), role))
+    		one(KindTeamRole, app, team, strings.ToLower(email), role))
   replace: |
     		nil)

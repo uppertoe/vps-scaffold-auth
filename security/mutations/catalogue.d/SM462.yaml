@@ -1,16 +1,16 @@
-# An invitation to a @tenant app's role is accepted (internal/server/invite_public.go)
+# An invitation to a @team app's role is accepted (internal/server/invite_public.go)
 
 - id: SM462
-  control: "An invitation to a role of a @tenant app gives no app-wide role when it is accepted."
+  control: "An invitation to a role of a @team app gives no app-wide role when it is accepted."
   row: G99
   asvs: V8.2.1
   file: internal/server/invite_public.go
   package: ./internal/server
   tests:
-    - TestTenantInvitationIsNotAccepted
+    - TestTeamInvitationIsNotAccepted
   find: |
-    	if s.appRoles.Tenant(v.App) {
-    		slog.Warn("accept invitation: the app uses workspaces
+    	if s.appRoles.Team(v.App) {
+    		slog.Warn("accept invitation: the app uses teams
   replace: |
     	if false {
-    		slog.Warn("accept invitation: the app uses workspaces
+    		slog.Warn("accept invitation: the app uses teams

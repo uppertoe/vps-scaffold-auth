@@ -1,7 +1,7 @@
-# A workspace's creation is not recorded in the restore ledger (internal/restoreguard/wrap.go)
+# A team's creation is not recorded in the restore ledger (internal/restoreguard/wrap.go)
 
 - id: SM466
-  control: "A workspace's creation is recorded before it commits, so a restore from before it never frees its ID."
+  control: "A team's creation is recorded before it commits, so a restore from before it never frees its ID."
   row: G99
   asvs: V8.2.2
   file: internal/restoreguard/wrap.go
@@ -9,6 +9,6 @@
   tests:
     - TestCreatedIdNotReusableAfterRestore
   find: |
-    one(KindWorkspaceCreated, w.App, w.ID))
+    one(KindTeamCreated, w.App, w.ID))
   replace: |
     nil)

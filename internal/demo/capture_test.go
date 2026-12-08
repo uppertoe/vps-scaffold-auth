@@ -103,7 +103,7 @@ const persona = "alex.morgan.abcdefghij@demo.example.invalid"
 func capture(s *sink) *Capture {
 	return &Capture{Addr: s.ln.Addr().String(), Live: func(_ context.Context, a string) (string, bool, error) {
 		if a == persona {
-			return "wworkspace", true, nil
+			return "wteam", true, nil
 		}
 		return "", false, nil
 	}}
@@ -115,7 +115,7 @@ func codeMessage(to string) email.Message {
 }
 
 // H8: only a live persona's address is sent to, before any connection; one
-// recipient; the workspace header once.
+// recipient; the team header once.
 func TestCaptureSendsOnlyToALivePersona(t *testing.T) {
 	s := newSink(t)
 	c := capture(s)
@@ -138,7 +138,7 @@ func TestCaptureSendsOnlyToALivePersona(t *testing.T) {
 	if len(s.rcpts) != 1 || !strings.Contains(s.rcpts[0], "<"+persona+">") {
 		t.Errorf("RCPT lines %q", s.rcpts)
 	}
-	if len(s.data) != 1 || strings.Count(s.data[0], WorkspaceHeader+": ") != 1 || !strings.HasPrefix(s.data[0], WorkspaceHeader+": wworkspace\r\n") {
+	if len(s.data) != 1 || strings.Count(s.data[0], TeamHeader+": ") != 1 || !strings.HasPrefix(s.data[0], TeamHeader+": wteam\r\n") {
 		t.Errorf("the message: %.200q", s.data)
 	}
 }
@@ -180,7 +180,7 @@ func TestCaptureLogsNoCodeOrReply(t *testing.T) {
 // persona grammar is never sent to.
 func TestCaptureChecksTheGrammarFirst(t *testing.T) {
 	s := newSink(t)
-	c := &Capture{Addr: s.ln.Addr().String(), Live: func(context.Context, string) (string, bool, error) { return "wworkspace", true, nil }}
+	c := &Capture{Addr: s.ln.Addr().String(), Live: func(context.Context, string) (string, bool, error) { return "wteam", true, nil }}
 	for _, to := range []string{"amy@example.com", "alex.morgan.abc@demo.example.invalid", "x@demo.example.invalid"} {
 		if err := c.Send(context.Background(), codeMessage(to)); !errors.Is(err, ErrNotAPersona) {
 			t.Errorf("%q: %v", to, err)

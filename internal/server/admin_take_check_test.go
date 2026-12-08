@@ -61,33 +61,33 @@ func TestTakeOfUnheldAssignmentIsDropped(t *testing.T) {
 	}
 }
 
-// A workspace member removal or role take that names a bad address, an
-// undeclared role or an invalid workspace ID is refused, and nothing is
+// A team member removal or role take that names a bad address, an
+// undeclared role or an invalid team ID is refused, and nothing is
 // recorded or sent.
-func TestWorkspaceRemoveAndTakeRefuseBadInput(t *testing.T) {
+func TestTeamRemoveAndTakeRefuseBadInput(t *testing.T) {
 	standardOnly(t)
-	srv, sender, _ := wsServer(t, nil)
-	mustWorkspace(t, srv, "ledger", "north")
+	srv, sender, _ := teamServer(t, nil)
+	mustTeam(t, srv, "ledger", "north")
 	mustMember(t, srv, "ledger", "north", "amy@example.com", time.Time{}, "user")
 	admin := newClient(t, srv.Handler())
 	loginAs(t, admin, sender, "admin@example.com", nil)
 	sender.reset()
 	before, _ := srv.store.ListAdminEvents(context.Background(), 100, 0)
-	noRole := fmt.Sprintf(msgWsNoSuchRoleTake, srv.appRoles.Apps["ledger"].Label)
+	noRole := fmt.Sprintf(msgTeamNoSuchRoleTake, srv.appRoles.Apps["ledger"].Label)
 	cases := []struct{ path, email, role, want string }{
-		{"north/members/remove", "not an address", "", msgWsBadAddressRemove},
-		{"north/members/remove", "amy@example.com\r\nBcc: x@example.com", "", msgWsBadAddressRemove},
-		{"North/members/remove", "amy@example.com", "", msgWsNoSuch},
-		{strings.Repeat("a", 65) + "/members/remove", "amy@example.com", "", msgWsNoSuch},
-		{"north/roles/remove", "not an address", "admin", msgWsBadAddressRemove},
+		{"north/members/remove", "not an address", "", msgTeamBadAddressRemove},
+		{"north/members/remove", "amy@example.com\r\nBcc: x@example.com", "", msgTeamBadAddressRemove},
+		{"North/members/remove", "amy@example.com", "", msgTeamNoSuch},
+		{strings.Repeat("a", 65) + "/members/remove", "amy@example.com", "", msgTeamNoSuch},
+		{"north/roles/remove", "not an address", "admin", msgTeamBadAddressRemove},
 		{"north/roles/remove", "amy@example.com", "owner", noRole},
 		{"north/roles/remove", "amy@example.com", strings.Repeat("r", 2000), noRole},
 		{"north/roles/remove", "amy@example.com", "admin\r", noRole},
-		{"%0d/roles/remove", "amy@example.com", "admin", msgWsNoSuch},
+		{"%0d/roles/remove", "amy@example.com", "admin", msgTeamNoSuch},
 	}
 	for _, tc := range cases {
 		form := url.Values{"csrf": {csrfOf(t, admin, "/admin/apps/ledger")}, "email": {tc.email}, "role": {tc.role}}
-		rec := admin.postForm("/admin/apps/ledger/workspaces/"+tc.path, form)
+		rec := admin.postForm("/admin/apps/ledger/teams/"+tc.path, form)
 		if rec.Code != http.StatusBadRequest {
 			t.Errorf("%s %q %q: status %d, want 400", tc.path, tc.email, tc.role, rec.Code)
 		}

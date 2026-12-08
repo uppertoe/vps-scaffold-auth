@@ -192,11 +192,11 @@ func (s *Server) handleGroupMembers(w http.ResponseWriter, r *http.Request) {
 	// A group the app may not read and a group that does not exist get the
 	// same answer, so an app cannot learn which groups exist.
 	const notPermitted = "this app may not read that group, or the group does not exist"
-	// An app that uses workspaces keeps each workspace's people apart, and
-	// a group is not scoped to a workspace, so such an app reads no group.
+	// An app that uses teams keeps each team's people apart, and
+	// a group is not scoped to a team, so such an app reads no group.
 	// It gets the same answer as for a group it may not read.
-	if s.appRoles.Tenant(reader.app) {
-		slog.Warn("members: an app that uses workspaces asked for a group, which it may not read", "app", reader.app)
+	if s.appRoles.Team(reader.app) {
+		slog.Warn("members: an app that uses teams asked for a group, which it may not read", "app", reader.app)
 		membersError(w, http.StatusForbidden, notPermitted)
 		return
 	}

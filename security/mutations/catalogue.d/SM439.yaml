@@ -1,16 +1,16 @@
-# A retired workspace ID is used again (internal/store/workspaces.go)
+# A retired team ID is used again (internal/store/teams.go)
 
 - id: SM439
-  control: "A workspace ID is never used twice in an app, retired or not."
+  control: "A team ID is never used twice in an app, retired or not."
   row: G99
   asvs: V8.2.2
-  file: internal/store/workspaces.go
+  file: internal/store/teams.go
   package: ./internal/store
   tests:
-    - TestWorkspaceStoreIsolation
+    - TestTeamStoreIsolation
   find: |
-    `INSERT INTO workspaces (app, id, name, created_by, created_at) VALUES (?, ?, ?, ?, ?)
+    `INSERT INTO teams (app, id, name, created_by, created_at) VALUES (?, ?, ?, ?, ?)
     		 ON CONFLICT(app, id) DO NOTHING`,
   replace: |
-    `INSERT INTO workspaces (app, id, name, created_by, created_at) VALUES (?, ?, ?, ?, ?)
+    `INSERT INTO teams (app, id, name, created_by, created_at) VALUES (?, ?, ?, ?, ?)
     		 ON CONFLICT(app, id) DO UPDATE SET retired_at = 0, name = excluded.name`,

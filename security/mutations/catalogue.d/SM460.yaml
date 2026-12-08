@@ -1,14 +1,14 @@
-# Retiring a workspace keeps the sessions' choices of it (internal/store/workspaces.go)
+# Retiring a team keeps the sessions' choices of it (internal/store/teams.go)
 
 - id: SM460
-  control: "Retiring a workspace forgets every session's choice of it."
+  control: "Retiring a team forgets every session's choice of it."
   row: G99
   asvs: V8.2.2
-  file: internal/store/workspaces.go
+  file: internal/store/teams.go
   package: ./internal/store
   tests:
-    - TestWorkspaceChoicesAreForgotten
+    - TestTeamChoicesAreForgotten
   find: |
-    `DELETE FROM workspace_choices WHERE app = ? AND workspace = ?`,
+    `DELETE FROM team_choices WHERE app = ? AND team = ?`,
   replace: |
-    `DELETE FROM workspace_choices WHERE 0 AND app = ? AND workspace = ?`,
+    `DELETE FROM team_choices WHERE 0 AND app = ? AND team = ?`,

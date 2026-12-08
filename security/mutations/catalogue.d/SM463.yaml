@@ -1,13 +1,13 @@
-# A workspace role the review removed is still held from the cache (internal/server/workspace_review.go)
+# A team role the review removed is still held from the cache (internal/server/team_review.go)
 
 - id: SM463
-  control: "A workspace role the access review removes stops counting at once: the role cache is dropped."
+  control: "A team role the access review removes stops counting at once: the role cache is dropped."
   row: G99
   asvs: V8.2.1
-  file: internal/server/workspace_review.go
+  file: internal/server/team_review.go
   package: ./internal/server
   tests:
-    - TestWorkspaceReviewClockPerWorkspace
+    - TestTeamReviewClockPerTeam
   find: |
     	if len(removed) > 0 {
     		s.forgetRoles()

@@ -1,10 +1,10 @@
-# A switch of workspace needs no form token (internal/server/workspaces.go)
+# A switch of team needs no form token (internal/server/teams.go)
 
 - id: SM432
-  control: "A switch of workspace is a same-origin post with the form token."
+  control: "A switch of team is a same-origin post with the form token."
   row: G99
   asvs: V3.5.1
-  file: internal/server/workspaces.go
+  file: internal/server/teams.go
   package: ./internal/server
   tests:
     - TestSwitchNeedsTheFormToken

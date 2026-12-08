@@ -58,11 +58,11 @@ var outcomeName = map[policy.Outcome]string{policy.Allow: "allow", policy.SignIn
 func fromDecision(d policy.Decision) mDecision {
 	m := mDecision{Outcome: outcomeName[d.Outcome], Reason: d.Reason, Reader: d.Reader, User: d.User,
 		Roles: d.Roles, Groups: d.Groups, MayRecheck: d.MayRecheck, App: d.App, Role: d.Role}
-	if d.Outcome > policy.ChooseWorkspace {
+	if d.Outcome > policy.ChooseTeam {
 		m.Outcome = "?"
 	}
-	if d.Outcome == policy.ChooseWorkspace {
-		m.Outcome = "choose_workspace"
+	if d.Outcome == policy.ChooseTeam {
+		m.Outcome = "choose_team"
 	}
 	for _, r := range d.Refusals {
 		switch r.Kind {

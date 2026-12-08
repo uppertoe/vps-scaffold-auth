@@ -43,8 +43,8 @@ func newSender(cfg *config.Config, st *store.SQLite) (email.Sender, error) {
 		return nil, errors.New("EMAIL_BACKEND must be capture in the demonstration build")
 	}
 	return &demo.Capture{Addr: cfg.DemoCaptureSMTP, Live: func(ctx context.Context, address string) (string, bool, error) {
-		_, ws, ok, err := st.DemoPersonaByAddress(ctx, address)
-		return ws, ok, err
+		_, team, ok, err := st.DemoPersonaByAddress(ctx, address)
+		return team, ok, err
 	}}, nil
 }
 
@@ -58,7 +58,7 @@ func checkSender(cfg *config.Config) error {
 
 // startDemo starts the personas API on its own listener, at the one address
 // DEMO_PERSONAS_LISTEN names on the network shared with the Front desk, and
-// the sweeper of expired workspaces. The public listener is returned
+// the sweeper of expired teams. The public listener is returned
 // refusing connections that arrive on that address, so the Front desk
 // reaches the gateway's pages only through Caddy.
 func startDemo(ctx context.Context, cfg *config.Config, srv *server.Server, st *store.SQLite, guard *restoreguard.Guard, publicLn net.Listener, errCh chan<- error) (net.Listener, func(context.Context), error) {

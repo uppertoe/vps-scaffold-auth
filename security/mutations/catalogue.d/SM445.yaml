@@ -7,7 +7,7 @@
   file: internal/restoreguard/wrap.go
   package: ./internal/restoreguard
   tests:
-    - TestWorkspaceRemovalSurvivesARestore
+    - TestTeamRemovalSurvivesARestore
   find: |
     c.Email == email && narrows(c.Until, m.Until) {
   replace: |

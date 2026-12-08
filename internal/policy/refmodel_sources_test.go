@@ -15,8 +15,8 @@ package policy_test
 //     G89, G93.
 //   - design-docs/who-can-reach-what.md and design-docs/how-it-works.md.
 //
-// Out of scope, and so not modelled: workspaces and the @tenant app
-// (Input.Workspaces, Input.Chosen, ChooseWorkspace), HTTP, SQLite, crypto
+// Out of scope, and so not modelled: teams and the @team app
+// (Input.Teams, Input.Chosen, ChooseTeam), HTTP, SQLite, crypto
 // and rendering. Authentication strength (the admin tier, TOTP, a passkey)
 // is not an input of Decide: the admin step is decided in the session layer
 // before the admission step, so the property "admin access requires the

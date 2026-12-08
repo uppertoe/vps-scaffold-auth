@@ -1,13 +1,13 @@
-# A non-member of a @tenant app is sent to choose (internal/policy/policy.go)
+# A non-member of a @team app is sent to choose (internal/policy/policy.go)
 
 - id: SM464
-  control: "Someone who is a member of no workspace of a @tenant app is refused."
+  control: "Someone who is a member of no team of a @team app is refused."
   row: G99
   asvs: V8.2.1
   file: internal/policy/policy.go
   package: ./internal/policy
   tests:
-    - TestDecideInWorkspace
+    - TestDecideInTeam
   find: |
     	case len(mine) == 0:
   replace: |

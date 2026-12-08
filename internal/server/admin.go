@@ -31,13 +31,13 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /admin/apps/{app}/review", s.handleAdminAppReview)
 	mux.HandleFunc("POST /admin/apps/{app}/edit", s.handleAdminAppEdit)
 	mux.HandleFunc("POST /admin/apps/{app}/save", s.handleAdminAppSave)
-	// The workspaces of a @tenant app (workspaces.go).
-	mux.HandleFunc("POST /admin/apps/{app}/workspaces", s.handleWorkspaceCreate)
-	mux.HandleFunc("POST /admin/apps/{app}/workspaces/{ws}/retire", s.handleWorkspaceRetire)
-	mux.HandleFunc("POST /admin/apps/{app}/workspaces/{ws}/members", s.handleWorkspaceMember)
-	mux.HandleFunc("POST /admin/apps/{app}/workspaces/{ws}/members/remove", s.handleWorkspaceMemberRemove)
-	mux.HandleFunc("POST /admin/apps/{app}/workspaces/{ws}/roles", s.handleWorkspaceRole)
-	mux.HandleFunc("POST /admin/apps/{app}/workspaces/{ws}/roles/remove", s.handleWorkspaceRoleTake)
+	// The teams of a @team app (teams.go).
+	mux.HandleFunc("POST /admin/apps/{app}/teams", s.handleTeamCreate)
+	mux.HandleFunc("POST /admin/apps/{app}/teams/{team}/retire", s.handleTeamRetire)
+	mux.HandleFunc("POST /admin/apps/{app}/teams/{team}/members", s.handleTeamMember)
+	mux.HandleFunc("POST /admin/apps/{app}/teams/{team}/members/remove", s.handleTeamMemberRemove)
+	mux.HandleFunc("POST /admin/apps/{app}/teams/{team}/roles", s.handleTeamRole)
+	mux.HandleFunc("POST /admin/apps/{app}/teams/{team}/roles/remove", s.handleTeamRoleTake)
 
 	mux.HandleFunc("GET /admin/invitations", s.handleAdminInvites)
 	mux.HandleFunc("GET /admin/invitations/new", s.handleAdminNewInvite)

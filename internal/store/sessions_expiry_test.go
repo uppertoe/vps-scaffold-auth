@@ -44,20 +44,20 @@ func TestSessionsAreNotListedAtTheirExpiry(t *testing.T) {
 	}
 }
 
-// The standard build refuses a session that has a workspace, and deletes
-// those it finds: the sessions with a workspace go, and the others stay.
-func TestDeleteTenantSessionsKeepsTheOthers(t *testing.T) {
+// The standard build refuses a session that has a team, and deletes
+// those it finds: the sessions with a team go, and the others stay.
+func TestDeleteTeamSessionsKeepsTheOthers(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
 	now := time.Unix(1_800_000_000, 0)
 	with, without := sessionAt("with", now.Add(time.Hour)), sessionAt("without", now.Add(time.Hour))
-	with.Tenant = "wk4q7z"
+	with.Team = "wk4q7z"
 	for _, x := range []Session{with, without} {
 		if _, err := s.CreateSession(ctx, x); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if err := s.DeleteTenantSessions(ctx); err != nil {
+	if err := s.DeleteTeamSessions(ctx); err != nil {
 		t.Fatal(err)
 	}
 	rows, err := s.ListSessions(ctx, now)
@@ -65,7 +65,7 @@ func TestDeleteTenantSessionsKeepsTheOthers(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(rows) != 1 || string(rows[0].Hash) != "without" {
-		t.Errorf("sessions left = %+v, want only the one without a workspace", rows)
+		t.Errorf("sessions left = %+v, want only the one without a team", rows)
 	}
 }
 

@@ -20,9 +20,9 @@ import (
 func TestDemoWrongCodeLimit(t *testing.T) {
 	w := demoSignInWorld(t)
 	w.srv.cfg.OTPMaxAttempts = 3
-	ws := w.create(t)
+	team := w.create(t)
 	c := newClient(t, w.srv.Handler())
-	_, h := w.handoffFor(t, ws, 0, testRD)
+	_, h := w.handoffFor(t, team, 0, testRD)
 	start(c, h, testFrontDesk)
 	w.sender.reset()
 	w.ownPost(c, "/demo/send", nil)
@@ -33,12 +33,12 @@ func TestDemoWrongCodeLimit(t *testing.T) {
 	}
 	for range w.srv.cfg.OTPMaxAttempts {
 		w.ownPost(c, "/verify-code", url.Values{"code": {wrong}, "rd": {testRD}})
-		if w.personaLive(ws.Personas[0].Address) {
+		if w.personaLive(team.Personas[0].Address) {
 			t.Fatal("a wrong code signed in")
 		}
 	}
 	w.ownPost(c, "/verify-code", url.Values{"code": {otp}, "rd": {testRD}})
-	if w.personaLive(ws.Personas[0].Address) {
+	if w.personaLive(team.Personas[0].Address) {
 		t.Fatal("the right code started a session after the attempts ran out")
 	}
 }
@@ -48,9 +48,9 @@ func TestDemoWrongCodeLimit(t *testing.T) {
 func TestDemoResendCooldown(t *testing.T) {
 	w := demoSignInWorld(t)
 	w.srv.cfg.OTPResendCooldown = time.Minute
-	ws := w.create(t)
+	team := w.create(t)
 	c := newClient(t, w.srv.Handler())
-	_, h := w.handoffFor(t, ws, 0, testRD)
+	_, h := w.handoffFor(t, team, 0, testRD)
 	start(c, h, testFrontDesk)
 	w.sender.reset()
 	w.ownPost(c, "/demo/send", nil)
@@ -70,7 +70,7 @@ func TestDemoResendCooldown(t *testing.T) {
 		t.Fatalf("the resend after the cooldown: %q (first %q)", second, first)
 	}
 	w.ownPost(c, "/verify-code", url.Values{"code": {first}, "rd": {testRD}})
-	if w.personaLive(ws.Personas[0].Address) {
+	if w.personaLive(team.Personas[0].Address) {
 		t.Fatal("the replaced code still signs in")
 	}
 	if rec := w.ownPost(c, "/verify-code", url.Values{"code": {second}, "rd": {testRD}}); rec.Code/100 != 3 {
@@ -81,9 +81,9 @@ func TestDemoResendCooldown(t *testing.T) {
 // The code is good for OTP_TTL and no longer.
 func TestDemoCodeExpires(t *testing.T) {
 	w := demoSignInWorld(t)
-	ws := w.create(t)
+	team := w.create(t)
 	c := newClient(t, w.srv.Handler())
-	_, h := w.handoffFor(t, ws, 0, testRD)
+	_, h := w.handoffFor(t, team, 0, testRD)
 	start(c, h, testFrontDesk)
 	w.sender.reset()
 	w.ownPost(c, "/demo/send", nil)
@@ -91,7 +91,7 @@ func TestDemoCodeExpires(t *testing.T) {
 	later := w.srv.now().Add(w.srv.cfg.OTPTTL + time.Second)
 	w.srv.now = func() time.Time { return later }
 	w.ownPost(c, "/verify-code", url.Values{"code": {otp}, "rd": {testRD}})
-	if w.personaLive(ws.Personas[0].Address) {
+	if w.personaLive(team.Personas[0].Address) {
 		t.Error("an expired code signed in")
 	}
 }
@@ -100,12 +100,12 @@ func TestDemoCodeExpires(t *testing.T) {
 // and a cross-site one ends nothing.
 func TestDemoSignOutIsSameOrigin(t *testing.T) {
 	w := demoSignInWorld(t)
-	ws := w.create(t)
+	team := w.create(t)
 	c := newClient(t, w.srv.Handler())
-	w.signInPersona(t, c, ws, 0)
+	w.signInPersona(t, c, team, 0)
 	live := func() bool {
 		for _, x := range w.srv.live.byID {
-			if x.Email == ws.Personas[0].Address {
+			if x.Email == team.Personas[0].Address {
 				return true
 			}
 		}

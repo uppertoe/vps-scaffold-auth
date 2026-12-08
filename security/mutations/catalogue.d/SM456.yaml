@@ -1,10 +1,10 @@
-# The choice page returns to any host (internal/server/workspaces.go)
+# The choice page returns to any host (internal/server/teams.go)
 
 - id: SM456
   control: "After a choice, the page returns only to an address on one of the app's own hosts."
   row: G99
   asvs: V3.5.1
-  file: internal/server/workspaces.go
+  file: internal/server/teams.go
   package: ./internal/server
   tests:
     - TestChoiceReturnsOnlyToTheApp
