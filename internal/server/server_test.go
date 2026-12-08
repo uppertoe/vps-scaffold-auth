@@ -248,6 +248,13 @@ func testServerNoStaff(t testing.TB, adjust func(*config.Config)) (*Server, *cap
 	srv.guestsReleasedAt = time.Time{}
 	testServers.Store(sender, srv)
 	testDBPaths.Store(srv, dbPath)
+	// Both registries are package-wide, so an entry that outlived its test
+	// would keep the whole server (every parsed template) alive to the end of
+	// the run.
+	t.Cleanup(func() {
+		testServers.Delete(sender)
+		testDBPaths.Delete(srv)
+	})
 	return srv, sender
 }
 

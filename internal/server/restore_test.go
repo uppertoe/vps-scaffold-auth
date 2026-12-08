@@ -69,6 +69,7 @@ func (w *restoreWorld) start() {
 	}
 	srv.guestsReleasedAt = time.Time{}
 	testServers.Store(w.sender, srv)
+	w.t.Cleanup(func() { testServers.Delete(w.sender) })
 	if err := srv.GuardRestores(context.Background(), w.g); err != nil {
 		w.t.Fatal(err)
 	}
