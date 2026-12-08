@@ -89,7 +89,7 @@ keeps the guarantee after the change.
 | Create or delete a list | Makes a group that roles can be given to. | Declare | A group exists because the file declares it. G9 (no group carries a reserved name) moves into the validator as well as staying in `ValidGroupName`. When the file drops a group that still has members, the validator warns, and Interlock keeps the members for 30 days so that a mistaken deploy can be reversed. |
 | List label | The name administrators see. | Declare | It changes nobody's access. |
 | List includes (one list counting another's members) | Lets a hand-kept list admit the members of another list. | Eliminate | An include existed only to manage another list. The file can say that two groups confer the same role, which is explicit where an include was hidden. The include rules that exist only to keep includes safe, the cycle check, the refusal for feed-filled lists and the outsider check in `staffOnlyListOutsiders`, go with it. The migration flattens each include into the declared conferrals and reports any include that an app reads through the members endpoint, because flattening changes what that app is told. |
-| Staff-only list | A list that holds any role other than User accepts only staff. | Understand | G34 is unchanged and is still derived, now from the file. The group's page says "This group accepts only addresses at the trusted domains, because it confers Administrator in Planka." No administrator sets it. |
+| Staff-only list | A list that holds any role other than User accepts only staff. Interlock infers the property today from the roles the list holds. | Declare (owner's decision) | G34 keeps its protection, and the file now declares the property on each list as `staff-only`, so that removing a role cannot change it. A list declared staff only accepts only addresses at the trusted domains, and the validator refuses a list that confers a role other than User and is not declared staff only. The group's page says whether the list is staff only, as declared in the server repository. No administrator sets it in the pages. Question (f) states the guarantee that removal only takes access away. |
 | Feed-filled list, rotating feeds, auto-apply delay (`GROUP_FEEDS`, `GROUP_FEED_ROTATING`, `GROUP_FEED_AUTO_APPLY_AFTER`) | Fills a list from an outside feed such as the roster, every hour. | Declare | These are already declared in the server repository, in the auth service's compose file. They move into the access file so that a group and its feed are read in one place. The feed tokens stay in the encrypted settings. |
 | Held feed change: Accept, Keep current members | Holds a change that adds or removes more than a quarter of a list until an administrator accepts it or keeps the current members. | Act | The hold thresholds in `group_feeds.go` are unchanged. Accept still carries the hash of the change shown, so an administrator never accepts a change they have not seen. |
 | Sync now | Fetches a feed at once, outside the hourly schedule. | Eliminate | A held change's Accept already fetches the feed again before applying it. Otherwise the feed is fetched every hour and retried when it fails, and the group's page shows when the next fetch is due. Nothing is lost except an early fetch, and the feed's own app can be fixed and left to the schedule. |
@@ -262,7 +262,8 @@ period, the break-glass settings and the App feeds approvals. The feed tokens
 stay in the encrypted settings.
 
 This example is inferred for RCH from the app snippets, the auth service's
-compose file and the deployment's records. The migration's export writes the
+compose file and the deployment's records, and its `staff-only` values are
+illustrative. The migration's export writes the
 real file from the live database, and the comparison in (d) proves it.
 
 ```yaml
@@ -284,13 +285,16 @@ networks:
 groups:
   rch-consultants:
     label: Consultants
+    staff-only: true
     feed: https://roster.{$DOMAIN}/feeds/staff/consultants.json
   rch-fellows:
     label: Fellows
+    staff-only: true
     feed: https://roster.{$DOMAIN}/feeds/staff/fellows.json
     rotating: true
   rch-registrars:
     label: Registrars
+    staff-only: true
     feed: https://roster.{$DOMAIN}/feeds/staff/registrars.json
     rotating: true
 
@@ -344,6 +348,8 @@ again when Interlock starts, which refuses to start on a file it would refuse
   valid host name, or listed twice.
 - A network range wider than a /16 for IPv4 or a /32 for IPv6, or any
   private, loopback, link-local or unspecified range.
+- A group that confers a role other than User and is not declared
+  `staff-only: true`, so that G34 holds for every list the file declares.
 - A group name that `ValidGroupName` refuses or that is reserved (G9), a
   group referred to but not declared, or a feed that is not an https address
   on the server's own domain or another domain the file names.
@@ -382,7 +388,8 @@ feeds and no app reading a group.
 1. **Export.** A new one-shot command, `-export-access`, reads the live
    database read-only inside the running container and writes `access.yaml`
    from the domain groups, list and crowd grants, networks, feeds and App feeds
-   approvals. It also writes a report of everything it cannot express: each
+   approvals. It sets each list's declared `staff-only` value from what the
+gateway derives for that list today. It also writes a report of everything it cannot express: each
    include, each include that an app reads, crowd grants of roles the
    manifest no longer declares, app-wide grants in bay apps and cards made
    before app roles.
@@ -406,7 +413,10 @@ feeds and no app reading a group.
    app is given by the members endpoint, and the set of staff-only lists. Any
    difference is listed with the subject, the guard, both outcomes and both
    reasons. The migration goes ahead only with no difference, or with each
-   difference explained in the report and accepted by the owner.
+   difference explained in the report and accepted by the owner. The one
+   exception is the declared `staff-only` value of each list: the comparison
+   must show zero changes in effective decisions that result from it, and
+   the owner accepts no difference there.
 4. **An independent check.** Once the reference model on the
    `r01-reference-model` branch is merged, the comparison also runs it on both
    inputs, so that the file's grants are checked against the documented
@@ -489,6 +499,40 @@ which goes to the person and to the bay's leads. The review never removes a
 bay's last lead. It lists that bay to the administrators as unused instead.
 This replaces the per-role clock that SM446, SM447 and SM463 cover today.
 
+### (f) Removing a grant never adds access
+
+**Background.** R01's reference model generated 411,960 removals of a role, a
+membership or a list, and in 321 of them the removal of a privileged
+assignment from a staff-only list opened the list to external members. The
+cause is that Interlock infers a list's staff-only property from the roles the
+list holds, so taking away the last privileged role also takes away the
+property.
+
+**Decision.** The owner decided on 8 December 2026 that staff only is a
+property declared on each list in `access.yaml`, and that Interlock no longer
+infers it from the roles the list holds. Removing a role therefore cannot
+change who the list accepts. The migration sets each existing list's declared
+value from what Interlock derives today, and the shadow comparison in (d) must
+show zero changes in effective decisions.
+
+**Invariant, monotonic removal.** Removing any grant never adds access for
+anyone. Interlock makes this hold for every removal of a role, a person grant,
+a group membership, a conferral or a list, and for every lapse or ending of
+such a grant. The new evaluator must satisfy it as a property: for every
+generated store and every grant in it, the set of decisions that admit a
+subject after the removal is a subset of the set before. The property is the
+counterpart of the suspension property in (a), which holds that adding a
+suspension never adds access.
+
+**Proposed test.** `TestRemovingAGrantNeverAddsAccess` is a property test in
+Interlock over the reference model's generator. It removes each grant of each
+generated store in turn and requires that no subject gains admission to any
+app, role, host or list. It must fail on the stores that produced the 321
+cases when run against the inferred property. A mutation entry restores the
+inference of the staff-only property from the list's roles and must be killed
+by that test, and a second entry ignores the declared value and must be killed
+by the migration comparison.
+
 ## The page map after the change
 
 | Page | What it is for |
@@ -533,7 +577,7 @@ second step, person grant with its end date, invitation as a way of giving a
 person access, group membership, held feed change, suspension, card, bay with
 its lead, members and roles, session, access review, leftover person grant,
 and card that opens nothing. The 7 declared concepts are trusted domain,
-network, public app, group and its feed, what each source confers, which app
+network, public app, group with its feed and its staff-only value, what each source confers, which app
 reads which group, and the card and review settings.
 
 **Code.** About 4,500 lines of non-test Go would be retired: all of
@@ -551,11 +595,11 @@ card designs and the logo upload give way to the brand pack; and SM433 and SM434
 app page's refusal of app-wide grants in a bay app, which the bays decision
 already collapses into one rule. SM466 retires under the bays plan. SM446,
 SM447 and SM463 are replaced by entries for the per-bay clock. SM423 and
-SM436 keep their runtime check and gain a twin in the validator. About 17
+SM436 keep their runtime check and gain a twin in the validator. About 19
 entries would be added: one for each validator refusal in (c), one for the
 suspension stage, three for the emergency brake (the fresh authenticator
 confirmation, the lapse and the restore), one for the last-administrator refusal, one for a lead's
-scope and one for the agreement of the confirmation with `Decide`'s sources. Five kinds in the
+scope and one for the agreement of the confirmation with `Decide`'s sources, one for the declared staff-only value and one for monotonic removal. Five kinds in the
 restore ledger retire: group, include, domain, reader and crowd grant.
 
 ## Decisions
@@ -581,3 +625,8 @@ the same day.
 10. A self-grant lasts 8 hours by default and 12 at most.
 11. Only an administrator may add someone the Theatre does not otherwise
     admit, as a direct grant with an end date. A lead may not.
+12. Staff only is a property declared on each list in `access.yaml`, and
+    Interlock no longer infers it from the roles the list holds. The migration
+    sets each list's declared value from what Interlock derives today and
+    shows zero changes in effective decisions. Removing any grant never adds
+    access for anyone (question (f)).
