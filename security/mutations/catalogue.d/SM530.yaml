@@ -1,0 +1,14 @@
+# An active card refused at its own app's guard is logged once (internal/policy/policy.go)
+
+- id: SM530
+  control: "An active card refused at its own app's guard, because the guard is not allowed, writes one refusal line."
+  row: G68
+  asvs: V16.3.2
+  file: internal/policy/policy.go
+  package: ./internal/server
+  tests:
+    - TestCardRefusedAtItsGuardIsLoggedOnce
+  find: |
+    d.byNetwork(in, ownAppCard(in))
+  replace: |
+    d.byNetwork(in, false)

@@ -213,3 +213,23 @@ func TestRefusalAttrsSurviveACycle(t *testing.T) {
 		t.Errorf("attrs = %v", got)
 	}
 }
+
+// An active card refused at its own app's guard, because the guard is not
+// allowed, writes one refusal line.
+func TestCardRefusedAtItsGuardIsLoggedOnce(t *testing.T) {
+	// Standard build only: break-glass cards are closed in the demonstration build.
+	standardOnly(t)
+	srv, _, _, _ := reviewServer(t, "")
+	token := mintCardFor(t, srv, "Lab 1", "bg_lab", "nd")
+	c := newClient(t, srv.Handler())
+	c.scan(token)
+	logs := proclogtest.Capture(t)
+	dots := roleGuard("nd", "")
+	dots["X-Forwarded-Uri"] = "/a/../b"
+	if rec := c.get("/verify", dots); rec.Code != http.StatusFound {
+		t.Fatalf("a card at a guard with a dot segment = %d", rec.Code)
+	}
+	if n := len(refusalLines(t, logs, refusedDots)); n != 1 {
+		t.Errorf("a card at a guard with a dot segment: %d refusal lines, want 1", n)
+	}
+}
