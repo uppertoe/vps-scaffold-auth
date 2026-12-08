@@ -579,8 +579,20 @@ func staleGroupErr(err error) bool {
 	return errors.Is(err, store.ErrNoSuchGroup) || errors.Is(err, store.ErrGroupKind) || errors.Is(err, store.ErrInvalidAssignment)
 }
 
+// heldAssignment reports whether a is one of the assignments the world was
+// loaded with, so a take can name only something that is held.
+func heldAssignment(world *rolesWorld, a store.RoleAssignment) bool {
+	for _, h := range world.as {
+		if h.App == a.App && h.Role == a.Role && h.Kind == a.Kind && h.Ref == a.Ref {
+			return true
+		}
+	}
+	return false
+}
+
 // saveRoleChanges saves changes to app a's roles: each give is checked again
-// (giveRefusal) and one that fails is dropped; the rest are applied in one
+// (giveRefusal) and one that fails is dropped, as is a take that names no
+// assignment now held; the rest are applied in one
 // transaction with one admin-log record each, the role cache is dropped, and
 // the other administrators are emailed once. It returns how many changes
 // were saved; with none, nothing is written or sent. The app page's Save and
@@ -604,6 +616,9 @@ func (s *Server) saveRoleChanges(r *http.Request, world *rolesWorld, a *roles.Ap
 			c.A.CreatedAt = s.now()
 			give = append(give, c.A)
 		} else {
+			if !heldAssignment(world, c.A) {
+				continue
+			}
 			take = append(take, c.A)
 		}
 		action, op := store.AdminActionRoleTake, "Take from"

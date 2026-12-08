@@ -608,6 +608,14 @@ func (s *Server) handleWorkspaceMemberRemove(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	addr := normalizeEmail(strings.TrimSpace(r.PostFormValue("email")))
+	if !assertion.ValidTenant(c.ws) {
+		s.renderApp(w, r, http.StatusBadRequest, c.a, nil, nil, msgWsNoSuch)
+		return
+	}
+	if !plainAddress(addr) {
+		s.renderApp(w, r, http.StatusBadRequest, c.a, nil, nil, msgWsBadAddress)
+		return
+	}
 	e := s.wsEvent(r, c, store.AdminActionWorkspaceMemberRemove, addr)
 	if err := s.store.RemoveWorkspaceMember(r.Context(), c.a.Name, c.ws, addr, &e); err != nil {
 		s.adminError(w, r)
@@ -650,6 +658,18 @@ func (s *Server) handleWorkspaceRoleTake(w http.ResponseWriter, r *http.Request)
 	}
 	addr := normalizeEmail(strings.TrimSpace(r.PostFormValue("email")))
 	role := r.PostFormValue("role")
+	if !assertion.ValidTenant(c.ws) {
+		s.renderApp(w, r, http.StatusBadRequest, c.a, nil, nil, msgWsNoSuch)
+		return
+	}
+	if !plainAddress(addr) {
+		s.renderApp(w, r, http.StatusBadRequest, c.a, nil, nil, msgWsBadAddress)
+		return
+	}
+	if _, declared := c.a.Roles[role]; !declared {
+		s.renderApp(w, r, http.StatusBadRequest, c.a, nil, nil, fmt.Sprintf(msgWsNoSuchRole, c.a.Label))
+		return
+	}
 	e := s.wsEvent(r, c, store.AdminActionWorkspaceRoleTake, role+" "+addr)
 	if err := s.store.TakeWorkspaceRole(r.Context(), c.a.Name, c.ws, addr, role, &e); err != nil {
 		s.adminError(w, r)

@@ -1,0 +1,18 @@
+# A workspace role take records an undeclared role (internal/server/workspaces.go)
+
+- id: SM521
+  control: "A workspace role take refuses a role the app does not declare, before it is recorded or emailed."
+  row: G99
+  asvs: V5.1.1
+  file: internal/server/workspaces.go
+  package: ./internal/server
+  tests:
+    - TestWorkspaceRemoveAndTakeRefuseBadInput
+  find: |
+    	if _, declared := c.a.Roles[role]; !declared {
+    		s.renderApp(w, r, http.StatusBadRequest, c.a, nil, nil, fmt.Sprintf(msgWsNoSuchRole, c.a.Label))
+    		return
+    	}
+    	e := s.wsEvent(r, c, store.AdminActionWorkspaceRoleTake
+  replace: |
+    	e := s.wsEvent(r, c, store.AdminActionWorkspaceRoleTake
