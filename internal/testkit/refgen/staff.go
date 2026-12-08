@@ -174,6 +174,7 @@ type StaffCase struct {
 	Includes     [][2]string // group, included (the store may refuse one)
 	Emails       []string
 	Groups       []string // a session's groups
+	Lookalikes   []string // look-alikes of a list or domain group's name, which no group holds (see Lookalike)
 }
 
 func StaffApps() []App {
@@ -244,5 +245,37 @@ func GenStaffCase(seed uint64, i int) StaffCase {
 			c.Groups = append(c.Groups, g)
 		}
 	}
+	c.addLookalikes(seed, i)
 	return c
+}
+
+// addLookalikes adds the lists "kitchen" and "senior" and the domain group
+// "kstaff", with roles, and the names that a Unicode fold would take for
+// them. It draws from its own stream, so the cases above are unchanged. A
+// look-alike names no group at all: it is refused to nobody, it holds
+// nothing and it stays in a session's groups.
+func (c *StaffCase) addLookalikes(seed uint64, i int) {
+	r := rand.New(rand.NewPCG(seed^0x100c, uint64(i)))
+	c.Lists = append(c.Lists, "kitchen", "senior")
+	c.DomainGroups = append(c.DomainGroups, "kstaff")
+	c.Domains["kstaff"] = []string{"k.example"}
+	c.Grants = append(c.Grants, Grant{App: "lab", Role: pick(r, []string{"user", "editor", "kiosk"}), Kind: GkDomain, Ref: "kstaff"})
+	for _, l := range []string{"kitchen", "senior"} {
+		c.Grants = append(c.Grants, Grant{App: "lab", Role: pick(r, []string{"user", "user", "editor", "emergency"}), Kind: GkList, Ref: l})
+	}
+	c.Emails = append(c.Emails, "sam@k.example", "Sam@K.EXAMPLE")
+	for _, n := range []string{"kitchen", "senior", "kstaff"} {
+		for k := 0; k < 3; k++ {
+			l, _ := Lookalike(r, n)
+			c.Lookalikes = append(c.Lookalikes, l)
+		}
+		if chance(r, 0.6) {
+			c.Groups = append(c.Groups, c.Lookalikes[len(c.Lookalikes)-1-r.IntN(3)])
+		}
+	}
+	for _, g := range []string{"kitchen", "senior", "Kitchen", "SENIOR"} {
+		if chance(r, 0.5) {
+			c.Groups = append(c.Groups, g)
+		}
+	}
 }

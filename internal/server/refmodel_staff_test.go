@@ -109,7 +109,8 @@ func TestStaffRulesDifferentialAgainstGateway(t *testing.T) {
 			if (refused.all != "") != want.All {
 				t.Fatalf("%s: refused-all: gateway %q, reference %v", where, refused.all, want.All)
 			}
-			names := append(append(slices.Clone(c.Lists), c.DomainGroups...), "L1", " l2 ", "nonesuch")
+			names := append(append(slices.Clone(c.Lists), c.DomainGroups...), "L1", " l2 ", "nonesuch", "Kitchen", " SENIOR ")
+			names = append(names, c.Lookalikes...) // none of them is a group, so none is refused
 			for _, g := range names {
 				_, got := refused.reason(g)
 				if got != want.Refuses(g) {

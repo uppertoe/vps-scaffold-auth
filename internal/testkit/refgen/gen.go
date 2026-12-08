@@ -269,3 +269,94 @@ func GenCaseMixed(seed uint64, i int) Case {
 }
 
 func reservedWord(s string) bool { return reserved(s) }
+
+// Lookalikes are the names a fuller Unicode fold would take for an ASCII
+// name: the Kelvin sign (U+212A, folds to "k"), the long s (U+017F, folds to
+// "s"), the dotted capital I (U+0130, lower-cases to "i" and a combining dot)
+// and full-width letters (U+FF34 and U+FF54, which Unicode lower-cases and
+// width-folds to "t"). The canonical fold is A to Z only, so none of them
+// equals the ASCII name and none of them holds what the ASCII name holds.
+var lookalikeLetters = map[byte][]string{
+	'k': {"\u212a"},
+	's': {"\u017f", "\uff33", "\uff53"},
+	'i': {"\u0130", "\uff29"},
+	't': {"\uff34", "\uff54"},
+}
+
+// Lookalike returns name with one letter replaced by a look-alike, and
+// whether it had a letter to replace.
+func Lookalike(r *rand.Rand, name string) (string, bool) {
+	var at []int
+	for i := 0; i < len(name); i++ {
+		if _, ok := lookalikeLetters[name[i]]; ok {
+			at = append(at, i)
+		}
+	}
+	if len(at) == 0 {
+		return name, false
+	}
+	i := pick(r, at)
+	return name[:i] + pick(r, lookalikeLetters[name[i]]) + name[i+1:], true
+}
+
+// GenCaseLookalike is GenCaseMixed with Unicode look-alikes among the names:
+// a list "kitchen" with a Kelvin-sign "Kitchen" beside it, "senior" against
+// "\u017fenior", and the same in the lists a reader holds and in the domain
+// groups that grants name. A look-alike is a different name, so it never
+// matches the name it resembles.
+func GenCaseLookalike(seed uint64, i int) Case {
+	c := GenCaseMixed(seed, i)
+	r := rand.New(rand.NewPCG(seed^0x1d1d, uint64(i)))
+	rename := func(n string) string { // one of the generator's lists is the kitchen
+		if strings.EqualFold(n, "ops") {
+			if n[0] == 'O' {
+				return "Kitchen"
+			}
+			return "kitchen"
+		}
+		return n
+	}
+	for k := range c.Grants {
+		if c.Grants[k].Kind == GkList {
+			c.Grants[k].Ref = rename(c.Grants[k].Ref)
+		}
+	}
+	for k := range c.Reader.Lists {
+		c.Reader.Lists[k] = rename(c.Reader.Lists[k])
+	}
+	look := func(n string) string {
+		if reservedWord(n) || !chance(r, 0.4) {
+			return n
+		}
+		if l, ok := Lookalike(r, n); ok {
+			return l
+		}
+		return n
+	}
+	for k := range c.Grants {
+		switch c.Grants[k].Kind {
+		case GkList, GkDomain:
+			c.Grants[k].Ref = look(c.Grants[k].Ref)
+		}
+	}
+	for k := range c.Reader.Lists {
+		c.Reader.Lists[k] = look(c.Reader.Lists[k])
+	}
+	// Aimed: a grant that names a look-alike of a list the reader is on, and
+	// a reader on a look-alike of a list a grant names.
+	rd := c.Reader
+	if len(rd.Lists) > 0 && (rd.Kind == RkStaff || rd.Kind == RkMember || rd.Kind == RkGuest) && chance(r, 0.4) {
+		if l, ok := Lookalike(r, rd.Lists[0]); ok {
+			c.Grants = append(c.Grants, Grant{App: c.Guard.App, Role: "user", Kind: GkList, Ref: l})
+		}
+	}
+	for _, g := range c.Grants {
+		if g.Kind == GkList && !reservedWord(g.Ref) && (rd.Kind == RkStaff || rd.Kind == RkMember || rd.Kind == RkGuest) && chance(r, 0.3) {
+			if l, ok := Lookalike(r, g.Ref); ok {
+				c.Reader.Lists = append(c.Reader.Lists, l)
+			}
+			break
+		}
+	}
+	return c
+}
