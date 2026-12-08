@@ -1,0 +1,16 @@
+# A session that is not a person's chooses a workspace (internal/server/workspaces.go)
+
+- id: SM457
+  control: "Only a person's own sign-in may post a choice of workspace."
+  row: G99
+  asvs: V8.2.1
+  file: internal/server/workspaces.go
+  package: ./internal/server
+  tests:
+    - TestOnlyAPersonChoosesAWorkspace
+  find: |
+    	if !ok || !workspacePerson(id) {
+    		http.Redirect(w, r, s.loginURL(""), http.StatusFound)
+  replace: |
+    	if !ok {
+    		http.Redirect(w, r, s.loginURL(""), http.StatusFound)

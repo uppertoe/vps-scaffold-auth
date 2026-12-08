@@ -1,0 +1,17 @@
+# A member of several workspaces is admitted to one not chosen (internal/policy/policy.go)
+
+- id: SM465
+  control: "A member of several workspaces who has chosen none is sent to choose, never admitted to one of them."
+  row: G99
+  asvs: V8.2.2
+  file: internal/policy/policy.go
+  package: ./internal/policy
+  tests:
+    - TestDecideInWorkspace
+  find: |
+    	default:
+    		d.refuse(ChooseWorkspace, ReasonChooseWorkspace)
+    		return *d
+  replace: |
+    	default:
+    		ws = mine[0]

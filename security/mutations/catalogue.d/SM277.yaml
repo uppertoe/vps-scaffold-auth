@@ -1,0 +1,15 @@
+# The demonstration sign-in (G98)
+
+- id: SM277
+  control: "Switching member needs the form token."
+  row: G98
+  asvs: V8.2.1
+  file: internal/server/signin_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestDemoSwitch
+  find: |
+    	if !s.sessions.VerifyCSRF(r, r.PostFormValue("csrf"), now) {
+  replace: |
+    	if false && !s.sessions.VerifyCSRF(r, r.PostFormValue("csrf"), now) {

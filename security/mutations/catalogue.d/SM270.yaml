@@ -1,0 +1,15 @@
+# The demonstration personas API (G97)
+
+- id: SM270
+  control: "The demonstration gateway serves only while the check that Caddy cannot reach the personas listener exists and CI runs it."
+  row: G97
+  asvs: V8.2.1
+  file: build_demo.go
+  package: ./
+  tags: demo
+  tests:
+    - TestServingWaitsForTheCaddyCheck
+  find: |
+    const caddyCheckPending = false
+  replace: |
+    const caddyCheckPending = true

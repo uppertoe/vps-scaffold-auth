@@ -10,6 +10,9 @@
 //	benchload cards  -c N -d DUR ...          an administrator's card PDF or QR PNG, concurrently
 //	benchload rss                             the gateway's VmRSS and VmHWM, in MiB
 //
+// It also drives scripts/bench-e2e.sh, through Caddy and over TLS from a
+// machine of its own (e2e.go): seedmany, codes and e2e.
+//
 // Every subcommand prints "key=value" lines, so the script can read them.
 package main
 
@@ -39,7 +42,7 @@ import (
 
 func main() {
 	if len(os.Args) < 2 {
-		fail("usage: benchload wait|seed|verify|cards|rss [flags]")
+		fail("usage: benchload wait|seed|verify|cards|rss|seedmany|codes|e2e [flags]")
 	}
 	cmd, args := os.Args[1], os.Args[2:]
 	switch cmd {
@@ -51,6 +54,12 @@ func main() {
 		verify(args)
 	case "cards":
 		cards(args)
+	case "seedmany":
+		seedMany(args)
+	case "codes":
+		codes(args)
+	case "e2e":
+		e2eLoad(args)
 	case "rss":
 		rss, hwm := gatewayMemory()
 		fmt.Printf("rss_mib=%.1f\nhwm_mib=%.1f\n", rss, hwm)

@@ -111,7 +111,7 @@ func (s *Server) FlushRefusals() {
 // passed through logValue, so a request cannot write a line of its own.
 func (s *Server) logRefusal(kind string, r *http.Request, msg string, attrs ...any) {
 	client := clientIP(r)
-	ok, dropped, since := s.refusals.allow(kind, client, s.now())
+	ok, dropped, since := s.refusals.allow(kind, limitKey(client), s.now())
 	if !ok {
 		return
 	}
@@ -166,7 +166,7 @@ const maxLogValue = logsafe.MaxValue
 // logValue is v as the log may carry it: every character logsafe.Unsafe
 // refuses, line breaks included, becomes a space (ASVS V16.4.1), and
 // anything past maxLogValue bytes is cut and marked.
-func logValue(v string) string { return logsafe.Value(v) }
+func logValue(v string) string { return logsafe.Value(demoRedact(v)) }
 
 // logErr is err's message as the log may carry it, cleaned as logValue
 // cleans a value but cut at logsafe.MaxError bytes, since an error may wrap

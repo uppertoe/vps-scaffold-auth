@@ -66,6 +66,7 @@ func peopleServer(t *testing.T) (*Server, *captureSender, *client) {
 // domain group and by a second domain), a member on a list, a guest, and a
 // person given a role directly.
 func TestPersonViewMatchesVerify(t *testing.T) {
+	standardOnly(t)
 	srv, sender, _ := peopleServer(t)
 	ctx := context.Background()
 	for _, who := range []struct {
@@ -118,6 +119,7 @@ func TestPersonViewMatchesVerify(t *testing.T) {
 // The person view says why, one line for each way a role is held, and why
 // an app is closed.
 func TestPersonViewSaysWhy(t *testing.T) {
+	standardOnly(t)
 	_, _, c := peopleServer(t)
 	page := html.UnescapeString(c.get("/admin/people?email=AMY%40Example.com", nil).Body.String())
 	for _, want := range []string{
@@ -159,6 +161,7 @@ func TestPersonViewSaysWhy(t *testing.T) {
 
 // The index has the search, the people seen lately and the People sub-tabs.
 func TestPeopleIndex(t *testing.T) {
+	standardOnly(t)
 	srv, sender, c := peopleServer(t)
 	p := newClient(t, srv.Handler())
 	loginAs(t, p, sender, "amy@example.com", nil)
@@ -178,6 +181,7 @@ var formRe = regexp.MustCompile(`(?s)<form method="post" action="([^"]+)">(.*?)<
 // Every form on the person view posts, with the CSRF token, to a handler the
 // other admin pages use, and each returns to the person.
 func TestPersonActionsUseTheExistingHandlers(t *testing.T) {
+	standardOnly(t)
 	srv, sender, c := peopleServer(t)
 	ctx := context.Background()
 	amy := newClient(t, srv.Handler())
@@ -251,6 +255,7 @@ func TestPersonActionsUseTheExistingHandlers(t *testing.T) {
 
 // The Apps page's old address check opens the person.
 func TestAppsCheckRedirectsToPeople(t *testing.T) {
+	standardOnly(t)
 	_, _, c := peopleServer(t)
 	for _, q := range []string{"check", "address"} {
 		rec := c.get("/admin/apps?"+q+"=amy%40example.com", nil)
@@ -270,6 +275,7 @@ func TestAppsCheckRedirectsToPeople(t *testing.T) {
 
 // The addresses on the main admin pages link to the person.
 func TestAddressesLinkToThePerson(t *testing.T) {
+	standardOnly(t)
 	srv, sender, c := peopleServer(t)
 	amy := newClient(t, srv.Handler())
 	loginAs(t, amy, sender, "amy@example.com", nil)
@@ -310,6 +316,7 @@ func openInvitationTo(t *testing.T, srv *Server, addr string) {
 
 // Only an administrator sees the People page.
 func TestPeopleIsAdminOnly(t *testing.T) {
+	standardOnly(t)
 	srv, sender, _ := peopleServer(t)
 	anon := newClient(t, srv.Handler())
 	if rec := anon.get("/admin/people?email=amy%40example.com", nil); rec.Code != http.StatusFound || !strings.Contains(rec.Header().Get("Location"), "/login") {
@@ -328,6 +335,7 @@ func TestPeopleIsAdminOnly(t *testing.T) {
 
 // The invitations to an address are listed on the person.
 func TestPersonInvitations(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := peopleServer(t)
 	openInvitationTo(t, srv, "new@else.org")
 	page := html.UnescapeString(c.get("/admin/people?email=new%40else.org", nil).Body.String())
@@ -341,6 +349,7 @@ func TestPersonInvitations(t *testing.T) {
 // back=person returns to the person only with a whole address: anything
 // else returns where the handler always did.
 func TestPersonBackNeedsAWholeAddress(t *testing.T) {
+	standardOnly(t)
 	_, _, c := peopleServer(t)
 	csrf := csrfOf(t, c, "/admin/people?email=amy%40example.com")
 	rec := c.postForm("/admin/sessions/end-one", url.Values{"csrf": {csrf}, "id": {"0"}, "email": {"https://evil.example/"}, "back": {"person"}})
@@ -352,6 +361,7 @@ func TestPersonBackNeedsAWholeAddress(t *testing.T) {
 // A network assignment of a role other than User, stored before the store
 // refused one, gives nothing, so the person view shows no line for it.
 func TestPersonViewIgnoresALegacyNetworkRole(t *testing.T) {
+	standardOnly(t)
 	srv, _, _ := peopleServer(t)
 	ctx := context.Background()
 	w, err := srv.loadRolesWorld(ctx)

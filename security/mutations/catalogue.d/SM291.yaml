@@ -1,0 +1,15 @@
+# The demonstration sign-in (G98)
+
+- id: SM291
+  control: "The capture transport checks the persona grammar before anything else."
+  row: G98
+  asvs: V8.2.1
+  file: internal/demo/capture.go
+  package: ./internal/demo
+  tags: demo
+  tests:
+    - TestCaptureChecksTheGrammarFirst
+  find: |
+    	if !ValidAddress(to) {
+  replace: |
+    	if false && !ValidAddress(to) {

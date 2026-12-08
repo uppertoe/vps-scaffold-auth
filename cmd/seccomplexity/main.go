@@ -470,6 +470,11 @@ var listeners = map[string]string{
 	"routes":         "public",
 	"adminRoutes":    "admin (behind requireAdmin)",
 	"MembersHandler": "members listener",
+	// Personas.Handler, compiled only in a demonstration build
+	// (personas_demo.go).
+	"Handler": "personas listener (demonstration build only)",
+	// The demonstration sign-in's routes (signin_demo.go).
+	"demoRoutes": "public (demonstration build only)",
 }
 
 func writeEndpoints(w func(string, ...any), p *pkgSrc) error {

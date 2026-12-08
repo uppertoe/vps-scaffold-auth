@@ -50,6 +50,7 @@ func TestRouteAccessParsing(t *testing.T) {
 // "Who can reach what" is on the Apps page, near its end, and no longer on
 // Home.
 func TestAppsShowsWhoCanReachWhat(t *testing.T) {
+	standardOnly(t)
 	srv, sender := routeAccessServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
@@ -70,6 +71,7 @@ func TestAppsShowsWhoCanReachWhat(t *testing.T) {
 }
 
 func TestAppsWithoutAccessFile(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)

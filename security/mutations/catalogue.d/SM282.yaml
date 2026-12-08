@@ -1,0 +1,15 @@
+# The demonstration sign-in (G98)
+
+- id: SM282
+  control: "An expired handoff is refused even before the sweeper prunes it."
+  row: G98
+  asvs: V8.2.1
+  file: internal/server/signin_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestDemoExpiredHandoffIsRefused
+  find: |
+    	case h.UID == "" || !now.Before(h.Expires):
+  replace: |
+    	case h.UID == "":

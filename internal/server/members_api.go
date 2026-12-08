@@ -56,8 +56,8 @@ type membersAPI struct {
 
 func newMembersAPI(readers []config.MemberReader) *membersAPI {
 	api := &membersAPI{
-		perApp:      ratelimit.New(120, time.Minute),
-		perIP:       ratelimit.New(30, time.Minute),
+		perApp:      ratelimit.New(120, time.Minute, ratelimit.WithName("members_per_app")),
+		perIP:       ratelimit.New(30, time.Minute, ratelimit.WithName("members_per_ip")),
 		tokenLogged: map[tokenUse]time.Time{},
 	}
 	for _, r := range readers {
@@ -174,7 +174,7 @@ func (s *Server) handleGroupMembers(w http.ResponseWriter, r *http.Request) {
 	token, hasBearer := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	reader, next, ok := api.reader(strings.TrimSpace(token))
 	if !hasBearer || !ok {
-		if !api.perIP.Allow(ip) {
+		if !api.perIP.Allow(limitKey(ip)) {
 			membersError(w, http.StatusTooManyRequests, "too many requests")
 			return
 		}
@@ -192,6 +192,14 @@ func (s *Server) handleGroupMembers(w http.ResponseWriter, r *http.Request) {
 	// A group the app may not read and a group that does not exist get the
 	// same answer, so an app cannot learn which groups exist.
 	const notPermitted = "this app may not read that group, or the group does not exist"
+	// An app that uses workspaces keeps each workspace's people apart, and
+	// a group is not scoped to a workspace, so such an app reads no group.
+	// It gets the same answer as for a group it may not read.
+	if s.appRoles.Tenant(reader.app) {
+		slog.Warn("members: an app that uses workspaces asked for a group, which it may not read", "app", reader.app)
+		membersError(w, http.StatusForbidden, notPermitted)
+		return
+	}
 	if !slices.Contains(reader.groups, group) {
 		slog.Warn("members: an app asked for a group it may not read", "app", reader.app, "group", logValue(group))
 		membersError(w, http.StatusForbidden, notPermitted)

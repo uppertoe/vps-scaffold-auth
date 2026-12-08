@@ -76,6 +76,9 @@ type roleState struct {
 	// address form, with the form and its group's organisation name
 	// (addressFormsByDomain).
 	addressForms map[string]domainForm
+	// ws are the workspaces of the @tenant apps, their members and the
+	// roles each member holds in each (workspaces.go).
+	ws roles.Workspaces
 }
 
 func roleKey(app, role string) string { return app + "\x00" + role }
@@ -113,6 +116,11 @@ func loadAppRoles(path, domain string, skipped func(string, ...any)) (roles.Mani
 	m := roles.ParseManifest(f, domain, skipped)
 	if len(m.Apps) == 0 {
 		return m, fmt.Errorf("APP_ROLES_FILE: %s declares no app (is it a directory, or empty?)", path)
+	}
+	// A demonstration build signs its persona's tenant, and does not mix
+	// it with workspaces, so it refuses a @tenant app (build_demo.go).
+	if err := refuseTenantApps(m); err != nil {
+		return m, fmt.Errorf("APP_ROLES_FILE: %s: %w", path, err)
 	}
 	return m, nil
 }
@@ -229,16 +237,24 @@ func (s *Server) roleDataAt(ctx context.Context, now time.Time) roleState {
 	}
 	invited, invitedRoles := map[string]bool{}, map[string]bool{}
 	for _, v := range invites {
-		// An invitation to a card role gives nothing, so it lets nobody in.
-		if v.Open(now) && !s.appRoles.CardRole(v.App, v.Role) {
+		// An invitation to a card role, or to a role of a @tenant app, gives
+		// nothing, so it lets nobody in.
+		if v.Open(now) && s.appRoles.AppWide(v.App, v.Role) {
 			invited[v.Email] = true
 			invitedRoles[roleKey(v.App, v.Role)] = true
 		}
 	}
-	st := roleState{assignments: as, domains: domains, cards: cards, invited: invited, invitedRoles: invitedRoles}
-	st.staff, st.staffOrder, st.domainRank = staffFromGroups(groups, domains, as, s.appRoles.Ordinary)
+	ws, err := s.loadWorkspaces(ctx)
+	if err != nil {
+		slog.Error("app roles: reading workspaces", "err", logErr(err))
+		return s.roleCache.state
+	}
+	st := roleState{assignments: as, domains: domains, cards: cards, invited: invited, invitedRoles: invitedRoles, ws: ws}
+	// A domain group's grant in a @tenant app gives nothing, so it makes
+	// nobody staff.
+	st.staff, st.staffOrder, st.domainRank = staffFromGroups(groups, domains, as, s.appRoles.AppWide)
 	st.staffOnly = staffOnlyByRoles(as)
-	st.addressForms = addressFormsByDomain(groups, domains, domainGroupsHolding(as, s.appRoles.Ordinary))
+	st.addressForms = addressFormsByDomain(groups, domains, domainGroupsHolding(as, s.appRoles.AppWide))
 	s.roleCache.state = st
 	s.roleCache.at = now
 	s.roleCache.ok = true

@@ -1,0 +1,14 @@
+# The attempt cap on one code kept per whole client address (internal/server/signin_code.go)
+
+- id: SM200
+  control: "The cap on wrong guesses at one code from one client is kept per IPv6 /64."
+  row: C8
+  asvs: V6.3.1
+  file: internal/server/signin_code.go
+  package: ./internal/server
+  tests:
+    - TestCodeAttemptCapKeyedByPrefix
+  find: |
+    st.Email, clientKey(r), s.hashCode(code)
+  replace: |
+    st.Email, clientIP(r), s.hashCode(code)

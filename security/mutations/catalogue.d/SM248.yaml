@@ -1,0 +1,15 @@
+# The standard build and the demonstration build (G95)
+
+- id: SM248
+  control: "A demonstration build's frame origin is exactly https:// and a host, with nothing after it."
+  row: G95
+  asvs: V13.4.2
+  file: internal/demo/demo.go
+  package: ./internal/demo
+  tags: demo
+  tests:
+    - TestCheckFrameOrigin
+  find: |
+    	if origin != "https://"+u.Host || !Under(u.Host, domain) {
+  replace: |
+    	if !Under(u.Host, domain) {

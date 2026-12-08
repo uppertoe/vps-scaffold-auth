@@ -1,0 +1,15 @@
+# The demonstration sign-in (G98)
+
+- id: SM297
+  control: "The demonstration code page loads code.js and its proof of work."
+  row: G98
+  asvs: V8.2.1
+  file: internal/server/templates.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestDemoCodePageLoadsCodeJS
+  find: |
+    	if codePages[asked] || codePages[page] {
+  replace: |
+    	if _ = asked; codePages[page] {

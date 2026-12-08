@@ -23,6 +23,9 @@
 //     from getPublicKey()), which is the form stored.
 //   - at sign-in, an ECDSA signature (Go's crypto/ecdsa) over
 //     authenticatorData followed by the SHA-256 of clientDataJSON.
+//   - in both ceremonies, nothing after the head (sign-in) or the COSE key
+//     (registration) unless the extensions flag is set, and then exactly one
+//     CBOR map, whose contents are not read.
 //
 // Each passkey's COSE algorithm is stored with it, and the checks dispatch on
 // that algorithm under an explicit policy (allowedAlgs), which lists ES256
@@ -112,6 +115,14 @@ var (
 	// an ErrKey, so a caller that shows one message needs no change, and a
 	// caller can tell it apart for its own log.
 	ErrAlgorithm = fmt.Errorf("%w: the algorithm is outside the policy", ErrKey)
+
+	// errTrailing and errExtensions are ErrAuthData, told apart in the
+	// operator log: bytes after the head or the key with the extensions flag
+	// clear, and extension data that is not exactly one CBOR map. A real
+	// authenticator refused by either would show here, not as a refusal for
+	// another host.
+	errTrailing   = fmt.Errorf("%w: bytes after the authenticator data without the extensions flag", ErrAuthData)
+	errExtensions = fmt.Errorf("%w: extension data is not exactly one CBOR map", ErrAuthData)
 )
 
 // RelyingParty is the sign-in host as WebAuthn sees it. ID is the host name
@@ -216,11 +227,15 @@ func (rp RelyingParty) VerifyRegistration(reg Registration, challenge []byte) (C
 	}
 	// The key must be the canonical encoding of the reported key, and its
 	// own algorithm (COSE label 3) the reported algorithm, so the algorithm
-	// stored is the one the key was checked under. Anything after the key is
-	// allowed only when the extensions flag says so.
+	// stored is the one the key was checked under. The decoder's byte count
+	// marks where the key ends; what follows must be the extensions, as the
+	// flags announce them.
 	alg, after, err := matchKey(reg.PublicKeyAlg, coseKey, reg.PublicKey)
-	if err != nil || alg != reg.PublicKeyAlg || (ad.flags&flagED == 0 && len(after) != 0) {
+	if err != nil || alg != reg.PublicKeyAlg {
 		return Credential{}, ErrKey
+	}
+	if err := checkExtensions(ad.flags, after); err != nil {
+		return Credential{}, err
 	}
 	return Credential{
 		ID:        append([]byte(nil), credID...),
@@ -249,6 +264,10 @@ func (rp RelyingParty) VerifyAssertion(a Assertion, challenge []byte, alg int, p
 	}
 	ad, err := rp.parseAuthData(a.AuthenticatorData)
 	if err != nil {
+		return 0, err
+	}
+	// At sign-in only the extensions may follow the head.
+	if err := checkExtensions(ad.flags, ad.rest); err != nil {
 		return 0, err
 	}
 	cdHash := sha256.Sum256(a.ClientDataJSON)
@@ -283,6 +302,11 @@ type clientData struct {
 func (rp RelyingParty) checkClientData(raw []byte, typ string, challenge []byte) error {
 	var m map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &m); err != nil {
+		return ErrClientData
+	}
+	// A member named twice would be read last-wins, so an object that
+	// names any member twice is refused: a browser never writes one.
+	if duplicateMember(raw) {
 		return ErrClientData
 	}
 	var cd clientData
@@ -333,7 +357,38 @@ func (rp RelyingParty) parseAuthData(b []byte) (authData, error) {
 	if flags&flagUP == 0 || (flags&flagUV == 0 && !rp.uvNotRequired) {
 		return authData{}, ErrNotVerified
 	}
+	// WebAuthn Level 3, sections 7.1 and 7.2: a credential that is not
+	// backup eligible cannot be backed up, so BS without BE is malformed.
+	if flags&flagBS != 0 && flags&flagBE == 0 {
+		return authData{}, ErrAuthData
+	}
 	return authData{flags: flags, signCount: binary.BigEndian.Uint32(b[33:37]), rest: b[37:]}, nil
+}
+
+// checkExtensions checks what follows the head of the authenticator data at
+// sign-in, or the COSE key at registration (WebAuthn §6.1). With the
+// extensions flag clear nothing may follow. With it set, exactly one CBOR map
+// keyed by extension identifiers must follow, read with the COSE key's strict
+// options (no duplicate keys, indefinite lengths or tags, and bounded depth
+// and size), and nothing after it. The extensions themselves are not read.
+func checkExtensions(flags byte, b []byte) error {
+	if flags&flagED == 0 {
+		if len(b) != 0 {
+			return errTrailing
+		}
+		return nil
+	}
+	// The major type is checked first, because CBOR null and undefined
+	// decode into a map without error.
+	if len(b) == 0 || b[0]>>5 != 5 {
+		return errExtensions
+	}
+	var exts map[string]any
+	rest, err := coseDecode.UnmarshalFirst(b, &exts)
+	if err != nil || len(rest) != 0 {
+		return errExtensions
+	}
+	return nil
 }
 
 // matchKey checks a registration's key for the algorithm alg: the COSE key at
@@ -400,7 +455,8 @@ const (
 )
 
 // coseDecode reads a COSE key strictly: no duplicate or unknown labels, no
-// indefinite lengths and no tags. coseEncode writes the canonical CBOR that
+// indefinite lengths and no tags. checkExtensions reads extension data with
+// the same options. coseEncode writes the canonical CBOR that
 // CTAP2 requires. matchCOSEKey applies both: the key must decode under these
 // options, and must re-encode to exactly the bytes received. Either alone
 // refuses each of those encodings; TestCOSEDecoderOptions pins the options,
@@ -468,4 +524,30 @@ func mustEncMode(o cbor.EncOptions) cbor.EncMode {
 // AAGUIDString formats a provider identifier the usual way.
 func AAGUIDString(a [16]byte) string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", a[0:4], a[4:6], a[6:8], a[8:10], a[10:16])
+}
+
+// duplicateMember reports whether the top-level JSON object raw names any
+// member more than once. raw has already been decoded as an object.
+func duplicateMember(raw []byte) bool {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
+		return true
+	}
+	seen := map[string]bool{}
+	for dec.More() {
+		t, err := dec.Token()
+		if err != nil {
+			return true
+		}
+		name, ok := t.(string)
+		if !ok || seen[name] {
+			return true
+		}
+		seen[name] = true
+		var skip json.RawMessage
+		if err := dec.Decode(&skip); err != nil {
+			return true
+		}
+	}
+	return false
 }

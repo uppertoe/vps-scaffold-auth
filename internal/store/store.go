@@ -420,6 +420,9 @@ type Store interface {
 	// The signed-in sessions (sessions.go).
 	SessionStore
 
+	// The workspaces of the @tenant apps (workspaces.go).
+	WorkspaceStore
+
 	// Close releases underlying resources.
 	Close() error
 }

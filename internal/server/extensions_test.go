@@ -41,6 +41,7 @@ func loginAs(t *testing.T, c *client, sender *captureSender, email string, form 
 }
 
 func TestRememberMeExtendsCookie(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	srv.cfg.SessionRememberTTL = 720 * time.Hour
 	c := newClient(t, srv.Handler())
@@ -57,6 +58,7 @@ func TestRememberMeExtendsCookie(t *testing.T) {
 }
 
 func TestDefaultSessionShortCookie(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
@@ -67,6 +69,7 @@ func TestDefaultSessionShortCookie(t *testing.T) {
 }
 
 func TestDBGroupsSurfacedInHeader(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()
 	if err := srv.store.CreateGroup(ctx, "whitelisted", ""); err != nil {
@@ -132,6 +135,7 @@ func mintCardFor(t *testing.T, srv *Server, label, group, app string) string {
 }
 
 func TestBreakGlassGrantsAndLogs(t *testing.T) {
+	standardOnly(t)
 	srv, _ := testServer(t)
 	token := mintCode(t, srv, "Assembly Lab 1", "plant_room_break_glass")
 	c := newClient(t, srv.Handler())
@@ -174,6 +178,7 @@ func TestBreakGlassRevokedDenied(t *testing.T) {
 }
 
 func TestBreakGlassSessionNotRenewed(t *testing.T) {
+	standardOnly(t)
 	srv, _ := testServer(t)
 	// Make any read past the renew threshold.
 	srv.cfg.BreakGlassSessionTTL = time.Hour
@@ -192,6 +197,7 @@ func TestBreakGlassSessionNotRenewed(t *testing.T) {
 }
 
 func TestAdminRequiresAdminGroup(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 
@@ -219,6 +225,7 @@ func TestAdminRequiresAdminGroup(t *testing.T) {
 }
 
 func TestAdminCreateCodeCSRF(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 
 	// Missing token → 403.
@@ -239,6 +246,7 @@ func TestAdminCreateCodeCSRF(t *testing.T) {
 }
 
 func TestAppSettingsOverrideBreakGlassTTL(t *testing.T) {
+	standardOnly(t)
 	srv, _ := testServer(t)
 	srv.cfg.BreakGlassSessionTTL = time.Hour // env default
 	// Admin saves an 8h override.
@@ -259,6 +267,7 @@ func TestAppSettingsOverrideBreakGlassTTL(t *testing.T) {
 }
 
 func TestBrandingLogoServed(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()
 	if err := srv.store.SetBrandingImage(ctx, store.BrandingLogo, []byte{0x89, 'P', 'N', 'G', 1, 2}, "image/png"); err != nil {
@@ -301,6 +310,7 @@ func TestBrandingLogoServed(t *testing.T) {
 }
 
 func TestAdminSettingsPageAndSave(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)
@@ -392,6 +402,7 @@ func TestLogoCacheHeaders(t *testing.T) {
 // A logo saved in the admin UI reaches the sign-in page at once, despite the
 // logo cache.
 func TestLogoCacheClearedOnBrandingSave(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)

@@ -25,6 +25,9 @@ type pageData struct {
 	LogoURL  string
 	// LogoType is the logo's content type, for the page's icon link.
 	LogoType string
+	// Demo is a demonstration build's page view (signin_demo.go); nil in
+	// the standard build.
+	Demo any
 	// CodePlaceholder shows the email code's length in the code box (OTP_LENGTH
 	// zeros), filled in by render.
 	CodePlaceholder string
@@ -132,6 +135,9 @@ type pageData struct {
 	// Setup is the admin door for an administrator with no authenticator
 	// (totp_setup.go).
 	Setup *setupPage
+	// Workspace is the choice of workspace in a @tenant app
+	// (workspaces.go).
+	Workspace *workspaceView
 }
 
 // passkeyPages are the pages that use /passkey.js when passkeys are on.
@@ -150,11 +156,16 @@ func (s *Server) pageScripts(data pageData) string {
 			srcs = append(srcs, s.powWorkerURL())
 		}
 	}
+	srcs = append(srcs, s.demoScripts(data)...)
 	return strings.Join(srcs, " ")
 }
 
 // codePages are the pages with a code field, which use /code.js.
-var codePages = map[string]bool{"code": true, "invite": true, "totp": true, "totp_setup": true, "passkey_confirm": true}
+var codePages = map[string]bool{"code": true, "invite": true, "totp": true, "totp_setup": true, "passkey_confirm": true,
+	// A demonstration build's persona page, whose button sends a proof of
+	// work when the site is paused (signin_demo.go); no standard page has
+	// this name.
+	"demo_start": true}
 
 // pages holds each page template composed with the shared base layout.
 type pages map[string]*template.Template
@@ -165,7 +176,7 @@ func loadTemplates() (pages, error) {
 		return nil, err
 	}
 	out := make(pages)
-	for _, name := range []string{"login", "code", "totp", "message", "denied", "welcome", "logout", "passkey_offer", "passkey_added", "passkeys", "passkey_confirm", "break_confirm", "own_sessions", "account_delete", "totp_setup", "address_stop"} {
+	for _, name := range []string{"login", "code", "totp", "message", "denied", "welcome", "logout", "passkey_offer", "passkey_added", "passkeys", "passkey_confirm", "break_confirm", "own_sessions", "account_delete", "totp_setup", "address_stop", "workspace"} {
 		t, err := base.Clone()
 		if err != nil {
 			return nil, err
@@ -176,6 +187,11 @@ func loadTemplates() (pages, error) {
 		out[name] = t
 	}
 	if err := addPages(out, base, publicInvitePages); err != nil {
+		return nil, err
+	}
+	// A demonstration build's pages (signin_demo.go); none in the standard
+	// build.
+	if err := loadDemoTemplates(out, base); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -220,6 +236,11 @@ func loadEmailTemplate() (*texttemplate.Template, error) {
 // render writes a page using the base layout. On error it falls back to a plain
 // 500 so a template bug never leaks a stack trace.
 func (s *Server) render(w http.ResponseWriter, status int, page string, data pageData) {
+	// A demonstration build draws its own code page (signin_demo.go). The
+	// page's scripts are decided by its name before the rename, so the
+	// demonstration's code page loads code.js as the standard one does.
+	asked := page
+	page = s.demoPage(page, &data)
 	t, ok := s.pages[page]
 	if !ok {
 		http.Error(w, "internal error", http.StatusInternalServerError)
@@ -254,7 +275,7 @@ func (s *Server) render(w http.ResponseWriter, status int, page string, data pag
 	if s.cfg.PasskeysEnabled && passkeyPages[page] && data.Passkey != nil {
 		data.PasskeyScript = true
 	}
-	if codePages[page] {
+	if codePages[asked] || codePages[page] {
 		data.CodeScript = true
 	}
 	// A page that runs a script may load exactly that script, by its full

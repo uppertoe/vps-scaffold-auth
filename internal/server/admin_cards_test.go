@@ -84,6 +84,7 @@ func newCard(t *testing.T, srv *Server, c *client, label, page string) (int64, s
 // more; any other page, app or role is refused. Creation is audited and
 // emailed once to the other administrator.
 func TestNewCardOpensOnlyCardPagesAsUser(t *testing.T) {
+	standardOnly(t)
 	srv, sender, c := cardsAdmin(t)
 	ctx := context.Background()
 	d := firstDesign(t, srv)
@@ -143,6 +144,7 @@ func TestNewCardOpensOnlyCardPagesAsUser(t *testing.T) {
 
 // Every card page renders, and its drawings are served.
 func TestCardPagesRender(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 	id, _ := newCard(t, srv, c, "Assembly Lab 1", "/")
 	d := firstDesign(t, srv)
@@ -193,6 +195,7 @@ func TestCardPagesRender(t *testing.T) {
 // An administrator's scan is a test: it grants nothing and marks the card
 // tested. Anyone else's scan grants nothing until Continue is pressed.
 func TestAdminScanIsATest(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 	ctx := context.Background()
 	id, token := newCard(t, srv, c, "Assembly Lab 1", "/")
@@ -248,6 +251,7 @@ func TestAdminScanIsATest(t *testing.T) {
 // A withdrawn or a replaced card says so by name, and offers the
 // organisations whose domain groups hold a role in its app.
 func TestWithdrawnAndReplacedCardPages(t *testing.T) {
+	standardOnly(t)
 	srv, sender, c := cardsAdmin(t)
 	ctx := context.Background()
 	mustOrg(t, srv, "staff", "RDH")
@@ -305,6 +309,7 @@ func mailWithSubject(sender *captureSender, subject string) []email.Message {
 // A design in use cannot be deleted; an unused one can. Saving a design is
 // audited and emailed once.
 func TestDesignInUseAndSave(t *testing.T) {
+	standardOnly(t)
 	srv, sender, c := cardsAdmin(t)
 	ctx := context.Background()
 	newCard(t, srv, c, "Workshop 6", "/")
@@ -380,6 +385,7 @@ func mustOrg(t *testing.T, srv *Server, group, org string) {
 // them: once each, in the groups' order, joined as a sentence. A group with
 // no name is left out, and with no names the sentence is left out.
 func TestWithdrawnCardNamesOrganisations(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 	_, token := newCard(t, srv, c, "Workshop 2", "/")
 	if rec := c.postForm("/admin/break/1/revoke", url.Values{"csrf": {csrfOf(t, c, "/admin/break/1")}}); rec.Code != http.StatusFound {
@@ -441,6 +447,7 @@ func TestArticleFor(t *testing.T) {
 // out of the cards to test. Once it is withdrawn, it stays listed and the
 // note goes.
 func TestGroupCardListedForWithdrawal(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 	ctx := context.Background()
 	newCard(t, srv, c, "Lab bench 4", "/search")
@@ -473,6 +480,7 @@ func TestGroupCardListedForWithdrawal(t *testing.T) {
 // A withdrawn card is not replaced, even by a hand-made post: a replacement
 // would bring it back with a new code.
 func TestRemintRefusesAWithdrawnCard(t *testing.T) {
+	standardOnly(t)
 	srv, sender, c := cardsAdmin(t)
 	ctx := context.Background()
 	id, token := newCard(t, srv, c, "Workshop 3", "/search")
@@ -509,6 +517,7 @@ func TestRemintRefusesAWithdrawnCard(t *testing.T) {
 // A card that opens nothing is offered only Withdraw, and a hand-made post
 // to replace it gets the neutral page and changes nothing.
 func TestCardThatOpensNothingIsNotReplaced(t *testing.T) {
+	standardOnly(t)
 	srv, sender, c := cardsAdmin(t)
 	ctx := context.Background()
 	token := mintGroupCode(t, srv, "Alex Morgan - Store 3")

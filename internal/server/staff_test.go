@@ -126,6 +126,7 @@ func TestWhoIsStaff(t *testing.T) {
 // host is a guest. Removing the domain group's last role ends the staff
 // session at its next request.
 func TestStaffSignIn(t *testing.T) {
+	standardOnly(t)
 	srv, sender := staffServer(t, "")
 	if page := newClient(t, srv.Handler()).get("/login", nil).Body.String(); !strings.Contains(page, "This page is for <strong>example.com") {
 		t.Error("the sign-in page does not suggest the staff domain")
@@ -239,6 +240,7 @@ func TestRefusedListsStrippedFromOutsiders(t *testing.T) {
 
 // The Groups page marks a stranger, and not a member of staff, as not staff.
 func TestGroupsPageMarksOutsiders(t *testing.T) {
+	standardOnly(t)
 	srv, sender := staffServer(t, "")
 	ctx := context.Background()
 	if err := srv.store.CreateGroup(ctx, "reviewers", ""); err != nil {
@@ -266,6 +268,7 @@ func TestGroupsPageMarksOutsiders(t *testing.T) {
 // whose domain leaves every domain group but who still holds a role becomes
 // a member.
 func TestDomainGroupChangesTheTierAtTheNextRequest(t *testing.T) {
+	standardOnly(t)
 	srv, sender := staffServer(t, "")
 	ctx := context.Background()
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignPerson, Ref: "p@elsewhere.org", How: store.AssignedByAdmin})
@@ -302,6 +305,7 @@ func TestDomainGroupChangesTheTierAtTheNextRequest(t *testing.T) {
 // signs in again. insights-admins is staff only, so the guest holds no role
 // through it and stays a guest rather than a member.
 func TestGuestStaysAGuestWhenItsDomainBecomesStaff(t *testing.T) {
+	standardOnly(t)
 	srv, sender := staffServer(t, "")
 	ctx := context.Background()
 	const addr = "visitor@newdomain.org"
@@ -394,6 +398,7 @@ func TestStaffFromGroupsOrder(t *testing.T) {
 // deleting the group each apply at once, without waiting for the role
 // cache, and the other administrators are emailed about the group.
 func TestDomainGroupChangesApplyAtOnce(t *testing.T) {
+	standardOnly(t)
 	path := filepath.Join(t.TempDir(), "app-roles.tsv")
 	if err := os.WriteFile(path, []byte(testAppRolesWithPaths), 0o600); err != nil {
 		t.Fatal(err)
@@ -470,6 +475,7 @@ func (assignmentsReadFail) ListRoleAssignments(context.Context, string) ([]store
 // the members endpoint, fails a feed sync and says so at start; once the
 // data can be read, the same session works.
 func TestRoleDataNeverLoaded(t *testing.T) {
+	standardOnly(t)
 	var body atomic.Value
 	var hits atomic.Int32
 	body.Store(`["amy@example.com"]`)

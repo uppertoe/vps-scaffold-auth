@@ -9,6 +9,6 @@
   tests:
     - TestNoteCacheKeyIsTheClaims
   find: |
-    	k := noteKey{aud, sub, roles, reader}
+    	k := noteKey{aud, sub, roles, reader, tenant}
   replace: |
-    	k := noteKey{aud, sub, "", reader}
+    	k := noteKey{aud, sub, "", reader, tenant}

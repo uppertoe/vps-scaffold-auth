@@ -1,0 +1,14 @@
+# The origin compared without regard to case, as some libraries normalise it (internal/passkey/passkey.go)
+
+- id: SM300
+  control: "A passkey ceremony's origin must be the configured origin exactly; a different spelling is refused."
+  row: G96
+  asvs: V6.7.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestUpstreamOrigins
+  find: |
+    	if cd.Type != typ || cd.Origin != rp.Origin || cd.CrossOrigin || cd.TopOrigin != nil {
+  replace: |
+    	if cd.Type != typ || !strings.EqualFold(cd.Origin, rp.Origin) || cd.CrossOrigin || cd.TopOrigin != nil {

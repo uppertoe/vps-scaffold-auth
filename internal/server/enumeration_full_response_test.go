@@ -250,6 +250,7 @@ func TestEnumerationFullResponseMatchesForDecoy(t *testing.T) {
 // The trace reaches the condition it names, so a condition that silently
 // stopped applying cannot pass by default.
 func TestEnumerationConditionsApply(t *testing.T) {
+	standardOnly(t)
 	for _, cond := range enumConditions() {
 		t.Run(cond.name, func(t *testing.T) {
 			tr := strings.Join(enumTrace(t, cond, enumKnown), "\n")

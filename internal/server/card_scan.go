@@ -394,7 +394,7 @@ func (s *Server) designsInUse(ctx context.Context) (map[int64]bool, error) {
 // its version (?v=), so that URL names one exact image and is cached for a
 // year; any other request revalidates by ETag.
 func (s *Server) handleCardLogo(w http.ResponseWriter, r *http.Request) {
-	if !s.logoLimiter.Allow(clientIP(r)) {
+	if !s.logoLimiter.Allow(clientKey(r)) {
 		http.Error(w, "too many requests", http.StatusTooManyRequests)
 		return
 	}
@@ -496,7 +496,7 @@ func (s *Server) isGatewayAdmin(r *http.Request) bool {
 func (s *Server) handleBreakGlassScan(w http.ResponseWriter, r *http.Request) {
 	ip := clientIP(r)
 	ua := clampUserAgent(r.UserAgent())
-	if !s.viewLimiter.Allow(ip) {
+	if !s.viewLimiter.Allow(limitKey(ip)) {
 		s.breakTooMany(w)
 		return
 	}

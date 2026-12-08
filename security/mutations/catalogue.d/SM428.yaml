@@ -1,0 +1,14 @@
+# A membership's end is ignored (internal/roles/resolve.go)
+
+- id: SM428
+  control: "A membership counts only before its end."
+  row: G99
+  asvs: V8.2.1
+  file: internal/roles/resolve.go
+  package: ./internal/roles
+  tests:
+    - TestWorkspaceHeldIsIsolated
+  find: |
+    live[m.Workspace] && (m.Until.IsZero() || now.Before(m.Until))
+  replace: |
+    live[m.Workspace] && true

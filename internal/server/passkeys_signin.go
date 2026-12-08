@@ -34,7 +34,7 @@ func (s *Server) handlePasskeyLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	// Charged up front and refunded on success, as for email codes.
 	ip := clientIP(r)
-	if !s.wrongCodes.Allow(ip) {
+	if !s.wrongCodes.Allow(limitKey(ip)) {
 		failed("Too many attempts. Please wait and try again.")
 		return
 	}
@@ -107,7 +107,7 @@ func (s *Server) handlePasskeyLogin(w http.ResponseWriter, r *http.Request) {
 		s.renderLogin(w, r, http.StatusForbidden, pageData{Error: "This account is not permitted.", Redirect: rd})
 		return
 	}
-	s.wrongCodes.Refund(ip)
+	s.wrongCodes.Refund(limitKey(ip))
 	s.recordAuth(r, pk.Email, store.AuthEventPasskey, store.AuthOutcomeOK)
 	// A passkey that has just signed in here is one this device holds.
 	s.rememberPasskeyHere(w, r, credID)

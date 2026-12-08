@@ -4,7 +4,7 @@
   control: "The gateway refuses to start with administrators and TOTP off."
   row: G6
   asvs: V7.5.3
-  file: internal/config/validate.go
+  file: internal/config/build_standard.go
   package: ./internal/config
   tests:
     - TestAdminsWithoutTOTPAreRefused

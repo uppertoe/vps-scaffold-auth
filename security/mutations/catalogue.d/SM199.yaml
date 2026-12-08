@@ -1,0 +1,14 @@
+# Wrong codes limited by the whole client address (internal/server/signin_code.go)
+
+- id: SM199
+  control: "Wrong codes are limited per IPv6 /64 before any code is compared."
+  row: C8
+  asvs: V6.3.1
+  file: internal/server/signin_code.go
+  package: ./internal/server
+  tests:
+    - TestWrongCodeLimitKeyedByPrefix
+  find: |
+    	if !s.wrongCodes.Allow(clientKey(r)) {
+  replace: |
+    	if !s.wrongCodes.Allow(clientIP(r)) {

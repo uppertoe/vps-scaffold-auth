@@ -1,0 +1,15 @@
+# The demonstration personas API (G97)
+
+- id: SM267
+  control: "The personas API refuses a request with a body."
+  row: G97
+  asvs: V8.2.1
+  file: internal/server/personas_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestPersonasAPIRefusesWithoutTheToken
+  find: |
+    	case r.ContentLength != 0 || len(r.TransferEncoding) > 0:
+  replace: |
+    	case false:

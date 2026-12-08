@@ -1,0 +1,14 @@
+# A workspace is made in an app without @tenant (internal/server/workspaces.go)
+
+- id: SM448
+  control: "Workspaces are made only in an app that declares @tenant."
+  row: G99
+  asvs: V8.2.1
+  file: internal/server/workspaces.go
+  package: ./internal/server
+  tests:
+    - TestRetiredIdNotReusable
+  find: |
+    	if !a.Tenant || s.isRemoved(a) {
+  replace: |
+    	if s.isRemoved(a) {

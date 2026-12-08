@@ -141,7 +141,9 @@ func (s *Server) handleAdminApps(w http.ResponseWriter, r *http.Request) {
 func closedAppLines(w *rolesWorld) []attentionLine {
 	var out []attentionLine
 	for _, a := range w.m.Sorted() {
-		if anyHolder(w, a) {
+		// A @tenant app's roles are held within its workspaces, which its
+		// own page lists; its app-wide grants are leftovers (leftoverLines).
+		if a.Tenant || anyHolder(w, a) {
 			continue
 		}
 		link := "/admin/apps/" + a.Name
@@ -158,6 +160,11 @@ func closedAppLines(w *rolesWorld) []attentionLine {
 func leftoverLines(w *rolesWorld) []attentionLine {
 	var out []attentionLine
 	for _, a := range w.m.Sorted() {
+		if a.Tenant && len(w.assigned2(a.Name)) > 0 {
+			out = append(out, attentionLine{Link: "/admin/apps/" + a.Name, Name: a.Label, After: msgWsLeftLine,
+				Item: waitItem{App: a.Name, AppLabel: a.Label, Title: fmt.Sprintf(msgWsWaitLeftTitle, a.Label), Detail: msgWsWaitLeftDetail, Button: msgWaitOpenApp, Href: "/admin/apps/" + a.Name}})
+			continue
+		}
 		for _, as := range w.assigned2(a.Name) {
 			if _, ok := a.Roles[as.Role]; !ok {
 				out = append(out, attentionLine{Link: "/admin/apps/" + a.Name, Name: a.Label, After: msgLeftoverLine,
@@ -356,6 +363,9 @@ type appView struct {
 	// PickerDone closes a picker. ChangesNone is the changes bar while
 	// nothing is unsaved.
 	PickerDone, ChangesNone string
+	// Workspaces is the Workspaces section of a @tenant app, which takes
+	// the place of the app-wide role holders (workspaces.go).
+	Workspaces *wsSectionView
 }
 
 type roleOption struct{ Role, Label string }
@@ -452,6 +462,21 @@ func (s *Server) renderApp(w http.ResponseWriter, r *http.Request, status int, a
 	v.Review = review
 	v.PickerDone = msgPickerDone
 	v.ChangesNone = msgChangesNone
+	if a.Tenant && !s.isRemoved(a) {
+		retire := ""
+		if r.Method == http.MethodGet {
+			retire = r.URL.Query().Get("retire")
+		}
+		if v.Workspaces, err = s.workspaceSection(r.Context(), world, a, retire); err != nil {
+			s.adminError(w, r)
+			return
+		}
+		// Every app-wide grant is listed once, under the Workspaces
+		// section's leftovers.
+		v.GiveHref, v.Ignored, v.CardLeft = "", nil, nil
+
+	}
+
 	if r.Method == http.MethodGet {
 		// "Give access" on the People page opens a picker with the
 		// person's address in it.

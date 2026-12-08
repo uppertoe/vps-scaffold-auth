@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/mail"
+	"net/netip"
 	"net/url"
 	"strings"
 
@@ -488,6 +489,40 @@ func clientIPFrom(forwardedFor, remoteAddr string) string {
 		return remoteAddr
 	}
 	return host
+}
+
+// ipv6LimitPrefix is the length of the IPv6 prefix that the per-client
+// rate limits and counters are keyed by. A host picks new addresses inside
+// its /64 at will, so keying by the whole IPv6 address would give one client
+// an unbounded supply of fresh allowances. A /64 is usually one subscriber's,
+// but some hosting providers hand their customers single addresses (/128s)
+// from one shared /64, and Teredo puts many clients behind one prefix: such
+// neighbours share one allowance, as clients behind one IPv4 NAT already do.
+// A wider prefix would make more neighbours share one.
+const ipv6LimitPrefix = 64
+
+// limitKey is the key that the per-client rate limits and counters use for
+// the client address ip (clientIP): an IPv4 address as it is, an
+// IPv4-mapped IPv6 address as its IPv4 address, and any other IPv6 address
+// as its ipv6LimitPrefix network, such as "2001:db8:1:2::/64". A value that
+// is not an address is returned as it is. The full address is still what
+// the logs, the audit rows and the Audit page show, and what the listed
+// networks and the known-device check compare.
+func limitKey(ip string) string {
+	addr, err := netip.ParseAddr(ip)
+	if err != nil {
+		return ip
+	}
+	addr = addr.Unmap()
+	if addr.Is4() {
+		return addr.String()
+	}
+	return netip.PrefixFrom(addr.WithZone(""), ipv6LimitPrefix).Masked().String()
+}
+
+// clientKey is limitKey of the request's client address.
+func clientKey(r *http.Request) string {
+	return limitKey(clientIP(r))
 }
 
 // maxUserAgentLen bounds the User-Agent we store in the audit log and carry into

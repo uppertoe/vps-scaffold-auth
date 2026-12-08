@@ -138,6 +138,7 @@ func TestDecisionLogGuest(t *testing.T) {
 // A card is admitted in its own role and refused by a person guard; its
 // label never reaches the decision log.
 func TestDecisionLogCard(t *testing.T) {
+	standardOnly(t)
 	srv, _, admin := cardRolesAdmin(t, "")
 	_, token := newWarehouseCard(t, srv, admin, "Desk 40", "emergency", "/emergency/start")
 	logs := withDecisionLog(t, srv)

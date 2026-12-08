@@ -139,6 +139,7 @@ func guestOnPhone(t *testing.T) (*Server, *captureSender, *client, string) {
 // session, and the save is refused. A deletion that starts while the save
 // holds the lock waits for it, then removes the passkey with the rest.
 func TestPasskeyRegistrationRacingDeletion(t *testing.T) {
+	standardOnly(t)
 	for _, when := range []string{"before the save", "during the save"} {
 		t.Run(when, func(t *testing.T) {
 			srv, _, g, offer := guestOnPhone(t)
@@ -183,6 +184,7 @@ func TestPasskeyRegistrationRacingDeletion(t *testing.T) {
 // session: the code was accepted before the deletion, and the session would
 // start after it.
 func TestCodeSignInRacingDeletion(t *testing.T) {
+	standardOnly(t)
 	srv, sender, tab, _ := guestAccount(t)
 	b := newClient(t, srv.Handler())
 	sender.reset()
@@ -226,6 +228,7 @@ func TestCodeSignInRacingDeletion(t *testing.T) {
 // The same holds for a sign out on every device: a sign-in under way when it
 // lands starts no session. A sign-in begun after it starts one as usual.
 func TestCodeSignInRacingSignOutEverywhere(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	a, b := newClient(t, srv.Handler()), newClient(t, srv.Handler())
 	loginAs(t, a, sender, "amy@example.com", nil)
@@ -274,6 +277,7 @@ func TestSignInEndedBySecondsCutoff(t *testing.T) {
 // A press whose session has ended by the time the lock is held deletes
 // nothing, shows the approved expiry message and leaves the browser's cookie.
 func TestAccountDeleteAfterTheSessionEnded(t *testing.T) {
+	standardOnly(t)
 	srv, _, tab, _ := guestAccount(t)
 	csrf := adminCSRF(t, tab, "/account/delete")
 	sid := readSession(t, srv, tab).SID
@@ -314,6 +318,7 @@ func TestAccountDeleteAfterTheSessionEnded(t *testing.T) {
 // check passing: the identity's kind, the live session's kind, the live
 // session's address, and the address being only a guest's now.
 func TestAccountDeleteChecksEachRefuseAlone(t *testing.T) {
+	standardOnly(t)
 	ctx := context.Background()
 	t.Run("identity kind", func(t *testing.T) {
 		srv, _, tab, _ := guestAccount(t)
@@ -385,6 +390,7 @@ func TestAccountDeleteChecksEachRefuseAlone(t *testing.T) {
 // A failed read of the address's lists refuses, on the page and under the
 // lock: the gateway cannot show the address is only a guest's.
 func TestAccountDeleteFailsClosed(t *testing.T) {
+	standardOnly(t)
 	srv, _, tab, _ := guestAccount(t)
 	csrf := adminCSRF(t, tab, "/account/delete")
 	id := readSession(t, srv, tab)
@@ -408,6 +414,7 @@ func TestAccountDeleteFailsClosed(t *testing.T) {
 // A post with Origin: null, as a sandboxed frame or some redirects send,
 // from a sibling site is refused.
 func TestAccountDeleteRefusesNullOriginSameSite(t *testing.T) {
+	standardOnly(t)
 	srv, _, tab, _ := guestAccount(t)
 	csrf := adminCSRF(t, tab, "/account/delete")
 	req := httptest.NewRequest(http.MethodPost, "/account/delete", strings.NewReader(url.Values{"csrf": {csrf}}.Encode()))
@@ -425,6 +432,7 @@ func TestAccountDeleteRefusesNullOriginSameSite(t *testing.T) {
 // Taking the guest off a list marks the memberships as changed, so sessions
 // work their groups out again.
 func TestAccountDeleteMarksGroupsChanged(t *testing.T) {
+	standardOnly(t)
 	srv, _, tab, _ := guestAccount(t)
 	srv.live.mu.Lock()
 	srv.live.groupsChangedAt = 0
@@ -444,6 +452,7 @@ func TestAccountDeleteMarksGroupsChanged(t *testing.T) {
 // The deletion keeps the address's wrong-code counters, so it cannot reset
 // the cap on guessing codes.
 func TestAccountDeleteKeepsWrongCodeCounters(t *testing.T) {
+	standardOnly(t)
 	srv, sender, tab, _ := guestAccount(t)
 	b := newClient(t, srv.Handler())
 	sender.reset()
@@ -467,6 +476,7 @@ func TestAccountDeleteKeepsWrongCodeCounters(t *testing.T) {
 // After a deletion on a server with passkeys, the page asks this browser to
 // forget the account's passkeys, as removing one passkey does.
 func TestAccountDeleteForgetsThePasskeysHere(t *testing.T) {
+	standardOnly(t)
 	srv, _, g, offer := guestOnPhone(t)
 	a := passkeytest.New()
 	if rec := register(t, g, a, offer, nil); rec.Code != http.StatusOK {
@@ -493,6 +503,7 @@ func TestAccountDeleteForgetsThePasskeysHere(t *testing.T) {
 // A guest whose address has an open invitation is refused: accepting it
 // would make them a member.
 func TestAccountDeleteRefusesAGuestWithAnInvitation(t *testing.T) {
+	standardOnly(t)
 	srv, _, tab, _ := guestAccount(t)
 	id := readSession(t, srv, tab)
 	testGuardApp(t, srv, "closed")
@@ -515,6 +526,7 @@ func TestAccountDeleteRefusesAGuestWithAnInvitation(t *testing.T) {
 // Role data older than the cache allows, because the reads keep failing,
 // refuses: the gateway cannot show the address is only a guest's.
 func TestAccountDeleteRefusesOnStaleRoleData(t *testing.T) {
+	standardOnly(t)
 	srv, _, tab, _ := guestAccount(t)
 	id := readSession(t, srv, tab)
 	srv.roleData(context.Background())
@@ -544,6 +556,7 @@ func TestRoleDataFreshJustRead(t *testing.T) {
 // start, refuses no sign-in begun now, and is brought back to now when
 // another is written.
 func TestFutureCutoffRefusesNothing(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	ctx := context.Background()
 	now := time.Now()

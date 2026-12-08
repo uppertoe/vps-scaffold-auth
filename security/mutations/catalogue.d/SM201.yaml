@@ -1,0 +1,14 @@
+# The per-client send cap kept per whole client address (internal/server/signin_code.go)
+
+- id: SM201
+  control: "One IPv6 /64 can cause only a fixed number of code emails."
+  row: C8
+  asvs: V2.4.1
+  file: internal/server/signin_code.go
+  package: ./internal/server
+  tests:
+    - TestSendLimitsKeyedByPrefix
+  find: |
+    	if s.sendsPerIP.Allow(key) {
+  replace: |
+    	if s.sendsPerIP.Allow(ip) {

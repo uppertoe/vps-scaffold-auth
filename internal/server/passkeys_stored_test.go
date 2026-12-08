@@ -16,6 +16,7 @@ import (
 // written (the fixed bytes in passkeytest) signs in through the handler, so a
 // change to the verifier cannot quietly require everyone to add theirs again.
 func TestStoredPasskeySignsInThroughTheHandler(t *testing.T) {
+	standardOnly(t)
 	srv, _ := pkServer(t, nil)
 	a := passkeytest.Stored()
 	if _, err := srv.store.CreatePasskey(context.Background(), store.Passkey{
@@ -43,6 +44,7 @@ func TestStoredPasskeySignsInThroughTheHandler(t *testing.T) {
 
 // The algorithm is stored with each passkey at registration.
 func TestRegistrationStoresTheAlgorithm(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	c := newClient(t, srv.Handler())
 	if rec := register(t, c, passkeytest.New(), phoneSignIn(t, c, sender, "user@example.com").Body.String(), nil); rec.Code != http.StatusOK {
@@ -58,6 +60,7 @@ func TestRegistrationStoresTheAlgorithm(t *testing.T) {
 // sign-in with the usual wording, though its key and signature are good, so
 // withdrawing an algorithm needs no other change.
 func TestStoredPasskeyWithAnUnlistedAlgorithmIsRefused(t *testing.T) {
+	standardOnly(t)
 	srv, _ := pkServer(t, nil)
 	a := passkeytest.Stored()
 	if _, err := srv.store.CreatePasskey(context.Background(), store.Passkey{

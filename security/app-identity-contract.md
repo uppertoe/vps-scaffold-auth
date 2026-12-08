@@ -94,13 +94,13 @@ carries none (C16).
 | `exp` | `iat` plus 60 seconds |
 | `jti` | 96 random bits in base64url |
 
-Two names are reserved and are not sent today:
+One name is reserved and is not sent today: `uid`, for a stable user
+identifier that survives a change of address. The provider does not hold one
+yet, and `sub` remains the address.
 
-- `uid`, for a stable user identifier that survives a change of address. The
-  provider does not hold one yet, and `sub` remains the address.
-- `tenant`, for a future tenancy, which would be bound to a `Remote-Tenant`
-  header. The proxy already deletes a client's `Remote-Tenant` on every route
-  (C2), but the provider sends none, so an app must not read that header yet.
+One claim is optional, and is described under version 2: `tenant`, the
+workspace a request is admitted within. The provider sends it only to an app
+that opts into workspaces with a `@tenant` line in its snippet.
 
 An app ignores any claim it does not know, so a claim can be added without
 breaking an app.
@@ -243,13 +243,54 @@ token may be up to 16 KiB. The binding of `sub` and `roles` to the headers is
 unchanged.
 
 **Reuse.** The provider may send one note for up to 45 seconds of its 60, to
-every admission whose `aud`, `sub`, `roles` and `reader` are byte-identical
-to its claims, because ML-DSA-87 signing is costly. A note is never sent with
+every admission whose `aud`, `sub`, `roles`, `reader` and `tenant` are
+byte-identical to its claims, because ML-DSA-87 signing is costly. A note is never sent with
 less than 15 seconds left. Its `jti` therefore names the note, not the
 request, and an app must not refuse a repeated `jti`. An app may in turn
 remember the SHA-256 of each note it has verified until its `exp`, and skip
 only the signature check for a note it has already verified; every other
 check still runs on every request.
+
+**The workspace.** Both assertions may carry `tenant`, the workspace the
+request is admitted within, identically in each. It is a string matching
+`^[a-z][a-z0-9_-]{0,63}$`; the provider refuses to sign any other value. When
+there is no workspace the key is absent, never `""` or `null`. There is no
+tenant header: the provider sends no `Remote-Tenant`, the guards copy none,
+and the proxy deletes a client's copy on every route (C2, G94).
+
+The standard build sends `tenant` only to an app whose snippet declares
+`@tenant` (the manifest line `@tenant<TAB>app`), and only for a person's own
+sign-in. A card, a network reader and the deploy check never carry one, and
+an app without `@tenant` is never sent one. In a `@tenant` app every role is
+held within one workspace: the `roles` of a note are the roles of the
+workspace its `tenant` names, never another's, and nothing given to the whole
+app (a domain group, a list, a network, guests, a card or an invitation)
+gives a role there. A person may be a member of several workspaces of the
+app; they choose one on the provider's choice page
+(`https://<auth host>/workspace?app=<app>`, which an app may link to as its
+"switch workspace" control), and the provider checks the choice against
+their memberships at every request. A person who is a member of none is
+refused before the app sees the request (G99). A demonstration build signs
+the workspace of the visit its persona session belongs to (G94).
+
+A `tenant`, when present, binds the request to that workspace, and a missing
+`tenant` means no workspace. An app that scopes its data by workspace:
+
+- reads `tenant` only from an assertion it has verified in enforce mode,
+  never from a header and never in warn mode, and refuses to start without
+  that mode;
+- reads `tenant` on every request and never caches it, since the same
+  session's next request may carry another workspace, or none;
+- keys each account on (`tenant`, `sub`), never on `sub` alone, so that one
+  address in two workspaces is two separate accounts;
+- ends its own session, and starts a new one, whenever `tenant` differs from
+  the one its session was started under, including when it appears or goes;
+- refuses a request whose `tenant` does not match the rule above, and treats
+  a request with no `tenant` as belonging to no workspace, never to a default
+  one.
+
+The provider's ML-DSA-87 note is reused only for an admission whose `tenant`
+is also byte-identical (see Reuse).
 
 **Moving an app.** The provider signs both assertions while any app is
 moving. An app moves from `EdDSA` to `ML-DSA-87` in warn mode first, then in

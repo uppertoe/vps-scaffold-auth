@@ -1,0 +1,14 @@
+# The bound on a rate limiter's buckets (internal/ratelimit/ratelimit.go)
+
+- id: SM238
+  control: "At the bound, of two candidates neither of which has refilled, the less recently seen is forgotten."
+  row: G28
+  asvs: V2.4.1
+  file: internal/ratelimit/ratelimit.go
+  package: ./internal/ratelimit
+  tests:
+    - TestEvictionTakesTheOlderCandidate
+  find: |
+    		if b.lastSeen.Before(victim.lastSeen) {
+  replace: |
+    		if victim.lastSeen.Before(b.lastSeen) {

@@ -83,7 +83,7 @@ func TestMint(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Unix(1_800_000_000, 0)
-	tok := s.Mint("enquiries", "alice@example.com", "user,admin", "person", now)
+	tok := mustMint(s.Mint("enquiries", "alice@example.com", "user,admin", "person", "", now))
 	pub, _ := base64.RawURLEncoding.DecodeString(rfc8037X)
 	h, c := verify(t, tok, pub)
 	if len(h) != 3 || h["alg"] != "EdDSA" || h["typ"] != "JWT" || h["kid"] != rfc8037Thumbprint {
@@ -103,7 +103,7 @@ func TestMint(t *testing.T) {
 	if len(c) != len(want)+1 {
 		t.Errorf("claims = %v, want exactly %d", c, len(want)+1)
 	}
-	if again := s.Mint("enquiries", "alice@example.com", "user,admin", "person", now); again == tok {
+	if again := mustMint(s.Mint("enquiries", "alice@example.com", "user,admin", "person", "", now)); again == tok {
 		t.Error("two tokens for the same request are identical; jti is not random")
 	}
 	// A changed byte anywhere breaks the signature.
@@ -246,4 +246,12 @@ func TestParseKeySetRefusesPointsOffTheCurve(t *testing.T) {
 			t.Fatalf("generated key %x was refused", []byte(pub))
 		}
 	}
+}
+
+// mustMint is a note from a Mint the test expects to succeed.
+func mustMint(tok string, err error) string {
+	if err != nil {
+		panic(err)
+	}
+	return tok
 }

@@ -1,0 +1,14 @@
+# The bound on a rate limiter's buckets (internal/ratelimit/ratelimit.go)
+
+- id: SM231
+  control: "A key forgotten at the bound comes back at the deficit it left."
+  row: G28
+  asvs: V2.4.1
+  file: internal/ratelimit/ratelimit.go
+  package: ./internal/ratelimit
+  tests:
+    - TestForgottenKeyKeepsItsDeficit
+  find: |
+    		b = &bucket{tokens: l.count - l.deficit(key, now), lastSeen: now, key: key}
+  replace: |
+    		b = &bucket{tokens: l.count, lastSeen: now, key: key}

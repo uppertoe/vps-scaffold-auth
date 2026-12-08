@@ -1,0 +1,15 @@
+# The demonstration personas API (G97)
+
+- id: SM265
+  control: "The personas API refuses a request with a query, so a token on the URL is never read."
+  row: G97
+  asvs: V8.2.1
+  file: internal/server/personas_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestPersonasAPIRefusesWithoutTheToken
+  find: |
+    	if r.URL.RawQuery != "" || r.URL.ForceQuery {
+  replace: |
+    	if false {

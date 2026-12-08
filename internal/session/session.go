@@ -120,10 +120,14 @@ const (
 // KindMember marks an email-OTP login for an address that is not staff but
 // may sign in because it holds an app role, or has just accepted an
 // invitation: a role guard decides it by its roles like any person's.
+// KindSmoke marks the deploy check's session (the server's smoke.go): it
+// names no address, is refused at every guard, is never renewed, and no page
+// sees it.
 const (
 	KindBreakGlass = "break_glass"
 	KindGuest      = "guest"
 	KindMember     = "member"
+	KindSmoke      = "smoke"
 )
 
 // Identity is the authenticated principal of a session, as the gateway keeps
@@ -163,6 +167,9 @@ type Identity struct {
 	Step int64 `json:"step,omitempty"`
 	// SID is the gateway's ID for the session. It is never in a cookie.
 	SID int64 `json:"-"`
+	// Tenant is the session's workspace, from its row, empty for none. It
+	// is never in a cookie, so no request can set or change it.
+	Tenant string `json:"-"`
 	// CardCode is, while a card's session is being started, the hash of the
 	// code that was scanned, so a card replaced meanwhile grants nothing. It
 	// is never stored or in a cookie.
@@ -203,6 +210,10 @@ type State struct {
 	// code page counts the resend wait from it, never from the stored code,
 	// which another browser asking for the same address may have replaced.
 	Sent int64 `json:"sent,omitempty"`
+	// Handoff, in a demonstration build, names the handoff this sign-in
+	// began from: a random nonce minted when the handoff was taken, so the
+	// state is one a handoff made, and no other flow's. Empty otherwise.
+	Handoff string `json:"ho,omitempty"`
 }
 
 // Offer records a scanned-but-not-yet-activated break-glass card, held while an
@@ -552,7 +563,7 @@ func (m *Manager) EncodeLegacySession(id Identity, exp time.Time) (string, error
 // Break-glass sessions are never renewed: they must expire at their short,
 // absolute lifetime rather than being silently extended.
 func (m *Manager) NeedsRenew(id *Identity, now time.Time) bool {
-	if id.Kind == KindBreakGlass {
+	if id.Kind == KindBreakGlass || id.Kind == KindSmoke {
 		return false
 	}
 	return now.Unix() > id.Iat+int64(m.renew.Seconds())

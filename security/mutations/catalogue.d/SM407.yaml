@@ -1,0 +1,14 @@
+# Passkeys (internal/passkey, internal/server/passkeys.go)
+
+- id: SM407
+  control: "At sign-in, what follows the head of the authenticator data is checked against the extensions flag."
+  row: G17
+  asvs: V6.7.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestAuthDataTailRefused
+  find: |
+    	if err := checkExtensions(ad.flags, ad.rest); err != nil {
+  replace: |
+    	if err := checkExtensions(ad.flags, ad.rest); false && err != nil {

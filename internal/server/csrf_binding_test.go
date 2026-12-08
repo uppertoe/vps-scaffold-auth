@@ -13,6 +13,7 @@ import (
 // dies with its session, including when "Sign out on every other device"
 // gives this browser's session a new row.
 func TestFormTokenDiesWithItsSession(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	laptop, phone := newClient(t, srv.Handler()), newClient(t, srv.Handler())
 	loginAs(t, laptop, sender, "amy@example.com", nil)

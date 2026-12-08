@@ -26,7 +26,6 @@ import (
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/assertion"
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
-	"github.com/uppertoe/vps-scaffold-auth/internal/email"
 	"github.com/uppertoe/vps-scaffold-auth/internal/netsplit"
 	"github.com/uppertoe/vps-scaffold-auth/internal/proclog"
 	"github.com/uppertoe/vps-scaffold-auth/internal/restoreguard"
@@ -50,6 +49,8 @@ func main() {
 	afterRestore := flag.Bool("after-restore", false, "mark the database as restored from a backup, so that the gateway signs everyone out at its next start (or within a minute if it is running), and exit; a restore script runs it after restoring the database")
 	forceUnrecorded = flag.Bool("force-unrecorded", false, "with -totp-enroll or -totp-remove, make the change even when RESTORE_GUARD_DIR is set but cannot be used, so the change is not recorded outside the backups")
 	checkRevocations := flag.Bool("check-revocations", false, "report, read-only, whether a restore is pending and whether the recorded removals hold in the database, and exit 1 if not")
+	version := flag.Bool("version", false, "print the build (standard or demo) and the source revision, and exit")
+	smokeSession := flag.Bool("smoke-session", false, "ask the running gateway, over loopback inside its container, for a two-minute session that every guard refuses, for the deploy check; print it as JSON and exit")
 	flag.Parse()
 	// The process log is JSON lines with times in UTC (internal/proclog).
 	proclog.Setup(os.Stderr)
@@ -64,8 +65,14 @@ func main() {
 		os.Exit(runInit(initOptions{path: *initPath, profile: *initProfile,
 			stdout: os.Stdout, stderr: os.Stderr, stdoutIsTerminal: isTerminal(os.Stdout)}))
 	}
+	if *version {
+		os.Exit(runVersion(os.Stdout))
+	}
 	if *healthcheck {
 		os.Exit(runHealthcheck())
+	}
+	if *smokeSession {
+		os.Exit(runSmokeSession(os.Getenv("LISTEN_ADDR"), os.Stdout, os.Stderr))
 	}
 	if *genSigningKey {
 		os.Exit(runGenSigningKey(os.Stdout))
@@ -105,6 +112,7 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("config: %w", err)
 	}
+	slog.Info("build", "build", config.Build)
 	logCookieDomain(cfg)
 
 	// One gateway process per database: sessions ended early, used passkey
@@ -123,16 +131,13 @@ func run() error {
 	}
 	defer st.Close()
 	slog.Info("store: schema", "schema", store.SchemaVersion)
+	if err := buildIncomplete(); err != nil {
+		return err
+	}
 
-	sender, err := email.New(email.Config{
-		Backend:      cfg.EmailBackend,
-		From:         cfg.EmailFrom,
-		SMTPHost:     cfg.SMTPHost,
-		SMTPPort:     cfg.SMTPPort,
-		SMTPUsername: cfg.SMTPUsername,
-		SMTPPassword: cfg.SMTPPassword,
-		ResendAPIKey: cfg.ResendAPIKey,
-	})
+	// The mail transport: the configured one in the standard build, the
+	// capture transport in a demonstration build (build_*.go).
+	sender, err := newSender(cfg, st)
 	if err != nil {
 		return fmt.Errorf("email: %w", err)
 	}
@@ -205,6 +210,13 @@ func run() error {
 		return net.DefaultResolver.LookupNetIP(ctx, "ip", h)
 	}
 	publicLn, membersLns := splitMembers(ctx, cfg, publicLn, resolve, net.InterfaceAddrs, net.Listen)
+	// A demonstration build's personas API (build_demo.go); nothing in the
+	// standard build.
+	publicLn, stopDemo, err := startDemo(ctx, cfg, srv, st, guard, publicLn, errCh)
+	if err != nil {
+		return fmt.Errorf("demonstration: %w", err)
+	}
+	defer stopDemo(context.Background())
 	var membersServer *http.Server
 	if len(membersLns) > 0 {
 		membersServer = &http.Server{
@@ -403,14 +415,7 @@ func contains(list []string, s string) bool {
 // runHealthcheck performs an internal GET /healthz. Used as the container
 // healthcheck command so the scratch/distroless image needs no curl.
 func runHealthcheck() int {
-	addr := os.Getenv("LISTEN_ADDR")
-	if addr == "" {
-		addr = ":8080"
-	}
-	url := "http://127.0.0.1" + addr + "/healthz"
-	if !strings.HasPrefix(addr, ":") {
-		url = "http://" + addr + "/healthz"
-	}
+	url := localURL(os.Getenv("LISTEN_ADDR"), "/healthz")
 	client := &http.Client{Timeout: 3 * time.Second}
 	resp, err := client.Get(url)
 	if err != nil {

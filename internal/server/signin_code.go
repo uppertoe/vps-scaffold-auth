@@ -18,6 +18,7 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/otp"
+	"github.com/uppertoe/vps-scaffold-auth/internal/ratelimit"
 	"github.com/uppertoe/vps-scaffold-auth/internal/safego"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
@@ -31,7 +32,7 @@ func (s *Server) handleRequest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := s.now()
-	if !s.ipLimiter.Allow(clientIP(r)) {
+	if !s.ipLimiter.Allow(clientKey(r)) {
 		s.render(w, http.StatusTooManyRequests, "message", pageData{
 			Title:   "Too many requests",
 			Message: "Please wait a little while and try again.",
@@ -291,8 +292,9 @@ func (s *Server) onListedNetwork(ip string) bool {
 const knownDeviceWindow = 30 * 24 * time.Hour
 
 // allowSend decides whether /request may send a code (or, for an address that
-// is not permitted, mint its decoy). The allowance is per (address, client IP),
-// so a stranger elsewhere cannot spend the owner's own. Beyond that, the
+// is not permitted, mint its decoy). The allowance is per (address, client
+// key), the key being limitKey of the client address, so a stranger
+// elsewhere cannot spend the owner's own. Beyond that, the
 // per-address ceiling bounds a flood of one inbox spread across many IPs, and
 // the per-IP send cap bounds the mail one client can cause across many
 // addresses. An address that signed in successfully from this same IP within
@@ -300,22 +302,28 @@ const knownDeviceWindow = 30 * 24 * time.Hour
 // cannot lock the owner out from their usual network. Permitted and
 // non-permitted addresses take the same path.
 func (s *Server) allowSend(ctx context.Context, emailAddr, ip string, now time.Time) bool {
-	if !s.emailLimiter.Allow(emailAddr + "|" + ip) {
+	key := limitKey(ip)
+	if !s.emailLimiter.Allow(emailAddr + "|" + key) {
 		return false
 	}
 	// The per-IP cap is charged first and refunded if the ceiling refuses, so
 	// that a request refused by either spends neither: otherwise one IP that
 	// has filled its own send cap (with decoys, sending no mail) could still
 	// drain an owner's ceiling.
-	if s.sendsPerIP.Allow(ip) {
+	if s.sendsPerIP.Allow(key) {
 		if s.emailCeiling.Allow(emailAddr) {
-			if s.emailDaily.Allow(emailAddr) {
+			out := s.emailDaily.Try(emailAddr)
+			if out == ratelimit.Allowed {
 				return true
 			}
 			s.emailCeiling.Refund(emailAddr)
-			s.alertAboutCodes(emailAddr, codeAlertDaily, now)
+			// Only an address at its own daily limit is reported, not one
+			// refused because the limiter is full (ratelimit.Full).
+			if out == ratelimit.OverLimit {
+				s.alertAboutCodes(emailAddr, codeAlertDaily, now)
+			}
 		}
-		s.sendsPerIP.Refund(ip)
+		s.sendsPerIP.Refund(key)
 	}
 	known, err := s.store.HasRecentLogin(ctx, emailAddr, ip, now.Add(-knownDeviceWindow))
 	if err != nil {
@@ -511,7 +519,7 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 	// Every attempt is charged up front, so simultaneous guesses cannot all
 	// pass the check; a correct code is refunded below, so people signing in
 	// behind one organisation's NAT spend nothing.
-	if !s.wrongCodes.Allow(clientIP(r)) {
+	if !s.wrongCodes.Allow(clientKey(r)) {
 		if st.Invite != 0 && s.renderInviteCodeError(w, r, http.StatusTooManyRequests, st, rd, "Too many attempts. Please wait and try again.", false) {
 			return
 		}
@@ -533,7 +541,7 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 	if s.exemptFromSitePause(r, st.Email, now) || s.powSolved(r, st.Email, now) {
 		siteBudget = 0
 	}
-	res, counts, err := s.store.ConsumeCode(r.Context(), st.Email, clientIP(r), s.hashCode(code), s.cfg.OTPMaxAttempts, s.cfg.OTPMaxTotalAttempts,
+	res, counts, err := s.store.ConsumeCode(r.Context(), st.Email, clientKey(r), s.hashCode(code), s.cfg.OTPMaxAttempts, s.cfg.OTPMaxTotalAttempts,
 		s.codeDay(now), s.maxDailyWrong(), siteBudget, now)
 	if err != nil {
 		s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong", Redirect: rd})
@@ -558,7 +566,7 @@ func (s *Server) handleVerifyCode(w http.ResponseWriter, r *http.Request) {
 
 	switch res {
 	case store.ConsumeOK:
-		s.wrongCodes.Refund(clientIP(r))
+		s.wrongCodes.Refund(clientKey(r))
 		if st.Invite != 0 {
 			s.acceptInvite(r, st.Invite, st.Email, now)
 		}

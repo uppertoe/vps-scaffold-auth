@@ -195,6 +195,7 @@ func TestAHoldFromBeforeTheWaitStartsItsWaitNow(t *testing.T) {
 // The Groups page shows when the change applies and offers to keep the
 // current members; the button records an audited keep.
 func TestGroupsPageOffersKeepCurrentMembers(t *testing.T) {
+	standardOnly(t)
 	srv, body, _, _ := autoServer(t)
 	body.Store(emailsJSON(20, "x"))
 	srv.syncFeed(context.Background(), "rdh-advisers", "group feed", "")
@@ -418,6 +419,7 @@ func TestARotatingGroupChangesOverAfterTheWait(t *testing.T) {
 // labels for listed members only, never adds a member from them, and shows
 // them on the group page.
 func TestFeedAddedFromLabels(t *testing.T) {
+	standardOnly(t)
 	var body atomic.Value
 	var hits atomic.Int32
 	body.Store(`{"emails":["jo.bloggs2@example.com","Jo.Bloggs@example.com"],

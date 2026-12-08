@@ -9,6 +9,6 @@
   tests:
     - TestWrongCodesLimitedPerAddress
   find: |
-    	if !s.wrongCodes.Allow(clientIP(r)) {
+    	if !s.wrongCodes.Allow(clientKey(r)) {
   replace: |
     	if false {

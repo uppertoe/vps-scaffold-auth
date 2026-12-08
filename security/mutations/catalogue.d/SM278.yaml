@@ -1,0 +1,15 @@
+# The demonstration sign-in (G98)
+
+- id: SM278
+  control: "The capture transport sends only to a live persona."
+  row: G98
+  asvs: V8.2.1
+  file: internal/demo/capture.go
+  package: ./internal/demo
+  tags: demo
+  tests:
+    - TestCaptureSendsOnlyToALivePersona
+  find: |
+    	if !ok || !validTenant(ws) {
+  replace: |
+    	if _ = ok; false {

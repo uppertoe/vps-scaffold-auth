@@ -24,6 +24,10 @@ var errGrantGone = errors.New("the passkey or card has been removed")
 // grantStillValid reports whether the passkey or card a session is being
 // started with still stands. Called under l.write.
 func (s *Server) grantStillValid(ctx context.Context, id session.Identity) error {
+	// A demonstration build's persona must still be live (build files).
+	if err := s.personaSignInAllowed(ctx, id.Email); err != nil {
+		return err
+	}
 	if id.PK != 0 {
 		p, ok, err := s.store.GetPasskey(ctx, id.PK)
 		if err != nil {
@@ -238,13 +242,14 @@ func (s *Server) endOwnSession(r *http.Request, id *session.Identity) error {
 }
 
 // liveSessionsNow returns a copy of every live session, most recently seen
-// first; email, when set, keeps only that person's.
+// first; email, when set, keeps only that person's. The deploy check's smoke
+// session is left out, so no listing or count shows it.
 func (s *Server) liveSessionsNow(email string, now time.Time) []store.Session {
 	l := s.live
 	l.mu.RLock()
 	out := make([]store.Session, 0, len(l.byID))
 	for _, x := range l.byID {
-		if (email == "" || x.Email == email) && s.sessionLive(x, now) {
+		if (email == "" || x.Email == email) && x.Kind != session.KindSmoke && s.sessionLive(x, now) {
 			out = append(out, *x)
 		}
 	}
@@ -313,7 +318,7 @@ func (s *Server) markGroupsChanged(at time.Time) {
 // last membership change. A break-glass session carries its card's app and
 // role, not a membership, and is never renewed.
 func (s *Server) groupsStale(id *session.Identity) bool {
-	if id.Kind == session.KindBreakGlass {
+	if id.Kind == session.KindBreakGlass || id.Kind == session.KindSmoke {
 		return false
 	}
 	l := s.live

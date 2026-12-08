@@ -1,0 +1,14 @@
+# The standard build and the demonstration build (G95)
+
+- id: SM250
+  control: "The standard build names itself standard, so the tests of the standard build alone are never skipped in it."
+  row: G95
+  asvs: V13.4.2
+  file: internal/config/build_standard.go
+  package: ./internal/server
+  tests:
+    - TestStandardOnlyRunsInTheStandardBuild
+  find: |
+    const Build = "standard"
+  replace: |
+    const Build = "standard "

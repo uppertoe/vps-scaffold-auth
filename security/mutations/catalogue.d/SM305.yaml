@@ -1,0 +1,17 @@
+# A synced passkey refused for its backup-eligible flag (internal/passkey/passkey.go)
+
+- id: SM305
+  control: "A real synced passkey, backup eligible and backed up, is accepted at registration and at sign-in."
+  row: G96
+  asvs: V6.7.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestUpstreamRealDevices
+  find: |
+    	flags := b[32]
+  replace: |
+    	flags := b[32]
+    	if flags&flagBE != 0 {
+    		return authData{}, ErrAuthData
+    	}

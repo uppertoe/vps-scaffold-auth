@@ -17,6 +17,7 @@ import (
 
 // P2: TOTP off; a staff member promoted to admin opens /admin directly.
 func TestReviewPromotedAdminWithTOTPOffAtAdminPages(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
@@ -39,6 +40,7 @@ func TestReviewPromotedAdminWithTOTPOffAtAdminPages(t *testing.T) {
 // cookie overwritten by a sibling app: the victim's code at the door upgrades
 // the attacker's passkey for good.
 func TestReviewDoorUpgradesPasskeyOfPlantedSession(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	// While victim is staff, the attacker (with the inbox) adds a passkey.
 	att := newClient(t, srv.Handler())
@@ -103,6 +105,7 @@ func TestReviewGuestFilterFailsClosedWhileRolesUnread(t *testing.T) {
 
 // P5: a card use costs two break-glass limiter tokens (scan + post).
 func TestReviewBreakGlassChargesTwice(t *testing.T) {
+	standardOnly(t)
 	srv, _ := testServerWith(t, func(c *config.Config) {
 		c.RateLimitBreakGlassPerIP = config.RateLimit{Count: 2, Window: time.Hour}
 	})

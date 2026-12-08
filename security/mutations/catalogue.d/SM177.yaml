@@ -1,0 +1,14 @@
+# The deploy check's smoke session: liveSessionsNow (internal/server/sessions_end.go)
+
+- id: SM177
+  control: "No listing of sessions shows a smoke session."
+  row: G93
+  asvs: V8.2.1
+  file: internal/server/sessions_end.go
+  package: ./internal/server
+  tests:
+    - TestSmokeSessionLeftOutOfListings
+  find: |
+    		if (email == "" || x.Email == email) && x.Kind != session.KindSmoke && s.sessionLive(x, now) {
+  replace: |
+    		if (email == "" || x.Email == email) && s.sessionLive(x, now) {

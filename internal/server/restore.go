@@ -84,7 +84,12 @@ func (s *Server) respondToRestore(ctx context.Context, g *restoreguard.Guard, v 
 	s.markGroupsChanged(now)
 
 	s.live.mu.RLock()
-	sessions := len(s.live.byID)
+	sessions := 0
+	for _, x := range s.live.byID {
+		if x.Kind != session.KindSmoke {
+			sessions++
+		}
+	}
 	s.live.mu.RUnlock()
 	var voided store.Voided
 	err := s.revokeAnd(ctx, []string{everyoneKey, restoreKey}, func(*store.Session) bool { return true }, now, func() error {

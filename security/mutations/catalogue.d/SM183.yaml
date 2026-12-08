@@ -1,0 +1,14 @@
+# The tenant taken from the request (internal/server/admission.go)
+
+- id: SM183
+  control: "The tenant comes only from tenantFor (a membership in the standard build, the stored row in a demonstration build); nothing in a request sets or changes it."
+  row: G94
+  asvs: V8.2.1
+  file: internal/server/admission.go
+  package: ./internal/server
+  tests:
+    - TestNoRequestSetsATenant
+  find: |
+    		s.admit(w, d.App, d.User, strings.Join(d.Roles, ","), d.Reader, tenant, now)
+  replace: |
+    		s.admit(w, d.App, d.User, strings.Join(d.Roles, ","), d.Reader, r.Header.Get("Remote-Tenant")+tenant, now)

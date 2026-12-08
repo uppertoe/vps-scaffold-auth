@@ -33,7 +33,7 @@ func (s *Server) handleBreakGlass(w http.ResponseWriter, r *http.Request) {
 	// 128-bit entropy is the brute-force boundary here, so this only guards against
 	// abuse and must not throttle many staff scanning from behind one shared IP
 	// during an emergency.
-	if !s.breakLimiter.Allow(ip) {
+	if !s.breakLimiter.Allow(limitKey(ip)) {
 		s.breakTooMany(w)
 		return
 	}
@@ -223,7 +223,7 @@ func (s *Server) handleBreakGlassActivate(w http.ResponseWriter, r *http.Request
 	now := s.now()
 	ip := clientIP(r)
 	ua := clampUserAgent(r.UserAgent())
-	if !s.breakLimiter.Allow(ip) {
+	if !s.breakLimiter.Allow(limitKey(ip)) {
 		s.render(w, http.StatusTooManyRequests, "message", pageData{
 			Title:   "Too many requests",
 			Message: "Please wait a little while and try again.",

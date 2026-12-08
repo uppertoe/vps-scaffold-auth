@@ -1,0 +1,17 @@
+# The bound on a rate limiter's buckets (internal/ratelimit/ratelimit.go)
+
+- id: SM236
+  control: "At the bound, a bucket that has refilled is forgotten before one that has not."
+  row: G28
+  asvs: V2.4.1
+  file: internal/ratelimit/ratelimit.go
+  package: ./internal/ratelimit
+  tests:
+    - TestEvictionPrefersARefilledBucket
+  find: |
+    		if l.tokensAt(b, now) >= l.count {
+    			victim = b
+    			break
+    		}
+  replace: |
+    	// removed

@@ -145,6 +145,7 @@ func (w *restoreWorld) admits(tok string) bool {
 // made since the backup are made again, and the restore is in the admin log
 // and emailed to the administrators. A later restart is not a restore.
 func TestRestoreSignsEveryoneOut(t *testing.T) {
+	standardOnly(t)
 	ctx := context.Background()
 	w := newRestoreWorld(t)
 	if n := w.restoreEvents(); n != 0 {

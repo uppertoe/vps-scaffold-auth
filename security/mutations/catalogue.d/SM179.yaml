@@ -1,0 +1,14 @@
+# The deploy check's smoke session: groupsStale (internal/server/sessions_end.go)
+
+- id: SM179
+  control: "A smoke session is never renewed when membership changes."
+  row: G93
+  asvs: V8.2.1
+  file: internal/server/sessions_end.go
+  package: ./internal/server
+  tests:
+    - TestSmokeSessionNotRenewed
+  find: |
+    	if id.Kind == session.KindBreakGlass || id.Kind == session.KindSmoke {
+  replace: |
+    	if id.Kind == session.KindBreakGlass {

@@ -1,0 +1,14 @@
+# /request limited by the whole client address (internal/server/signin_code.go)
+
+- id: SM198
+  control: "Code requests are limited per IPv6 /64, not per address."
+  row: C8
+  asvs: V2.4.1
+  file: internal/server/signin_code.go
+  package: ./internal/server
+  tests:
+    - TestRequestLimitKeyedByPrefix
+  find: |
+    	if !s.ipLimiter.Allow(clientKey(r)) {
+  replace: |
+    	if !s.ipLimiter.Allow(clientIP(r)) {

@@ -17,6 +17,7 @@ import (
 // Found in review: an administrator's passkey added while TOTP_ENABLED=false
 // was stored admin grade, and skipped the second factor once TOTP was on.
 func TestPasskeyAddedWhileTOTPOffIsNotAdminGrade(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil) // TOTP off (the default)
 	c := newClient(t, srv.Handler())
 	a := passkeytest.New()
@@ -41,6 +42,7 @@ func TestPasskeyAddedWhileTOTPOffIsNotAdminGrade(t *testing.T) {
 // removed passkey kept them until the cookie expired. Removing the passkey
 // now deletes the sessions it started.
 func TestRemovedPasskeyLosesAdminPagesAtOnce(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	start := time.Now()
 	srv.now = func() time.Time { return start }
@@ -66,6 +68,7 @@ func TestRemovedPasskeyLosesAdminPagesAtOnce(t *testing.T) {
 // sign-in, so a thief holding one passkey could add their own, which would
 // survive the stolen one's removal. Only an emailed code is recent enough.
 func TestAPasskeySessionCannotAddAnotherPasskey(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	start := time.Now()
 	srv.now = func() time.Time { return start }
@@ -101,6 +104,7 @@ func TestAPasskeySessionCannotAddAnotherPasskey(t *testing.T) {
 // the ceremony, so posts with no ceremony spent the account's attempts. The
 // code is now checked only on the confirmation page.
 func TestRegistrationPostsDoNotSpendAdminCodeAttempts(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	srv.cfg.TOTPEnabled = true
 	secret := provisionTOTP(t, srv, "admin@example.com")

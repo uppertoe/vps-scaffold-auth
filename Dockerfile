@@ -9,8 +9,13 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
+# The build: standard, or demo for a demonstration gateway (-tags demo).
+# scripts/build-tags.sh refuses any other value, and the runtime stage's
+# label names the same build.
+ARG GATEWAY_BUILD=standard
 # Pure-Go, statically linked, stripped.
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/auth .
+RUN tags="$(sh scripts/build-tags.sh "$GATEWAY_BUILD")" && \
+    CGO_ENABLED=0 go build -trimpath -tags "$tags" -ldflags="-s -w" -o /out/auth .
 
 # Pre-create the data dir owned by the nonroot uid. When an empty named volume
 # is mounted here, Docker copies this ownership onto it, so the service can
@@ -25,6 +30,8 @@ FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c
 COPY --from=build /out/auth /app
 COPY --from=build --chown=65532:65532 /data /data
 COPY --from=build --chown=65532:65532 /guard /guard
+ARG GATEWAY_BUILD=standard
+LABEL org.backbar.gateway.build=$GATEWAY_BUILD
 USER nonroot:nonroot
 # A soft memory ceiling below the compose file's 128 MiB mem_limit, so Go
 # collects garbage harder before the container is killed. An operator's own

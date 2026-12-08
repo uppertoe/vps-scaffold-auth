@@ -10,6 +10,7 @@ import (
 )
 
 func TestRemovedAppPageGivesNothingOnReviewOrEdit(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	mustDomainGroup(t, srv, "staff", "example.com")
 	mustAssign(t, srv, store.RoleAssignment{App: "cms", Role: "editor", Kind: store.AssignPerson, Ref: "daniel@example.org", How: store.AssignedByAdmin})

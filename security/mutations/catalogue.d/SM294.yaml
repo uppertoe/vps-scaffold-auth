@@ -1,0 +1,15 @@
+# The demonstration sign-in (G98)
+
+- id: SM294
+  control: "The capture listener is on the Front desk network."
+  row: G98
+  asvs: V8.2.1
+  file: internal/config/build_demo.go
+  package: ./internal/config
+  tags: demo
+  tests:
+    - TestDemoBuildPersonasAPISettings
+  find: |
+    	} else if ca, err := netip.ParseAddr(ch); err != nil || ca.Is4In6() || ca.Zone() != "" || !subnet.Contains(ca) || cp == "" {
+  replace: |
+    	} else if ca, err := netip.ParseAddr(ch); err != nil || ca.Is4In6() || ca.Zone() != "" || cp == "" {

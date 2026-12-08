@@ -55,11 +55,17 @@ type Server struct {
 	// passkeyChallenges makes each passkey challenge single-use (passkeys.go).
 	passkeyChallenges *challengeGuard
 	// powUsed makes each proof-of-work challenge single-use (pow.go).
-	powUsed      *powGuard
-	access       *accessAudit
-	roleUse      *roleUseLog    // each person's last admission to each app (access_review.go)
-	members      *membersAPI    // the members endpoint (see members_api.go)
-	live         *liveSessions  // the signed-in sessions (see sessions.go)
+	powUsed *powGuard
+	access  *accessAudit
+	roleUse *roleUseLog // each person's last admission to each app (access_review.go)
+	// wsUse is each person's last admission to each workspace
+	// (workspaces.go), for the access review.
+	wsUse   workspaceUseLog
+	members *membersAPI   // the members endpoint (see members_api.go)
+	live    *liveSessions // the signed-in sessions (see sessions.go)
+	// personas is a demonstration build's personas API (personas_demo.go);
+	// an empty struct in the standard build.
+	personas     personasField
 	mailSlots    chan struct{}  // emails being sent (see sendMail)
 	noticeSlots  chan struct{}  // security notices being sent (see sendNotice)
 	renders      *renderLimiter // drawing slots, renderSlots outside tests (render_slots.go)
@@ -93,6 +99,9 @@ type Server struct {
 	// plainWebhookWarned is set once the warning about an http card-use
 	// webhook has been logged, so it is logged once per process start.
 	plainWebhookWarned atomic.Bool
+	// alertBuilding, when set (tests only), is called as each administrator's
+	// code alert is built (adminAlert).
+	alertBuilding func()
 }
 
 // New constructs a Server from its dependencies.
@@ -129,17 +138,17 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 		sessions:      session.NewManager(cfg.SessionSecret, cfg.SessionTTL, cfg.SessionRenew, cfg.CookieDomain, !cfg.CookieInsecure),
 		policy:        authz.NewPolicy(cfg.AdminEmails),
 		secrets:       p.secrets,
-		emailLimiter:  limiter(cfg.RateLimitPerEmail),
-		emailCeiling:  limiter(cfg.RateLimitPerEmailCeiling),
-		emailDaily:    limiter(cfg.RateLimitPerEmailDaily),
-		sendsPerIP:    limiter(cfg.RateLimitSendsPerIP),
-		ipLimiter:     limiter(cfg.RateLimitPerIP),
-		wrongCodes:    limiter(cfg.RateLimitWrongCodesPerIP),
-		breakLimiter:  limiter(cfg.RateLimitBreakGlassPerIP),
-		viewLimiter:   limiter(cfg.RateLimitBreakGlassPerIP),
-		logoLimiter:   limiter(cfg.RateLimitBreakGlassPerIP),
+		emailLimiter:  limiter("per_email", cfg.RateLimitPerEmail),
+		emailCeiling:  limiter("per_email_ceiling", cfg.RateLimitPerEmailCeiling),
+		emailDaily:    limiter("per_email_daily", cfg.RateLimitPerEmailDaily),
+		sendsPerIP:    limiter("sends_per_ip", cfg.RateLimitSendsPerIP),
+		ipLimiter:     limiter("per_ip", cfg.RateLimitPerIP),
+		wrongCodes:    limiter("wrong_codes_per_ip", cfg.RateLimitWrongCodesPerIP),
+		breakLimiter:  limiter("break_glass_per_ip", cfg.RateLimitBreakGlassPerIP),
+		viewLimiter:   limiter("card_view_per_ip", cfg.RateLimitBreakGlassPerIP),
+		logoLimiter:   limiter("card_logo_per_ip", cfg.RateLimitBreakGlassPerIP),
 		refusals:      newRefusalLog(),
-		inviteLimiter: limiter(cfg.RateLimitPerIP),
+		inviteLimiter: limiter("invite_per_ip", cfg.RateLimitPerIP),
 		access:        newAccessAudit(st, cfg.AuditRetention),
 		roleUse:       newRoleUseLog(st),
 		members:       newMembersAPI(cfg.MemberReaders),
@@ -173,7 +182,7 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 	// session can match an old token. A page with no session binds to ""
 	// as before; break-glass activation refuses that case itself.
 	s.sessions.Subject = func(r *http.Request, now time.Time) string {
-		if x, _, _, err := s.resolveSession(r, now); err == nil && x != nil {
+		if x, _, _, err := s.resolveSession(r, now); err == nil && x != nil && x.Kind != session.KindSmoke {
 			return "session:" + strconv.FormatInt(x.ID, 10)
 		}
 		return ""
@@ -195,6 +204,8 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 	s.warnPlainWebhookAtStart(context.Background())
 	s.logRetiredSettings(logPrintf)
 	s.logSigner(logPrintf)
+	s.warnTenantRows(logPrintf)
+	s.warnWorkspaces(context.Background(), logPrintf)
 	s.logDomainGroupReads(context.Background())
 	s.clearStaleReaderApprovals(context.Background())
 	if cfg.LogDecisions {
@@ -227,10 +238,15 @@ func (s *Server) logRetiredSettings(logf func(string, ...any)) {
 	}
 }
 
-// limiter builds a limiter from a rate limit of the configuration
-// (config.FillRateLimits has given every one a value).
-func limiter(rl config.RateLimit) *ratelimit.Limiter {
-	return ratelimit.New(rl.Count, rl.Window)
+// limiter builds a limiter, named for its warnings, from a rate limit of the
+// configuration (config.FillRateLimits has given every one a value). Every
+// limiter holds at most ratelimit.DefaultMaxKeys buckets. Each is keyed by
+// something a client chooses without bound: an address it types, an address
+// with its client key (limitKey), or a client key alone, which over IPv6 is a
+// /64 that a holder of a larger prefix can vary freely. The bound, not the key
+// space, caps their memory.
+func limiter(name string, rl config.RateLimit) *ratelimit.Limiter {
+	return ratelimit.New(rl.Count, rl.Window, ratelimit.WithName(name))
 }
 
 // Handler returns the root http.Handler.
@@ -245,14 +261,19 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /resend-code", s.handleResendCode)
 	mux.HandleFunc("GET /code.js", s.handleCodeScript)
 	mux.HandleFunc("GET /pow-worker.js", s.handlePowWorker)
-	mux.HandleFunc("GET /totp", s.handleStepUp)
-	mux.HandleFunc("POST /totp", s.handleTOTP)
-	// Setting up an authenticator at the admin door (totp_setup.go).
-	mux.HandleFunc("POST /totp/setup", s.handleTOTPSetup)
-	mux.HandleFunc("POST /totp/setup/confirm", s.handleTOTPSetupConfirm)
+	if adminPages {
+		mux.HandleFunc("GET /totp", s.handleStepUp)
+		mux.HandleFunc("POST /totp", s.handleTOTP)
+		// Setting up an authenticator at the admin door (totp_setup.go).
+		mux.HandleFunc("POST /totp/setup", s.handleTOTPSetup)
+		mux.HandleFunc("POST /totp/setup/confirm", s.handleTOTPSetupConfirm)
+	}
 	mux.HandleFunc("GET /logout", s.handleLogoutConfirm)
 	mux.HandleFunc("POST /logout", s.handleLogout)
 	mux.HandleFunc("GET /healthz", s.handleHealthz)
+	// The deploy check's session (smoke.go): every method, so that any
+	// request it refuses is answered 404, as an absent route is.
+	mux.HandleFunc("/smoke-session", s.handleSmokeSession)
 	mux.HandleFunc("GET /denied", s.handleDenied)
 	mux.HandleFunc("GET /welcome", s.handleWelcome)
 	mux.HandleFunc("GET "+signedInPath, s.handleSignedIn)
@@ -283,21 +304,29 @@ func (s *Server) routes() http.Handler {
 	// A guest deletes their own account (account_delete.go).
 	mux.HandleFunc("GET /account/delete", s.handleAccountDeletePage)
 	mux.HandleFunc("POST /account/delete", s.handleAccountDelete)
+	// The choice of workspace in a @tenant app (workspaces.go).
+	mux.HandleFunc("GET /workspace", s.handleWorkspace) // workspacePath
+	mux.HandleFunc("POST /workspace", s.handleWorkspaceChoose)
 
 	// Admin subtree: one gate wraps the whole /admin/ tree. The inner mux
 	// matches on the full path, so no prefix stripping is needed.
-	admin := http.NewServeMux()
-	s.adminRoutes(admin)
-	mux.Handle("/admin/", s.requireAdmin(admin))
-	// Bare /admin (no trailing slash) redirects into the gated subtree.
-	mux.HandleFunc("GET /admin", func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/admin/", http.StatusFound)
-	})
+	if adminPages {
+		admin := http.NewServeMux()
+		s.adminRoutes(admin)
+		mux.Handle("/admin/", s.requireAdmin(admin))
+		// Bare /admin (no trailing slash) redirects into the gated subtree.
+		mux.HandleFunc("GET /admin", func(w http.ResponseWriter, r *http.Request) {
+			http.Redirect(w, r, "/admin/", http.StatusFound)
+		})
+	}
 
 	// Catch-all (all methods) so it doesn't conflict with the /admin/ subtree
 	// pattern under the Go 1.22 mux precedence rules.
 	mux.HandleFunc("/", s.handleRoot)
-	return s.securityHeaders(limitBodies(mux))
+	// A demonstration build's own routes, and the routes it closes
+	// (signin_demo.go); nothing in the standard build.
+	s.demoRoutes(mux)
+	return s.securityHeaders(s.demoFilter(limitBodies(mux)))
 }
 
 // Request-body ceilings. A sign-in form is a few hundred bytes; the admin
@@ -374,7 +403,10 @@ func (s *Server) securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("X-Frame-Options", "DENY")
+		// X-Frame-Options: DENY in the standard build; a demonstration build
+		// sends none and lets the Front desk frame its sign-in pages
+		// (frameHeaders, signin_demo.go).
+		w = s.frameHeaders(w, r)
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Cache-Control", "no-store")
 		h.Set("Content-Security-Policy", s.csp)

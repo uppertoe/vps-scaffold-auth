@@ -1,0 +1,16 @@
+# A @tenant app keeps its card role (internal/roles/manifest.go)
+
+- id: SM420
+  control: "A @tenant app's @card-role line is skipped, so no card holds a role in it."
+  row: G99
+  asvs: V8.2.1
+  file: internal/roles/manifest.go
+  package: ./internal/roles
+  tests:
+    - TestTenantLine
+  find: |
+    	case lineCardRole:
+    		if a.Tenant {
+  replace: |
+    	case lineCardRole:
+    		if false {

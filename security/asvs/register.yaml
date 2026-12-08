@@ -317,15 +317,22 @@
     - test TestRenderSlotsBoundConcurrentDrawings
     - test TestPoWNewDeviceSignsInWhilePaused
     - test TestCodeRequestsLimitedPerAddress
+    - test TestSprayIsBoundedByMaxKeys
     - row G15
     - row G24
     - row G60
     - row G62
+    - row G28
     - mutation SM09
     - mutation SM10
     - mutation SM86
     - mutation SM88
-  note: "Code requests, mail sends, guesses, uploads and drawings are limited per address, per network and in total. The mutation catalogue found that no test held the per-network limit on code requests (SM10); TestCodeRequestsLimitedPerAddress now holds it."
+    - mutation SM225
+    - mutation SM226
+    - mutation SM227
+    - mutation SM230
+    - mutation SM231
+  note: "Code requests, mail sends, guesses, uploads and drawings are limited per address, per network and in total. The mutation catalogue found that no test held the per-network limit on code requests (SM10); TestCodeRequestsLimitedPerAddress now holds it. Each in-memory limiter holds at most 50,000 buckets, keeps the deficit of a bucket it forgets, and refuses a new key only when every bucket is spent (G28)."
 - id: V2.4.2
   level: 3
   status: not-applicable
@@ -1086,6 +1093,10 @@
   level: 2
   status: reviewed
   evidence:
+    - test TestUpstreamOrigins
+    - test TestUpstreamCOSEEncodings
+    - test TestUpstreamCounterRule
+    - test TestUpstreamRealDevices
     - row C15
     - row C16
     - doc design-docs/how-it-works.md
@@ -1134,7 +1145,9 @@
   evidence:
     - test TestSessionMaxAge
     - test TestOldCookieGainsNoTime
-  note: "No session outlives SESSION_MAX_AGE from sign-in, however often it renews."
+    - test TestSmokeSessionExpires
+    - mutation SM178
+  note: "No session outlives SESSION_MAX_AGE from sign-in, however often it renews. The deploy check's smoke session lives two minutes and is never renewed (G93)."
 - id: V7.4.1
   level: 1
   status: automated
@@ -1320,6 +1333,16 @@
     - test TestDecisionInputMapsEverySessionKind
     - mutation SM170
     - mutation SM171
+    - test TestSmokeSessionRefusedAtEveryGuard
+    - test TestSmokeMintOnlyFromLoopback
+    - row G93
+    - mutation SM172
+    - mutation SM173
+    - mutation SM174
+    - mutation SM175
+    - mutation SM176
+    - mutation SM177
+    - mutation SM179
   note: "Admin pages need the admin tier, and each app path admits only its declared role. A role given to one person and unused for 180 days is removed after a notice, so a person's explicit permissions do not outlast their use (G86). The mutation catalogue found two checks that no test held alone: the refusal of a guard naming an undeclared role, which the role check behind it also refuses (SM39), and the refusal to delete the account of an address added to ADMIN_EMAILS while it held a guest session (SM54). TestUndeclaredRoleGuardIsRefusedAsAGuard and a case of TestAccountDeleteChecksEachRefuseAlone now hold them."
 - id: V8.2.2
   level: 1
@@ -2002,7 +2025,10 @@
   status: automated
   evidence:
     - test TestLoadLogBackendRequiresInsecure
-  note: "No pprof or debug handler is linked, and the log mail backend is refused outside development."
+    - test TestStandardBuildHasNoDemoPackage
+    - test TestStandardBuildRefusesDemoSettings
+    - row G95
+  note: "No pprof or debug handler is linked, the log mail backend is refused outside development, and the standard build holds no demonstration code and refuses every demonstration setting."
 - id: V13.4.3
   level: 2
   status: reviewed

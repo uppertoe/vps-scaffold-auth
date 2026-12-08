@@ -113,7 +113,7 @@ func TestRegistrationRefusals(t *testing.T) {
 		}, passkey.ErrKey},
 		"trailing bytes without the extensions flag": {func(r *passkey.Registration, ch []byte) {
 			r.AuthenticatorData = append(r.AuthenticatorData, 0x00)
-		}, passkey.ErrKey},
+		}, passkey.ErrAuthData},
 	} {
 		t.Run(name, func(t *testing.T) {
 			ch := challenge()

@@ -144,6 +144,7 @@ func wantOut(t *testing.T, page, what string, unwanted ...string) {
 // A person, from the People page: each step in turn, then Save, which
 // returns to the person.
 func TestGivePersonEndToEnd(t *testing.T) {
+	standardOnly(t)
 	srv, sender, c := giveServer(t)
 	back := "person:new@partner.org"
 	q := url.Values{"person": {"New@Partner.org"}, "back": {back}}
@@ -201,6 +202,7 @@ func TestGivePersonEndToEnd(t *testing.T) {
 // A person with no end date skips nothing; the same person again with an
 // end date is told the end changes.
 func TestGivePersonNoEnd(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := giveServer(t)
 	res := giveSave(t, c, url.Values{"kind": {"person"}, "ref": {"amy@example.com"}, "app": {"planka"}, "role": {"user"}, "end": {"none"}})
 	if res.StatusCode != http.StatusFound || res.Header.Get("Location") != "/admin/people?email=amy%40example.com" {
@@ -217,6 +219,7 @@ func TestGivePersonNoEnd(t *testing.T) {
 
 // A list: no How long, what changes in numbers, and the return to the list.
 func TestGiveListEndToEnd(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := giveServer(t)
 	mustAssign(t, srv, store.RoleAssignment{App: "planka", Role: "user", Kind: store.AssignPerson, Ref: "amy@example.com", How: store.AssignedByAdmin})
 	q := url.Values{"kind": {"list"}, "ref": {"team"}, "back": {"group:team"}, "app": {"planka"}}
@@ -244,6 +247,7 @@ func TestGiveListEndToEnd(t *testing.T) {
 
 // A list that other apps use says so, and how many already have access.
 func TestGiveListOtherAppsAndCounts(t *testing.T) {
+	standardOnly(t)
 	_, _, c := giveServer(t)
 	page := givePage(t, c, url.Values{"kind": {"list"}, "ref": {"fellows"}, "app": {"planka"}, "role": {"user"}})
 	wantIn(t, page, "fellows",
@@ -254,6 +258,7 @@ func TestGiveListOtherAppsAndCounts(t *testing.T) {
 // Everyone at a domain: what changes, the warning that the domain becomes
 // staff, and the return to the app the flow was opened from.
 func TestGiveDomainEndToEnd(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := giveServer(t)
 	page := givePage(t, c, url.Values{"app": {"planka"}, "back": {"app:planka"}})
 	wantIn(t, page, "step 1 from the app", msgGiveWhoHead, `name="app" value="planka"`)
@@ -279,6 +284,7 @@ func TestGiveDomainEndToEnd(t *testing.T) {
 // Save refuses every change the flow would not offer, whatever its fields
 // say, and saves nothing.
 func TestGiveRefusals(t *testing.T) {
+	standardOnly(t)
 	srv, sender, c := giveServer(t)
 	before := len(assignmentsOf(t, srv))
 	future := time.Now().AddDate(0, 1, 0).Format("2006-01-02")
@@ -347,6 +353,7 @@ func withCSRF(t *testing.T, c *client, form url.Values) url.Values {
 
 // Save needs the form token, and the flow is for administrators only.
 func TestGiveCSRFAndAdminOnly(t *testing.T) {
+	standardOnly(t)
 	srv, sender, c := giveServer(t)
 	form := url.Values{"kind": {"list"}, "ref": {"team"}, "app": {"planka"}, "role": {"user"}}
 	if rec := c.postForm(givePath, form); rec.Code != http.StatusForbidden {
@@ -373,6 +380,7 @@ func TestGiveCSRFAndAdminOnly(t *testing.T) {
 
 // Walking every step, Check included, changes nothing.
 func TestGiveNoChangeBeforeSave(t *testing.T) {
+	standardOnly(t)
 	srv, sender, c := giveServer(t)
 	before := assignmentsOf(t, srv)
 	sender.reset()
@@ -406,6 +414,7 @@ func TestGiveNoChangeBeforeSave(t *testing.T) {
 // The flow's Save records and emails a change exactly as the app page's
 // Save does.
 func TestGiveMatchesAppPageSave(t *testing.T) {
+	standardOnly(t)
 	srv, sender, c := giveServer(t)
 	day := time.Now().AddDate(0, 3, 0).In(srv.tzloc()).Format("2006-01-02")
 
@@ -451,6 +460,7 @@ func TestGiveMatchesAppPageSave(t *testing.T) {
 
 // Every way into the flow names what it knows, and lands on the right step.
 func TestGiveEntryPoints(t *testing.T) {
+	standardOnly(t)
 	_, _, c := giveServer(t)
 	for _, tc := range []struct {
 		page, href, step string
@@ -495,6 +505,7 @@ func TestGiveEntryPoints(t *testing.T) {
 // has people on it who are not staff, with the guided flow's wording, at
 // review and again at save; nothing is saved.
 func TestAppPageRefusesStaffOnlyRoleForListWithOutsiders(t *testing.T) {
+	standardOnly(t)
 	srv, sender, c := giveServer(t)
 	before := len(assignmentsOf(t, srv))
 	sender.reset()
@@ -526,6 +537,7 @@ func TestAppPageRefusesStaffOnlyRoleForListWithOutsiders(t *testing.T) {
 // A list a feed fills is warned of, not refused, on the app page as in the
 // guided flow.
 func TestAppPageWarnsOfFeedListWithOutsiders(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := giveServer(t)
 	srv.feeds.feeds["fellows"] = config.GroupFeed{Group: "fellows", URL: "https://feed.invalid/", Token: testFeedToken}
 	srv.forgetRoles()
@@ -547,6 +559,7 @@ func TestAppPageWarnsOfFeedListWithOutsiders(t *testing.T) {
 // refused, with nothing written, logged or sent. A different end can be
 // saved.
 func TestGiveNothingToChange(t *testing.T) {
+	standardOnly(t)
 	srv, sender, c := giveServer(t)
 	day := time.Now().AddDate(0, 2, 0).In(srv.tzloc()).Format("2006-01-02")
 	ch, msg := srv.personChange(srv.appRoles.Apps["planka"], "owner", "amy@example.com", day)
@@ -590,6 +603,7 @@ func TestGiveNothingToChange(t *testing.T) {
 // A who or a last day longer than any real one is refused, not cut short:
 // cut, it could name a different address or day.
 func TestGiveRefusesOverLongInput(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := giveServer(t)
 	before := len(assignmentsOf(t, srv))
 	// Cut to 254, this is a whole address, "amy@example.aaa…".
@@ -628,6 +642,7 @@ func TestGiveRefusesOverLongInput(t *testing.T) {
 // A forged give to a part address on the app page's save is refused by
 // giveRefusal's whole-address test: nothing is saved, logged or sent.
 func TestAppPageSaveRefusesForgedPartAddress(t *testing.T) {
+	standardOnly(t)
 	srv, sender, c := giveServer(t)
 	before := len(assignmentsOf(t, srv))
 	sender.reset()
@@ -658,6 +673,7 @@ func (failingMembers) GroupMembersResolved(context.Context, string) ([]string, b
 // The hand-kept-list rule fails closed: when the list's members cannot be
 // read, a role other than User is refused.
 func TestGiveRefusalFailsClosedOnStoreError(t *testing.T) {
+	standardOnly(t)
 	srv, _, _ := giveServer(t)
 	ctx := context.Background()
 	w, err := srv.loadRolesWorld(ctx)
@@ -680,6 +696,7 @@ func TestGiveRefusalFailsClosedOnStoreError(t *testing.T) {
 // A list that is already staff only does not count its outsiders as
 // members, so another role other than User can be given to it.
 func TestGiveRefusalAllowsAStaffOnlyListWithOutsiders(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := giveServer(t)
 	ctx := context.Background()
 	mustAssign(t, srv, store.RoleAssignment{App: "planka", Role: "admin", Kind: store.AssignList, Ref: "fellows"})
@@ -701,6 +718,7 @@ func TestGiveRefusalAllowsAStaffOnlyListWithOutsiders(t *testing.T) {
 // The flow's role list reads a list's members once, however many roles it
 // shows.
 func TestGiveRoleListReadsTheListOnce(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := giveServer(t)
 	counting := &countingMembers{Store: srv.store}
 	srv.store = counting

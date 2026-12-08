@@ -1,0 +1,14 @@
+# The bound on a rate limiter's buckets (internal/ratelimit/ratelimit.go)
+
+- id: SM234
+  control: "The administrators are told an address reached its daily send limit only when it did, not when the daily limiter was full."
+  row: G28
+  asvs: V2.4.1
+  file: internal/server/signin_code.go
+  package: ./internal/server
+  tests:
+    - TestNoDailyAlertWhenTheLimiterIsFull
+  find: |
+    			if out == ratelimit.OverLimit {
+  replace: |
+    			if out != ratelimit.Allowed {

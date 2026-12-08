@@ -63,11 +63,16 @@ func (s *SQLite) openSchema() error {
 		}
 	}
 	// Tables added after the baseline, made at every open (totpSetupSchema).
-	if _, err := tx.Exec(totpSetupSchema + endedSessionSchema + wrongCodeDaySchema + resealSchema + keyCheckSchema + newBrowserSchema + accessReviewSchema + scanLogoSchema + restoreGuardSchema); err != nil {
+	if _, err := tx.Exec(totpSetupSchema + endedSessionSchema + wrongCodeDaySchema + resealSchema + keyCheckSchema + newBrowserSchema + accessReviewSchema + scanLogoSchema + restoreGuardSchema + workspaceSchema); err != nil {
 		return err
 	}
 	// Columns added after the baseline, added at every open when missing.
 	if err := addLaterColumns(tx); err != nil {
+		return err
+	}
+	// A demonstration build marks its database; the standard build writes
+	// nothing here.
+	if err := markDemo(tx); err != nil {
 		return err
 	}
 	if err := seedDesign(tx); err != nil {
@@ -95,6 +100,11 @@ func (s *SQLite) checkVersion() (int, error) {
 	}
 	var tables int
 	if err := s.db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`).Scan(&tables); err != nil {
+		return v, err
+	}
+	// A demonstration database and a standard one are refused by the other
+	// build, before anything else is said about them (demo_marker.go).
+	if err := checkDemoMarker(s.db, tables == 0); err != nil {
 		return v, err
 	}
 	if v == SchemaVersion || tables > 0 {
@@ -150,6 +160,11 @@ var laterColumns = []struct{ table, column, def string }{
 	// which earlier builds of the guard's table lack.
 	{"restore_guard", "incomplete_since", "INTEGER NOT NULL DEFAULT 0"},
 	{"restore_guard", "incomplete_gen", "INTEGER NOT NULL DEFAULT 0"},
+	// The workspace a session belongs to, for the signed note's tenant
+	// claim; '' for none. Only a demonstration build's sign-in writes one,
+	// and the standard build refuses a session that has one
+	// (loadSessions in the server).
+	{"sessions", "tenant", "TEXT NOT NULL DEFAULT ''"},
 }
 
 // addLaterColumns adds each of laterColumns that the database lacks.

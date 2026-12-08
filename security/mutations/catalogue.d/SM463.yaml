@@ -1,0 +1,17 @@
+# A workspace role the review removed is still held from the cache (internal/server/workspace_review.go)
+
+- id: SM463
+  control: "A workspace role the access review removes stops counting at once: the role cache is dropped."
+  row: G99
+  asvs: V8.2.1
+  file: internal/server/workspace_review.go
+  package: ./internal/server
+  tests:
+    - TestWorkspaceReviewClockPerWorkspace
+  find: |
+    	if len(removed) > 0 {
+    		s.forgetRoles()
+    	}
+  replace: |
+    	if len(removed) > 0 {
+    	}

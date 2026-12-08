@@ -1,0 +1,14 @@
+# Logged refusals counted by the whole client address (internal/server/refusal_log.go)
+
+- id: SM216
+  control: "One IPv6 /64 may log only a few refusals of a kind in a window."
+  row: C8
+  asvs: V16.4.1
+  file: internal/server/refusal_log.go
+  package: ./internal/server
+  tests:
+    - TestRefusalLogKeyedByPrefix
+  find: |
+    s.refusals.allow(kind, limitKey(client), s.now())
+  replace: |
+    s.refusals.allow(kind, client, s.now())

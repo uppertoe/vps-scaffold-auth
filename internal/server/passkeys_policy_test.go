@@ -43,6 +43,7 @@ func storeAlgPasskey(t *testing.T, srv *Server, email string, alg int, adminGrad
 // outside the policy is not asked for it at the door, it is not counted as an
 // admin passkey, and a new one is offered after the code.
 func TestUnlistedAdminPasskeyOnAPhoneIsNotUsable(t *testing.T) {
+	standardOnly(t)
 	for _, alg := range policyAlgs {
 		t.Run(fmt.Sprint(alg), func(t *testing.T) {
 			usable := passkey.Allowed(alg)
@@ -67,6 +68,7 @@ func TestUnlistedAdminPasskeyOnAPhoneIsNotUsable(t *testing.T) {
 // A computer holding an admin passkey whose algorithm is outside the policy
 // is not asked for it at the door, and is offered its own after the code.
 func TestUnlistedAdminPasskeyOnAComputerIsNotUsable(t *testing.T) {
+	standardOnly(t)
 	for _, alg := range policyAlgs {
 		t.Run(fmt.Sprint(alg), func(t *testing.T) {
 			usable := passkey.Allowed(alg)
@@ -92,6 +94,7 @@ func TestUnlistedAdminPasskeyOnAComputerIsNotUsable(t *testing.T) {
 // Registration's excludeCredentials leaves out a passkey whose algorithm is
 // outside the policy, so the device holding it may replace it.
 func TestUnlistedPasskeyIsNotExcluded(t *testing.T) {
+	standardOnly(t)
 	for _, alg := range policyAlgs {
 		t.Run(fmt.Sprint(alg), func(t *testing.T) {
 			srv, sender := pkServer(t, nil)
@@ -116,6 +119,7 @@ func TestUnlistedPasskeyIsNotExcluded(t *testing.T) {
 // logged with its own outcome, apart from a bad signature; the page and the
 // auth event, which the admin pages show, are those of a refused passkey.
 func TestUnlistedAlgorithmIsLoggedApart(t *testing.T) {
+	standardOnly(t)
 	for _, tc := range []struct {
 		alg     int
 		badSig  bool

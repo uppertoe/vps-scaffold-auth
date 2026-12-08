@@ -28,7 +28,9 @@ func (m *Manager) flowName(base string) string {
 // clearFlow, after that date.
 func (m *Manager) flowCookie(r *http.Request, base string) (*http.Cookie, error) {
 	c, err := r.Cookie(m.flowName(base))
-	if err == nil || !m.secure {
+	// A demonstration build never had the old names, so it never reads
+	// them (legacyFlowNames, build_*.go).
+	if err == nil || !m.secure || !legacyFlowNames {
 		return c, err
 	}
 	return r.Cookie(base)

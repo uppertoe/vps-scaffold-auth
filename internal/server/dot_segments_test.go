@@ -45,6 +45,7 @@ func TestHasDotSegment(t *testing.T) {
 // page, and a network admits nobody; the same path without the dot segment is
 // admitted.
 func TestVerifyRefusesDotSegments(t *testing.T) {
+	standardOnly(t)
 	srv, sender := rolesServer(t, "rdh=10.0.0.0/8")
 	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
 	at := func(uri string) map[string]string {

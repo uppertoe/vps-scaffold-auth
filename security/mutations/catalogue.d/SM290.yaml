@@ -1,0 +1,15 @@
+# The demonstration sign-in (G98)
+
+- id: SM290
+  control: "Only the sign-in pages may be framed."
+  row: G98
+  asvs: V8.2.1
+  file: internal/server/signin_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestDemoFraming
+  find: |
+    	"/login": true, "/demo/start": true,
+  replace: |
+    	"/login": true, "/welcome": true, "/demo/start": true,

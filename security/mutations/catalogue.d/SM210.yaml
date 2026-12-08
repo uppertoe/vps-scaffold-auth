@@ -1,0 +1,14 @@
+# "Send a new code" limited by the whole client address (internal/server/code_entry.go)
+
+- id: SM210
+  control: "\"Send a new code\" is limited per IPv6 /64."
+  row: C8
+  asvs: V2.4.1
+  file: internal/server/code_entry.go
+  package: ./internal/server
+  tests:
+    - TestOtherLimitsKeyedByPrefix
+  find: |
+    	if !s.ipLimiter.Allow(clientKey(r)) {
+  replace: |
+    	if !s.ipLimiter.Allow(clientIP(r)) {

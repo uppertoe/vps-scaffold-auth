@@ -63,11 +63,11 @@ func emailSamples(t *testing.T) []emailSample {
 	add("session-ended", srv.ownSessionsEndedEmail(who, []store.Session{{Device: "Firefox on Windows"}}, false, "Safari on iPhone", now))
 	add("account-deleted", srv.accountDeletedEmail(who, now))
 	add("authenticator-set-up", srv.authenticatorSetUpEmail(admin, now))
-	add("alert-daily-ceiling", srv.codeAlertEmail(admin, who, codeAlertDaily, now))
-	add("alert-code-destroyed", srv.codeAlertEmail(admin, who, codeAlertBurned, now))
-	add("alert-daily-wrong", srv.codeAlertEmail(admin, who, codeAlertDailyWrong, now))
-	add("alert-overflow", srv.codeAlertOverflowEmail(admin, now))
-	add("alert-site-paused", srv.sitePausedEmail(admin, now))
+	add("alert-daily-ceiling", srv.codeAlertEmail(admin, srv.publicOrigin(), who, codeAlertDaily, now))
+	add("alert-code-destroyed", srv.codeAlertEmail(admin, srv.publicOrigin(), who, codeAlertBurned, now))
+	add("alert-daily-wrong", srv.codeAlertEmail(admin, srv.publicOrigin(), who, codeAlertDailyWrong, now))
+	add("alert-overflow", srv.codeAlertOverflowEmail(admin, srv.publicOrigin(), now))
+	add("alert-site-paused", srv.sitePausedEmail(admin, srv.publicOrigin(), now))
 	// A restore with the ledger reaching back, and one without it.
 	add("restore-detected", srv.restoreEmail(admin,
 		restoreguard.Verdict{Restored: true, Known: true, BackupAt: now.Add(-50 * time.Minute)}, time.Time{},
@@ -96,6 +96,7 @@ func emailSamples(t *testing.T) []emailSample {
 	change("session-one", fmt.Sprintf(msgSessSubjectOne, who), fmt.Sprintf(msgSessLineOne, who, "Safari on iPhone"))
 	change("session-person", fmt.Sprintf(msgSessSubjectPerson, who), fmt.Sprintf(msgSessLinePerson, who))
 	change("session-all", msgSessSubjectAll, fmt.Sprintf(msgSessLineAll, 12))
+	change("workspaces", fmt.Sprintf(msgWsChangeSubject, "Fellowship enquiries"), fmt.Sprintf(msgWsLineAddedTill, "jo.citizen@example.com", "north", "31 January 2027"))
 	change("totp-code", fmt.Sprintf(msgTOTPCodeSubject, "boss@example.com"), fmt.Sprintf(msgTOTPCodeLine, "boss@example.com", "8 December 2026 at 3:04 pm"))
 	change("totp-enrol", fmt.Sprintf(msgTOTPEnrolSubject, "boss@example.com"), fmt.Sprintf(msgTOTPEnrolLineOwn, "boss@example.com"))
 	change("totp-replace", fmt.Sprintf(msgTOTPReplaceSubject, "boss@example.com"), fmt.Sprintf(msgTOTPReplaceLine, "boss@example.com"))
@@ -276,7 +277,7 @@ var sampledBuilders = map[string]string{
 // sampledChangeSubjects are the subjects emailOtherAdmins is called with,
 // each sampled in emailSamples.
 var sampledChangeSubjects = map[string]bool{
-	"msgChangeSubject": true, "msgCardCreatedSubj": true, "msgCardWithdrawSub": true, "msgCardReplaceSubj": true,
+	"msgChangeSubject": true, "msgWsChangeSubject": true, "msgCardCreatedSubj": true, "msgCardWithdrawSub": true, "msgCardReplaceSubj": true,
 	"msgDomainSubject": true, "msgDesignSubject": true, "msgAddressFormSubject": true, "msgSessSubjectOne": true,
 	"msgSessSubjectPerson": true, "msgSessSubjectAll": true, "msgTOTPCodeSubject": true, "msgTOTPEnrolSubject": true,
 	"msgTOTPReplaceSubject": true, "msgTOTPRemoveSubject": true, "msgReaderSubject": true, "msgReaderClearSubject": true,

@@ -173,7 +173,7 @@ func (s *Server) renderInvite(w http.ResponseWriter, status int, p *invitePage) 
 // handleInviteLink is the page the email's link opens. It shows the
 // invitation's state and, while it is open, a button that sends the code.
 func (s *Server) handleInviteLink(w http.ResponseWriter, r *http.Request) {
-	if !s.inviteLimiter.Allow(clientIP(r)) {
+	if !s.inviteLimiter.Allow(clientKey(r)) {
 		s.render(w, http.StatusTooManyRequests, "message", pageData{Title: "Too many requests", Message: "Please wait a little while and try again."})
 		return
 	}
@@ -184,9 +184,10 @@ func (s *Server) handleInviteLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a, known := s.appRoles.Apps[v.App]
-	// An invitation to a role the app now keeps for cards gives nothing, so
-	// its link is answered as one the gateway does not recognise.
-	if !ok || !known || a.CardRole(v.Role) {
+	// An invitation to a role the app now keeps for cards, or to a role of an
+	// app that now uses workspaces, gives nothing, so its link is answered as
+	// one the gateway does not recognise.
+	if !ok || !known || a.CardRole(v.Role) || a.Tenant {
 		s.renderInvite(w, http.StatusNotFound, badInvitePage())
 		return
 	}
@@ -251,7 +252,7 @@ func (s *Server) handleInviteSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := s.now()
-	if !s.ipLimiter.Allow(clientIP(r)) {
+	if !s.ipLimiter.Allow(clientKey(r)) {
 		s.render(w, http.StatusTooManyRequests, "message", pageData{Title: "Too many requests", Message: "Please wait a little while and try again."})
 		return
 	}
@@ -261,7 +262,7 @@ func (s *Server) handleInviteSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a, known := s.appRoles.Apps[v.App]
-	if !ok || !known || a.CardRole(v.Role) {
+	if !ok || !known || a.CardRole(v.Role) || a.Tenant {
 		s.renderInvite(w, http.StatusNotFound, badInvitePage())
 		return
 	}
@@ -339,6 +340,10 @@ func (s *Server) acceptInvite(r *http.Request, id int64, emailAddr string, now t
 	}
 	if s.appRoles.CardRole(v.App, v.Role) {
 		slog.Warn("accept invitation: the role is kept for cards, so it is not accepted", "id", id, "email", logValue(emailAddr), "app", logValue(v.App), "role", logValue(v.Role))
+		return
+	}
+	if s.appRoles.Tenant(v.App) {
+		slog.Warn("accept invitation: the app uses workspaces, so an app-wide role is not accepted", "id", id, "email", logValue(emailAddr), "app", logValue(v.App), "role", logValue(v.Role))
 		return
 	}
 	ev := store.AdminEvent{

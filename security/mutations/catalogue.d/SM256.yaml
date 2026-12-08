@@ -1,0 +1,19 @@
+# The demonstration personas API (G97)
+
+- id: SM256
+  control: "A restore of a database from before a revocation retires the workspace again."
+  row: G97
+  asvs: V8.2.1
+  file: internal/server/personas_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestPersonasRevocationSurvivesARestore
+  find: |
+    		if _, err := r.RetireDemoWorkspace(ctx, args[0], time.Now()); err != nil {
+    			return err
+    		}
+  replace: |
+    		if false {
+    			return nil
+    		}

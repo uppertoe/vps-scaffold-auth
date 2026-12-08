@@ -1,0 +1,20 @@
+# The bound on a rate limiter's buckets (internal/ratelimit/ratelimit.go)
+
+- id: SM229
+  control: "A rate limiter at its bound forgets the least recently seen bucket, so a key in use keeps its bucket and its exact allowance under a spray of new keys."
+  row: G28
+  asvs: V2.4.1
+  file: internal/ratelimit/ratelimit.go
+  package: ./internal/ratelimit
+  tests:
+    - TestKnownKeyServedUnderSpray
+  find: |
+    	l.list(b).remove(b)
+    	b.spent = b.tokens < 1
+    	l.list(b).pushBack(b)
+  replace: |
+    	if spent := b.tokens < 1; spent != b.spent {
+    		l.list(b).remove(b)
+    		b.spent = spent
+    		l.list(b).pushBack(b)
+    	}

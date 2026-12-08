@@ -64,6 +64,10 @@ func testReaders() []testReader {
 		{"card in another app", Reader{Kind: Card, Email: "Other card", Card: card("other", "user", true)}},
 		{"withdrawn card", Reader{Kind: Card, Email: "Lab card 3", Card: card("lab", "user", false)}},
 		{"a session of an unknown kind", Reader{Kind: Unknown, Email: "sam@staff.example", Groups: "user,team,senior"}},
+		// The person-grant bit names the reader under test, so a grant naming
+		// the smoke session's label is among the cases.
+		{"a smoke session", Reader{Kind: Smoke, Email: "smoke:deploy"}},
+		{"a smoke session with a staff address and groups", Reader{Kind: Smoke, Email: "sam@staff.example", Groups: "user,admin,team,senior"}},
 	}
 }
 
@@ -180,6 +184,8 @@ func guardAllowed(m roles.Manifest, g Guard) bool {
 //   - unavailable role data never admits;
 //   - a session of an unknown kind is refused at every guard, whatever the
 //     role data, and never decided as a request with no session;
+//   - a smoke session is refused at every guard, whatever the grants, the
+//     network or the role data, with no refusal line and no recheck;
 //   - an admission names a declared app and role, on one of the app's hosts,
 //     with no dot segment and no older guard: an undeclared app or role is
 //     never admitted;
@@ -256,6 +262,9 @@ func violation(m roles.Manifest, in Input, d Decision) string {
 	g, rd := in.Guard, in.Reader
 	if rd.Kind == Unknown && (d.Outcome != Denied || d.Reason != ReasonUnknownKind || len(d.Refusals) > 0) {
 		return "a session of an unknown kind is not refused as one"
+	}
+	if rd.Kind == Smoke && (d.Outcome != Denied || d.Reason != ReasonSmoke || len(d.Refusals) > 0 || d.MayRecheck) {
+		return "a smoke session is not refused as one"
 	}
 	if d.MayRecheck && (d.Outcome != Denied || d.Reason != ReasonNoRole || !(rd.Kind == Staff || rd.Kind == Member || rd.Kind == Guest) || rd.Renewed) {
 		return "a recheck is offered for a refusal it cannot change"

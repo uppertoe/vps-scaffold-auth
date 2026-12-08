@@ -195,6 +195,17 @@ const (
 	AdminActionTOTPSetupCode = "totp_setup_code"
 	AdminActionTOTPEnrol     = "totp_enrol"
 	AdminActionTOTPReplace   = "totp_replace"
+	// Workspaces of a @tenant app (workspaces.go): a workspace created or
+	// retired (target "app:workspace", detail its name), a member added,
+	// their end changed or removed (target "app:workspace", detail the
+	// address, and " until <date>" for an end), and a role given to or taken
+	// from a member (target "app:workspace", detail "role address").
+	AdminActionWorkspaceCreate       = "workspace_create"
+	AdminActionWorkspaceRetire       = "workspace_retire"
+	AdminActionWorkspaceMemberAdd    = "workspace_member_add"
+	AdminActionWorkspaceMemberRemove = "workspace_member_remove"
+	AdminActionWorkspaceRoleGive     = "workspace_role_give"
+	AdminActionWorkspaceRoleTake     = "workspace_role_take"
 )
 
 // GroupSyncState is the outcome of the last sync of a feed-filled group.

@@ -1,0 +1,15 @@
+# A refused send refunded to the whole client address (internal/server/signin_code.go)
+
+- id: SM220
+  control: "A send refused by the per-address ceiling hands the per-client send back to the key it was taken from."
+  row: C8
+  asvs: V2.4.1
+  file: internal/server/signin_code.go
+  package: ./internal/server
+  tests:
+    - TestSendRefundKeyedByPrefix
+    - TestLimiterRefundsMatchTheirCharges
+  find: |
+    		s.sendsPerIP.Refund(key)
+  replace: |
+    		s.sendsPerIP.Refund(ip)

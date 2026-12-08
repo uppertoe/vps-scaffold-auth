@@ -9,6 +9,6 @@
   tests:
     - TestSendsPerIPCap
   find: |
-    	if s.sendsPerIP.Allow(ip) {
+    	if s.sendsPerIP.Allow(key) {
   replace: |
     	if true {

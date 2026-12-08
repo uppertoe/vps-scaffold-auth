@@ -1,0 +1,295 @@
+{
+ "source": "go-webauthn/webauthn protocol/client_test.go TestIsOriginInHaystack",
+ "commit": "115b6565703ed30f5bf54f14c6aa09f284a0634f",
+ "note": "Each case's origin is sent in clientDataJSON and its one configured origin is the relying party's. upstream_match is go-webauthn's own verdict under its normalising policy; Interlock compares the exact string, so its verdict is derived in the test, not copied.",
+ "cases": [
+  {
+   "name": "ShouldHandleFullyQualifiedOrigin",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d",
+   "upstream_match": true
+  },
+  {
+   "name": "ShouldHandleFullyQualifiedOriginCaseInsensitiveScheme",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d",
+   "configured_hex": "48545450533a2f2f6170702e6578616d706c652e636f6d",
+   "upstream_match": true
+  },
+  {
+   "name": "ShouldHandleFullyQualifiedOriginCaseInsensitiveHost",
+   "origin_hex": "68747470733a2f2f6170702e4558414d504c452e636f6d",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d",
+   "upstream_match": true
+  },
+  {
+   "name": "ShouldHandleFullyQualifiedOriginWithPort",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d3a343433",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d3a343433",
+   "upstream_match": true
+  },
+  {
+   "name": "ShouldHandleFullyQualifiedOriginDifferentScheme",
+   "origin_hex": "687474703a2f2f6170702e6578616d706c652e636f6d",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldHandleFullyQualifiedOriginDifferentPort",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d3a343433",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d",
+   "upstream_match": true
+  },
+  {
+   "name": "ShouldHandleFullyQualifiedOriginDifferentPortNotMatchingScheme",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d3a3830",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldRejectFullyQualifiedOriginWithPath",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d2f616263",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldRejectFullyQualifiedOriginWithQuery",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d2f3f6162633d313233",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldRejectFullyQualifiedOriginWithQueryNotExactlyConfigured",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d2f3f6162633d313233",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d2f3f7a797a3d313233266162633d313233",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldRejectFullyQualifiedOriginWithQueryInDifferentOrder",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d2f3f6162633d3132332678797a3d313233",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d2f3f78797a3d313233266162633d313233",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldRejectFullyQualifiedOriginWithQueryDifferentValue",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d2f3f6162633d3132332678797a3d313233",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d2f3f78797a3d31323334266162633d313233",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldHandleFullyQualifiedOriginWithFragmentExactStringMatch",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d2f23616263",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d2f23616263",
+   "upstream_match": true
+  },
+  {
+   "name": "ShouldRejectFullyQualifiedOriginWithFragment",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d2f23616263",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d2f2361626332",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldRejectFullyQualifiedOriginWithTrailingSlash",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d2f",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldHandleNativeAppAndroid",
+   "origin_hex": "616e64726f69643a61706b2d6b65792d686173683a37643130343334373364353562666139306538353330643335383031643465333831626336396630",
+   "configured_hex": "616e64726f69643a61706b2d6b65792d686173683a37643130343334373364353562666139306538353330643335383031643465333831626336396630",
+   "upstream_match": true
+  },
+  {
+   "name": "ShouldHandleNativeAppAndroidCaseSensitive",
+   "origin_hex": "616e64726f69643a61706b2d6b65792d686173683a37643130343334373364353562666139306538353330643335383031643465333831626336394630",
+   "configured_hex": "616e64726f69643a61706b2d6b65792d686173683a37643130343334373364353562666139306538353330643335383031643465333831626336396630",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldRejectFullyQualifiedOriginWithUserinfo",
+   "origin_hex": "68747470733a2f2f757365723a70617373776f7264406170702e6578616d706c652e636f6d2f",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d2f",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldHandleNonFQDNOriginExactStringMatch",
+   "origin_hex": "68747470733a2f2f757365723a70617373776f7264406170702e6578616d706c652e636f6d2f",
+   "configured_hex": "68747470733a2f2f757365723a70617373776f7264406170702e6578616d706c652e636f6d2f",
+   "upstream_match": true
+  },
+  {
+   "name": "ShouldHandleFullyQualifiedOriginDefaultPortEquivalentHTTPS",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d3a343433",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d",
+   "upstream_match": true
+  },
+  {
+   "name": "ShouldHandleFullyQualifiedOriginDefaultPortEquivalentHTTP",
+   "origin_hex": "687474703a2f2f6170702e6578616d706c652e636f6d3a3830",
+   "configured_hex": "687474703a2f2f6170702e6578616d706c652e636f6d",
+   "upstream_match": true
+  },
+  {
+   "name": "ShouldRejectFullyQualifiedOriginWithQueryWithoutPath",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d3f783d31",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldRejectFullyQualifiedOriginWithFragmentWithoutPath",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d2373656374696f6e",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldRejectFullyQualifiedOriginWithUserinfoWithoutPath",
+   "origin_hex": "68747470733a2f2f75736572406170702e6578616d706c652e636f6d",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldRejectFullyQualifiedOriginWithEmptyQuery",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d3f",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldRejectFullyQualifiedOriginWithEmptyFragment",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d23",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldMatchConfiguredOriginWithPath",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d",
+   "configured_hex": "68747470733a2f2f75736572406170702e6578616d706c652e636f6d2f706174683f783d312379",
+   "upstream_match": true
+  },
+  {
+   "name": "ShouldHandleIPv6OriginDefaultPortEquivalentHTTPS",
+   "origin_hex": "68747470733a2f2f5b3a3a315d3a343433",
+   "configured_hex": "68747470733a2f2f5b3a3a315d",
+   "upstream_match": true
+  },
+  {
+   "name": "ShouldHandleIPv6OriginDefaultPortEquivalentHTTPSReversed",
+   "origin_hex": "68747470733a2f2f5b3a3a315d",
+   "configured_hex": "68747470733a2f2f5b3a3a315d3a343433",
+   "upstream_match": true
+  },
+  {
+   "name": "ShouldHandleIPv6OriginDefaultPortEquivalentHTTP",
+   "origin_hex": "687474703a2f2f5b3a3a315d3a3830",
+   "configured_hex": "687474703a2f2f5b3a3a315d",
+   "upstream_match": true
+  },
+  {
+   "name": "ShouldHandleIPv6OriginDifferentPort",
+   "origin_hex": "68747470733a2f2f5b3a3a315d3a38343433",
+   "configured_hex": "68747470733a2f2f5b3a3a315d",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldHandleIPv6OriginConfiguredNotCanonical",
+   "origin_hex": "68747470733a2f2f5b3a3a315d",
+   "configured_hex": "68747470733a2f2f5b303a303a303a303a303a303a303a315d3a343433",
+   "upstream_match": true
+  },
+  {
+   "name": "ShouldHandleIPv6OriginEmbeddedIPv4",
+   "origin_hex": "68747470733a2f2f5b3a3a666666663a633030303a3230315d3a38343433",
+   "configured_hex": "68747470733a2f2f5b3a3a666666663a3139322e302e322e315d3a38343433",
+   "upstream_match": true
+  },
+  {
+   "name": "ShouldHandleIPv6OriginDifferentAddress",
+   "origin_hex": "68747470733a2f2f5b3a3a325d3a343433",
+   "configured_hex": "68747470733a2f2f5b3a3a315d",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldHandleFullyQualifiedOriginDefaultPortEquivalentUppercaseScheme",
+   "origin_hex": "48545450533a2f2f6170702e6578616d706c652e636f6d3a343433",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d",
+   "upstream_match": true
+  },
+  {
+   "name": "ShouldHandleFullyQualifiedOriginDefaultPortWithLeadingZeros",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d3a30343433",
+   "upstream_match": true
+  },
+  {
+   "name": "ShouldHandleFullyQualifiedOriginPortWithLeadingZeros",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d3a38343433",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d3a3038343433",
+   "upstream_match": true
+  },
+  {
+   "name": "ShouldHandleFullyQualifiedOriginPortWithLeadingZerosNotMatchingScheme",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d3a30303830",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldHandleFullyQualifiedOriginEmptyPort",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d3a",
+   "upstream_match": true
+  },
+  {
+   "name": "ShouldHandleFullyQualifiedOriginEmptyPortReversed",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d3a",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d",
+   "upstream_match": true
+  },
+  {
+   "name": "ShouldRejectFullyQualifiedOriginPortOutOfRangeWithLeadingZeros",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d3a303635353336",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d3a3635353336",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldRejectFullyQualifiedOriginPortOutOfRangeConfiguredWithLeadingZeros",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d3a3635353336",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d3a303635353336",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldHandleFullyQualifiedOriginPortOutOfRangeExactStringMatch",
+   "origin_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d3a3635353336",
+   "configured_hex": "68747470733a2f2f6170702e6578616d706c652e636f6d3a3635353336",
+   "upstream_match": true
+  },
+  {
+   "name": "ShouldNotFoldKelvinSignIntoASCII",
+   "origin_hex": "68747470733a2f2fe284aa6977692e636f6d",
+   "configured_hex": "68747470733a2f2f6b6977692e636f6d",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldNotFoldLongSIntoASCII",
+   "origin_hex": "68747470733a2f2f6d6963726fc5bf6f66742e636f6d",
+   "configured_hex": "68747470733a2f2f6d6963726f736f66742e636f6d",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldNotMatchDistinctInvalidUTF8Hosts",
+   "origin_hex": "68747470733a2f2f2566662e6578616d706c652e636f6d",
+   "configured_hex": "68747470733a2f2f2566652e6578616d706c652e636f6d",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldNotMatchDistinctRawInvalidUTF8Hosts",
+   "origin_hex": "68747470733a2f2fff2e6578616d706c652e636f6d",
+   "configured_hex": "68747470733a2f2ffe2e6578616d706c652e636f6d",
+   "upstream_match": false
+  },
+  {
+   "name": "ShouldHandleInvalidURLAsSimpleStringMatch",
+   "origin_hex": "687474703a2f2f6170702e6578616d706c652e252525263132333f31",
+   "configured_hex": "687474703a2f2f6170702e6578616d706c652e252525263132333f31",
+   "upstream_match": true
+  }
+ ]
+}

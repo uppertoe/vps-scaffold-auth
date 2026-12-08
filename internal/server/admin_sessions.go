@@ -274,7 +274,7 @@ func (s *Server) handleAdminEndAllSessions(w http.ResponseWriter, r *http.Reques
 		http.Redirect(w, r, s.loginURL(s.cfg.PublicURL+sessionsPath), http.StatusFound)
 		return
 	}
-	n := len(ended)
+	n := countListed(ended)
 	s.auditAdmin(r, store.AdminActionSessionsEndAll, "", strconv.Itoa(n))
 	s.emailOtherAdmins(s.adminActor(r), msgSessSubjectAll, []string{fmt.Sprintf(msgSessLineAll, n)})
 	s.redirectDone(w, r, sessionsPath, "everyone-ended", "")

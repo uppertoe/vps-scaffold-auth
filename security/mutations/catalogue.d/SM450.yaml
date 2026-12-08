@@ -1,0 +1,14 @@
+# A workspace role the app does not declare is given (internal/server/workspaces.go)
+
+- id: SM450
+  control: "A workspace role is one the app declares."
+  row: G99
+  asvs: V8.2.1
+  file: internal/server/workspaces.go
+  package: ./internal/server
+  tests:
+    - TestWorkspaceRoleMustBeDeclared
+  find: |
+    	if _, declared := c.a.Roles[role]; !declared || c.a.CardRole(role) {
+  replace: |
+    	if false {

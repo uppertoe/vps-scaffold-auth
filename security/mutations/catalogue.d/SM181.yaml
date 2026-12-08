@@ -1,0 +1,14 @@
+# The note cache shares a note across workspaces (internal/assertion/note_cache.go)
+
+- id: SM181
+  control: "Two sessions alike in every claim but the workspace never share a cached note."
+  row: G94
+  asvs: V8.2.1
+  file: internal/assertion/note_cache.go
+  package: ./internal/assertion
+  tests:
+    - TestNoteCacheKeysOnTheTenant
+  find: |
+    	k := noteKey{aud, sub, roles, reader, tenant}
+  replace: |
+    	k := noteKey{aud, sub, roles, reader, ""}

@@ -1,0 +1,14 @@
+# A sign-in accepted without checking its signature (internal/passkey/passkey.go)
+
+- id: SM303
+  control: "A real authenticator's sign-in, checked against the wrong stored key, is refused."
+  row: G96
+  asvs: V6.7.2
+  file: internal/passkey/passkey.go
+  package: ./internal/passkey
+  tests:
+    - TestUpstreamRealAuthenticators
+  find: |
+    		if !ecdsa.VerifyASN1(pub, digest[:], sig) {
+  replace: |
+    		if false && !ecdsa.VerifyASN1(pub, digest[:], sig) {

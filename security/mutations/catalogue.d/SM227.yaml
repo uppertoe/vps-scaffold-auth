@@ -1,0 +1,14 @@
+# The bound on a rate limiter's buckets (internal/ratelimit/ratelimit.go)
+
+- id: SM227
+  control: "A rate limiter holds no more buckets than its bound, however fast new keys arrive."
+  row: G28
+  asvs: V2.4.1
+  file: internal/ratelimit/ratelimit.go
+  package: ./internal/ratelimit
+  tests:
+    - TestSprayIsBoundedByMaxKeys
+  find: |
+    		if len(l.buckets) >= l.maxKeys && !l.makeRoom(now) {
+  replace: |
+    		if len(l.buckets) >= 1<<62 && !l.makeRoom(now) {

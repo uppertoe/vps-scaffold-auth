@@ -1,0 +1,16 @@
+# The demonstration personas API (G97)
+
+- id: SM264
+  control: "The public listener refuses connections that arrive on the personas API's address."
+  row: G97
+  asvs: V8.2.1
+  file: build_demo.go
+  package: ./
+  tags: demo
+  tests:
+    - TestStartDemoSplitsTheListeners
+  find: |
+    	return netsplit.Refusing(publicLn, netsplit.NewSet([]netip.Addr{ap.Addr()})), stop, nil
+  replace: |
+    	_, _ = ap, netsplit.NewSet
+    	return publicLn, stop, nil

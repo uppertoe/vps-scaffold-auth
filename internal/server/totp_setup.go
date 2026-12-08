@@ -273,7 +273,7 @@ const totpAheadSteps = 10
 // WARN), rather than refusing every code until the clock catches up.
 func (s *Server) checkTOTPCode(r *http.Request, emailAddr, code string, secret func() (totpKey, bool), pending *int64, now time.Time) codeCheck {
 	ip := clientIP(r)
-	if !s.wrongCodes.Allow(ip) {
+	if !s.wrongCodes.Allow(limitKey(ip)) {
 		return codeBusy
 	}
 	n, err := s.store.ReserveTOTPAttempt(r.Context(), emailAddr, totpLockoutWindow, now)
@@ -307,7 +307,7 @@ func (s *Server) checkTOTPCode(r *http.Request, emailAddr, code string, secret f
 		slog.Warn("totp: the last step stored was ahead of the clock, as a clock that ran ahead would leave it; it has been replaced by this code's", "email", logValue(emailAddr))
 	}
 	s.totpReplay.remember(emailAddr, code)
-	s.wrongCodes.Refund(ip)
+	s.wrongCodes.Refund(limitKey(ip))
 	if err := s.store.ClearTOTPFailures(r.Context(), emailAddr); err != nil {
 		slog.Error("clear totp failures", "email", logValue(emailAddr), "err", logErr(err))
 	}
@@ -430,7 +430,7 @@ func (s *Server) handleTOTPSetup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx, ip := r.Context(), clientIP(r)
-	if !s.wrongCodes.Allow(ip) {
+	if !s.wrongCodes.Allow(limitKey(ip)) {
 		s.renderSetup(w, r, id, rd, http.StatusTooManyRequests, msgSetupTooMany)
 		return
 	}
@@ -456,7 +456,7 @@ func (s *Server) handleTOTPSetup(w http.ResponseWriter, r *http.Request) {
 		s.renderSetup(w, r, id, rd, http.StatusUnauthorized, msgSetupWrong)
 		return
 	}
-	s.wrongCodes.Refund(ip)
+	s.wrongCodes.Refund(limitKey(ip))
 	if err := s.store.ClearTOTPFailures(ctx, setupAttemptKey(id.Email)); err != nil {
 		slog.Error("clear setup code attempts", "email", logValue(id.Email), "err", logErr(err))
 	}

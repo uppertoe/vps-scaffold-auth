@@ -1,0 +1,14 @@
+# A membership's end brought forward is not recorded (internal/restoreguard/wrap.go)
+
+- id: SM445
+  control: "A membership's end brought forward is recorded first, so a restore brings it forward again."
+  row: G99
+  asvs: V8.2.1
+  file: internal/restoreguard/wrap.go
+  package: ./internal/restoreguard
+  tests:
+    - TestWorkspaceRemovalSurvivesARestore
+  find: |
+    c.Email == email && narrows(c.Until, m.Until) {
+  replace: |
+    c.Email == email && false {

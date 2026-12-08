@@ -102,6 +102,7 @@ func codeFrom(t *testing.T, c *client, sender *captureSender, addr, ip string) s
 
 // Under the budget, a code works from any network.
 func TestSiteBudgetUnderBudgetCodesWorkEverywhere(t *testing.T) {
+	standardOnly(t)
 	srv, sender, tick := siteServer(t)
 	for _, ip := range []string{"198.51.100.7", orgNetIP} {
 		tick(2 * time.Second)
@@ -122,6 +123,7 @@ func TestSiteBudgetUnderBudgetCodesWorkEverywhere(t *testing.T) {
 // the address before, and a passkey all still sign in. The administrators
 // are told once, and a new Server on the same database is still paused.
 func TestSiteBudgetPausesNewDevicesOnly(t *testing.T) {
+	standardOnly(t)
 	srv, sender, tick := siteServer(t)
 	// Before the pause: a passkey for one person, a sign-in from a device
 	// for another, and a live code on a new device for a third.
@@ -215,6 +217,7 @@ func TestSiteBudgetPausesNewDevicesOnly(t *testing.T) {
 
 // An address at its own cap is told so, even while the site is paused.
 func TestSiteBudgetAddressCapComesFirst(t *testing.T) {
+	standardOnly(t)
 	srv, _, tick := siteServer(t)
 	srv.cfg.OTPMaxDailyWrong = 2
 	for i := 0; i < 2; i++ {
@@ -235,6 +238,7 @@ func TestSiteBudgetAddressCapComesFirst(t *testing.T) {
 // While paused, an address that may sign in and one that may not are
 // answered alike, page for page; a decoy address simply has no known device.
 func TestSiteBudgetMatchesForDecoy(t *testing.T) {
+	standardOnly(t)
 	srv, _, tick := siteServer(t)
 	spendSiteBudget(t, srv, tick)
 	trace := func(addr string) []string {
@@ -270,6 +274,7 @@ func TestSiteBudgetMatchesForDecoy(t *testing.T) {
 
 // An invitation's code step follows the same rule.
 func TestSiteBudgetOnAnInvitation(t *testing.T) {
+	standardOnly(t)
 	srv, sender, ml, c := inviteAdmin(t)
 	srv.cfg.OTPMaxDailyWrongSite = 2
 	invite(t, c, adminInviteForm("k.lee@metro.example"))
@@ -297,6 +302,7 @@ func TestSiteBudgetOnAnInvitation(t *testing.T) {
 // has signed in there and for one that never could. The record vouches only
 // for its own address, cannot be forged or extended, and lasts 30 days.
 func TestSiteBudgetKnownDeviceIsTheBrowserNotTheIP(t *testing.T) {
+	standardOnly(t)
 	srv, sender, tick := siteServer(t)
 	const shared = "198.51.100.80"
 	known := newClient(t, srv.Handler())
@@ -378,6 +384,7 @@ func TestSiteBudgetKnownDeviceIsTheBrowserNotTheIP(t *testing.T) {
 // A browser keeps the newest few addresses, one entry each, and a guest's
 // sign-in marks nothing.
 func TestKnownDeviceCookieKeepsTheNewestAddresses(t *testing.T) {
+	standardOnly(t)
 	srv, sender, tick := siteServer(t)
 	c := newClient(t, srv.Handler())
 	addrs := []string{"a1@example.com", "a2@example.com", "a3@example.com", "a4@example.com", "a5@example.com", "a6@example.com", "a2@example.com"}

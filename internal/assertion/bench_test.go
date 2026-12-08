@@ -22,7 +22,7 @@ func BenchmarkMintEd25519(b *testing.B) {
 	s, _ := NewSigner(make([]byte, 32), "https://auth.example.org")
 	b.ReportAllocs()
 	for b.Loop() {
-		s.Mint("caffeine", benchSub, benchRoles, "person", benchNow)
+		mustMint(s.Mint("caffeine", benchSub, benchRoles, "person", "", benchNow))
 	}
 }
 
@@ -30,7 +30,7 @@ func BenchmarkMintMLDSA87(b *testing.B) {
 	s, _ := NewMLDSASigner(make([]byte, 32), "https://auth.example.org")
 	b.ReportAllocs()
 	for b.Loop() {
-		s.Mint("caffeine", benchSub, benchRoles, "person", benchNow)
+		mustMint(s.Mint("caffeine", benchSub, benchRoles, "person", "", benchNow))
 	}
 }
 
@@ -38,10 +38,10 @@ func BenchmarkMintMLDSA87(b *testing.B) {
 func BenchmarkMintMLDSA87Cached(b *testing.B) {
 	s, _ := NewMLDSASigner(make([]byte, 32), "https://auth.example.org")
 	c := NewNoteCache(s)
-	c.Mint("caffeine", benchSub, benchRoles, "person", benchNow)
+	mustMint(c.Mint("caffeine", benchSub, benchRoles, "person", "", benchNow))
 	b.ReportAllocs()
 	for b.Loop() {
-		c.Mint("caffeine", benchSub, benchRoles, "person", benchNow)
+		mustMint(c.Mint("caffeine", benchSub, benchRoles, "person", "", benchNow))
 	}
 }
 
@@ -49,7 +49,7 @@ func BenchmarkMintMLDSA87Cached(b *testing.B) {
 // seen before.
 func BenchmarkVerifyEd25519(b *testing.B) {
 	s, _ := NewSigner(make([]byte, 32), "https://auth.example.org")
-	tok := s.Mint("caffeine", benchSub, benchRoles, "person", benchNow)
+	tok := mustMint(s.Mint("caffeine", benchSub, benchRoles, "person", "", benchNow))
 	in, sig := splitSigned(b, tok)
 	b.ReportAllocs()
 	for b.Loop() {
@@ -61,7 +61,7 @@ func BenchmarkVerifyEd25519(b *testing.B) {
 
 func BenchmarkVerifyMLDSA87(b *testing.B) {
 	s, _ := NewMLDSASigner(make([]byte, 32), "https://auth.example.org")
-	tok := s.Mint("caffeine", benchSub, benchRoles, "person", benchNow)
+	tok := mustMint(s.Mint("caffeine", benchSub, benchRoles, "person", "", benchNow))
 	in, sig := splitSigned(b, tok)
 	pub, _ := mldsa.NewPublicKey(mldsa.MLDSA87(), s.PublicKey())
 	b.ReportAllocs()

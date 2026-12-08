@@ -25,6 +25,7 @@ func adminWithGroups(t *testing.T, groups ...string) (*Server, *client, string) 
 }
 
 func TestBulkAddShowsConfirmationThenAddsTicked(t *testing.T) {
+	standardOnly(t)
 	srv, c, tok := adminWithGroups(t, "team")
 	ctx := context.Background()
 	if err := addGroupMember(ctx, srv.store, "team", "old@example.com"); err != nil {
@@ -66,6 +67,7 @@ func TestBulkAddShowsConfirmationThenAddsTicked(t *testing.T) {
 }
 
 func TestSingleValidAddressIsAddedDirectly(t *testing.T) {
+	standardOnly(t)
 	srv, c, tok := adminWithGroups(t, "team")
 	rec := c.postForm("/admin/groups/team/members", url.Values{"csrf": {tok}, "emails": {"a@example.com"}})
 	if rec.Code != http.StatusFound {
@@ -77,6 +79,7 @@ func TestSingleValidAddressIsAddedDirectly(t *testing.T) {
 }
 
 func TestGroupListRoutesNeedCSRFAndRealGroups(t *testing.T) {
+	standardOnly(t)
 	_, c, tok := adminWithGroups(t, "team", "other")
 	for _, p := range []string{"/admin/groups/team/members", "/admin/groups/team/members/confirm", "/admin/groups/team/includes", "/admin/groups/team/includes/delete"} {
 		if rec := c.postForm(p, url.Values{"emails": {"a@example.com"}, "add": {"a@example.com"}, "included": {"other"}}); rec.Code != http.StatusForbidden {
@@ -92,6 +95,7 @@ func TestGroupListRoutesNeedCSRFAndRealGroups(t *testing.T) {
 }
 
 func TestIncludedGroupAdmitsThroughGate(t *testing.T) {
+	standardOnly(t)
 	srv, admin, tok := adminWithGroups(t, "planka-users", "rdh-advisers")
 	ctx := context.Background()
 	if err := addGroupMember(ctx, srv.store, "rdh-advisers", "user@example.com"); err != nil {

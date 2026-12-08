@@ -12,6 +12,7 @@ import (
 // acting admin's identity and surfaced on the audit page — closing the gap
 // where break-glass minting (and other admin actions) left no attributable trail.
 func TestAdminActionsAreAudited(t *testing.T) {
+	standardOnly(t)
 	srv, _, c := cardsAdmin(t)
 	newCard(t, srv, c, "Angio 1", "/search")
 

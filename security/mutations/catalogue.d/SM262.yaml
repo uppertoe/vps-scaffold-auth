@@ -1,0 +1,14 @@
+# The demonstration personas API (G97)
+
+- id: SM262
+  control: "No kind of removal can be registered with the restore guard after a guard is opened."
+  row: G97
+  asvs: V8.2.1
+  file: internal/restoreguard/replay.go
+  package: ./internal/restoreguard
+  tests:
+    - TestRegisterReplayAfterOpenPanics
+  find: |
+    	if registryFrozen.Load() {
+  replace: |
+    	if false && registryFrozen.Load() {
