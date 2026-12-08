@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/uppertoe/vps-scaffold-auth/internal/email"
 	"github.com/uppertoe/vps-scaffold-auth/internal/restoreguard"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
@@ -109,10 +108,7 @@ func (s *Server) respondToRestore(ctx context.Context, g *restoreguard.Guard, v 
 	}); err != nil {
 		slog.Error("record admin event", "action", store.AdminActionRestoreDetected, "err", logErr(err))
 	}
-	for _, to := range s.cfg.AdminEmails {
-		msg := s.restoreEmail(to, v, backupAt, voided, rep, now)
-		s.sendNotice("restore notice to "+to, func(ctx context.Context) error { return s.sender.Send(ctx, msg) })
-	}
+	s.ops.Alert(restoreguard.MsgEmailSubject, strings.Join(s.restoreParas(v, backupAt, voided, rep, now), "\n\n")+"\n")
 	return nil
 }
 
@@ -162,19 +158,6 @@ func (s *Server) restoreParas(v restoreguard.Verdict, backupAt time.Time, voided
 		p = append(p, fmt.Sprintf(restoreguard.MsgEmailReplayFailed, inWords(rep.Failed, "removal", "removals")))
 	}
 	return p
-}
-
-func (s *Server) restoreEmail(to string, v restoreguard.Verdict, backupAt time.Time, voided store.Voided, rep restoreguard.Replayed, now time.Time) email.Message {
-	paras := s.restoreParas(v, backupAt, voided, rep, now)
-	blocks := make([]emailBlock, 0, len(paras))
-	for _, p := range paras {
-		blocks = append(blocks, para(p))
-	}
-	return email.Message{
-		To: to, Subject: restoreguard.MsgEmailSubject,
-		Text: strings.Join(paras, "\n\n") + "\n",
-		HTML: s.renderNoticeHTML(restoreguard.MsgEmailSubject, paras[0], blocks, now),
-	}
 }
 
 // StartRestoreWatch checks for a restore once a minute while the gateway

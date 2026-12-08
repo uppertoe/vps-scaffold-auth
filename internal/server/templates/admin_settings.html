@@ -17,10 +17,7 @@
 
   <div class="panel">
     <h2>When a card is used</h2>
-    <label for="emails">Email these addresses</label>
-    <input id="emails" name="emails" type="text" value="{{.NotifyEmails}}" placeholder="oncall@example.com, lead@example.com">
-    <p class="muted">Separate addresses with commas. If the box is empty, no email is sent.</p>
-
+    <p class="muted">The operators are always alerted on the server's ntfy topic. A webhook below is an extra place to send the same news.</p>
     <label for="webhook">Webhook URL</label>
     <input id="webhook" name="webhook" type="url" value="{{.WebhookURL}}" placeholder="https://ntfy.sh/your-topic">
     <p class="muted">If you enter an address, the gateway sends it a JSON message each time a card is used, and waits up to {{.WebhookTimeout}} for an answer.</p>

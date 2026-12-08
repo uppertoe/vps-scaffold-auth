@@ -19,6 +19,7 @@ import (
 // The Detail column's words. DRAFTS awaiting the owner's approval.
 const (
 	msgAuditSettings      = "Card sessions last %s; card-use emails go to %s"
+	msgAuditSettingsNow   = "Card sessions last %s"
 	msgAuditWebhook       = "; a webhook is called"
 	msgAuditSettingsWhat  = "Break-glass settings"
 	msgAuditLogo          = "The site logo"
@@ -195,6 +196,14 @@ func settingsWords(d string) string {
 	kv := keyValues(d)
 	ttl, ok1 := kv["ttl"]
 	n, err := strconv.Atoi(kv["notify_emails"])
+	if ok1 && err != nil && kv["notify_emails"] == "" {
+		// The event of a release that no longer emails card use.
+		out := fmt.Sprintf(msgAuditSettingsNow, durationWords(strings.TrimSuffix(ttl, "h")))
+		if kv["webhook"] == "true" {
+			out += msgAuditWebhook
+		}
+		return out
+	}
 	if !ok1 || err != nil {
 		return d
 	}

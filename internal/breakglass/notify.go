@@ -12,7 +12,6 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/uppertoe/vps-scaffold-auth/internal/email"
 	"github.com/uppertoe/vps-scaffold-auth/internal/logsafe"
 	"github.com/uppertoe/vps-scaffold-auth/internal/safego"
 )
@@ -26,47 +25,24 @@ type UseEvent struct {
 	Time      time.Time `json:"time"`
 }
 
-// Notifier delivers break-glass use-notifications to administrators via email
-// and/or an optional webhook. Delivery is best-effort and must never block the
+// Notifier delivers break-glass use-notifications to the webhook an
+// administrator has set, if any. The operators' alert about a use is sent
+// separately, to the server's ntfy topic (the server package). Delivery is best-effort and must never block the
 // scan request, so call Notify, which fans out on its own goroutine.
 type Notifier struct {
-	sender         email.Sender
-	recipients     []string
 	webhookURL     string
 	webhookTimeout time.Duration
 	httpClient     *http.Client
 	// blocked decides which resolved webhook addresses may not be dialled.
 	blocked func(net.IP) bool
-	// compose, when set, writes the email (WithEmail).
-	compose func(ev UseEvent) (subject, text, html string)
 }
 
-// WithEmail sets the function that writes the administrators' email about a
-// use: its subject, plain text and HTML, every value escaped in the HTML. It
-// runs on the email's own goroutine, after the scan has been answered, so it
-// must not read anything a request may change. Without one the email is
-// plainText alone. The webhook's JSON is not affected.
-func (n *Notifier) WithEmail(f func(ev UseEvent) (subject, text, html string)) *Notifier {
-	n.compose = f
-	return n
-}
-
-// plainText is the email about a use when no WithEmail is set.
-func plainText(ev UseEvent) (subject, text string) {
-	return fmt.Sprintf("Break-glass used: %s", ev.Label), fmt.Sprintf(
-		"A break-glass code was used.\n\nLocation: %s\nOutcome: %s\nClient IP: %s\nUser agent: %s\nTime: %s\n",
-		ev.Label, ev.Outcome, ev.ClientIP, ev.UserAgent, ev.Time.UTC().Format(time.RFC3339))
-}
-
-// NewNotifier builds a Notifier. sender and recipients may be empty (no email);
-// webhookURL may be empty (no webhook).
-func NewNotifier(sender email.Sender, recipients []string, webhookURL string, webhookTimeout time.Duration) *Notifier {
+// NewNotifier builds a Notifier. webhookURL may be empty (no webhook).
+func NewNotifier(webhookURL string, webhookTimeout time.Duration) *Notifier {
 	if webhookTimeout <= 0 {
 		webhookTimeout = 5 * time.Second
 	}
 	n := &Notifier{
-		sender:         sender,
-		recipients:     recipients,
 		webhookURL:     webhookURL,
 		webhookTimeout: webhookTimeout,
 		blocked:        blockedWebhookIP,
@@ -136,46 +112,18 @@ func (n *Notifier) dialGuarded(ctx context.Context, network, addr string) (net.C
 
 // Notify delivers ev asynchronously. It returns immediately; failures are
 // logged, not surfaced, so an emergency grant is never delayed or blocked by a
-// slow mail server or webhook.
+// slow webhook.
 func (n *Notifier) Notify(ev UseEvent) {
 	if n == nil {
 		return
 	}
-	// Each channel runs on its own goroutine with its own deadline, so a slow
-	// mail relay cannot consume the webhook's time (or the reverse): the
-	// webhook is the channel that pages someone, and it must not wait behind
-	// email. Contexts are detached from the request, which has already been
+	// The context is detached from the request, which has already been
 	// answered.
-	safego.Go("break-glass notice email", func() {
-		ctx, cancel := context.WithTimeout(context.Background(), emailTimeout)
-		defer cancel()
-		n.sendEmails(ctx, ev)
-	})
 	safego.Go("break-glass webhook", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), n.webhookTimeout+2*time.Second)
 		defer cancel()
 		n.sendWebhook(ctx, ev)
 	})
-}
-
-// emailTimeout bounds the whole email fan-out for one event.
-const emailTimeout = 30 * time.Second
-
-func (n *Notifier) sendEmails(ctx context.Context, ev UseEvent) {
-	if n.sender == nil || len(n.recipients) == 0 {
-		return
-	}
-	subject, text := plainText(ev)
-	var htmlBody string
-	if n.compose != nil {
-		subject, text, htmlBody = n.compose(ev)
-	}
-	for _, to := range n.recipients {
-		msg := email.Message{To: to, Subject: subject, Text: text, HTML: htmlBody}
-		if err := n.sender.Send(ctx, msg); err != nil {
-			slog.Error("breakglass notify: email", "email", logsafe.Value(to), "err", logsafe.Err(err))
-		}
-	}
 }
 
 func (n *Notifier) sendWebhook(ctx context.Context, ev UseEvent) {

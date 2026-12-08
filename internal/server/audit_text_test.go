@@ -22,6 +22,8 @@ func TestAuditText(t *testing.T) {
 	}{
 		{store.AdminEvent{Action: store.AdminActionSettingsUpdate, Target: "break_glass", Detail: "ttl=8h notify_emails=1 webhook=false"},
 			"Break-glass settings", "", "Card sessions last 8 hours; card-use emails go to 1 address"},
+		{store.AdminEvent{Action: store.AdminActionSettingsUpdate, Target: "break_glass", Detail: "ttl=2h webhook=true"},
+			"Break-glass settings", "", "Card sessions last 2 hours; a webhook is called"},
 		{store.AdminEvent{Action: store.AdminActionSettingsUpdate, Target: "break_glass", Detail: "ttl=0.5h notify_emails=0 webhook=true"},
 			"Break-glass settings", "", "Card sessions last 30 minutes; card-use emails go to no address; a webhook is called"},
 		{store.AdminEvent{Action: store.AdminActionSettingsUpdate, Target: "break_glass", Detail: "ttl=1h notify_emails=3 webhook=false"},

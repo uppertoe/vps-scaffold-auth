@@ -15,10 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/uppertoe/vps-scaffold-auth/internal/breakglass"
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
-	"github.com/uppertoe/vps-scaffold-auth/internal/restoreguard"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
@@ -63,20 +61,6 @@ func emailSamples(t *testing.T) []emailSample {
 	add("session-ended", srv.ownSessionsEndedEmail(who, []store.Session{{Device: "Firefox on Windows"}}, false, "Safari on iPhone", now))
 	add("account-deleted", srv.accountDeletedEmail(who, now))
 	add("authenticator-set-up", srv.authenticatorSetUpEmail(admin, now))
-	add("alert-daily-ceiling", srv.codeAlertEmail(admin, srv.publicOrigin(), who, codeAlertDaily, now))
-	add("alert-code-destroyed", srv.codeAlertEmail(admin, srv.publicOrigin(), who, codeAlertBurned, now))
-	add("alert-daily-wrong", srv.codeAlertEmail(admin, srv.publicOrigin(), who, codeAlertDailyWrong, now))
-	add("alert-overflow", srv.codeAlertOverflowEmail(admin, srv.publicOrigin(), now))
-	add("alert-site-paused", srv.sitePausedEmail(admin, srv.publicOrigin(), now))
-	// A restore with the ledger reaching back, and one without it.
-	add("restore-detected", srv.restoreEmail(admin,
-		restoreguard.Verdict{Restored: true, Known: true, BackupAt: now.Add(-50 * time.Minute)}, time.Time{},
-		store.Voided{Codes: 2, Invitations: 1}, restoreguard.Replayed{Entries: 4, CardsLost: 1, Authenticators: 1}, now))
-	add("restore-detected-rebuilt", srv.restoreEmail(admin,
-		restoreguard.Verdict{Restored: true, Known: true, Partial: true, ReachesTo: now.Add(-20 * time.Minute), BackupAt: now.Add(-70 * time.Minute)}, time.Time{},
-		store.Voided{}, restoreguard.Replayed{Entries: 2, UpTo: 2}, now))
-	add("restore-detected-no-record", srv.restoreEmail(admin,
-		restoreguard.Verdict{Restored: true}, now.Add(-26*time.Hour), store.Voided{}, restoreguard.Replayed{}, now))
 	add("access-changed", srv.accessChangedEmail("boss@example.com", admin, fmt.Sprintf(msgChangeSubject, "Fellowship enquiries"), []string{
 		"Administrator · Give · jo.citizen@example.com, until 31 January 2027",
 		"User · Take away · Staff list",
@@ -125,13 +109,6 @@ func emailSamples(t *testing.T) []emailSample {
 		Message: "Hi Kim, this is for the 2027 fellowship round.\nThe first meeting is on Monday.",
 		Until:   time.Date(2027, 2, 1, 0, 0, 0, 0, srv.loc), ExpiresAt: now.Add(7 * 24 * time.Hour),
 	}, "sampletoken"))
-
-	// The card's use is emailed from the breakglass package, with the email
-	// the server writes for it.
-	ev := breakglass.UseEvent{Label: "Theatre 4 trolley", Outcome: store.OutcomeGranted, ClientIP: "10.20.30.40",
-		UserAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1", Time: now}
-	subject, text, body := srv.breakGlassUseEmail(srv.publicOrigin())(ev)
-	add("break-glass-used", email.Message{To: admin, Subject: subject, Text: text, HTML: body})
 
 	rePre := regexp.MustCompile(`<div style="display:none;[^"]*">([^<]*?)(?:&#8203;)+</div>`)
 	for i := range out {
@@ -267,11 +244,9 @@ var sampledBuilders = map[string]string{
 	"passkeyNotice": "passkey-added", "passkeysRemovedByAdminEmail": "passkeys-removed-by-admin",
 	"newBrowserEmail": "new-browser-code", "ownSessionsEndedEmail": "session-ended", "accountDeletedEmail": "account-deleted",
 	"authenticatorSetUpEmail": "authenticator-set-up", "personalNotice": "passkey-added",
-	"codeAlertEmail": "alert-daily-ceiling", "codeAlertOverflowEmail": "alert-overflow", "sitePausedEmail": "alert-site-paused",
-	"adminAlert": "alert-overflow", "accessChangedEmail": "access-changed", "reminderEmails": "reminder-person",
+	"accessChangedEmail": "access-changed", "reminderEmails": "reminder-person",
 	"invitationEmail":   "invitation",
-	"unusedNoticeEmail": "unused-notice", "accessSummaryEmail": "access-summary", "breakGlassUseEmail": "break-glass-used",
-	"restoreEmail": "restore-detected",
+	"unusedNoticeEmail": "unused-notice", "accessSummaryEmail": "access-summary",
 }
 
 // sampledChangeSubjects are the subjects emailOtherAdmins is called with,

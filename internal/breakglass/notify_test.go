@@ -2,7 +2,6 @@ package breakglass
 
 import (
 	"context"
-	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -13,38 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/uppertoe/vps-scaffold-auth/internal/email"
 	"github.com/uppertoe/vps-scaffold-auth/internal/proclog/proclogtest"
 )
-
-// stalledSender blocks until its context ends, like a relay that never answers.
-type stalledSender struct{}
-
-func (stalledSender) Send(ctx context.Context, _ email.Message) error {
-	<-ctx.Done()
-	return ctx.Err()
-}
-
-// A stalled mail relay must not delay or starve the webhook: the two channels
-// have independent deadlines and run independently.
-func TestWebhookDeliversWhileEmailStalls(t *testing.T) {
-	hit := make(chan struct{}, 1)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		hit <- struct{}{}
-		w.WriteHeader(http.StatusNoContent)
-	}))
-	defer srv.Close()
-
-	n := NewNotifier(stalledSender{}, []string{"oncall@example.com"}, srv.URL, time.Second)
-	n.blocked = func(net.IP) bool { return false } // the test server is on loopback
-	n.Notify(UseEvent{Label: "Lab 1", Outcome: "granted", Time: time.Now()})
-
-	select {
-	case <-hit:
-	case <-time.After(2 * time.Second):
-		t.Fatal("webhook was not delivered while email stalled")
-	}
-}
 
 // A webhook whose hostname resolves to a blocked address is never connected
 // to, even though the literal-address check at the settings form cannot see
@@ -59,7 +28,7 @@ func TestWebhookRefusesNameResolvingToBlockedAddress(t *testing.T) {
 	u, _ := url.Parse(srv.URL)
 	byName := "http://" + strings.Replace(u.Host, "127.0.0.1", "localhost", 1)
 
-	n := NewNotifier(nil, nil, byName, time.Second)
+	n := NewNotifier(byName, time.Second)
 	// Record what the guard refused, so a resolver that cannot resolve the
 	// name at all does not pass this test by silence.
 	refused := make(chan net.IP, 4)
@@ -98,7 +67,7 @@ func TestWebhookDoesNotFollowRedirects(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	n := NewNotifier(nil, nil, srv.URL+"/hook", time.Second)
+	n := NewNotifier(srv.URL+"/hook", time.Second)
 	n.blocked = func(net.IP) bool { return false }
 	n.Notify(UseEvent{Label: "Lab 1", Time: time.Now()})
 	if p := <-hit; p != "/hook" {
@@ -134,7 +103,7 @@ func TestWebhookLeavesNoIdleConnection(t *testing.T) {
 
 	const deliveries = 6
 	for i := 0; i < deliveries; i++ {
-		n := NewNotifier(nil, nil, srv.URL, time.Second)
+		n := NewNotifier(srv.URL, time.Second)
 		n.blocked = func(net.IP) bool { return false }
 		n.Notify(UseEvent{Label: "Lab 1", Time: time.Now()})
 	}
@@ -153,42 +122,11 @@ func TestWebhookLeavesNoIdleConnection(t *testing.T) {
 	}
 }
 
-// recordingSender keeps every message.
-type recordingSender struct {
-	mu  sync.Mutex
-	got []email.Message
-}
-
-func (r *recordingSender) Send(_ context.Context, m email.Message) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.got = append(r.got, m)
-	return nil
-}
-
-// The email about a use is the one WithEmail writes; without it, it is the
-// plain text below. Either way the webhook's JSON keeps the raw User-Agent
-// and the time in UTC as RFC 3339.
-func TestUseEmailAndWebhook(t *testing.T) {
+// The webhook's JSON keeps the raw User-Agent and the time in UTC as RFC
+// 3339.
+func TestUseWebhook(t *testing.T) {
 	at := time.Date(2026, 12, 7, 3, 4, 5, 0, time.UTC)
 	ev := UseEvent{Label: "Lab 1", Outcome: "granted", ClientIP: "10.0.0.9", UserAgent: "Mozilla/5.0 (iPhone) Safari/604.1", Time: at}
-
-	rs := &recordingSender{}
-	var got UseEvent
-	NewNotifier(rs, []string{"oncall@example.com"}, "", time.Second).WithEmail(func(e UseEvent) (string, string, string) {
-		got = e
-		return "S", "T", "<p>H</p>"
-	}).sendEmails(context.Background(), ev)
-	if len(rs.got) != 1 || rs.got[0].Subject != "S" || rs.got[0].Text != "T" || rs.got[0].HTML != "<p>H</p>" || got != ev {
-		t.Fatalf("with WithEmail: %+v, event %+v", rs.got, got)
-	}
-
-	rs = &recordingSender{}
-	NewNotifier(rs, []string{"oncall@example.com"}, "", time.Second).sendEmails(context.Background(), ev)
-	want := "A break-glass code was used.\n\nLocation: Lab 1\nOutcome: granted\nClient IP: 10.0.0.9\nUser agent: Mozilla/5.0 (iPhone) Safari/604.1\nTime: 2026-12-07T03:04:05Z\n"
-	if len(rs.got) != 1 || rs.got[0].Subject != "Break-glass used: Lab 1" || rs.got[0].Text != want || rs.got[0].HTML != "" {
-		t.Fatalf("without WithEmail: %+v", rs.got)
-	}
 
 	body := make(chan string, 1)
 	hook := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -197,7 +135,7 @@ func TestUseEmailAndWebhook(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer hook.Close()
-	n := NewNotifier(nil, nil, hook.URL, time.Second).WithEmail(func(UseEvent) (string, string, string) { return "", "", "" })
+	n := NewNotifier(hook.URL, time.Second)
 	n.blocked = func(net.IP) bool { return false }
 	n.sendWebhook(context.Background(), ev)
 	select {
@@ -210,24 +148,14 @@ func TestUseEmailAndWebhook(t *testing.T) {
 	}
 }
 
-// refusingSender refuses every message with an error that tries to write a
-// log line of its own, as a relay's reply could.
-type refusingSender struct{}
-
-func (refusingSender) Send(context.Context, email.Message) error {
-	return errors.New("550 refused\nFORGED line\u2028\u202e")
-}
-
-// The notifier's log lines carry no line break from a relay's reply or a
-// recipient (ASVS V16.4.1), and never the webhook's address, which may carry
+// The notifier's log lines carry no line break (ASVS V16.4.1), and never the webhook's address, which may carry
 // a token, even when the request to it fails.
 func TestNotifierLogLines(t *testing.T) {
 	buf := proclogtest.Capture(t)
 
-	n := NewNotifier(refusingSender{}, []string{"on\ncall@example.com"}, "http://127.0.0.1:1/hook/t0ken", time.Second)
-	n.sendEmails(context.Background(), UseEvent{Label: "Lab 1", Time: time.Now()})
+	n := NewNotifier("http://127.0.0.1:1/hook/t0ken", time.Second)
 	n.sendWebhook(context.Background(), UseEvent{Label: "Lab 1", Time: time.Now()})
-	bad := NewNotifier(nil, nil, "http://exa mple.com/t0ken", time.Second)
+	bad := NewNotifier("http://exa mple.com/t0ken", time.Second)
 	bad.sendWebhook(context.Background(), UseEvent{Label: "Lab 1", Time: time.Now()})
 
 	got := buf.String()
@@ -239,8 +167,8 @@ func TestNotifierLogLines(t *testing.T) {
 	if strings.ContainsAny(got, "\u2028\u202e") {
 		t.Errorf("log carries a line separator or a bidirectional control: %q", got)
 	}
-	if strings.Count(got, "breakglass notify: ") != 3 {
-		t.Errorf("log = %q, want the email, the webhook and the bad address", got)
+	if strings.Count(got, "breakglass notify: ") != 2 {
+		t.Errorf("log = %q, want the webhook and the bad address", got)
 	}
 	if strings.Contains(got, "t0ken") {
 		t.Errorf("log carries the webhook's address: %q", got)

@@ -160,7 +160,6 @@ type totpAdminView struct {
 
 type settingsView struct {
 	BreakGlassHours string
-	NotifyEmails    string
 	WebhookURL      string
 	WebhookTimeout  string
 	HasLogo         bool

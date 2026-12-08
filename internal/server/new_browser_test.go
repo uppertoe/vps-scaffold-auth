@@ -15,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/uppertoe/vps-scaffold-auth/internal/breakglass"
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
@@ -406,32 +405,6 @@ func TestAdminRemovingPasskeysNotifies(t *testing.T) {
 	}
 	if !strings.Contains(got[0].HTML, `href="https://auth.example.com/passkeys"`) {
 		t.Errorf("no Your passkeys button:\n%s", got[0].HTML)
-	}
-}
-
-// The administrators' email about a card's use has the approved wording: the
-// card, the outcome in words, the device's short form ("Unknown device"
-// without one), the address and the local time, the same facts in the plain
-// text, and every value escaped in the HTML.
-func TestCardUseEmail(t *testing.T) {
-	srv, _ := testServer(t)
-	at := time.Date(2026, 12, 7, 15, 4, 0, 0, srv.loc)
-	compose := srv.breakGlassUseEmail(srv.publicOrigin())
-	subject, text, body := compose(breakglass.UseEvent{Label: "Theatre 4", Outcome: store.OutcomeGranted, ClientIP: "10.20.30.40", UserAgent: iphoneUA, Time: at.UTC()})
-	want := "The break-glass card for Theatre 4 was scanned on 7 December 2026 at 3:04 pm.\n\n" +
-		"Card: Theatre 4\nOutcome: Access granted\nDevice: Safari on iPhone\nAddress: 10.20.30.40\nTime: 7 December 2026 at 3:04 pm\n"
-	if subject != "The break-glass card for Theatre 4 was used" || text != want {
-		t.Fatalf("subject %q\ntext %q\nwant %q", subject, text, want)
-	}
-	if strings.Contains(body, "Mozilla") || !strings.Contains(body, ">Safari on iPhone</td>") || !strings.Contains(body, ">Access granted</td>") {
-		t.Fatalf("HTML facts wrong:\n%s", body)
-	}
-	_, text, body = compose(breakglass.UseEvent{Label: `<b>Lab</b> & "1"`, Outcome: store.OutcomeRevoked, ClientIP: "10.0.0.1", Time: at})
-	if !strings.Contains(text, "Outcome: Access refused\nDevice: Unknown device\n") {
-		t.Fatalf("text = %q", text)
-	}
-	if strings.Contains(body, "<b>Lab") || !strings.Contains(body, "&lt;b&gt;Lab&lt;/b&gt; &amp; &#34;1&#34;") {
-		t.Fatalf("label not escaped:\n%s", body)
 	}
 }
 

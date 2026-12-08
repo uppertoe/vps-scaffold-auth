@@ -13,8 +13,8 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 |---|---:|---:|---:|
 | `internal/assertion` | 3 | 646 | 436 |
 | `internal/authz` | 1 | 290 | 197 |
-| `internal/breakglass` | 9 | 1947 | 1464 |
-| `internal/config` | 7 | 1657 | 1121 |
+| `internal/breakglass` | 9 | 1895 | 1427 |
+| `internal/config` | 7 | 1669 | 1126 |
 | `internal/netsplit` | 1 | 130 | 91 |
 | `internal/otp` | 1 | 56 | 36 |
 | `internal/passkey` | 1 | 553 | 355 |
@@ -24,8 +24,8 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/secretbox` | 1 | 184 | 113 |
 | `internal/session` | 5 | 892 | 513 |
 | `internal/totp` | 2 | 291 | 208 |
-| `internal/server` (39 of its 109 files, below) | 39 | 11609 | 7925 |
-| **Total** | **74** | **20147** | **13716** |
+| `internal/server` (39 of its 109 files, below) | 39 | 11609 | 7927 |
+| **Total** | **74** | **20107** | **13686** |
 
 The files of `internal/server` counted:
 
@@ -60,7 +60,7 @@ The files of `internal/server` counted:
 | `route_access.go` | 147 | 114 |
 | `sealed_reseal.go` | 68 | 47 |
 | `seen_browser.go` | 117 | 70 |
-| `server.go` | 421 | 292 |
+| `server.go` | 421 | 294 |
 | `session_legacy.go` | 239 | 131 |
 | `sessions.go` | 479 | 333 |
 | `sessions_end.go` | 331 | 246 |
@@ -319,8 +319,6 @@ The environment variables `internal/config` reads, found by its calls to `getenv
 | `EMAIL_BACKEND` |
 | `EMAIL_FROM` |
 | `GROUP_FEEDS` |
-| `GROUP_FEED_ALERT_TOKEN` |
-| `GROUP_FEED_ALERT_URL` |
 | `GROUP_FEED_AUTO_APPLY_AFTER` |
 | `GROUP_FEED_ROTATING` |
 | `GUARD_CONTRACT` |
@@ -329,6 +327,8 @@ The environment variables `internal/config` reads, found by its calls to `getenv
 | `LOG_DECISIONS` |
 | `MEMBER_READERS_FILE` |
 | `NETWORK_RANGES` |
+| `NTFY_TOKEN` |
+| `NTFY_URL` |
 | `OTP_EMAIL_SUBJECT` |
 | `OTP_LENGTH` |
 | `OTP_MAX_ATTEMPTS` |
@@ -362,4 +362,4 @@ The environment variables `internal/config` reads, found by its calls to `getenv
 | `MEMBER_READER_TOKEN_<NAME>_NEXT` | `MemberReaderNextTokenEnv` |
 | `MEMBER_READER_TOKEN_<NAME>` | `MemberReaderTokenEnv` |
 
-The gateway also reads 16 retired settings, only to warn that they are still set: `ALLOW_ADMIN_WITHOUT_TOTP`, `AUDIT_RETENTION`, `BREAKGLASS_NOTIFY_EMAILS`, `BREAKGLASS_REDIRECT`, `BREAKGLASS_REFUSED_GROUPS`, `BREAKGLASS_WEBHOOK_URL`, `GROUP_FEED_INTERVAL`, `MEMBERS_LISTEN_ADDR`, `MEMBER_READERS`, `OTP_MAX_DAILY_WRONG`, `OTP_MAX_DAILY_WRONG_SITE`, `OTP_POW_BITS`, `OTP_RESEND_COOLDOWN`, `RATELIMIT_BREAKGLASS_PER_IP`, `RATELIMIT_PER_EMAIL_DAILY`, `RATELIMIT_WRONG_CODES_PER_IP`.
+The gateway also reads 18 retired settings, only to warn that they are still set: `ALLOW_ADMIN_WITHOUT_TOTP`, `AUDIT_RETENTION`, `BREAKGLASS_NOTIFY_EMAILS`, `BREAKGLASS_REDIRECT`, `BREAKGLASS_REFUSED_GROUPS`, `BREAKGLASS_WEBHOOK_URL`, `GROUP_FEED_ALERT_TOKEN`, `GROUP_FEED_ALERT_URL`, `GROUP_FEED_INTERVAL`, `MEMBERS_LISTEN_ADDR`, `MEMBER_READERS`, `OTP_MAX_DAILY_WRONG`, `OTP_MAX_DAILY_WRONG_SITE`, `OTP_POW_BITS`, `OTP_RESEND_COOLDOWN`, `RATELIMIT_BREAKGLASS_PER_IP`, `RATELIMIT_PER_EMAIL_DAILY`, `RATELIMIT_WRONG_CODES_PER_IP`.

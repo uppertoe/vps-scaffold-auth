@@ -108,7 +108,7 @@ allow more than twelve. It never renews, so it always ends at that time.
 |---|---|
 | On opening the card's address | Shows a page with one button and grants nothing. Chat apps, link previews and mail scanners such as Safe Links fetch an address on their own, so a shared card's address starts no session and sends no notification. The visit is recorded as viewed. |
 | Before granting | Writes the scan to the record: the card, the network address, the browser and the time. If the record cannot be written, no access is granted. |
-| While granting | Notifies the chosen administrators by email, by a web notification, or both. The notification never delays access. |
+| While granting | Alerts the operators on the server's ntfy topic, and calls the webhook an administrator has set, if any. Neither is sent by email, and neither delays access. |
 | After granting | Sends the person to the card's page. |
 
 Scans are limited per network address, more generously than sign-ins, so that

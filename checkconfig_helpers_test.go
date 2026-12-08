@@ -35,9 +35,10 @@ func checkEnv(t *testing.T) string {
 	t.Setenv("SMTP_HOST", "smtp.invalid")
 	t.Setenv("EMAIL_FROM", "auth@example.com")
 	t.Setenv("TOTP_ENABLED", "true")
+	t.Setenv("NTFY_URL", "https://ntfy.example.com/alerts")
 	t.Setenv("SQLITE_PATH", filepath.Join(dir, "auth.db"))
 	for _, k := range []string{"GUARD_CONTRACT", "ALLOW_ADMIN_WITHOUT_TOTP", "COOKIE_INSECURE", "NETWORK_RANGES", "SESSION_TTL",
-		"MEMBER_READERS_FILE", "GROUP_FEEDS", "DATA_ENCRYPTION_KEY_PREVIOUS", "TOTP_SETUP_CODE", "AUTH_SIGNING_KEY", "AUTH_SIGNING_KEYS_FILE", "OTP_TTL"} {
+		"MEMBER_READERS_FILE", "GROUP_FEEDS", "DATA_ENCRYPTION_KEY_PREVIOUS", "TOTP_SETUP_CODE", "AUTH_SIGNING_KEY", "AUTH_SIGNING_KEYS_FILE", "OTP_TTL", "NTFY_TOKEN"} {
 		t.Setenv(k, "")
 	}
 	return dir
