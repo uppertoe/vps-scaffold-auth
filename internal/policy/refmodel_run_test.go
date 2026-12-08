@@ -211,7 +211,7 @@ func describeCase(c Case) string {
 // while a finding awaits review. Empty means every divergence fails.
 var known = map[string]func(Case, mDecision, mDecision) bool{
 	// None: every divergence fails. A1 was the model's mistake and F2 was
-	// settled by the owner as a documentation error (PR 226); F1 is now in the model.
+	// found to be a documentation error by an independent review (PR 226); F1 is now in the model.
 }
 
 func TestDifferentialAgainstDecide(t *testing.T) {
