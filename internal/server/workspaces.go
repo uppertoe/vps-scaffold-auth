@@ -255,7 +255,7 @@ func (s *Server) handleWorkspace(w http.ResponseWriter, r *http.Request) {
 		mine = st.ws.MemberOf(a, id.Email, now)
 	}
 	if len(mine) == 0 {
-		s.render(w, http.StatusForbidden, "message", pageData{Title: msgWsNoneTitle, LinkHref: s.cfg.PublicURL + "/welcome", LinkText: msgWsBack})
+		s.render(w, http.StatusForbidden, "message", pageData{Title: msgWsNoneTitle, Message: msgWsNone, LinkHref: s.cfg.PublicURL + "/welcome", LinkText: msgWsBack})
 		return
 	}
 	csrf, err := s.sessions.EnsureCSRF(w, r, csrfTTL, now)

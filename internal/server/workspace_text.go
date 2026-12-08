@@ -1,7 +1,7 @@
 // The words of the workspaces of a @tenant app: the choice page, its
 // refusals, the admin page's Workspaces section, the audit, and the emails.
 //
-// PROVISIONAL: every string in this file awaits the owner's approval. None
+// The owner approved every string in this file on 8 December 2026. None
 // is reused from elsewhere, so that changing one here changes nothing else.
 // Change them only with the owner's agreement.
 
@@ -18,9 +18,10 @@ const (
 	msgWsReturn       = "Return to %s without changing workspace"
 	msgWsOneLead      = "You are a member of one workspace in %s."
 	msgWsNoneTitle    = "No workspace is available"
+	msgWsNone         = "If you expected to have access, you can contact an administrator for assistance."
 	msgWsRefusedTitle = "The workspace has not been opened"
 	msgWsRefused      = "You are not a member of that workspace, so the gateway has not opened it."
-	msgWsExpired      = "This page had expired, so the gateway has not opened a workspace. Open the page again and choose a workspace."
+	msgWsExpired      = "This page had expired, so the gateway has not opened a workspace. If you open the page again, you can choose a workspace."
 	msgWsBack         = "Choose a workspace"
 )
 
@@ -31,7 +32,7 @@ const (
 	msgWsAdminNone       = "No workspace has been created in %s yet."
 	msgWsAdminNoMembers  = "Nobody is a member of this workspace yet."
 	msgWsAdminIDLabel    = "Workspace ID:"
-	msgWsAdminIDHint     = "The app is sent the ID, which can never be changed or used again. Use lower-case letters, digits, - or _, starting with a letter."
+	msgWsAdminIDHint     = "The gateway sends the ID to the app, and the ID can never be changed or used again. Use lower-case letters, digits, - or _, starting with a letter."
 	msgWsAdminNameLabel  = "Name:"
 	msgWsAdminCreate     = "Create the workspace"
 	msgWsAdminMember     = "Member"
@@ -50,12 +51,12 @@ const (
 	msgWsAdminRetireYes  = "Retire the workspace"
 	msgWsAdminRetireKeep = "Keep the workspace"
 	msgWsAdminRetired    = "Retired workspaces:"
-	msgWsAdminLeftHead   = "Grants that give nothing here"
-	msgWsAdminLeftNote   = "%s uses workspaces, so these grants to the whole app give nothing. Remove them."
+	msgWsAdminLeftHead   = "App-wide grants have no effect here"
+	msgWsAdminLeftNote   = "%s uses workspaces, so these grants to the whole app have no effect. You can remove them."
 	// The Apps page's and Home's attention line about those grants; the
 	// line follows a link naming the app.
-	msgWsLeftLine       = " uses workspaces and still has grants to the whole app, which give nothing."
-	msgWsWaitLeftTitle  = "%s uses workspaces and still has grants to the whole app, which give nothing."
+	msgWsLeftLine       = " uses workspaces, so its grants to the whole app have no effect."
+	msgWsWaitLeftTitle  = "%s uses workspaces, so its grants to the whole app have no effect."
 	msgWsWaitLeftDetail = "You can remove those grants on the app's page."
 )
 
@@ -67,7 +68,7 @@ const (
 	msgWsIDUsed      = "The workspace has not been created, because %s has used the ID %s already."
 	msgWsNotTenant   = "%s does not use workspaces, so nothing has been changed."
 	msgWsNoSuch      = "Nothing has been changed, because that workspace does not exist or has been retired."
-	msgWsBadAddress  = "The member has not been added, because the address is not a whole email address."
+	msgWsBadAddress  = "The member has not been added, because the address is not a complete email address."
 	msgWsBadDate     = "The member has not been added, because the end date is not a date."
 	msgWsPastDate    = "The member has not been added, because the end date has passed."
 	msgWsNotMember   = "The role has not been given, because that person is not a member of the workspace."
@@ -89,13 +90,13 @@ const (
 // the access review's notice.
 const (
 	msgWsChangeSubject = "Workspaces in %s have changed"
-	msgWsLineCreated   = "Workspace %s created"
-	msgWsLineRetired   = "Workspace %s retired"
-	msgWsLineAdded     = "%s added to workspace %s"
-	msgWsLineAddedTill = "%s added to workspace %s, until %s"
-	msgWsLineRemoved   = "%s removed from workspace %s"
-	msgWsLineGiven     = "%s given %s in workspace %s"
-	msgWsLineTaken     = "%s taken from %s in workspace %s"
+	msgWsLineCreated   = "The workspace %s has been created."
+	msgWsLineRetired   = "The workspace %s has been retired."
+	msgWsLineAdded     = "%s has been added to the workspace %s."
+	msgWsLineAddedTill = "%s has been added to the workspace %s until %s."
+	msgWsLineRemoved   = "%s has been removed from the workspace %s."
+	msgWsLineGiven     = "%s has been given %s in the workspace %s."
+	msgWsLineTaken     = "%[2]s has had %[1]s taken away in the workspace %[3]s."
 	msgWsRoleIn        = "%s in the workspace %s"
 	msgWsAuditCreate   = "Workspace created"
 	msgWsAuditRetire   = "Workspace retired"
