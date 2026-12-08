@@ -174,9 +174,9 @@ func buildMIME(from string, msg Message) []byte {
 // not ASCII, such as a name with an accent, as 7-bit, so a relay that does
 // not offer 8BITMIME neither rejects nor alters it.
 //
-// The encoding also closes SMTP smuggling. The encoder writes each LF or CRLF
-// in the body as CRLF, and a bare CR as "=0D", so the DATA stream holds no
-// bare CR or LF. net/smtp's DATA writer stuffs a dot only at the start of a
+// The encoding also closes SMTP smuggling. The encoder writes each LF, CRLF
+// or bare CR in the body as a CRLF line break (TestQPBodyLineBreaks), so the
+// DATA stream holds no bare CR or LF. net/smtp's DATA writer stuffs a dot only at the start of a
 // line it has seen begin after an LF, so a bare CR would let "<CR>.<CR><LF>",
 // which some servers take as the end of the message, reach the relay with its
 // dot unstuffed. With every break a CRLF, a dot after one is always stuffed.
