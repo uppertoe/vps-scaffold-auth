@@ -1,0 +1,16 @@
+# The text part of a multipart email is sent quoted-printable (internal/email/smtp.go)
+
+- id: SM592
+  control: "No bare CR or bare LF in the text part of a multipart email reaches the SMTP DATA stream."
+  row: G100
+  asvs: V1.3.11
+  file: internal/email/smtp.go
+  package: ./internal/email
+  tests:
+    - TestBuildMIMEEndsEveryLineWithCRLF
+  find: |
+    	b.WriteString(qpBody(msg.Text))
+    	b.WriteString("\r\n\r\n")
+  replace: |
+    	b.WriteString(msg.Text)
+    	b.WriteString("\r\n\r\n")

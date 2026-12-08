@@ -8,6 +8,7 @@
   package: ./internal/email
   tests:
     - TestBuildMIMEKeepsLinesShortAndASCII
+    - TestBuildMIMEEndsEveryLineWithCRLF
   find: |
     b.WriteString(qpBody(msg.HTML))
   replace: |
