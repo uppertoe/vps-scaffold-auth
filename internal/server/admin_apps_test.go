@@ -104,7 +104,7 @@ func TestAppsOverview(t *testing.T) {
 		t.Error("the Apps page does not link to People, or still checks an address")
 	}
 	body = html.UnescapeString(c.get("/admin/people?email=someone%40example.com", nil).Body.String())
-	if !strings.Contains(body, "someone can open 1 of 2 apps") || !strings.Contains(body, "as everyone at @example.com") {
+	if !strings.Contains(body, "someone holds roles in 1 of 2 apps") || !strings.Contains(body, "Everyone at example.com") {
 		t.Errorf("the person view does not say what the address can open")
 	}
 	// The filter keeps matching apps only.
