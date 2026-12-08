@@ -1,0 +1,14 @@
+# A group's kind is found by its canonical name (internal/store/roles.go)
+
+- id: SM547
+  control: "A group stored in another case is found by its canonical name, so its role can still be taken away."
+  row: G34
+  asvs: V8.2.1
+  file: internal/store/roles.go
+  package: ./internal/store
+  tests:
+    - TestStoreFindsAMixedCaseRowByItsCanonicalName
+  find: |
+    `SELECT kind FROM groups WHERE name = ? COLLATE NOCASE LIMIT 1`
+  replace: |
+    `SELECT kind FROM groups WHERE name = ? LIMIT 1`

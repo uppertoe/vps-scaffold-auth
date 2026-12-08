@@ -1,0 +1,17 @@
+# Staff-only lists are taken from an outsider's groups whatever their case (internal/policy/policy.go)
+
+- id: SM542
+  control: "A staff-only list is dropped from a guest's or member's groups whatever its case in the session."
+  row: G34
+  asvs: V8.2.1
+  file: internal/policy/policy.go
+  package: ./internal/policy
+  tests:
+    - TestWithoutStaffOnlyFoldsTheSessionsCase
+    - TestMixedCaseStaffOnlyList
+  find: |
+    		n := authz.CanonicalGroupName(g)
+    		if !authz.IsReservedGroup(n) && staffOnly[n] {
+  replace: |
+    		n := strings.TrimSpace(g)
+    		if !authz.IsReservedGroup(n) && staffOnly[n] {

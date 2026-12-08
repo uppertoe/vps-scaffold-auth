@@ -9,9 +9,36 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 )
 
 // --- DB-managed groups ---
+
+// Group names cross the store's boundary in one form,
+// authz.CanonicalGroupName: a name given to the store is folded to it, a
+// lookup matches a stored name that folds to it (COLLATE NOCASE, which makes
+// the same fold), and every name read back is folded to it. Every name the
+// gateway writes is canonical already; a row written in another case, by
+// hand or by a release before this rule, is still found, and is reported in
+// the canonical form, so the role data and a session's groups always name a
+// list the same way.
+
+// canonGroup is authz.CanonicalGroupName.
+func canonGroup(name string) string { return authz.CanonicalGroupName(name) }
+
+// storedGroupName returns the name under which the group name stands is
+// stored, for a row that refers to it: an older row may be stored in another
+// case. A group not yet stored is given the canonical name.
+func storedGroupName(ctx context.Context, q querier, name string) (string, error) {
+	name = canonGroup(name)
+	var stored string
+	err := q.QueryRowContext(ctx, `SELECT name FROM groups WHERE name = ? COLLATE NOCASE ORDER BY name = ? DESC LIMIT 1`, name, name).Scan(&stored)
+	if errors.Is(err, sql.ErrNoRows) {
+		return name, nil
+	}
+	return stored, err
+}
 
 // ListGroups returns all groups ordered by name.
 func (s *SQLite) ListGroups(ctx context.Context) ([]Group, error) {
@@ -27,6 +54,7 @@ func (s *SQLite) ListGroups(ctx context.Context) ([]Group, error) {
 		if err := rows.Scan(&g.Name, &g.Label, &g.Kind, &g.Org, &g.AddressForm, &created); err != nil {
 			return nil, err
 		}
+		g.Name = canonGroup(g.Name)
 		g.CreatedAt = time.Unix(created, 0)
 		out = append(out, g)
 	}
@@ -35,7 +63,11 @@ func (s *SQLite) ListGroups(ctx context.Context) ([]Group, error) {
 
 // CreateGroup inserts a group, ignoring a duplicate name.
 func (s *SQLite) CreateGroup(ctx context.Context, name, label string) error {
-	_, err := s.db.ExecContext(ctx,
+	name, err := storedGroupName(ctx, s.db, name)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx,
 		`INSERT INTO groups (name, label, created_at) VALUES (?, ?, ?)
 		 ON CONFLICT(name) DO UPDATE SET label = excluded.label`,
 		name, label, time.Now().Unix())
@@ -44,7 +76,7 @@ func (s *SQLite) CreateGroup(ctx context.Context, name, label string) error {
 
 // UpdateGroupLabel changes an existing group's display label.
 func (s *SQLite) UpdateGroupLabel(ctx context.Context, name, label string) (bool, error) {
-	res, err := s.db.ExecContext(ctx, `UPDATE groups SET label = ? WHERE name = ?`, label, name)
+	res, err := s.db.ExecContext(ctx, `UPDATE groups SET label = ? WHERE name = ? COLLATE NOCASE`, label, canonGroup(name))
 	if err != nil {
 		return false, err
 	}
@@ -59,7 +91,7 @@ func (s *SQLite) SetGroupOrg(ctx context.Context, name, org string) (bool, error
 	if org != "" {
 		v = org
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE groups SET org = ? WHERE name = ? AND kind = ?`, v, name, GroupKindDomain)
+	res, err := s.db.ExecContext(ctx, `UPDATE groups SET org = ? WHERE name = ? COLLATE NOCASE AND kind = ?`, v, canonGroup(name), GroupKindDomain)
 	if err != nil {
 		return false, err
 	}
@@ -75,7 +107,7 @@ func (s *SQLite) SetGroupAddressForm(ctx context.Context, name, form string) (bo
 	if form != "" {
 		v = form
 	}
-	res, err := s.db.ExecContext(ctx, `UPDATE groups SET address_form = ? WHERE name = ? AND kind = ?`, v, name, GroupKindDomain)
+	res, err := s.db.ExecContext(ctx, `UPDATE groups SET address_form = ? WHERE name = ? COLLATE NOCASE AND kind = ?`, v, canonGroup(name), GroupKindDomain)
 	if err != nil {
 		return false, err
 	}
@@ -91,6 +123,7 @@ var ErrIncludeCycle = errors.New("group include would create a cycle")
 // Both groups must exist. A self-include, or one that would close a cycle, is
 // refused with ErrIncludeCycle.
 func (s *SQLite) AddGroupInclude(ctx context.Context, group, included string) error {
+	group, included = canonGroup(group), canonGroup(included)
 	if group == included {
 		return ErrIncludeCycle
 	}
@@ -116,15 +149,21 @@ func (s *SQLite) AddGroupInclude(ctx context.Context, group, included string) er
 	var n int
 	if err := tx.QueryRowContext(ctx,
 		`WITH RECURSIVE d(name) AS (
-		   SELECT included FROM group_includes WHERE group_name = ?
+		   SELECT included FROM group_includes WHERE group_name = ? COLLATE NOCASE
 		   UNION
-		   SELECT gi.included FROM group_includes gi JOIN d ON gi.group_name = d.name
+		   SELECT gi.included FROM group_includes gi JOIN d ON gi.group_name = d.name COLLATE NOCASE
 		 )
-		 SELECT COUNT(*) FROM d WHERE name = ?`, included, group).Scan(&n); err != nil {
+		 SELECT COUNT(*) FROM d WHERE name = ? COLLATE NOCASE`, included, group).Scan(&n); err != nil {
 		return err
 	}
 	if n > 0 {
 		return ErrIncludeCycle
+	}
+	if group, err = storedGroupName(ctx, tx, group); err != nil {
+		return err
+	}
+	if included, err = storedGroupName(ctx, tx, included); err != nil {
+		return err
 	}
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO group_includes (group_name, included, created_at) VALUES (?, ?, ?)
@@ -137,7 +176,7 @@ func (s *SQLite) AddGroupInclude(ctx context.Context, group, included string) er
 
 // RemoveGroupInclude stops group including included.
 func (s *SQLite) RemoveGroupInclude(ctx context.Context, group, included string) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM group_includes WHERE group_name = ? AND included = ?`, group, included)
+	_, err := s.db.ExecContext(ctx, `DELETE FROM group_includes WHERE group_name = ? COLLATE NOCASE AND included = ? COLLATE NOCASE`, canonGroup(group), canonGroup(included))
 	return err
 }
 
@@ -154,7 +193,8 @@ func (s *SQLite) ListGroupIncludes(ctx context.Context) (map[string][]string, er
 		if err := rows.Scan(&g, &inc); err != nil {
 			return nil, err
 		}
-		out[g] = append(out[g], inc)
+		g = canonGroup(g)
+		out[g] = append(out[g], canonGroup(inc))
 	}
 	return out, rows.Err()
 }
@@ -170,6 +210,9 @@ func (s *SQLite) AddGroupMembers(ctx context.Context, group string, emails []str
 		return nil, err
 	}
 	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
+	if group, err = storedGroupName(ctx, tx, group); err != nil {
+		return nil, err
+	}
 	now := time.Now().Unix()
 	var added []string
 	for _, e := range emails {
@@ -201,6 +244,9 @@ func (s *SQLite) ApplyGroupSync(ctx context.Context, group string, add, remove [
 		return err
 	}
 	defer tx.Rollback() //nolint:errcheck // a no-op after Commit
+	if group, err = storedGroupName(ctx, tx, group); err != nil {
+		return err
+	}
 	now := time.Now().Unix()
 	for _, e := range add {
 		if _, err := tx.ExecContext(ctx,
@@ -336,12 +382,12 @@ func (s *SQLite) DeleteGroup(ctx context.Context, name string) error {
 	if n > 0 {
 		return ErrGroupHoldsRoles
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM groups WHERE name = ?`, name); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM groups WHERE name = ? COLLATE NOCASE`, canonGroup(name)); err != nil {
 		return err
 	}
 	// An approval to read a group's members is for this group, never for a
 	// group created later under the same name.
-	if _, err := tx.ExecContext(ctx, `DELETE FROM member_reader_approvals WHERE group_name = ?`, name); err != nil {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM member_reader_approvals WHERE group_name = ? COLLATE NOCASE`, canonGroup(name)); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -350,7 +396,7 @@ func (s *SQLite) DeleteGroup(ctx context.Context, name string) error {
 // RemoveGroupMember removes an email from a group.
 func (s *SQLite) RemoveGroupMember(ctx context.Context, group, email string) error {
 	_, err := s.db.ExecContext(ctx,
-		`DELETE FROM group_members WHERE group_name = ? AND email = ?`, group, email)
+		`DELETE FROM group_members WHERE group_name = ? COLLATE NOCASE AND email = ?`, canonGroup(group), email)
 	return err
 }
 
@@ -369,15 +415,15 @@ func (s *SQLite) GroupMembershipsOf(ctx context.Context, email string) ([]string
 		if err := rows.Scan(&g); err != nil {
 			return nil, err
 		}
-		out = append(out, g)
+		out = append(out, canonGroup(g))
 	}
-	return out, rows.Err()
+	return canonSorted(out), rows.Err()
 }
 
 // ListGroupMembers returns a group's member emails, ordered.
 func (s *SQLite) ListGroupMembers(ctx context.Context, group string) ([]string, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT email FROM group_members WHERE group_name = ? ORDER BY email`, group)
+		`SELECT DISTINCT email FROM group_members WHERE group_name = ? COLLATE NOCASE ORDER BY email`, canonGroup(group))
 	if err != nil {
 		return nil, err
 	}
@@ -409,6 +455,7 @@ func (s *SQLite) FindGroupMembers(ctx context.Context, sub string, limit int) ([
 		if err := rows.Scan(&m.Group, &m.Email); err != nil {
 			return nil, err
 		}
+		m.Group = canonGroup(m.Group)
 		out = append(out, m)
 	}
 	return out, rows.Err()
@@ -428,7 +475,7 @@ func (s *SQLite) GroupMemberCounts(ctx context.Context) (map[string]int, error) 
 		if err := rows.Scan(&g, &n); err != nil {
 			return nil, err
 		}
-		out[g] = n
+		out[canonGroup(g)] += n
 	}
 	return out, rows.Err()
 }
@@ -442,7 +489,7 @@ func (s *SQLite) GroupsForEmail(ctx context.Context, email string) ([]string, er
 		`WITH RECURSIVE g(name) AS (
 		   SELECT group_name FROM group_members WHERE email = ?
 		   UNION
-		   SELECT gi.group_name FROM group_includes gi JOIN g ON gi.included = g.name
+		   SELECT gi.group_name FROM group_includes gi JOIN g ON gi.included = g.name COLLATE NOCASE
 		 )
 		 SELECT name FROM g ORDER BY name`, email)
 	if err != nil {
@@ -451,13 +498,13 @@ func (s *SQLite) GroupsForEmail(ctx context.Context, email string) ([]string, er
 	defer rows.Close()
 	var out []string
 	for rows.Next() {
-		var g string
-		if err := rows.Scan(&g); err != nil {
+		var name string
+		if err := rows.Scan(&name); err != nil {
 			return nil, err
 		}
-		out = append(out, g)
+		out = append(out, canonGroup(name))
 	}
-	return out, rows.Err()
+	return canonSorted(out), rows.Err()
 }
 
 // GroupMembersResolved returns the addresses a group admits: its own members
@@ -467,7 +514,7 @@ func (s *SQLite) GroupsForEmail(ctx context.Context, email string) ([]string, er
 // the group does not exist.
 func (s *SQLite) GroupMembersResolved(ctx context.Context, group string) (members []string, exists bool, err error) {
 	var one int
-	switch err := s.db.QueryRowContext(ctx, `SELECT 1 FROM groups WHERE name = ?`, group).Scan(&one); {
+	switch err := s.db.QueryRowContext(ctx, `SELECT 1 FROM groups WHERE name = ? COLLATE NOCASE LIMIT 1`, canonGroup(group)).Scan(&one); {
 	case err == sql.ErrNoRows:
 		return nil, false, nil
 	case err != nil:
@@ -477,9 +524,9 @@ func (s *SQLite) GroupMembersResolved(ctx context.Context, group string) (member
 		`WITH RECURSIVE g(name) AS (
 		   SELECT ?
 		   UNION
-		   SELECT gi.included FROM group_includes gi JOIN g ON gi.group_name = g.name
+		   SELECT gi.included FROM group_includes gi JOIN g ON gi.group_name = g.name COLLATE NOCASE
 		 )
-		 SELECT DISTINCT email FROM group_members WHERE group_name IN (SELECT name FROM g) ORDER BY email`, group)
+		 SELECT DISTINCT email FROM group_members WHERE group_name COLLATE NOCASE IN (SELECT name FROM g) ORDER BY email`, canonGroup(group))
 	if err != nil {
 		return nil, true, err
 	}
@@ -522,13 +569,13 @@ func (s *SQLite) DeleteGuestAccount(ctx context.Context, email string, keep func
 	}
 	var lists []string
 	for _, g := range groups {
-		if keep != nil && keep(g) {
+		if keep != nil && keep(canonGroup(g)) {
 			continue
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM group_members WHERE group_name = ? AND email = ?`, g, email); err != nil {
 			return out, err
 		}
-		lists = append(lists, g)
+		lists = append(lists, canonGroup(g))
 	}
 	if err := tx.Commit(); err != nil {
 		return out, err
@@ -553,4 +600,17 @@ func queryColumn[T any](ctx context.Context, tx *sql.Tx, query string, args ...a
 		out = append(out, v)
 	}
 	return out, rows.Err()
+}
+
+// canonSorted sorts canonical names and drops repeats: two stored rows that
+// differ only in case name one group.
+func canonSorted(names []string) []string {
+	sort.Strings(names)
+	out := names[:0]
+	for i, n := range names {
+		if i == 0 || n != names[i-1] {
+			out = append(out, n)
+		}
+	}
+	return out
 }

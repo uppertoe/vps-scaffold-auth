@@ -89,7 +89,12 @@ type Reader struct {
 	Renewed bool
 }
 
-// Grants are the role data the decision reads.
+// Grants are the role data the decision reads. Every list and group name in
+// them (an assignment's Ref, a StaffOnly key, a Domains key) is in the form
+// authz.CanonicalGroupName gives, as the store returns them; a session's
+// groups are folded to that form before they are compared (Lists,
+// withoutStaffOnly), and roles.Held then compares exactly. A name not in that
+// form matches no session's list, so it gives nothing.
 type Grants struct {
 	Assignments []store.RoleAssignment
 	Domains     map[string][]string       // domain group -> its domains
@@ -469,7 +474,10 @@ func DeclaredOnly(m roles.Manifest, app string, held []string) []string {
 func Lists(groups string) map[string]bool {
 	out := map[string]bool{}
 	for _, g := range strings.Split(groups, ",") {
-		if g = strings.TrimSpace(g); g != "" && !authz.IsReservedGroup(g) {
+		// A session made before the store returned canonical names may
+		// carry a list in another case; the store's assignments name it in
+		// the canonical form, so the session's side is folded the same way.
+		if g = authz.CanonicalGroupName(g); g != "" && !authz.IsReservedGroup(g) {
 			out[g] = true
 		}
 	}
@@ -483,7 +491,7 @@ func withoutStaffOnly(groups string, staffOnly map[string]bool) string {
 	parts := strings.Split(groups, ",")
 	kept := parts[:0:0]
 	for _, g := range parts {
-		n := strings.ToLower(strings.TrimSpace(g))
+		n := authz.CanonicalGroupName(g)
 		if !authz.IsReservedGroup(n) && staffOnly[n] {
 			continue
 		}
