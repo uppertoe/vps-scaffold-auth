@@ -1,0 +1,15 @@
+# Each email body is sent quoted-printable (internal/email/smtp.go)
+
+- id: SM590
+  control: "No email body line exceeds 76 characters or carries a byte outside ASCII."
+  row: G100
+  asvs: V1.3.11
+  file: internal/email/smtp.go
+  package: ./internal/email
+  tests:
+    - TestBuildMIMEKeepsLinesShortAndASCII
+    - TestBuildMIMEEndsEveryLineWithCRLF
+  find: |
+    b.WriteString(qpBody(msg.HTML))
+  replace: |
+    b.WriteString(msg.HTML)
