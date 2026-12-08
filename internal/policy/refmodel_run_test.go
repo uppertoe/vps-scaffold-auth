@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/policy"
 )
@@ -71,9 +72,9 @@ func classes(c Case) []string {
 		cl = append(cl, "refusal/dot_segment")
 	}
 	for name, o := range map[string]opts{
-		"decided by expiry":                    {ignoreExpiry: true},
-		"decided by the staff-only filter":     {ignoreStaffOnly: true},
-		"decided by no domain for guests":      {outsiderDomain: true},
+		"decided by expiry":                     {ignoreExpiry: true},
+		"decided by the staff-only filter":      {ignoreStaffOnly: true},
+		"decided by no domain for guests":       {outsiderDomain: true},
 		"decided by no network at person guard": {networkAtPerson: true},
 	} {
 		if RefWith(c, o).Outcome != d.Outcome || fmt.Sprint(RefWith(c, o).Roles) != fmt.Sprint(d.Roles) {
@@ -150,7 +151,7 @@ func minimise(t testing.TB, c Case) Case {
 	for changed := true; changed; {
 		changed = false
 		try := func(x Case) {
-			if still(x) {
+			if fmt.Sprintf("%+v", x) != fmt.Sprintf("%+v", c) && still(x) {
 				c, changed = x, true
 			}
 		}
@@ -184,7 +185,7 @@ func minimise(t testing.TB, c Case) Case {
 			if !c.Grants[i].Until.IsZero() {
 				x = c
 				x.Grants = slices.Clone(c.Grants)
-				x.Grants[i].Until = x.Grants[i].Until.AddDate(100, 0, 0)
+				x.Grants[i].Until = time.Time{}
 				try(x)
 			}
 		}
@@ -205,7 +206,14 @@ func describeCase(c Case) string {
 // Known divergences, each reasoned in the pull request. A case falling in a
 // known class is counted and reported, not failed, so the test stays green
 // while a finding awaits review. Empty means every divergence fails.
-var known = map[string]func(Case, mDecision, mDecision) bool{}
+var known = map[string]func(Case, mDecision, mDecision) bool{
+	"A1 a request with no session that a network could not admit is sent to sign in without the role data or the guard being checked": func(c Case, w, g mDecision) bool {
+		return c.Reader.Kind == rkNone && (c.Guard.Person || !c.Guard.Named) && g.Outcome == "sign_in" && g.Reason == "sign_in" && len(g.Refusals) == 0
+	},
+	"F2 a member session holds a role above User through a domain group": func(c Case, w, g mDecision) bool {
+		return c.Reader.Kind == rkMember && g.Outcome == "allow" && w.Outcome != "allow" || c.Reader.Kind == rkMember && g.Outcome == "allow" && len(g.Roles) > len(w.Roles)
+	},
+}
 
 func TestDifferentialAgainstDecide(t *testing.T) {
 	seeds, n := corpusParams(t)

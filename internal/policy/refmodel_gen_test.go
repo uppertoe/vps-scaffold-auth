@@ -24,7 +24,7 @@ func genWorld() Case {
 			{Name: "shop", Hosts: []string{"shop.example.com"}, Roles: []string{"user"}},
 		},
 		Domains: map[string][]string{
-			"staffgroup": {"staff.example", "Outside.Example"}, // a mixed-case domain on purpose
+			"staffgroup": {"staff.example", "outside.example"}, // stored lower case: the documents do not say whether the gateway folds a stored domain (see PR)
 			"partners":   {"partner.example"},
 			"empty":      {},
 		},
@@ -46,7 +46,7 @@ var (
 	genMarkers = []string{"user", "admin", "guest"}
 )
 
-func pick[T any](r *rand.Rand, xs []T) T { return xs[r.IntN(len(xs))] }
+func pick[T any](r *rand.Rand, xs []T) T  { return xs[r.IntN(len(xs))] }
 func chance(r *rand.Rand, p float64) bool { return r.Float64() < p }
 
 // GenCase builds case i of seed.
@@ -166,6 +166,22 @@ func GenCase(seed uint64, i int) Case {
 			gr.Role = "user"
 		}
 		c.Grants = append(c.Grants, gr)
+	}
+
+	// 3b. Aimed grants, so that the rarer rules are decisive often enough:
+	// the network at a person guard, a network for a request with no
+	// session, and a domain group at a guest's own domain.
+	if g.Person && (rd.Kind == rkStaff || rd.Kind == rkMember || rd.Kind == rkGuest) && chance(r, 0.4) {
+		c.Grants = append(c.Grants, mGrant{App: g.App, Role: "user", Kind: gkNetwork, Ref: "ward"})
+		c.Reader.Addr = netip.MustParseAddr("10.1.2.3")
+	}
+	if rd.Kind == rkNone && chance(r, 0.4) {
+		c.Grants = append(c.Grants, mGrant{App: g.App, Role: "user", Kind: gkNetwork, Ref: "ward"})
+		c.Reader.Addr = netip.MustParseAddr(pick(r, []string{"10.1.2.3", "10.0.0.0", "::ffff:10.1.2.3"}))
+	}
+	if rd.Kind == rkGuest && chance(r, 0.3) {
+		c.Grants = append(c.Grants, mGrant{App: g.App, Role: "user", Kind: gkDomain, Ref: pick(r, []string{"staffgroup", "partners"})})
+		c.Reader.Email = pick(r, []string{"gil.example", "pat.example", "mo.example"})
 	}
 
 	// 4. Perturbations: expiry (at, just before and just after the end),

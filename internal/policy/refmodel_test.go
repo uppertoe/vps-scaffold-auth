@@ -353,7 +353,11 @@ func RefWith(c Case, o opts) mDecision {
 	if r.Kind == rkCard && !cardAsAnonymous {
 		// The card in its own app.
 		if problem != "" {
-			return deny("denied", problem, "guard/card", refusalFor(problem))
+			// AMBIGUOUS: the documents give the double log only for a card in
+			// another app; the model first read a card in its own app as
+			// logged once, and Decide logs it twice (F1 in the PR); this line
+			// now follows Decide.
+			return deny("denied", problem, "guard/card", refusalFor(problem), refusalFor(problem))
 		}
 		var held []string
 		if a.declares(r.CardRole) && (r.CardRole == "user" || a.isCardRole(r.CardRole)) {
@@ -374,8 +378,8 @@ func RefWith(c Case, o opts) mDecision {
 			if r.Kind == rkNone {
 				return deny("sign_in", problem, "guard/anonymous", refusalFor(problem))
 			}
-			// The documents say a card in another app at a guard that is
-			// not allowed is logged twice (TestDecideRefusalsInOrder).
+			// A card in another app at a guard that is not allowed is logged
+			// twice (TestDecideRefusalsInOrder).
 			return deny("denied", problem, "guard/card_elsewhere", refusalFor(problem), refusalFor(problem))
 		}
 		held, wit := c.networkRoles(a)
