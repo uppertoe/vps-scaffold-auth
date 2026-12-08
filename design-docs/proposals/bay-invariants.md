@@ -193,7 +193,7 @@ proposed below, or a drill on the test VPS.
 
 | ID | Guarantee | Scope | Mechanism | Verified by |
 |---|---|---|---|---|
-| BAY-50 | A background job's write commits only inside a lease that a fresh "open" answer from Interlock granted, and a closure that falls between the job's check and its write cannot let the write commit after the lease ends. A write that commits inside the lease after the closure lands in a retired file, which nobody can reach (BAY-37) and which Circuit deletes after the retention period (BAY-45). | Circuit | The job's bay handle carries a lease of 30 seconds, a constant in code. Every write transaction begins by checking the lease, and a write after the lease ends first asks Interlock again. A "closed" answer, a missing answer or an expired lease makes Circuit refuse the write and revoke the handle. | Circuit test with a gateway double that closes the bay between the check and the write; state-machine model and TLA+ specification with check, write and commit as separate steps; kitmutate entries. |
+| BAY-50 | A background job's write commits only inside a lease that a fresh "open" answer from Interlock granted, and a closure that falls between the job's check and its write cannot let the write commit after the lease ends. A write that commits inside the lease after the closure lands in a retired file, which nobody can reach (BAY-37) and which Circuit deletes after the retention period (BAY-45). | Circuit | The job's bay handle carries a lease of 30 seconds, a constant in code that the owner decided on 8 December 2026. Every write transaction begins by checking the lease, and a write after the lease ends first asks Interlock again. A "closed" answer, a missing answer or an expired lease makes Circuit refuse the write and revoke the handle. | Circuit test with a gateway double that closes the bay between the check and the write; state-machine model and TLA+ specification with check, write and commit as separate steps; kitmutate entries. |
 
 ### Indirect self-grants
 
@@ -202,6 +202,7 @@ proposed below, or a drill on the test VPS.
 | BAY-51 | Nobody gives a role in a bay to a person who is an administrator, whether the giver is another administrator or a lead. Interlock refuses the form and names the self-grant as the only way, so the role reaches that administrator only through their own self-grant, with its reason, its limit of 8 hours by default and 12 at most, its own audit action and its notices (BAY-12 to BAY-16). | Interlock | The refusal in BAY-13 widens from the actor's own person ID to any recipient who is an administrator when the form is submitted, and `Decide` ignores a bay role that was given to an administrator by anyone other than that administrator's self-grant. | Unit test for each form, each giver and each invitation; mutation entries. |
 | BAY-52 | Adding an administrator to any group, by anyone and at any time, gives that administrator no role in a bay app. | Interlock | BAY-26: no group, domain or other app-wide source resolves to a role in a bay app. | Property test over the reference model that every group membership leaves bay roles unchanged; mutation entry. |
 | BAY-53 | Interlock appoints a person who is an administrator as a lead only on that administrator's own request, and the appointment carries the self-grant's reason, 8-hour default and 12-hour ceiling, its own audit action and its notices. The appointment ends at its end time and never counts towards the last-lead rule (BAY-22). An administrator who appoints another person as lead is managing the bay (BAY-11), and that lead is bound by BAY-17 to BAY-20 and BAY-51. | Interlock | The appointment form takes the self-grant's fields when the appointee is an administrator; `Decide` and the lead guard compare the appointment's end with `Now`; the last-lead check counts only appointments without an end. | Unit tests; state-machine model; mutation entries for the reason, the ceiling and the last-lead count. |
+| BAY-58 | A bay role that a person holds ends when that person becomes an administrator, and from then on the administrator reaches the bay's records only through a self-grant. Interlock records the ending, never replays it away in a restore, and emails the person, the other administrators and the bay's leads. | Interlock | At start, Interlock compares `ADMIN_EMAILS` with the bay roles and ends each role held by an administrator, as a removal in the restore ledger under its own audit action. `Decide` already ignores such a role under BAY-51, so the role gives nothing before the ending is recorded. | Unit test; restore test; state-machine model; mutation entries. |
 
 ### Restore and orphaned bay files
 
@@ -215,9 +216,9 @@ proposed below, or a drill on the test VPS.
 
 | ID | Guarantee | Scope | Mechanism | Verified by |
 |---|---|---|---|---|
-| BAY-57 | Before an emergency brake lapses, Interlock warns every administrator by email and on the home page, names the incident, and offers one action that renews the brake or makes it permanent in the repository. The warning never delays or prevents the lapse. | Interlock | The brake records an incident name, which the administrator must give when applying it. A fixed lead time before the end, proposed as 4 hours and set by the owner, triggers one email to every administrator and a prominent notice on the home page that stays until the lapse. The action opens a page that offers both choices. Renewing needs the fresh authenticator confirmation that applying needed, extends the end by 24 hours and is audited and emailed as the application was. Making the brake permanent shows the change to `access.yaml` for the administrator to commit and sign, because the signed commit is the approval. | Clock-driven test of the warning's timing, recipients and incident name; test that a lapse with no warning sent still lapses; mutation entries. |
+| BAY-57 | Before an emergency brake lapses, Interlock warns every administrator by email and on the home page, names the incident, and offers one action that renews the brake or makes it permanent in the repository. The warning never delays or prevents the lapse. | Interlock | The brake records an incident name, which the administrator must give when applying it. A lead time of 4 hours before the end, which the owner decided on 8 December 2026, triggers one email to every administrator and a prominent notice on the home page that stays until the lapse. The action opens a page that offers both choices. Renewing needs the fresh authenticator confirmation that applying needed, extends the end by 24 hours and is audited and emailed as the application was. Making the brake permanent shows the change to `access.yaml` for the administrator to commit and sign, because the signed commit is the approval. | Clock-driven test of the warning's timing, recipients and incident name; test that a lapse with no warning sent still lapses; mutation entries. |
 
-That makes 57 invariants.
+That makes 58 invariants.
 
 ## Gap analysis
 
@@ -316,6 +317,7 @@ requests 230 and 231 propose, and what is still missing or contradicted.
 | BAY-55 | No reconciliation exists. | None. | Missing. Interlock cannot restore the bay's members from the file, so a readopted bay starts with a lead and no members. |
 | BAY-56 | Circuit creates a file on the first signed claim that names a bay, so a file lost from a restore of Circuit is replaced by an empty one without a word. | 230 states the creation rule. | **Missing.** The silent replacement hides the loss of records. The registry lets Circuit tell a new bay from a bay whose file has gone. A restore of the app's main database from before the file's creation drops the registry row, and Circuit would then create an empty file, which the drill must show. |
 | BAY-57 | The brake does not exist yet. | 231 (a) and BAY-49: the brake lapses after 24 hours and the home page lists it. | **Missing.** Nothing warns before the lapse, so a brake that the incident still needs can lapse unnoticed, and a lapse restores access to everyone it removed. |
+| BAY-58 | A person who holds a bay role and later appears in `ADMIN_EMAILS` keeps the role, which is standing access. G99 gives no role by being an administrator, but says nothing about a role held beforehand. | BAY-51 refuses new roles for administrators. | **Missing.** BAY-51 stops new grants and leaves an old one in force. The owner decided on 8 December 2026 that the old role ends. The ending must enter the restore ledger, or a restore from before the change would revive the role. |
 
 ### Conflicts with the principles, and how each is settled
 
@@ -402,6 +404,7 @@ invariant whose test must kill it.
 | `TestNoRoleForAnAdministratorFromAnyoneElse` | The member and role forms, the lead's forms and an invitation each refuse a recipient who is an administrator, and name the self-grant as the only way. | SM-B41: the refusal checks the actor's ID only. SM-B42: a lead's form skips the check. SM-B43: an invitation accepted by an administrator takes effect as an ordinary grant. |
 | `TestGroupMembershipGivesAdministratorNoBayRole` (property) | Over the reference model's inputs, adding an administrator to any group leaves their bay roles unchanged. | SM-B44: a group source resolves in a bay app. |
 | `TestAdministratorLeadAppointmentIsASelfGrant` | An administrator appointed as lead needs a reason, ends within 12 hours with 8 as the default, is audited and emailed as a self-grant, is refused when made by anyone else, and does not count as the bay's last lead. | SM-B45: reason skipped. SM-B46: ceiling raised. SM-B47: the appointment counts towards the last-lead rule. SM-B48: another person's appointment of an administrator accepted. |
+| `TestBecomingAnAdministratorEndsBayRoles` | A person with bay roles who is added to `ADMIN_EMAILS` holds none of them after the next start, the ending is audited and emailed to the person, the other administrators and the bay's leads, a restore from before the change ends the roles again, and a later self-grant works. | SM-B57: the roles are kept. SM-B58: the ending is not ledgered, so a restore revives the roles. SM-B59: the email omits the person or the leads. |
 | `TestProxyLeadCannotGiveAdministratorARole` | A lead appointed by an administrator cannot give that administrator a role. | SM-B41, SM-B42. |
 | `TestBrakeWarningNamesIncidentAndPrecedesLapse` (clock-driven) | One email to every administrator and a home-page notice appear at the lead time before the end, both name the incident, and a brake whose warning failed to send still lapses on time. | SM-B49: the incident name omitted. SM-B50: an administrator omitted from the email. SM-B51: the warning blocks the lapse. SM-B52: no home-page notice. |
 | `TestBrakeRenewalAndPermanence` | Renewing needs a fresh authenticator confirmation, extends the end by 24 hours and is audited and emailed, and making the brake permanent changes nothing until a signed commit lands. | SM-B53: renewal without confirmation. SM-B54: the action makes the brake permanent without a commit. |
@@ -455,6 +458,9 @@ invariant whose test must kill it.
 - Apply a brake and show that the warning email and the home-page notice appear
   at the lead time, that renewing extends the brake, and that the brake lapses
   on time when the warning has not been sent (BAY-57).
+- Add a person who holds a bay role to `ADMIN_EMAILS`, start the gateway, and
+  show that the role has ended, that the emails went out, and that a restore
+  from before the change ends the role again (BAY-58).
 - Make a self-grant and confirm that the other administrators and the lead
   receive the email, and that the grant ends at its end time (BAY-12,
   BAY-14, BAY-15).
@@ -475,8 +481,8 @@ lift, apply a brake, renew a brake, close, switch, request, start a job, write f
 commit a job's write, advance the clock, take a backup, restore, and sweep a bay directory. A job's
 start, write and commit are three steps, so that the model can interleave a closure
 between them. After every action it checks these invariants: BAY-12, BAY-15,
-BAY-22, BAY-31, BAY-33, BAY-34, BAY-35, BAY-36, BAY-45, BAY-47, BAY-49, BAY-50, BAY-51, BAY-53, BAY-54
-and BAY-56. A seeded
+BAY-22, BAY-31, BAY-33, BAY-34, BAY-35, BAY-36, BAY-45, BAY-47, BAY-49, BAY-50, BAY-51, BAY-53, BAY-54,
+BAY-56 and BAY-58. A seeded
 run of some thousands of random sequences is fast enough for CI, and a
 failing seed is replayable.
 
@@ -505,12 +511,20 @@ The owner answered this page's five questions on 8 December 2026.
    signed-claim change as the rename (BAY-01, BAY-03, and step 1 of the work
    plan in Bays).
 
-## Points that await the owner
+The owner decided three further points on 8 December 2026.
 
-This page proposes the following and treats none of it as decided.
+6. A job's write lease is 30 seconds (BAY-50).
+7. Interlock warns administrators 4 hours before an emergency brake lapses
+   (BAY-57).
+8. A bay role that a person already holds ends when that person becomes an
+   administrator, and from then on the administrator reaches records only
+   through a self-grant (BAY-58).
 
-1. The 30-second lease for a job's write (BAY-50) and the 4-hour lead time for the brake warning (BAY-57).
-2. Refusing a role for an administrator from anyone but that administrator (BAY-51), and limiting an administrator's lead appointment as a self-grant (BAY-53).
-3. The reconciliation of quarantined files, which readopts a bay without its members (BAY-55).
-4. The wording of the brake warning, its email and its home-page notice. This page says only what the warning must convey, and the owner approves the final wording separately before anyone writes it.
-5. A person who already holds a bay role when they become an administrator keeps it today. This page leaves open whether that role must end or become a self-grant.
+## Points still open
+
+The owner has not yet decided the following, and this page treats none of it as decided.
+
+1. Refusing a role for an administrator from anyone but that administrator (BAY-51), and limiting an administrator's lead appointment as a self-grant (BAY-53).
+2. The reconciliation of quarantined files, which readopts a bay without its members (BAY-55).
+3. The wording of the brake warning, its email and its home-page notice. This page says only what the warning must convey, and the owner approves the final wording separately before anyone writes it.
+4. Whether a lead appointment that a person already holds also ends when that person becomes an administrator. The owner's decision on 8 December 2026 names bay roles only (BAY-58).
