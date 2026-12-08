@@ -10,6 +10,6 @@
     - TestDecideExhaustively
     - TestDecideReferenceTable
   find: |
-    	if rd.Kind == Card && !cardForGuard(in) && d.byNetwork(in) {
+    	if rd.Kind == Card && !cardForGuard(in) && d.byNetwork(in, ownAppCard(in)) {
   replace: |
     	if false {
