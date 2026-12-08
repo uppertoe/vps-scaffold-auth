@@ -2,6 +2,13 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
   "labels": ["dependencies"],
+  "packageRules": [
+    {
+      "description": "Hold oksvg at be6e8873101c. From b66d710 (PR #109, CI run 47690745518, 6 Dec 2026) the parser refuses a quoted local reference such as style=\"fill: url('#g')\", which TestCheckSVGKeepsLocalReferences requires to draw. Revisit once upstream accepts it, or once the gateway decides how to handle it.",
+      "matchPackageNames": ["github.com/srwiley/oksvg"],
+      "enabled": false
+    }
+  ],
   "customManagers": [
     {
       "description": "The ZAP image scripts/zap.sh pins by digest",
