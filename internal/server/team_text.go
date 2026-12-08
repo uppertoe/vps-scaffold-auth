@@ -14,14 +14,14 @@ const (
 	msgTeamChooseTitle  = "Choose a team"
 	msgTeamChooseLead   = "You are a member of more than one team in %s. Choose the team you want to work in."
 	msgTeamCurrentLabel = "You are working in this team:"
-	msgTeamOpenButton   = "Open this team"
+	msgTeamOpenButton   = "Work in this team"
 	msgTeamReturn       = "Return to %s without changing team"
 	msgTeamOneLead      = "You are a member of one team in %s."
 	msgTeamNoneTitle    = "No team is available"
 	msgTeamNone         = "If you expected to have access, you can contact an administrator for assistance."
-	msgTeamRefusedTitle = "The team has not been opened"
-	msgTeamRefused      = "You are not a member of that team, so the gateway has not opened it."
-	msgTeamExpired      = "This page had expired, so the gateway has not opened a team. If you open the page again, you can choose a team."
+	msgTeamRefusedTitle = "The team is not available to you"
+	msgTeamRefused      = "You are not a member of that team."
+	msgTeamExpired      = "This page had expired, so nothing has been changed. If you open the page again, you can choose a team."
 	msgTeamBack         = "Choose a team"
 )
 
