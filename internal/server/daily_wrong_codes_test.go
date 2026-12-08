@@ -149,24 +149,24 @@ func TestDailyWrongCodeCapMatchesForDecoy(t *testing.T) {
 	}
 }
 
-// Reaching the cap tells the administrators once, about an address that may
+// Reaching the cap alerts the operators once, about an address that may
 // sign in only; a decoy address reaching it tells nobody.
 func TestDailyWrongCodeCapAlertsOnce(t *testing.T) {
 	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
-	srv, sender, tick := dailyWrongServer(t)
+	srv, _, tick := dailyWrongServer(t)
+	cap := captureOps(t, srv)
 	codeTrace(t, srv, tick, "nobody@outsider.com")
-	if got := noticesAfter(sender, 0); len(got) != 0 {
+	if got := alertsAfter(cap, 0); len(got) != 0 {
 		t.Fatalf("alerts for a decoy address: %+v", got)
 	}
 	codeTrace(t, srv, tick, "user@example.com")
-	got := noticesAfter(sender, 1)
-	if len(got) != 1 || got[0].To != "admin@example.com" ||
-		got[0].Subject != "Sign-in codes for user@example.com have reached the daily limit on wrong codes" {
-		t.Fatalf("alerts = %+v, want one to the administrator", got)
+	got := alertsAfter(cap, 1)
+	if len(got) != 1 || got[0].title != "Sign-in codes for user@example.com have reached the daily limit on wrong codes" {
+		t.Fatalf("alerts = %+v, want one", got)
 	}
-	if !strings.Contains(got[0].Text, "reached the daily limit of 4 wrong sign-in codes") || !strings.Contains(got[0].Text, "/admin/access?email=user%40example.com") {
-		t.Errorf("alert text:\n%s", got[0].Text)
+	if !strings.Contains(got[0].body, "reached the daily limit of 4 wrong sign-in codes") || !strings.Contains(got[0].body, "/admin/access?email=user%40example.com") {
+		t.Errorf("alert text:\n%s", got[0].body)
 	}
 }
 

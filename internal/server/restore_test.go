@@ -34,6 +34,7 @@ type restoreWorld struct {
 	g      *restoreguard.Guard
 	srv    *Server
 	sender *captureSender
+	alerts *alertCapture
 }
 
 func newRestoreWorld(t *testing.T) *restoreWorld {
@@ -45,7 +46,9 @@ func newRestoreWorld(t *testing.T) *restoreWorld {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(tmp) })
-	w := &restoreWorld{t: t, cfg: base.cfg, dbPath: filepath.Join(tmp, "auth.db"), dir: filepath.Join(tmp, "guard")}
+	var alerts alertCapture
+	base.cfg.NtfyURL = alerts.server(t).URL
+	w := &restoreWorld{t: t, alerts: &alerts, cfg: base.cfg, dbPath: filepath.Join(tmp, "auth.db"), dir: filepath.Join(tmp, "guard")}
 	if err := os.Mkdir(w.dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +147,7 @@ func (w *restoreWorld) admits(tok string) bool {
 // cookie signed out after the backup included), every code, setup code,
 // invitation and passkey challenge from before is unusable, the removals
 // made since the backup are made again, and the restore is in the admin log
-// and emailed to the administrators. A later restart is not a restore.
+// and alerted to the operators on ntfy, never by email. A later restart is not a restore.
 func TestRestoreSignsEveryoneOut(t *testing.T) {
 	ctx := context.Background()
 	w := newRestoreWorld(t)
@@ -213,19 +216,19 @@ func TestRestoreSignsEveryoneOut(t *testing.T) {
 	if !w.srv.challengeAfterRestore(&session.PasskeyChallenge{Minted: time.Now().Unix() + 1}) {
 		t.Error("a passkey challenge minted after the restore is refused")
 	}
-	// The email is sent detached, so it is waited for.
-	var mail string
-	for deadline := time.Now().Add(5 * time.Second); mail == "" && time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
-		w.sender.mu.Lock()
-		for _, m := range w.sender.notices {
-			if m.To == "admin@example.com" && m.Subject == restoreguard.MsgEmailSubject {
-				mail = m.Text
-			}
-		}
-		w.sender.mu.Unlock()
+	// The alert is sent detached, so it is waited for.
+	waitFor(t, func() bool { return len(w.alerts.all()) == 1 })
+	got := w.alerts.all()[0]
+	if got.title != restoreguard.MsgEmailSubject {
+		t.Errorf("the operators' alert is titled %q", got.title)
 	}
-	if !strings.Contains(mail, "signed everyone out") || !strings.Contains(mail, "the one removal") || !strings.Contains(mail, "The backup was taken shortly after") {
-		t.Errorf("the administrators' email:\n%s", mail)
+	if !strings.Contains(got.body, "signed everyone out") || !strings.Contains(got.body, "the one removal") || !strings.Contains(got.body, "The backup was taken shortly after") {
+		t.Errorf("the operators' alert:\n%s", got.body)
+	}
+	for _, m := range w.sender.notices {
+		if m.Subject == restoreguard.MsgEmailSubject {
+			t.Errorf("the restore was emailed to %s as well", m.To)
+		}
 	}
 
 	// Signing in works after it, and a restart is not another restore.

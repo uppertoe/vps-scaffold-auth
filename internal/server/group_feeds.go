@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"net/url"
 	"sort"
 	"strings"
 	"sync"
@@ -292,8 +291,7 @@ func (s *Server) syncFeed(ctx context.Context, group, actor, acceptHash string) 
 	return s.syncFeedAttempt(ctx, group, actor, acceptHash, false)
 }
 
-// alertFeed posts a short notice to GROUP_FEED_ALERT_URL (an ntfy topic, for
-// example) when a feed moves into a failed, empty or held state.
+// alertFeed sends a short alert to the operators (NTFY_URL) when a feed moves into a failed, empty or held state.
 func (s *Server) alertFeed(group, detail string) {
 	s.postFeedAlert("Gateway group feed needs attention",
 		fmt.Sprintf("Group feed %s needs attention. %s The members have been kept as they were.", group, detail))
@@ -323,34 +321,4 @@ func alertList(emails []string) string {
 	return fmt.Sprintf("%s and %d others", strings.Join(emails[:alertListLimit], ", "), len(emails)-alertListLimit)
 }
 
-func (s *Server) postFeedAlert(title, msg string) {
-	if s.cfg.FeedAlertURL == "" {
-		return
-	}
-	u, err := url.Parse(s.cfg.FeedAlertURL)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") {
-		return
-	}
-	token := s.cfg.FeedAlertToken
-	safego.Go("group feed alert", func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), strings.NewReader(msg))
-		if err != nil {
-			return
-		}
-		req.Header.Set("Title", title)
-		if token != "" {
-			req.Header.Set("Authorization", "Bearer "+token)
-		}
-		resp, err := s.feeds.client.Do(req)
-		if err != nil {
-			slog.Error("group feed alert", "err", logErr(err))
-			return
-		}
-		resp.Body.Close()
-		if resp.StatusCode >= 300 {
-			slog.Error("group feed alert: refused", "status", resp.StatusCode)
-		}
-	})
-}
+func (s *Server) postFeedAlert(title, msg string) { s.ops.Alert(title, msg) }

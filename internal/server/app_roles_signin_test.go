@@ -54,19 +54,19 @@ func TestPasskeyPageIsRoleAware(t *testing.T) {
 func TestCodeAlertsAreRoleAware(t *testing.T) {
 	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
-	srv, sender := rolesServerWith(t, func(c *config.Config) {
+	srv, _ := rolesServerWith(t, func(c *config.Config) {
 		c.RateLimitPerEmailCeiling = config.RateLimit{Count: 100, Window: time.Hour}
 		c.RateLimitPerEmailDaily = config.RateLimit{Count: 1, Window: 24 * time.Hour}
 		c.OTPResendCooldown = 0
 	})
-	srv.cfg.AdminEmails = []string{"admin@example.com"}
+	cap := captureOps(t, srv)
 	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignPerson, Ref: "visitor@other.org", How: store.AssignedByAdmin})
 	for i := 1; i <= 3; i++ {
 		requestFrom(newClient(t, srv.Handler()), fmt.Sprintf("198.51.100.%d", i), "visitor@other.org")
 		requestFrom(newClient(t, srv.Handler()), fmt.Sprintf("198.51.101.%d", i), "stranger@other.org")
 	}
-	got := noticesAfter(sender, 1)
-	if len(got) != 1 || got[0].Subject != "Sign-in codes for visitor@other.org have reached the daily limit" {
+	got := alertsAfter(cap, 1)
+	if len(got) != 1 || got[0].title != "Sign-in codes for visitor@other.org have reached the daily limit" {
 		t.Fatalf("alerts = %+v, want one, for the role holder only", got)
 	}
 }

@@ -20,6 +20,7 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
+	"github.com/uppertoe/vps-scaffold-auth/internal/ntfy"
 	"github.com/uppertoe/vps-scaffold-auth/internal/proclog"
 	"github.com/uppertoe/vps-scaffold-auth/internal/ratelimit"
 	"github.com/uppertoe/vps-scaffold-auth/internal/roles"
@@ -72,6 +73,7 @@ type Server struct {
 	renderWait   time.Duration  // how long a drawing waits for a slot (renderWait)
 	groupRecheck *groupRecheck  // refusal-path group re-reads (group_recheck.go)
 	feeds        *feedSyncer    // groups filled from endpoints (group_feeds.go)
+	ops          *ntfy.Client   // every alert for an operator (NTFY_URL)
 	csp          string         // precomputed Content-Security-Policy (see cspPolicy)
 	origin       string         // AUTH_PUBLIC_URL's origin (publicOrigin)
 	pages        pages
@@ -99,9 +101,6 @@ type Server struct {
 	// plainWebhookWarned is set once the warning about an http card-use
 	// webhook has been logged, so it is logged once per process start.
 	plainWebhookWarned atomic.Bool
-	// alertBuilding, when set (tests only), is called as each administrator's
-	// code alert is built (adminAlert).
-	alertBuilding func()
 }
 
 // New constructs a Server from its dependencies.
@@ -159,6 +158,7 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 		renders:       renderSlots,
 		renderWait:    renderWait,
 		feeds:         newFeedSyncer(cfg.GroupFeeds),
+		ops:           ntfy.New(cfg.NtfyURL, cfg.NtfyToken),
 		csp:           cspPolicy(cfg.Domain, cfg.AllowApexRedirect),
 		origin:        p.origin,
 		pages:         p.pages,

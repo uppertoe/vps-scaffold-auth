@@ -864,7 +864,7 @@
     - test TestNewBrowserNoticeAfterAPasskey
     - test TestNewBrowserNoticeOncePerDayAcrossARestart
     - test TestNewBrowserNoticeIgnoresForgedCookies
-    - test TestDailyCeilingAlertsAdministratorsOnce
+    - test TestDailyCeilingAlertsOperatorsOnce
     - row G28
     - row G70
     - mutation SM55

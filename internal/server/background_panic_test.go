@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"github.com/uppertoe/vps-scaffold-auth/internal/ntfy"
 	"net/http"
 	"strings"
 	"sync/atomic"
@@ -182,9 +183,10 @@ func (panicTransport) RoundTrip(*http.Request) (*http.Response, error) {
 func TestPanickingFeedAlertIsRecovered(t *testing.T) {
 	srv, _, _, _ := retryServer(t, time.Hour)
 	logs := logsTo(t)
-	srv.feeds.client = &http.Client{Transport: panicTransport{}}
+	srv.ops = ntfy.New("https://ntfy.example.com/topic", "")
+	srv.ops.SetTransport(panicTransport{}, 0)
 	srv.postFeedAlert("test", "a panicking alert")
 	waitFor(t, func() bool {
-		return strings.Contains(logs.String(), "panic in group feed alert, recovered: test: the alert panicked")
+		return strings.Contains(logs.String(), "panic in operator alert, recovered: test: the alert panicked")
 	})
 }

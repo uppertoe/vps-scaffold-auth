@@ -142,8 +142,7 @@ func (s *Server) personalNotice(to, subject, first, ok, notYou, linkLabel, link 
 	return email.Message{To: to, Subject: subject, Text: text, HTML: s.renderNoticeHTML(subject, first, blocks, now)}
 }
 
-// The owner's approved wording for the administrators' email about a card's
-// use.
+// The wording of the operators' alert about a card's use.
 const (
 	msgCardUsedSubject  = "The break-glass card for %s was used"
 	msgCardUsedFirst    = "The break-glass card for %s was scanned on %s."
@@ -152,9 +151,9 @@ const (
 	msgCardUsedNoDevice = "Unknown device"
 )
 
-// cardUseOutcome words a scan's outcome for the email. Only a grant is
-// emailed today (handleBreakGlassGrant); every other outcome grants
-// nothing, so it reads as a refusal.
+// cardUseOutcome words a scan's outcome for the alert. Only a grant is
+// alerted today (grantBreakGlass); every other outcome grants nothing, so
+// it reads as a refusal.
 func cardUseOutcome(outcome string) string {
 	if outcome == store.OutcomeGranted {
 		return msgCardUsedGranted
@@ -162,35 +161,21 @@ func cardUseOutcome(outcome string) string {
 	return msgCardUsedRefused
 }
 
-// breakGlassUseEmail writes the administrators' email about a card's use:
-// the opening sentence, then a fixed grid of the card, the outcome, the
-// device, the address and the time, in the display time zone. The plain text
-// carries the same facts as lines. The device is deviceSummary's short form,
-// never the raw User-Agent, which only the webhook carries. origin is read
-// on the request goroutine. The function runs on the email's own and reads
-// no clock: besides configuration, it reads the branding through
-// publicBrandingAt's cache, which reads s.store on a miss, as the code
-// email does.
-func (s *Server) breakGlassUseEmail(origin string) func(ev breakglass.UseEvent) (subject, text, html string) {
-	return func(ev breakglass.UseEvent) (string, string, string) {
-		subject := fmt.Sprintf(msgCardUsedSubject, ev.Label)
-		stamp := s.noticeStamp(ev.Time)
-		first := fmt.Sprintf(msgCardUsedFirst, ev.Label, stamp)
-		device := deviceSummary(ev.UserAgent)
-		if device == "" {
-			device = msgCardUsedNoDevice
-		}
-		grid := emailBlock{Kind: blockFacts, Facts: []emailFact{
-			{"Card", ev.Label},
-			{"Outcome", cardUseOutcome(ev.Outcome)},
-			{"Device", device},
-			{"Address", ev.ClientIP},
-			{"Time", stamp},
-		}}
-		text := first + "\n\n"
-		for _, f := range grid.Facts {
-			text += f.Label + ": " + f.Value + "\n"
-		}
-		return subject, text, s.renderNoticeHTMLAt(origin, subject, first, []emailBlock{para(first), grid}, ev.Time)
+// cardUseAlert writes the operators' alert about a card's use: the opening
+// sentence, then the card, the outcome, the device, the address and the time,
+// in the display time zone. The device is deviceSummary's short form, never
+// the raw User-Agent, which only the webhook carries.
+func (s *Server) cardUseAlert(ev breakglass.UseEvent) (title, msg string) {
+	stamp := s.noticeStamp(ev.Time)
+	device := deviceSummary(ev.UserAgent)
+	if device == "" {
+		device = msgCardUsedNoDevice
 	}
+	msg = fmt.Sprintf(msgCardUsedFirst, ev.Label, stamp) + "\n\n" +
+		"Card: " + ev.Label + "\n" +
+		"Outcome: " + cardUseOutcome(ev.Outcome) + "\n" +
+		"Device: " + device + "\n" +
+		"Address: " + ev.ClientIP + "\n" +
+		"Time: " + stamp + "\n"
+	return fmt.Sprintf(msgCardUsedSubject, ev.Label), msg
 }

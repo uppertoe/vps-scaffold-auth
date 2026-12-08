@@ -11,11 +11,11 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/config"
-	"github.com/uppertoe/vps-scaffold-auth/internal/email"
 	"github.com/uppertoe/vps-scaffold-auth/internal/session"
 )
 
@@ -40,6 +40,7 @@ func siteServer(t *testing.T) (*Server, *captureSender, func(time.Duration)) {
 	})
 	clock := time.Date(2026, 12, 5, 9, 0, 0, 0, time.UTC)
 	srv.now = func() time.Time { return clock }
+	siteAlerts.Store(srv, captureOps(t, srv))
 	return srv, sender, func(d time.Duration) {
 		clock = clock.Add(d)
 		srv.now = func() time.Time { return clock }
@@ -75,11 +76,15 @@ func waitForMail(t *testing.T, srv *Server) {
 	}
 }
 
+// siteAlerts is each siteServer's capture of the alerts to its operators.
+var siteAlerts sync.Map
+
 // pausedAlerts are the alerts sent so far that codes are paused.
-func pausedAlerts(sender *captureSender) []email.Message {
-	var out []email.Message
-	for _, m := range noticesAfter(sender, 0) {
-		if m.Subject == "Sign-in codes are paused for new devices today" {
+func pausedAlerts(srv *Server) []capturedAlert {
+	cap, _ := siteAlerts.Load(srv)
+	var out []capturedAlert
+	for _, m := range alertsAfter(cap.(*alertCapture), 0) {
+		if m.title == "Sign-in codes are paused for new devices today" {
 			out = append(out, m)
 		}
 	}
@@ -143,8 +148,8 @@ func TestSiteBudgetPausesNewDevicesOnly(t *testing.T) {
 		t.Fatal("no code before the pause")
 	}
 	spendSiteBudget(t, srv, tick)
-	got := pausedAlerts(sender)
-	if len(got) != 1 || got[0].To != "admin@example.com" || !strings.Contains(got[0].Text, "reached the daily limit of 4") {
+	got := pausedAlerts(srv)
+	if len(got) != 1 || !strings.Contains(got[0].body, "reached the daily limit of 4") {
 		t.Fatalf("alerts = %+v, want one that codes are paused", got)
 	}
 
@@ -192,7 +197,7 @@ func TestSiteBudgetPausesNewDevicesOnly(t *testing.T) {
 	tick(2 * time.Second)
 	codeFrom(t, onNet2, sender, "x@example.com", orgNetIP)
 	onNet2.postWith("/verify-code", url.Values{"code": {"nope"}}, fromIP(orgNetIP))
-	if got := pausedAlerts(sender); len(got) != 1 {
+	if got := pausedAlerts(srv); len(got) != 1 {
 		t.Errorf("alerts after more wrong codes = %d, want still 1", len(got))
 	}
 

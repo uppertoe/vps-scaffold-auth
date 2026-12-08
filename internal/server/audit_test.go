@@ -173,7 +173,7 @@ func TestHSTSHeaderOnlyUnderTLS(t *testing.T) {
 func TestBreakGlassTTLCapped(t *testing.T) {
 	srv, _ := testServer(t)
 	srv.cfg.BreakGlassSessionTTL = 100 * time.Hour // above the cap
-	if ttl, _, _ := srv.effectiveSettings(context.Background()); ttl != maxBreakGlassTTL {
+	if ttl, _ := srv.effectiveSettings(context.Background()); ttl != maxBreakGlassTTL {
 		t.Errorf("effective break-glass TTL = %s, want clamped to %s", ttl, maxBreakGlassTTL)
 	}
 }

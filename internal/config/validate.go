@@ -18,7 +18,7 @@ import (
 // secrets lists every secret the gateway holds other than the member
 // readers' tokens, as written in the environment.
 func (c *Config) secrets() []string {
-	out := []string{string(c.SessionSecret), c.SMTPPassword, c.ResendAPIKey, c.FeedAlertToken,
+	out := []string{string(c.SessionSecret), c.SMTPPassword, c.ResendAPIKey, c.NtfyToken,
 		strings.TrimSpace(getenv("DATA_ENCRYPTION_KEY", "")), strings.TrimSpace(getenv("DATA_ENCRYPTION_KEY_PREVIOUS", "")),
 		strings.TrimSpace(getenv("AUTH_SIGNING_KEY", "")), strings.TrimSpace(getenv("AUTH_SIGNING_KEY_ML_DSA_87", ""))}
 	for _, k := range [][]byte{c.DataEncryptionKey, c.DataEncryptionKeyPrevious, c.SigningKey, c.SigningKeyMLDSA87} {

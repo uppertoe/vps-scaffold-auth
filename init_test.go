@@ -99,6 +99,7 @@ var placeholders = map[string]string{
 	"SMTP_PASSWORD":    "a mail password",
 	"BRAND_NAME":       "Example",
 	"DISPLAY_TIMEZONE": "Europe/London",
+	"NTFY_URL":         "https://ntfy.example.org/alerts",
 }
 
 var (

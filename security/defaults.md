@@ -56,7 +56,8 @@ setting, for the owner to decide.
 | `MEMBER_READER_TOKEN_<APP>` | Unset; that app's reads are refused | Yes | Weak or shared tokens are refused (G32) |
 | `GROUP_FEEDS` | Empty | Yes | |
 | `GROUP_FEED_AUTO_APPLY_AFTER` | Unset; every held change waits for an administrator | Yes | When set, at least an hour |
-| `GROUP_FEED_ALERT_URL` | Unset | Yes | When set, it must be https |
+| `NTFY_URL` | Unset; the gateway starts only under `COOKIE_INSECURE` (dev), and logs each alert at error level | Yes | The ntfy topic for every alert for an operator; it must be https. Replaces `GROUP_FEED_ALERT_URL` |
+| `NTFY_TOKEN` | Unset | Yes | Bearer token for the topic; needs `NTFY_URL` and no whitespace |
 | `LISTEN_ADDR` | `:8080` | Yes | Reachable only by Caddy (C9); the members port is refused here (G27) |
 | `OTP_EMAIL_SUBJECT` | `{code} is your sign-in code` | No | See below |
 | `GUARD_CONTRACT` | `warn`: `-check-config` warns of a manifest whose guard contract is missing or older than the gateway needs, and passes | No, for one release | See [Settings in transition](#settings-in-transition). `enforce` makes the check fail, which stops a deploy only where the deploy runs the check; a start only logs it under either, and an unknown value is logged as an error and read as `warn` (G92) |

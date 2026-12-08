@@ -46,7 +46,7 @@ func feedServer(t *testing.T, feedURL, alertURL string) (*Server, *captureSender
 	t.Helper()
 	return testServerWith(t, func(c *config.Config) {
 		c.GroupFeeds = []config.GroupFeed{{Group: "rdh-advisers", URL: feedURL, Token: testFeedToken}}
-		c.FeedAlertURL = alertURL
+		c.NtfyURL = alertURL
 	})
 }
 
@@ -421,8 +421,8 @@ func TestFeedAppliedChangesAreAnnounced(t *testing.T) {
 	alert := cap.server(t)
 	srv, _ := testServerWith(t, func(c *config.Config) {
 		c.GroupFeeds = []config.GroupFeed{{Group: "rdh-advisers", URL: ts.URL, Token: testFeedToken}}
-		c.FeedAlertURL = alert.URL
-		c.FeedAlertToken = "tk_alerttoken"
+		c.NtfyURL = alert.URL
+		c.NtfyToken = "tk_alerttoken"
 	})
 	ctx := context.Background()
 	fill(t, srv) // held first fill (one alert), then accepted (none)

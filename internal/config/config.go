@@ -42,10 +42,12 @@ var RetiredSettings = []struct{ Name, Warning string }{
 	{"OTP_POW_BITS", "OTP_POW_BITS is no longer read, so remove it from the environment. The proof of work needs 17 leading zero bits."},
 	{"AUDIT_RETENTION", "AUDIT_RETENTION is no longer read, so remove it from the environment. The sign-in and app-access logs are kept for a year."},
 	{"BREAKGLASS_REDIRECT", "BREAKGLASS_REDIRECT is no longer read, so remove it from the environment. A card with no destination of its own goes to DEFAULT_REDIRECT."},
-	{"BREAKGLASS_NOTIFY_EMAILS", "BREAKGLASS_NOTIFY_EMAILS is no longer read, so remove it from the environment. Card use is emailed to ADMIN_EMAILS until the admin Settings page names other recipients."},
+	{"BREAKGLASS_NOTIFY_EMAILS", "BREAKGLASS_NOTIFY_EMAILS is no longer read, so remove it from the environment. Card use is sent to NTFY_URL, and is no longer emailed."},
 	{"BREAKGLASS_WEBHOOK_URL", "BREAKGLASS_WEBHOOK_URL is no longer read, so remove it from the environment. The admin Settings page sets the webhook."},
 	{"MEMBER_READERS", "MEMBER_READERS is no longer read, so remove it from the environment. An app reads group members only through MEMBER_READERS_FILE, once an administrator has approved each group."},
 	{"MEMBERS_LISTEN_ADDR", "MEMBERS_LISTEN_ADDR is no longer read, so remove it from the environment. The members endpoint listens on auth-members:8081."},
+	{"GROUP_FEED_ALERT_URL", "GROUP_FEED_ALERT_URL is no longer read, so remove it from the environment. Every alert for an operator goes to NTFY_URL."},
+	{"GROUP_FEED_ALERT_TOKEN", "GROUP_FEED_ALERT_TOKEN is no longer read, so remove it from the environment. Alerts are published with NTFY_TOKEN."},
 	{"GROUP_FEED_INTERVAL", "GROUP_FEED_INTERVAL is no longer read, so remove it from the environment. Group feeds are fetched every hour."},
 }
 
@@ -164,10 +166,9 @@ type Config struct {
 
 	// GroupFeeds are groups filled from endpoints (GROUP_FEEDS, with tokens in
 	// GROUP_FEED_TOKEN_<GROUP>), fetched every FeedInterval. A failed fetch, an
-	// empty list or a held change keeps the current members and alerts
-	// FeedAlertURL (optional; an ntfy topic URL suits), as does every change
-	// the gateway applies without an administrator. FeedAlertToken, if set, is
-	// sent as a bearer token (an ntfy publish token for a write-only user).
+	// empty list or a held change keeps the current members and alerts the
+	// operators (NtfyURL), as does every change the gateway applies without an
+	// administrator.
 	GroupFeeds []GroupFeed
 	// MemberReaders are the apps that may ask who is in a group
 	// (MEMBER_READERS_FILE, tokens in MEMBER_READER_TOKEN_<APP>), each group
@@ -201,9 +202,13 @@ type Config struct {
 	// unless an administrator chose to keep the current members. Zero keeps
 	// every held change until an administrator accepts it.
 	FeedAutoApplyAfter time.Duration
-	FeedAlertURL       string
-	FeedAlertToken     string
-	DisplayLocation    *time.Location
+	// NtfyURL is the ntfy topic that receives every alert for an operator
+	// (NTFY_URL), and NtfyToken the bearer token that publishes to it
+	// (NTFY_TOKEN, optional). The standard build refuses to start without a
+	// topic, so that an alert is never dropped for want of one.
+	NtfyURL         string
+	NtfyToken       string
+	DisplayLocation *time.Location
 
 	SessionTTL         time.Duration
 	SessionRenew       time.Duration
@@ -591,19 +596,19 @@ func LoadLogging(logf func(string, ...any)) (*Config, error) {
 			return nil, fmt.Errorf("GROUP_FEED_AUTO_APPLY_AFTER must be a duration of at least 1h")
 		}
 	}
-	c.FeedAlertURL = strings.TrimSpace(getenv("GROUP_FEED_ALERT_URL", ""))
-	if c.FeedAlertURL != "" {
-		u, perr := url.Parse(c.FeedAlertURL)
+	c.NtfyURL = strings.TrimSpace(getenv("NTFY_URL", ""))
+	if c.NtfyURL != "" {
+		u, perr := url.Parse(c.NtfyURL)
 		if perr != nil || u.Host == "" || u.User != nil || (u.Scheme != "https" && !(c.CookieInsecure && u.Scheme == "http")) {
-			return nil, fmt.Errorf("GROUP_FEED_ALERT_URL must be an https URL")
+			return nil, fmt.Errorf("NTFY_URL must be an https URL")
 		}
 	}
-	c.FeedAlertToken = strings.TrimSpace(getenv("GROUP_FEED_ALERT_TOKEN", ""))
-	if c.FeedAlertToken != "" && c.FeedAlertURL == "" {
-		return nil, fmt.Errorf("GROUP_FEED_ALERT_TOKEN is set but GROUP_FEED_ALERT_URL is not")
+	c.NtfyToken = strings.TrimSpace(getenv("NTFY_TOKEN", ""))
+	if c.NtfyToken != "" && c.NtfyURL == "" {
+		return nil, fmt.Errorf("NTFY_TOKEN is set but NTFY_URL is not")
 	}
-	if strings.ContainsAny(c.FeedAlertToken, " \t\r\n") {
-		return nil, fmt.Errorf("GROUP_FEED_ALERT_TOKEN must not contain whitespace")
+	if strings.ContainsAny(c.NtfyToken, " \t\r\n") {
+		return nil, fmt.Errorf("NTFY_TOKEN must not contain whitespace")
 	}
 
 	// The member readers come after every other secret is known, so that no

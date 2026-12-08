@@ -392,7 +392,7 @@ func TestAdminSettingsPageAndSave(t *testing.T) {
 	}
 	// Valid save.
 	rec := c.postForm("/admin/settings", url.Values{
-		"csrf": {tok}, "hours": {"8"}, "emails": {"oncall@example.com"}, "webhook": {"https://ntfy.sh/x"},
+		"csrf": {tok}, "hours": {"8"}, "webhook": {"https://ntfy.sh/x"},
 	})
 	if rec.Code != http.StatusFound {
 		t.Fatalf("save settings = %d, want 302", rec.Code)

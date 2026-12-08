@@ -1195,7 +1195,7 @@ in six sections with Settings at the foot of the sidebar:
   audit** (`/admin/audit`; every change made on the admin pages, who made it,
   their address and when). Both are pruned after a year.
 - **Settings (`/admin/settings`)**: the break-glass session length, the
-  card-use emails and webhook, and the **site logo**. Its tabs hold **Admin
+  card-use webhook, and the **site logo**. Its tabs hold **Admin
   2FA** (`/admin/totp`, with `TOTP_ENABLED=true`; see
   [Admin two-factor](#admin-two-factor)) and **App feeds**.
 

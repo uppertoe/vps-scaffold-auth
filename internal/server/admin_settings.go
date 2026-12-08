@@ -29,20 +29,19 @@ const maxBrandingUpload = 2 << 20 // 2 MiB
 // short so an abused card self-expires quickly.
 const maxBreakGlassTTL = 12 * time.Hour
 
-// effectiveSettings resolves the break-glass session TTL, notification email
-// recipients, and webhook URL from the admin-saved settings. Until settings are
-// saved, the TTL is BREAKGLASS_SESSION_TTL, the recipients are the
-// administrators and there is no webhook. The resolved TTL is clamped
+// effectiveSettings resolves the break-glass session TTL and webhook URL from
+// the admin-saved settings. Until settings are saved, the TTL is
+// BREAKGLASS_SESSION_TTL and there is no webhook. (A card's use is also
+// alerted to NTFY_URL, whatever is saved here.) The resolved TTL is clamped
 // to maxBreakGlassTTL on every path (env or DB), so no configuration can mint a
 // longer-lived emergency session than the model allows.
-func (s *Server) effectiveSettings(ctx context.Context) (ttl time.Duration, notifyEmails []string, webhookURL string) {
+func (s *Server) effectiveSettings(ctx context.Context) (ttl time.Duration, webhookURL string) {
 	defer func() {
 		if ttl > maxBreakGlassTTL {
 			ttl = maxBreakGlassTTL
 		}
 	}()
 	ttl = s.cfg.BreakGlassSessionTTL
-	notifyEmails = s.cfg.AdminEmails
 
 	as, err := s.store.GetAppSettings(ctx)
 	if err != nil {
@@ -56,7 +55,6 @@ func (s *Server) effectiveSettings(ctx context.Context) (ttl time.Duration, noti
 	if as.BreakGlassSecs > 0 {
 		ttl = time.Duration(as.BreakGlassSecs) * time.Second
 	}
-	notifyEmails = splitEmails(as.NotifyEmails)
 	webhookURL = trimField(as.WebhookURL)
 	return
 }
@@ -70,7 +68,7 @@ const msgPlainWebhook = "the card-use webhook is an http:// address, so each car
 // warnPlainWebhookAtStart logs msgPlainWebhook at start-up if the saved
 // webhook is an http address.
 func (s *Server) warnPlainWebhookAtStart(ctx context.Context) {
-	_, _, webhookURL := s.effectiveSettings(ctx)
+	_, webhookURL := s.effectiveSettings(ctx)
 	s.warnPlainWebhook(webhookURL)
 }
 
@@ -248,15 +246,14 @@ func (s *Server) brandingUploadError(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// --- Runtime settings (break-glass TTL + notifications) ---
+// --- Runtime settings (break-glass TTL + webhook) ---
 
 func (s *Server) handleAdminSettings(w http.ResponseWriter, r *http.Request) {
-	ttl, emails, webhook := s.effectiveSettings(r.Context())
+	ttl, webhook := s.effectiveSettings(r.Context())
 	s.renderAdmin(w, r, http.StatusOK, "admin_settings", adminData{
 		Title: "Settings",
 		Settings: settingsView{
 			BreakGlassHours: strconv.FormatFloat(ttl.Hours(), 'g', -1, 64),
-			NotifyEmails:    strings.Join(emails, ", "),
 			WebhookURL:      webhook,
 			WebhookTimeout:  webhookWait(s.cfg.BreakGlassWebhookTimeout),
 			HasLogo:         s.hasSiteLogo(r.Context()),
@@ -290,13 +287,6 @@ func (s *Server) handleAdminSaveSettings(w http.ResponseWriter, r *http.Request)
 		s.settingsError(w, r, "Session duration must be a number of hours between 0 and 12.")
 		return
 	}
-	emails := splitEmails(r.PostFormValue("emails"))
-	for _, e := range emails {
-		if !validEmail(e) {
-			s.settingsError(w, r, "One of the notification emails is not a valid address.")
-			return
-		}
-	}
 	webhook := trimField(r.PostFormValue("webhook"))
 	if webhook != "" {
 		u, err := url.Parse(webhook)
@@ -321,13 +311,13 @@ func (s *Server) handleAdminSaveSettings(w http.ResponseWriter, r *http.Request)
 		}
 	}
 	secs := int(hours * 3600)
-	if err := s.store.SaveAppSettings(r.Context(), secs, strings.Join(emails, ","), webhook); err != nil {
+	if err := s.store.SaveAppSettings(r.Context(), secs, "", webhook); err != nil {
 		s.adminError(w, r)
 		return
 	}
 	// Record whether a webhook is set, not the URL itself (it may carry a token).
 	s.auditAdmin(r, store.AdminActionSettingsUpdate, "break_glass",
-		fmt.Sprintf("ttl=%gh notify_emails=%d webhook=%t", hours, len(emails), webhook != ""))
+		fmt.Sprintf("ttl=%gh webhook=%t", hours, webhook != ""))
 	s.redirectDone(w, r, "/admin/settings", "settings-saved", "")
 }
 

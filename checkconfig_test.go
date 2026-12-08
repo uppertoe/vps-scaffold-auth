@@ -232,6 +232,8 @@ func TestCheckConfigBad(t *testing.T) {
 			[]string{"problem: config: DATA_ENCRYPTION_KEY is required", "openssl rand -hex 32"}},
 		{"admins without TOTP", func(t *testing.T, _ string) { t.Setenv("TOTP_ENABLED", "false") },
 			[]string{"problem: config: TOTP_ENABLED is off"}},
+		{"no ntfy topic for operator alerts", func(t *testing.T, _ string) { t.Setenv("NTFY_URL", "") },
+			[]string{"problem: config: NTFY_URL must be set", "every alert for an operator"}},
 		{"an issuer that would change the authenticator link", func(t *testing.T, _ string) { t.Setenv("TOTP_ISSUER", "a&secret=EVIL") },
 			[]string{"problem: config: TOTP_ISSUER must not contain"}},
 		{"manifest line skipped", func(t *testing.T, dir string) {
