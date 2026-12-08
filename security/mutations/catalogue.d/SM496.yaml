@@ -1,0 +1,14 @@
+# Role resolution (internal/roles/resolve.go)
+
+- id: SM496
+  control: "A domain group covers its own domains only, never a subdomain of one."
+  row: G33
+  asvs: V8.2.1
+  file: internal/roles/resolve.go
+  package: ./internal/roles
+  tests:
+    - TestHeldDomainIsExact
+  find: |
+    		if v == s {
+  replace: |
+    		if v == s || strings.HasSuffix(s, "."+v) {
