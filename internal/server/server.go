@@ -305,8 +305,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /account/delete", s.handleAccountDeletePage)
 	mux.HandleFunc("POST /account/delete", s.handleAccountDelete)
 	// The choice of workspace in a @tenant app (workspaces.go).
-	mux.HandleFunc("GET "+workspacePath, s.handleWorkspace)
-	mux.HandleFunc("POST "+workspacePath, s.handleWorkspaceChoose)
+	mux.HandleFunc("GET /workspace", s.handleWorkspace) // workspacePath
+	mux.HandleFunc("POST /workspace", s.handleWorkspaceChoose)
 
 	// Admin subtree: one gate wraps the whole /admin/ tree. The inner mux
 	// matches on the full path, so no prefix stripping is needed.
