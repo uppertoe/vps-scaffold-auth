@@ -66,7 +66,7 @@ const (
 	msgTeamBadID            = "The team has not been created, because its ID must start with a lower-case letter and use only lower-case letters, digits, - or _, up to 64 characters."
 	msgTeamNoName           = "The team has not been created, because it needs a name of up to 80 characters."
 	msgTeamIDUsed           = "The team has not been created, because %s has used the ID %s already."
-	msgTeamNotTeam          = "%s does not use teams, so nothing has been changed."
+	msgTeamAppOnly          = "%s does not use teams, so nothing has been changed."
 	msgTeamNoSuch           = "Nothing has been changed, because that team does not exist or has been retired."
 	msgTeamBadAddress       = "The member has not been added, because the address is not a complete email address."
 	msgTeamBadDate          = "The member has not been added, because the end date is not a date."

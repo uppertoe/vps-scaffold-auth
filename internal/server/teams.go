@@ -473,7 +473,7 @@ func (s *Server) teamChangeOf(w http.ResponseWriter, r *http.Request) (teamChang
 		return teamChange{}, false
 	}
 	if !a.Team || s.isRemoved(a) {
-		s.renderApp(w, r, http.StatusBadRequest, a, nil, nil, fmt.Sprintf(msgTeamNotTeam, a.Label))
+		s.renderApp(w, r, http.StatusBadRequest, a, nil, nil, fmt.Sprintf(msgTeamAppOnly, a.Label))
 		return teamChange{}, false
 	}
 	return teamChange{a: a, team: r.PathValue("team"), actor: s.adminActor(r)}, true
