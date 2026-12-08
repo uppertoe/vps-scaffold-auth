@@ -164,7 +164,7 @@ proposed below, or a drill on the test VPS.
 | BAY-33 | A session's choice of bay counts only while the person is a current member of it, and a switch of bay never reuses another bay's note, roles, cookies or database handle. | Interlock, Circuit | The choice check (SM426, SM454); the note cache keyed by bay; Circuit's bay marker and request-scoped handle. | State-machine model; existing SM426, SM454, SM460, SM461; Circuit's switch tests. |
 | BAY-34 | Interlock never names a closed bay in a signed claim again. | Interlock | `MemberOf` reads only live bays. | Existing SM429; state-machine model. |
 | BAY-35 | Once Interlock has closed a bay, no request and no background job adds a record to that bay. | Circuit, Interlock | Claims stop at once, and Circuit asks Interlock whether the bay is open just before it runs each of the bay's jobs and refuses the job if it is not. Interlock sends Circuit no notice. | State-machine model; drill. |
-| BAY-36 | A restore of Interlock's database never brings back a removed membership, a taken role, an ended lead appointment, a closed bay, an ended or shortened self-grant, or a suspension that was in force, and it never replays the lifting of a suspension. | Interlock | The restore ledger records each removal before it commits and replays it after a restore; grants are never ledgered. | Existing SM442 to SM445; new entries for leads, self-grants and suspensions; state-machine model. |
+| BAY-36 | A restore of Interlock's database never brings back a removed membership, a taken role, an ended lead appointment, a closed bay or an ended or shortened self-grant, never drops a suspension that was in force, and never replays the lifting of a suspension. | Interlock | The restore ledger records each removal before it commits and replays it after a restore; grants are never ledgered. | Existing SM442 to SM445; new entries for leads, self-grants and suspensions; the brake's own restore test under BAY-49; state-machine model. |
 | BAY-37 | A restore of a Circuit bay file for a closed bay gives nobody access to it. | Circuit, Interlock | Interlock never signs a claim for a closed bay (BAY-34). | Drill. |
 
 ### Storage isolation in Circuit
@@ -185,10 +185,11 @@ proposed below, or a drill on the test VPS.
 
 | ID | Guarantee | Scope | Mechanism | Verified by |
 |---|---|---|---|---|
-| BAY-47 | A suspension only ever removes access, and lifting it restores exactly what it removed. Suspending one person is immediate and lasts until lifted. Suspending a whole group, domain, network or public app needs an administrator who has just confirmed with their authenticator, lapses after 24 hours unless the repository is changed to make it permanent, and is shown prominently on the home page while it is active. | Interlock | The suspension stage removes and never adds; the emergency brake carries an expiry that `Decide` compares with `Now`, and the confirmation is the admin step's fresh authenticator check. | Property test over the reference model's inputs; unit tests for the lapse and the confirmation; mutation entries. |
+| BAY-47 | A suspension only ever removes access, and lifting it restores exactly what it removed. Suspending one person is immediate and lasts until lifted. | Interlock | The suspension stage removes and never adds. | Property test over the reference model's inputs; mutation entries. |
 | BAY-48 | An administrator cannot suspend themselves or the last administrator who is not suspended. | Interlock | A check in the suspend handler. | Unit test; mutation entries. |
+| BAY-49 | The emergency brake on a whole group, domain, network or public app only ever removes access. It needs an administrator who has just confirmed with their authenticator. It lapses by itself after 24 hours unless the repository is changed to make it permanent. While it is active the home page lists it. A restore never makes an expired brake active again and never drops an active one silently. | Interlock | The brake is a suspension source that carries an expiry, which `Decide` compares with `Now`; the confirmation is the admin step's fresh authenticator check; the restore ledger records each brake and its end before the brake is saved. | Property test that a brake never grants; clock-driven test of the lapse; restore test for an expired and for an active brake; mutation entries. |
 
-That makes 48 invariants.
+That makes 49 invariants.
 
 ## Gap analysis
 
@@ -273,7 +274,7 @@ requests 230 and 231 propose, and what is still missing or contradicted.
 
 | ID | Today | Proposed | Missing or contradicted |
 |---|---|---|---|
-| BAY-47, BAY-48 | No suspension. | 231 (a) proposes both, with a property test and mutation entries, and now carries the owner's emergency-brake rule. | Consistent. |
+| BAY-47 to BAY-49 | No suspension. | 231 (a) proposes all three, with a property test and mutation entries, and carries the owner's emergency-brake rule. | Consistent, except that 231 (a) did not say what a restore does to a brake; it now does (BAY-49). |
 
 ### Conflicts with the principles, and how each is settled
 
@@ -337,7 +338,9 @@ invariant whose test must kill it.
 | `TestSuspensionRefusesSignIn` | A suspended address cannot request a code, use a passkey or accept an invitation. | SM-B05: `MaySignIn` skips the suspension check. |
 | `TestSuspensionOnlyRemoves` (property) | Over the reference model's inputs, any set of suspensions admits a subset of what no suspension admits, and lifting restores the original. | SM-B06: the suspension stage admits on lift of an unrelated source. |
 | `TestCannotSuspendSelfOrLastAdministrator` | Both refusals hold. | SM-B07, SM-B08. |
-| `TestEmergencyBrakeNeedsFreshAuthenticatorAndLapses` | A brake on a group, domain, network or public app is refused without an authenticator confirmation made just before, stops applying after 24 hours, and a person's suspension does not lapse. | SM-B35: confirmation skipped. SM-B36: expiry ignored. |
+| `TestEmergencyBrakeNeedsFreshAuthenticatorAndLapses` (clock-driven) | A brake on a group, domain, network or public app is refused without an authenticator confirmation made just before, stops applying after 24 hours unless the repository makes it permanent, appears on the home page while active, and a person's suspension does not lapse. | SM-B35: confirmation skipped. SM-B36: expiry ignored. SM-B39: the home page omits an active brake. |
+| `TestEmergencyBrakeOnlyRemoves` (property) | Over the reference model's inputs, applying any set of brakes admits a subset of what no brake admits, and the lapse restores the original. | SM-B37: the brake stage admits on a lapse of an unrelated source. |
+| `TestRestoreAndEmergencyBrake` | A restore from before a brake's lapse leaves the brake lapsed, and a restore from before an active brake's application makes it again with its original end. | SM-B38: the restore revives an expired brake. SM-B40: the restore drops an active brake. |
 | `TestExplanationIsTheDecision` | The removal confirmation's lines equal `Decide`'s sources for the same subject and guard. | SM-B03. |
 | `TestLeadSeesOnlyBaySources` | A lead's confirmation omits sources outside the bay. | SM-B09: the lead filter removed. |
 | `TestAdministratorHoldsNoBayRole` | Kept from today. | SM422, SM424. |
@@ -388,7 +391,7 @@ invariant whose test must kill it.
   limit and that idle files close (BAY-42).
 - Apply an emergency brake to a domain on the test VPS and confirm that the
   home page shows it, that it lapses after 24 hours, and that a change to
-  `access.yaml` made in that time takes over (BAY-47).
+  `access.yaml` made in that time takes over, and restore the gateway's database from before the lapse and from during the brake to show that the first does not revive it and the second does not drop it (BAY-49).
 - Make a self-grant and confirm that the other administrators and the lead
   receive the email, and that the grant ends at its end time (BAY-12,
   BAY-14, BAY-15).
@@ -405,9 +408,9 @@ The model holds people, bays, memberships, lead appointments, bay roles,
 self-grants with ends, suspensions, sessions with a chosen bay, Circuit's open
 handles and queued jobs, the restore ledger and a backup snapshot. Its
 actions are add, remove, give, take, appoint, leave, self-grant, suspend,
-lift, close, switch, request, run a job, advance the clock, take a backup and
+lift, apply a brake, close, switch, request, run a job, advance the clock, take a backup and
 restore. After every action it checks these invariants: BAY-12, BAY-15,
-BAY-22, BAY-31, BAY-33, BAY-34, BAY-35, BAY-36, BAY-45 and BAY-47. A seeded
+BAY-22, BAY-31, BAY-33, BAY-34, BAY-35, BAY-36, BAY-45, BAY-47 and BAY-49. A seeded
 run of some thousands of random sequences is fast enough for CI, and a
 failing seed is replayable.
 
@@ -427,7 +430,7 @@ The owner answered this page's five questions on 8 December 2026.
    brake: only an administrator who has just confirmed with their
    authenticator may apply it, it lapses after 24 hours unless the repository
    is changed to make it permanent, and the home page shows it prominently
-   while it is active (BAY-47).
+   while it is active (BAY-49).
 3. A self-grant lasts 8 hours by default and 12 at most (BAY-12).
 4. Only an administrator may add someone the Theatre does not otherwise admit,
    as a direct grant to that person with an end date. A lead may not
