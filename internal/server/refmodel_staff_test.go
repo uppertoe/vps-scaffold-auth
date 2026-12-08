@@ -86,6 +86,8 @@ func stageStaffCase(t *testing.T, c refgen.StaffCase, unreadable bool) (*Server,
 }
 
 func TestStaffRulesDifferentialAgainstGateway(t *testing.T) {
+	// Standard build only: the manifest declares a @tenant app, which the demonstration build refuses to start with.
+	standardOnly(t)
 	seeds, n := staffCases()
 	ctx := context.Background()
 	var staff, outsiders, tenantOnly, cardOnly int
