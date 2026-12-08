@@ -1,14 +1,14 @@
-# Taking a role in one workspace takes it in every workspace (internal/store/workspaces.go)
+# Taking a role in one team takes it in every team (internal/store/teams.go)
 
 - id: SM437
-  control: "Taking a member's role in one workspace leaves their roles in the app's other workspaces."
+  control: "Taking a member's role in one team leaves their roles in the app's other teams."
   row: G99
   asvs: V8.2.2
-  file: internal/store/workspaces.go
+  file: internal/store/teams.go
   package: ./internal/store
   tests:
-    - TestWorkspaceStoreIsolation
+    - TestTeamStoreIsolation
   find: |
-    `DELETE FROM workspace_roles WHERE app = ? AND workspace = ? AND email = ? AND role = ?`,
+    `DELETE FROM team_roles WHERE app = ? AND team = ? AND email = ? AND role = ?`,
   replace: |
-    `DELETE FROM workspace_roles WHERE app = ? AND (workspace = ? OR 1) AND email = ? AND role = ?`,
+    `DELETE FROM team_roles WHERE app = ? AND (team = ? OR 1) AND email = ? AND role = ?`,

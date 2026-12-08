@@ -1,17 +1,17 @@
-# A replayed retirement of a workspace the restore lacks leaves its ID free (internal/store/workspaces.go)
+# A replayed retirement of a team the restore lacks leaves its ID free (internal/store/teams.go)
 
 - id: SM440
-  control: "A retirement replayed on a database that lacks the workspace inserts it retired, so its ID is never given to another workspace."
+  control: "A retirement replayed on a database that lacks the team inserts it retired, so its ID is never given to another team."
   row: G99
   asvs: V8.2.2
-  file: internal/store/workspaces.go
+  file: internal/store/teams.go
   package: ./internal/restoreguard
   tests:
     - TestRetirementReplayReservesTheID
   find: |
-    `INSERT INTO workspaces (app, id, name, created_at, retired_at) VALUES (?, ?, ?, ?, ?)
+    `INSERT INTO teams (app, id, name, created_at, retired_at) VALUES (?, ?, ?, ?, ?)
     		 ON CONFLICT(app, id) DO UPDATE SET retired_at = CASE WHEN retired_at = 0 THEN excluded.retired_at ELSE retired_at END`,
     		app, id, id, at.Unix(), at.Unix()
   replace: |
-    `UPDATE workspaces SET retired_at = ? WHERE app = ? AND id = ? AND retired_at = 0`,
+    `UPDATE teams SET retired_at = ? WHERE app = ? AND id = ? AND retired_at = 0`,
     		at.Unix(), app, id

@@ -1,13 +1,13 @@
-# A card is admitted within a workspace (internal/policy/policy.go)
+# A card is admitted within a team (internal/policy/policy.go)
 
 - id: SM425
-  control: "Only a person's own sign-in is admitted to a @tenant app; a card never is, whatever its label."
+  control: "Only a person's own sign-in is admitted to a @team app; a card never is, whatever its label."
   row: G99
   asvs: V8.2.1
   file: internal/policy/policy.go
   package: ./internal/policy
   tests:
-    - TestDecideInWorkspace
+    - TestDecideInTeam
   find: |
     	if rd.Kind != Staff && rd.Kind != Member && rd.Kind != Guest {
   replace: |

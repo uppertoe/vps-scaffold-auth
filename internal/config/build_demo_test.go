@@ -181,7 +181,7 @@ func TestDemoBuildPersonasAPISettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	if c.DemoPersonasListen != "172.30.0.2:8082" || c.DemoPersonasSubnet.String() != "172.30.0.0/24" ||
-		len(c.DemoPersonasTokenHashes) != 1 || c.DemoWorkspaceMaxAge.Hours() != 2 || c.DemoMaxWorkspaces != 30 {
+		len(c.DemoPersonasTokenHashes) != 1 || c.DemoTeamMaxAge.Hours() != 2 || c.DemoMaxTeams != 30 {
 		t.Errorf("personas settings %+v", c)
 	}
 	t.Setenv("DEMO_PERSONAS_TOKEN_HASH_NEXT", strings.Repeat("ab", 32))

@@ -1,7 +1,7 @@
 # The demonstration personas API (G97)
 
 - id: SM261
-  control: "Each personas token may make at most 60 workspaces an hour."
+  control: "Each personas token may make at most 60 teams an hour."
   row: G97
   asvs: V8.2.1
   file: internal/server/personas_demo.go

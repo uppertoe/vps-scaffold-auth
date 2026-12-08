@@ -274,81 +274,81 @@ func (r *recording) RemoveUnusedGrants(ctx context.Context, take []store.RoleAss
 	return removed, err
 }
 
-// CreateWorkspace records the creation before it commits (and voids the
+// CreateTeam records the creation before it commits (and voids the
 // record if it fails, as for a removal), so that a restore from before it
-// still keeps the ID from being given to another workspace.
-func (r *recording) CreateWorkspace(ctx context.Context, w store.Workspace, e store.AdminEvent) error {
-	return r.simple(ctx, func() error { return r.Store.CreateWorkspace(ctx, w, e) }, one(KindWorkspaceCreated, w.App, w.ID))
+// still keeps the ID from being given to another team.
+func (r *recording) CreateTeam(ctx context.Context, w store.Team, e store.AdminEvent) error {
+	return r.simple(ctx, func() error { return r.Store.CreateTeam(ctx, w, e) }, one(KindTeamCreated, w.App, w.ID))
 }
 
-// RetireWorkspace records the retirement before it is made, so that a
-// restore from before it retires the workspace again and never offers its
+// RetireTeam records the retirement before it is made, so that a
+// restore from before it retires the team again and never offers its
 // ID to another.
-func (r *recording) RetireWorkspace(ctx context.Context, app, id string, at time.Time, e *store.AdminEvent) error {
-	return r.simple(ctx, func() error { return r.Store.RetireWorkspace(ctx, app, id, at, e) }, one(KindWorkspace, app, id))
+func (r *recording) RetireTeam(ctx context.Context, app, id string, at time.Time, e *store.AdminEvent) error {
+	return r.simple(ctx, func() error { return r.Store.RetireTeam(ctx, app, id, at, e) }, one(KindTeam, app, id))
 }
 
-// RemoveWorkspaceMember records the membership's removal, which takes the
-// member's roles in that workspace with it.
-func (r *recording) RemoveWorkspaceMember(ctx context.Context, app, ws, email string, e *store.AdminEvent) error {
-	return r.simple(ctx, func() error { return r.Store.RemoveWorkspaceMember(ctx, app, ws, email, e) },
-		one(KindWorkspaceMember, app, ws, strings.ToLower(email)))
+// RemoveTeamMember records the membership's removal, which takes the
+// member's roles in that team with it.
+func (r *recording) RemoveTeamMember(ctx context.Context, app, team, email string, e *store.AdminEvent) error {
+	return r.simple(ctx, func() error { return r.Store.RemoveTeamMember(ctx, app, team, email, e) },
+		one(KindTeamMember, app, team, strings.ToLower(email)))
 }
 
-// NarrowWorkspaceMember records an end brought forward.
-func (r *recording) NarrowWorkspaceMember(ctx context.Context, app, ws, email string, until time.Time) error {
-	return r.simple(ctx, func() error { return r.Store.NarrowWorkspaceMember(ctx, app, ws, email, until) },
-		one(KindWorkspaceMember, app, ws, strings.ToLower(email), strconv.FormatInt(until.Unix(), 10)))
+// NarrowTeamMember records an end brought forward.
+func (r *recording) NarrowTeamMember(ctx context.Context, app, team, email string, until time.Time) error {
+	return r.simple(ctx, func() error { return r.Store.NarrowTeamMember(ctx, app, team, email, until) },
+		one(KindTeamMember, app, team, strings.ToLower(email), strconv.FormatInt(until.Unix(), 10)))
 }
 
-// PutWorkspaceMember records a change that brings an existing membership's
-// end forward (or gives one that had none an end), as NarrowWorkspaceMember
+// PutTeamMember records a change that brings an existing membership's
+// end forward (or gives one that had none an end), as NarrowTeamMember
 // does; adding a member, or moving an end later, is not a removal.
-func (r *recording) PutWorkspaceMember(ctx context.Context, m store.WorkspaceMember, e store.AdminEvent) error {
+func (r *recording) PutTeamMember(ctx context.Context, m store.TeamMember, e store.AdminEvent) error {
 	return r.g.Revoke(ctx, func() ([]Removal, error) {
 		if m.Until.IsZero() {
 			return nil, nil
 		}
-		cur, err := r.Store.ListWorkspaceMembers(ctx)
+		cur, err := r.Store.ListTeamMembers(ctx)
 		if err != nil {
 			return nil, err
 		}
 		email := strings.ToLower(m.Email)
 		for _, c := range cur {
-			if c.App == m.App && c.Workspace == m.Workspace && c.Email == email && narrows(c.Until, m.Until) {
-				return one(KindWorkspaceMember, m.App, m.Workspace, email, strconv.FormatInt(m.Until.Unix(), 10)), nil
+			if c.App == m.App && c.Team == m.Team && c.Email == email && narrows(c.Until, m.Until) {
+				return one(KindTeamMember, m.App, m.Team, email, strconv.FormatInt(m.Until.Unix(), 10)), nil
 			}
 		}
 		return nil, nil
-	}, func() error { return r.Store.PutWorkspaceMember(ctx, m, e) })
+	}, func() error { return r.Store.PutTeamMember(ctx, m, e) })
 }
 
-// TakeWorkspaceRole records one role's removal in one workspace.
-func (r *recording) TakeWorkspaceRole(ctx context.Context, app, ws, email, role string, e *store.AdminEvent) error {
-	return r.simple(ctx, func() error { return r.Store.TakeWorkspaceRole(ctx, app, ws, email, role, e) },
-		one(KindWorkspaceRole, app, ws, strings.ToLower(email), role))
+// TakeTeamRole records one role's removal in one team.
+func (r *recording) TakeTeamRole(ctx context.Context, app, team, email, role string, e *store.AdminEvent) error {
+	return r.simple(ctx, func() error { return r.Store.TakeTeamRole(ctx, app, team, email, role, e) },
+		one(KindTeamRole, app, team, strings.ToLower(email), role))
 }
 
-// RemoveUnusedWorkspaceRoles records each workspace role the access review
+// RemoveUnusedTeamRoles records each team role the access review
 // takes away, and voids the intents of those it found given again meanwhile
 // and kept.
-func (r *recording) RemoveUnusedWorkspaceRoles(ctx context.Context, take []store.WorkspaceRole, events []store.AdminEvent) ([]store.WorkspaceRole, error) {
-	var removed []store.WorkspaceRole
+func (r *recording) RemoveUnusedTeamRoles(ctx context.Context, take []store.TeamRole, events []store.AdminEvent) ([]store.TeamRole, error) {
+	var removed []store.TeamRole
 	err := r.g.Revoke(ctx, func() ([]Removal, error) {
 		var out []Removal
 		for _, a := range take {
-			out = append(out, Removal{Kind: KindWorkspaceRole, Args: []string{a.App, a.Workspace, strings.ToLower(a.Email), a.Role}})
+			out = append(out, Removal{Kind: KindTeamRole, Args: []string{a.App, a.Team, strings.ToLower(a.Email), a.Role}})
 		}
 		return out, nil
 	}, func() error {
 		var err error
-		if removed, err = r.Store.RemoveUnusedWorkspaceRoles(ctx, take, events); err != nil {
+		if removed, err = r.Store.RemoveUnusedTeamRoles(ctx, take, events); err != nil {
 			return err
 		}
 		done := make([]bool, len(take))
 		for i, a := range take {
 			for _, x := range removed {
-				if x.App == a.App && x.Workspace == a.Workspace && x.Email == a.Email && x.Role == a.Role && x.CreatedAt.Equal(a.CreatedAt) {
+				if x.App == a.App && x.Team == a.Team && x.Email == a.Email && x.Role == a.Role && x.CreatedAt.Equal(a.CreatedAt) {
 					done[i] = true
 				}
 			}

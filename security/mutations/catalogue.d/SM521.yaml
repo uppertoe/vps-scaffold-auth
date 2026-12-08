@@ -1,18 +1,18 @@
-# A workspace role take records an undeclared role (internal/server/workspaces.go)
+# A team role take records an undeclared role (internal/server/teams.go)
 
 - id: SM521
-  control: "A workspace role take refuses a role the app does not declare, before it is recorded or emailed."
+  control: "A team role take refuses a role the app does not declare, before it is recorded or emailed."
   row: G99
   asvs: V5.1.1
-  file: internal/server/workspaces.go
+  file: internal/server/teams.go
   package: ./internal/server
   tests:
-    - TestWorkspaceRemoveAndTakeRefuseBadInput
+    - TestTeamRemoveAndTakeRefuseBadInput
   find: |
     	if _, declared := c.a.Roles[role]; !declared {
-    		s.renderApp(w, r, http.StatusBadRequest, c.a, nil, nil, fmt.Sprintf(msgWsNoSuchRoleTake, c.a.Label))
+    		s.renderApp(w, r, http.StatusBadRequest, c.a, nil, nil, fmt.Sprintf(msgTeamNoSuchRoleTake, c.a.Label))
     		return
     	}
-    	e := s.wsEvent(r, c, store.AdminActionWorkspaceRoleTake
+    	e := s.teamEvent(r, c, store.AdminActionTeamRoleTake
   replace: |
-    	e := s.wsEvent(r, c, store.AdminActionWorkspaceRoleTake
+    	e := s.teamEvent(r, c, store.AdminActionTeamRoleTake

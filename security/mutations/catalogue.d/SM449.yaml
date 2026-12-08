@@ -1,14 +1,14 @@
-# A workspace ID that is not a valid tenant is accepted (internal/server/workspaces.go)
+# A team ID that is not a valid team is accepted (internal/server/teams.go)
 
 - id: SM449
-  control: "A workspace's ID is a valid tenant claim (assertion.ValidTenant)."
+  control: "A team's ID is a valid team claim (assertion.ValidTeam)."
   row: G99
   asvs: V8.2.1
-  file: internal/server/workspaces.go
+  file: internal/server/teams.go
   package: ./internal/server
   tests:
     - TestRetiredIdNotReusable
   find: |
-    	case !assertion.ValidTenant(c.ws):
+    	case !assertion.ValidTeam(c.team):
   replace: |
-    	case c.ws == "" || !assertion.ValidTenant("a"):
+    	case c.team == "" || !assertion.ValidTeam("a"):

@@ -14,26 +14,26 @@ import (
 )
 
 // A demonstration build refuses to start on a manifest that declares a
-// @tenant app, at start (New) and at -check-config, rather than mix its
-// persona tenants with workspace roles. A manifest without one is loaded.
-func TestDemoBuildRefusesATenantManifest(t *testing.T) {
+// @team app, at start (New) and at -check-config, rather than mix its
+// persona teams with team roles. A manifest without one is loaded.
+func TestDemoBuildRefusesATeamManifest(t *testing.T) {
 	dir := t.TempDir()
 	with := filepath.Join(dir, "with.tsv")
 	without := filepath.Join(dir, "without.tsv")
-	if err := os.WriteFile(with, []byte("caffeine\tuser\tUser\tcaffeine.{$DOMAIN}\nledger\tuser\tUser\tledger.{$DOMAIN}\n@tenant\tledger\n"), 0o600); err != nil {
+	if err := os.WriteFile(with, []byte("caffeine\tuser\tUser\tcaffeine.{$DOMAIN}\nledger\tuser\tUser\tledger.{$DOMAIN}\n@team\tledger\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(without, []byte("caffeine\tuser\tUser\tcaffeine.{$DOMAIN}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := loadAppRoles(with, "example.com", nil); err == nil || !strings.Contains(err.Error(), "ledger declares @tenant") {
-		t.Errorf("start with a @tenant app: %v, want a refusal naming ledger", err)
+	if _, err := loadAppRoles(with, "example.com", nil); err == nil || !strings.Contains(err.Error(), "ledger declares @team") {
+		t.Errorf("start with a @team app: %v, want a refusal naming ledger", err)
 	}
 	if _, err := CheckManifest(with, "example.com", nil); err == nil {
-		t.Error("-check-config accepted a @tenant app")
+		t.Error("-check-config accepted a @team app")
 	}
 	if _, err := loadAppRoles(without, "example.com", nil); err != nil {
-		t.Errorf("start without a @tenant app: %v", err)
+		t.Errorf("start without a @team app: %v", err)
 	}
 }
 
@@ -49,18 +49,18 @@ func TestDemoBuildHasNoAdminPages(t *testing.T) {
 	})
 }
 
-// A demonstration build loads a stored session with a workspace as any
+// A demonstration build loads a stored session with a team as any
 // other session, and never deletes it at load: the standard build's
 // refusal (G94) must not reach a demonstration gateway, where it would
 // sign out every visitor at each start.
-func TestDemoBuildLoadsTenantSessions(t *testing.T) {
-	if !tenantSessions {
-		t.Fatal("tenantSessions is off in the demonstration build")
+func TestDemoBuildLoadsTeamSessions(t *testing.T) {
+	if !teamSessions {
+		t.Fatal("teamSessions is off in the demonstration build")
 	}
 	srv, _ := testServer(t)
 	ctx := context.Background()
 	now := srv.now()
-	row := store.Session{Hash: []byte("visit-token-hash"), Email: "alex.morgan.k4q7za@demo.example.invalid", Tenant: "wk4q7zabc",
+	row := store.Session{Hash: []byte("visit-token-hash"), Email: "alex.morgan.k4q7za@demo.example.invalid", Team: "wk4q7zabc",
 		SignedIn: now, Renewed: now, TTL: time.Hour, Expires: now.Add(time.Hour), LastSeen: now}
 	id, err := srv.store.CreateSession(ctx, row)
 	if err != nil {
@@ -70,8 +70,8 @@ func TestDemoBuildLoadsTenantSessions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if live.tenantRows != 0 || live.byID[id] == nil || live.byID[id].Tenant != "wk4q7zabc" {
-		t.Fatalf("the session with a workspace was not loaded as it is (refused %d)", live.tenantRows)
+	if live.teamRows != 0 || live.byID[id] == nil || live.byID[id].Team != "wk4q7zabc" {
+		t.Fatalf("the session with a team was not loaded as it is (refused %d)", live.teamRows)
 	}
 	rows, err := srv.store.ListSessions(ctx, now)
 	if err != nil {
@@ -79,14 +79,14 @@ func TestDemoBuildLoadsTenantSessions(t *testing.T) {
 	}
 	found := false
 	for _, x := range rows {
-		found = found || (x.ID == id && x.Tenant == "wk4q7zabc")
+		found = found || (x.ID == id && x.Team == "wk4q7zabc")
 	}
 	if !found {
-		t.Fatal("the load deleted the session with a workspace")
+		t.Fatal("the load deleted the session with a team")
 	}
 	var got []string
 	srv.live = live
-	srv.warnTenantRows(func(f string, a ...any) { got = append(got, f) })
+	srv.warnTeamRows(func(f string, a ...any) { got = append(got, f) })
 	if len(got) != 0 {
 		t.Errorf("a demonstration build warned about its own sessions: %q", got)
 	}

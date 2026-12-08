@@ -366,14 +366,14 @@ type Config struct {
 	// The personas API of a demonstration build (build_demo.go): the one
 	// address it listens on, the private network it answers, the hashes of
 	// the bearer tokens it accepts (the current one, and the next during a
-	// rotation), the role map, and a workspace's lifetime and number.
+	// rotation), the role map, and a team's lifetime and number.
 	// Empty in the standard build.
 	DemoPersonasListen      string
 	DemoPersonasSubnet      netip.Prefix
 	DemoPersonasTokenHashes []string
 	DemoPersonaRolesFile    string
-	DemoWorkspaceMaxAge     time.Duration
-	DemoMaxWorkspaces       int
+	DemoTeamMaxAge          time.Duration
+	DemoMaxTeams            int
 	// DemoCaptureSMTP is the capture listener a demonstration build sends
 	// its mail to: one IP and port on the Front desk's network.
 	DemoCaptureSMTP string

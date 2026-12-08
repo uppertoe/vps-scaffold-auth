@@ -1,7 +1,7 @@
 # The demonstration sign-in (G98)
 
 - id: SM273
-  control: "A workspace holds at most ten unused handoffs."
+  control: "A team holds at most ten unused handoffs."
   row: G98
   asvs: V8.2.1
   file: internal/store/personas_demo.go

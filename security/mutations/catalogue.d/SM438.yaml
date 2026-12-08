@@ -1,14 +1,14 @@
-# Removing a member from one workspace takes their roles in every workspace (internal/store/workspaces.go)
+# Removing a member from one team takes their roles in every team (internal/store/teams.go)
 
 - id: SM438
-  control: "Removing a member from one workspace takes only their roles in that workspace."
+  control: "Removing a member from one team takes only their roles in that team."
   row: G99
   asvs: V8.2.2
-  file: internal/store/workspaces.go
+  file: internal/store/teams.go
   package: ./internal/store
   tests:
-    - TestWorkspaceStoreIsolation
+    - TestTeamStoreIsolation
   find: |
-    `DELETE FROM workspace_roles WHERE app = ? AND workspace = ? AND email = ?`,
+    `DELETE FROM team_roles WHERE app = ? AND team = ? AND email = ?`,
   replace: |
-    `DELETE FROM workspace_roles WHERE app = ? AND (workspace = ? OR 1) AND email = ?`,
+    `DELETE FROM team_roles WHERE app = ? AND (team = ? OR 1) AND email = ?`,

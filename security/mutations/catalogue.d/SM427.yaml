@@ -1,14 +1,14 @@
-# One workspace's roles count in another (internal/roles/resolve.go)
+# One team's roles count in another (internal/roles/resolve.go)
 
 - id: SM427
-  control: "A role given in one workspace gives nothing in any other workspace of the app."
+  control: "A role given in one team gives nothing in any other team of the app."
   row: G99
   asvs: V8.2.2
   file: internal/roles/resolve.go
   package: ./internal/roles
   tests:
-    - TestWorkspaceHeldIsIsolated
+    - TestTeamHeldIsIsolated
   find: |
-    		if r.App != a.Name || r.Workspace != ws || r.Email != email || a.CardRole(r.Role) {
+    		if r.App != a.Name || r.Team != team || r.Email != email || a.CardRole(r.Role) {
   replace: |
     		if r.App != a.Name || r.Email != email || a.CardRole(r.Role) {

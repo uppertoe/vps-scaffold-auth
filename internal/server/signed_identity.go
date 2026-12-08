@@ -130,25 +130,25 @@ func (s *Server) logSigner(logf func(string, ...any)) {
 // admit answers /verify with 200 for a request to app: the identity headers
 // and, when the gateway has a signing key, the assertion of the same values.
 // user is empty for a request admitted by a network, and is then sent empty
-// (see blankIdentity). tenant is the session's workspace, empty for none; it
+// (see blankIdentity). team is the session's team, empty for none; it
 // is signed into the notes only and sent in no header. Every 2xx from
 // /verify is written here, so the assertion and the headers cannot differ.
 //
-// A tenant the notes refuse (assertion.ErrTenant) answers 500 with no
-// identity, never a note without it: a workspace is either signed as stored
+// A team the notes refuse (assertion.ErrTeam) answers 500 with no
+// identity, never a note without it: a team is either signed as stored
 // or nothing is admitted.
-func (s *Server) admit(w http.ResponseWriter, app, user, roles, reader, tenant string, now time.Time) {
+func (s *Server) admit(w http.ResponseWriter, app, user, roles, reader, team string, now time.Time) {
 	var ed, ml string
 	if s.signer != nil || s.mldsa != nil {
 		var err error
 		if s.signer != nil {
-			ed, err = s.signer.Mint(app, user, roles, reader, tenant, now)
+			ed, err = s.signer.Mint(app, user, roles, reader, team, now)
 		}
 		if err == nil && s.mldsa != nil {
-			ml, err = s.mldsa.Mint(app, user, roles, reader, tenant, now)
+			ml, err = s.mldsa.Mint(app, user, roles, reader, team, now)
 		}
 		if err != nil {
-			slog.Error("signed identity: a session's workspace is not a valid tenant, so the request is refused", "app", logValue(app))
+			slog.Error("signed identity: a session's team is not a valid team, so the request is refused", "app", logValue(app))
 			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 			return
 		}

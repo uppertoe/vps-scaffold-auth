@@ -1,15 +1,15 @@
-# The note is signed for a workspace in an app without @tenant (internal/server/build_standard.go)
+# The note is signed for a team in an app without @team (internal/server/build_standard.go)
 
 - id: SM453
-  control: "tenantFor signs a tenant only for a person's own sign-in."
+  control: "teamFor signs a team only for a person's own sign-in."
   row: G99
   asvs: V8.2.1
   file: internal/server/build_standard.go
   package: ./internal/server
   tests:
-    - TestTenantComesOnlyFromMembership
+    - TestTeamComesOnlyFromMembership
   find: |
-    	return d.Tenant
+    	return d.Team
     }
   replace: |
     	return "wforged"

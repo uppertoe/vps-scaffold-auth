@@ -1,15 +1,15 @@
 # The standard build and the demonstration build (G95)
 
 - id: SM245
-  control: "A demonstration build loads its sessions with a workspace and never deletes them at load."
+  control: "A demonstration build loads its sessions with a team and never deletes them at load."
   row: G95
   asvs: V13.4.2
   file: internal/server/build_demo.go
   package: ./internal/server
   tags: demo
   tests:
-    - TestDemoBuildLoadsTenantSessions
+    - TestDemoBuildLoadsTeamSessions
   find: |
-    const tenantSessions = true
+    const teamSessions = true
   replace: |
-    const tenantSessions = false
+    const teamSessions = false

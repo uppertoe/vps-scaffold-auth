@@ -1,7 +1,7 @@
 # The demonstration sign-in (G98)
 
 - id: SM284
-  control: "A handoff names a persona of the workspace it is asked for."
+  control: "A handoff names a persona of the team it is asked for."
   row: G98
   asvs: V8.2.1
   file: internal/store/personas_demo.go
@@ -10,6 +10,6 @@
   tests:
     - TestDemoHandoffLimits
   find: |
-    		WHERE p.uid = ? AND p.workspace = ? AND w.revoked_at = 0 AND w.expires_at > ?`, h.UID, h.Workspace, now.Unix()).Scan(&n); err != nil {
+    		WHERE p.uid = ? AND p.team = ? AND w.revoked_at = 0 AND w.expires_at > ?`, h.UID, h.Team, now.Unix()).Scan(&n); err != nil {
   replace: |
-    		WHERE p.uid = ? AND (p.workspace = ? OR 1) AND w.revoked_at = 0 AND w.expires_at > ?`, h.UID, h.Workspace, now.Unix()).Scan(&n); err != nil {
+    		WHERE p.uid = ? AND (p.team = ? OR 1) AND w.revoked_at = 0 AND w.expires_at > ?`, h.UID, h.Team, now.Unix()).Scan(&n); err != nil {

@@ -1,14 +1,14 @@
-# A forged choice of workspace is stored (internal/server/workspaces.go)
+# A forged choice of team is stored (internal/server/teams.go)
 
 - id: SM431
-  control: "The choice page stores only a workspace of that app the person is a current member of."
+  control: "The choice page stores only a team of that app the person is a current member of."
   row: G99
   asvs: V8.2.2
-  file: internal/server/workspaces.go
+  file: internal/server/teams.go
   package: ./internal/server
   tests:
     - TestForgedChoiceIsRefused
   find: |
-    	if a == nil || !slices.Contains(st.ws.MemberOf(a, id.Email, now), ws) {
+    	if a == nil || !slices.Contains(st.team.MemberOf(a, id.Email, now), team) {
   replace: |
-    	if a == nil || (!slices.Contains(st.ws.MemberOf(a, id.Email, now), ws) && false) {
+    	if a == nil || (!slices.Contains(st.team.MemberOf(a, id.Email, now), team) && false) {

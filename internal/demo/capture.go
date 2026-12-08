@@ -16,10 +16,12 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/email"
 )
 
-// WorkspaceHeader names the workspace a captured message belongs to. The
-// capture listener takes the recipient's workspace from its own registry and
-// uses this header only to check it.
-const WorkspaceHeader = "X-Backbar-Workspace"
+// TeamHeader names the team a captured message belongs to. The
+// capture listener takes the recipient's team from its own registry and
+// uses this header only to check it. The string stays "X-Backbar-Workspace":
+// it is a contract with Circuit's mail/capture.go listener, in another
+// repository, and is renamed with Circuit at step 5 of design-docs/bays.md.
+const TeamHeader = "X-Backbar-Workspace"
 
 // CaptureFrom is the sender of every captured sign-in message.
 const CaptureFrom = "Sign-in <signin@" + AddressDomain + ">"
@@ -30,15 +32,15 @@ var ErrNotAPersona = errors.New("capture: the recipient is not a live persona")
 
 // Capture sends each message to the capture listener on the Front desk's
 // network, over SMTP, and to nothing else. It sends only to a live persona's
-// address, one recipient a message, with the persona's workspace written
-// once in WorkspaceHeader. It never logs a message's body or the listener's
+// address, one recipient a message, with the persona's team written
+// once in TeamHeader. It never logs a message's body or the listener's
 // replies, only their numeric codes.
 type Capture struct {
 	// Addr is the capture listener, an IP address and port.
 	Addr string
-	// Live returns the workspace of the live persona holding an address, or
+	// Live returns the team of the live persona holding an address, or
 	// false when no live persona holds it.
-	Live func(ctx context.Context, address string) (workspace string, ok bool, err error)
+	Live func(ctx context.Context, address string) (team string, ok bool, err error)
 	// Timeout bounds one message's exchange; zero means ten seconds.
 	Timeout time.Duration
 }
@@ -49,11 +51,11 @@ func (c *Capture) Send(ctx context.Context, msg email.Message) error {
 	if !ValidAddress(to) {
 		return ErrNotAPersona
 	}
-	ws, ok, err := c.Live(ctx, to)
+	team, ok, err := c.Live(ctx, to)
 	if err != nil {
 		return errors.New("capture: the persona could not be looked up")
 	}
-	if !ok || !validTenant(ws) {
+	if !ok || !validTeam(team) {
 		return ErrNotAPersona
 	}
 	msg.To = to
@@ -88,9 +90,9 @@ func (c *Capture) Send(ctx context.Context, msg email.Message) error {
 	if err != nil {
 		return replyErr("DATA", err)
 	}
-	// The workspace header comes first and once; the message the gateway
+	// The team header comes first and once; the message the gateway
 	// builds never carries one of its own.
-	body := append([]byte(WorkspaceHeader+": "+ws+"\r\n"), email.BuildMIME(CaptureFrom, msg)...)
+	body := append([]byte(TeamHeader+": "+team+"\r\n"), email.BuildMIME(CaptureFrom, msg)...)
 	if _, err := wc.Write(body); err != nil {
 		return errors.New("capture: the message could not be written")
 	}
@@ -100,7 +102,7 @@ func (c *Capture) Send(ctx context.Context, msg email.Message) error {
 	if err := cl.Quit(); err != nil {
 		return replyErr("QUIT", err)
 	}
-	slog.Debug("capture: a message was delivered", "workspace", ws)
+	slog.Debug("capture: a message was delivered", "team", team)
 	return nil
 }
 
@@ -115,8 +117,8 @@ func replyErr(step string, err error) error {
 	return fmt.Errorf("capture: the exchange failed at %s", step)
 }
 
-// validTenant is the tenant rule, ^[a-z][a-z0-9_-]{0,63}$.
-func validTenant(t string) bool {
+// validTeam is the team rule, ^[a-z][a-z0-9_-]{0,63}$.
+func validTeam(t string) bool {
 	if len(t) == 0 || len(t) > 64 || t[0] < 'a' || t[0] > 'z' {
 		return false
 	}

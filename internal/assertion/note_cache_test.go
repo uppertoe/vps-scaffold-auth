@@ -147,10 +147,10 @@ func TestNoteCacheSignsOnceForConcurrentMisses(t *testing.T) {
 	var signs atomic.Int32
 	release := make(chan struct{})
 	sign := c.mint
-	c.mint = func(aud, sub, roles, reader, tenant string, now time.Time) (string, error) {
+	c.mint = func(aud, sub, roles, reader, team string, now time.Time) (string, error) {
 		signs.Add(1)
 		<-release
-		return sign(aud, sub, roles, reader, tenant, now)
+		return sign(aud, sub, roles, reader, team, now)
 	}
 	now := time.Unix(1_800_000_000, 0)
 	const callers = 32

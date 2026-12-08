@@ -1,16 +1,16 @@
-# A member is added to a retired workspace (internal/store/workspaces.go)
+# A member is added to a retired team (internal/store/teams.go)
 
 - id: SM458
-  control: "A member is added only to a workspace that exists and is not retired."
+  control: "A member is added only to a team that exists and is not retired."
   row: G99
   asvs: V8.2.1
-  file: internal/store/workspaces.go
+  file: internal/store/teams.go
   package: ./internal/store
   tests:
-    - TestWorkspaceStoreIsolation
+    - TestTeamStoreIsolation
   find: |
     	} else if !ok {
-    		return ErrNoSuchWorkspace
+    		return ErrNoSuchTeam
   replace: |
     	} else if !ok && false {
-    		return ErrNoSuchWorkspace
+    		return ErrNoSuchTeam

@@ -1,13 +1,13 @@
-# A retired workspace still counts (internal/roles/resolve.go)
+# A retired team still counts (internal/roles/resolve.go)
 
 - id: SM429
-  control: "A membership of a retired workspace gives nothing."
+  control: "A membership of a retired team gives nothing."
   row: G99
   asvs: V8.2.1
   file: internal/roles/resolve.go
   package: ./internal/roles
   tests:
-    - TestWorkspaceHeldIsIsolated
+    - TestTeamHeldIsIsolated
   find: |
     		if s.App == a.Name && s.RetiredAt.IsZero() {
   replace: |

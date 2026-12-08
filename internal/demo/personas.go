@@ -47,9 +47,9 @@ func randomB32(n int) string {
 	return b32.EncodeToString(b)[:n]
 }
 
-// NewWorkspaceID is "w" and 26 base-32 characters (130 bits), a valid
-// tenant (assertion.ValidTenant).
-func NewWorkspaceID() string { return "w" + randomB32(26) }
+// NewTeamID is "w" and 26 base-32 characters (130 bits), a valid
+// team (assertion.ValidTeam).
+func NewTeamID() string { return "w" + randomB32(26) }
 
 // NewPersonaID is "p" and 26 base-32 characters (130 bits), a persona's uid.
 func NewPersonaID() string { return "p" + randomB32(26) }
@@ -58,7 +58,7 @@ func NewPersonaID() string { return "p" + randomB32(26) }
 // ten base-32 characters, 2^50 values for each name, so that an address
 // drawn again after its tombstone is pruned (a year after retirement) is
 // negligible. A reuse would be harmless all the same: each visit has its own
-// tenant, its workspace and records end with it, and apps take the tenant
+// team, and its records end with it, and apps take the team
 // only from the verified claim, so a recycled address could never reach an
 // old visit's data.
 const AddressSuffixLen = 10
@@ -71,15 +71,15 @@ func NewAddress(p Persona) string {
 }
 
 var (
-	workspaceIDRule = regexp.MustCompile(`^w[a-z2-7]{26}$`)
-	personaIDRule   = regexp.MustCompile(`^p[a-z2-7]{26}$`)
-	addressRule     = regexp.MustCompile(`^[a-z]+\.[a-z]+\.[a-z2-7]{10}@demo\.example\.invalid$`)
+	teamIDRule    = regexp.MustCompile(`^w[a-z2-7]{26}$`)
+	personaIDRule = regexp.MustCompile(`^p[a-z2-7]{26}$`)
+	addressRule   = regexp.MustCompile(`^[a-z]+\.[a-z]+\.[a-z2-7]{10}@demo\.example\.invalid$`)
 )
 
-// ValidWorkspaceID, ValidPersonaID and ValidAddress check the forms above.
-func ValidWorkspaceID(s string) bool { return workspaceIDRule.MatchString(s) }
-func ValidPersonaID(s string) bool   { return personaIDRule.MatchString(s) }
-func ValidAddress(s string) bool     { return addressRule.MatchString(s) }
+// ValidTeamID, ValidPersonaID and ValidAddress check the forms above.
+func ValidTeamID(s string) bool    { return teamIDRule.MatchString(s) }
+func ValidPersonaID(s string) bool { return personaIDRule.MatchString(s) }
+func ValidAddress(s string) bool   { return addressRule.MatchString(s) }
 
 // RoleGrant is one app role the role map gives a persona.
 type RoleGrant struct{ App, Role string }

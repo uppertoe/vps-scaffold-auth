@@ -113,9 +113,9 @@ type Input struct {
 	Reader              Reader
 	Manifest            roles.Manifest
 	Grants              Grants
-	// Workspaces are the workspace grants, read only for a @tenant app.
-	Workspaces roles.Workspaces
-	// Chosen is the workspace the session has chosen in the guard's app,
+	// Teams are the team grants, read only for a @team app.
+	Teams roles.Teams
+	// Chosen is the team the session has chosen in the guard's app,
 	// "" for none. It is a choice, never a grant: it counts only while the
 	// reader is a current member of it.
 	Chosen string
@@ -136,14 +136,14 @@ const (
 	DeniedPersonOnly
 	// Unavailable answers 503: the role data cannot be relied on.
 	Unavailable
-	// ChooseWorkspace sends a person who is a member of several of a
-	// @tenant app's workspaces, and has chosen none of them, to the choice
+	// ChooseTeam sends a person who is a member of several of a
+	// @team app's teams, and has chosen none of them, to the choice
 	// page.
-	ChooseWorkspace
+	ChooseTeam
 )
 
 func (o Outcome) String() string {
-	return [...]string{"allow", "sign in", "denied", "denied (person only)", "unavailable", "choose workspace"}[o]
+	return [...]string{"allow", "sign in", "denied", "denied (person only)", "unavailable", "choose team"}[o]
 }
 
 // The reasons a decision gives, as the decision log names them.
@@ -159,11 +159,11 @@ const (
 	ReasonUnavailable = "unavailable"
 	ReasonUnknownKind = "unknown_kind"
 	ReasonSmoke       = "smoke"
-	// ReasonNoWorkspace is a person who is a member of no workspace of a
-	// @tenant app; ReasonChooseWorkspace one who is a member of several and
+	// ReasonNoTeam is a person who is a member of no team of a
+	// @team app; ReasonChooseTeam one who is a member of several and
 	// has chosen none.
-	ReasonNoWorkspace     = "no_workspace"
-	ReasonChooseWorkspace = "choose_workspace"
+	ReasonNoTeam     = "no_team"
+	ReasonChooseTeam = "choose_team"
 )
 
 // The readers an admission names in Remote-Reader.
@@ -220,10 +220,10 @@ type Decision struct {
 	// person's groups could change: the reader is a person or a guest whose
 	// session was not renewed in this request.
 	MayRecheck bool
-	// Tenant is, for an admission to a @tenant app, the workspace the note
+	// Team is, for an admission to a @team app, the team the note
 	// is signed for: the one whose roles are Roles. It is "" for every
 	// other decision.
-	Tenant string
+	Team string
 }
 
 // GuardProblem is why the manifest does not allow the guard, or "" when it
@@ -267,8 +267,8 @@ func GuardProblem(m roles.Manifest, g Guard) (app, role, problem string) {
 //     probed.
 //  6. A request with no session is admitted only by a network; otherwise it
 //     is sent to sign in.
-//  7. At a @tenant app, a person is admitted only within one workspace
-//     (inWorkspace), and a card is refused; nothing app-wide gives a role
+//  7. At a @team app, a person is admitted only within one team
+//     (inTeam), and a card is refused; nothing app-wide gives a role
 //     there.
 //  8. A session is admitted by the declared roles it holds (roles.Held and
 //     roles.Admits); a guest's or member's staff-only lists are left out,
@@ -335,8 +335,8 @@ func Decide(in Input) Decision {
 	if rd.Kind == Guest || rd.Kind == Member {
 		d.Groups = withoutStaffOnly(rd.Groups, in.Grants.StaffOnly)
 	}
-	if ap := in.Manifest.Apps[d.App]; ap.Tenant {
-		return d.inWorkspace(in, ap)
+	if ap := in.Manifest.Apps[d.App]; ap.Team {
+		return d.inTeam(in, ap)
 	}
 	held := heldBySession(in, d.Groups)
 	if roles.Admits(in.Manifest.Apps[d.App], held, d.Role) {
@@ -351,39 +351,39 @@ func Decide(in Input) Decision {
 	return d.refuse(Denied, ReasonNoRole)
 }
 
-// inWorkspace decides a session at a @tenant app. Only a person's own
+// inTeam decides a session at a @team app. Only a person's own
 // sign-in (staff, a member or a guest) can be admitted, and only within one
-// workspace they are a current member of: the one they have chosen, or
+// team they are a current member of: the one they have chosen, or
 // their only one. Someone who is a member of none is refused; someone who
 // is a member of several and has chosen none (or chose one they are no
-// longer a member of) is sent to choose. The roles are that workspace's
-// alone, and the decision's Tenant names it.
-func (d *Decision) inWorkspace(in Input, ap *roles.App) Decision {
+// longer a member of) is sent to choose. The roles are that team's
+// alone, and the decision's Team names it.
+func (d *Decision) inTeam(in Input, ap *roles.App) Decision {
 	rd := in.Reader
 	if rd.Kind != Staff && rd.Kind != Member && rd.Kind != Guest {
 		d.Refusals = append(d.Refusals, Refusal{Kind: RefusedRole})
 		return d.refuse(Denied, ReasonNoRole)
 	}
-	mine := in.Workspaces.MemberOf(ap, rd.Email, in.Now)
-	var ws string
+	mine := in.Teams.MemberOf(ap, rd.Email, in.Now)
+	var team string
 	switch {
 	case in.Chosen != "" && slices.Contains(mine, in.Chosen):
-		ws = in.Chosen
+		team = in.Chosen
 	case len(mine) == 1:
-		ws = mine[0]
+		team = mine[0]
 	case len(mine) == 0:
 		d.Refusals = append(d.Refusals, Refusal{Kind: RefusedRole})
-		return d.refuse(Denied, ReasonNoWorkspace)
+		return d.refuse(Denied, ReasonNoTeam)
 	default:
-		d.refuse(ChooseWorkspace, ReasonChooseWorkspace)
+		d.refuse(ChooseTeam, ReasonChooseTeam)
 		return *d
 	}
-	held := DeclaredOnly(in.Manifest, ap.Name, in.Workspaces.WorkspaceHeld(ap, rd.Email, ws, in.Now))
+	held := DeclaredOnly(in.Manifest, ap.Name, in.Teams.TeamHeld(ap, rd.Email, team, in.Now))
 	if !roles.Admits(ap, held, d.Role) {
 		d.Refusals = append(d.Refusals, Refusal{Kind: RefusedRole})
 		return d.refuse(Denied, ReasonNoRole)
 	}
-	d.Outcome, d.User, d.Roles, d.Reader, d.Tenant = Allow, rd.Email, held, ReaderPerson, ws
+	d.Outcome, d.User, d.Roles, d.Reader, d.Team = Allow, rd.Email, held, ReaderPerson, team
 	return d.reason(ReasonRole)
 }
 
@@ -522,7 +522,7 @@ func (d *Decision) reason(r string) Decision {
 }
 
 func (d *Decision) refuse(o Outcome, r string) Decision {
-	d.Outcome, d.User, d.Roles, d.Reader, d.Tenant = o, "", nil, "", ""
+	d.Outcome, d.User, d.Roles, d.Reader, d.Team = o, "", nil, "", ""
 	if r != "" {
 		d.reason(r)
 	}

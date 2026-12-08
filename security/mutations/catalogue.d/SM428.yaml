@@ -7,8 +7,8 @@
   file: internal/roles/resolve.go
   package: ./internal/roles
   tests:
-    - TestWorkspaceHeldIsIsolated
+    - TestTeamHeldIsIsolated
   find: |
-    live[m.Workspace] && (m.Until.IsZero() || now.Before(m.Until))
+    live[m.Team] && (m.Until.IsZero() || now.Before(m.Until))
   replace: |
-    live[m.Workspace] && true
+    live[m.Team] && true

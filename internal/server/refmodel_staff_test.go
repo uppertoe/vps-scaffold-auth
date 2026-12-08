@@ -86,11 +86,11 @@ func stageStaffCase(t *testing.T, c refgen.StaffCase, unreadable bool) (*Server,
 }
 
 func TestStaffRulesDifferentialAgainstGateway(t *testing.T) {
-	// Standard build only: the manifest declares a @tenant app, which the demonstration build refuses to start with.
+	// Standard build only: the manifest declares a @team app, which the demonstration build refuses to start with.
 	standardOnly(t)
 	seeds, n := staffCases()
 	ctx := context.Background()
-	var staff, outsiders, tenantOnly, cardOnly int
+	var staff, outsiders, teamOnly, cardOnly int
 	for _, seed := range seeds {
 		for i := 0; i < n; i++ {
 			c := refgen.GenStaffCase(seed, i)
@@ -141,35 +141,35 @@ func TestStaffRulesDifferentialAgainstGateway(t *testing.T) {
 			}
 			if loaded {
 				// Count the cases the F2 rule turns on: a domain group whose
-				// only roles are in a @tenant app, or only card roles.
+				// only roles are in a @team app, or only card roles.
 				for _, g := range c.DomainGroups {
-					var tenant, card, other bool
+					var team, card, other bool
 					for _, gr := range c.Grants {
 						if gr.Kind != refgen.GkDomain || gr.Ref != g {
 							continue
 						}
 						switch {
 						case gr.App == "ledger":
-							tenant = true
+							team = true
 						case gr.App == "lab" && (gr.Role == "emergency" || gr.Role == "kiosk"):
 							card = true
 						default:
 							other = true
 						}
 					}
-					if tenant && !other && !card {
-						tenantOnly++
+					if team && !other && !card {
+						teamOnly++
 					}
-					if card && !other && !tenant {
+					if card && !other && !team {
 						cardOnly++
 					}
 				}
 			}
 		}
 	}
-	t.Logf("staff %d, outsiders %d; domain groups holding only @tenant roles %d, only card roles %d", staff, outsiders, tenantOnly, cardOnly)
-	if staff == 0 || outsiders == 0 || tenantOnly == 0 || cardOnly == 0 {
-		t.Errorf("the generator has lost its aim: staff %d, outsiders %d, tenant-only %d, card-only %d", staff, outsiders, tenantOnly, cardOnly)
+	t.Logf("staff %d, outsiders %d; domain groups holding only @team roles %d, only card roles %d", staff, outsiders, teamOnly, cardOnly)
+	if staff == 0 || outsiders == 0 || teamOnly == 0 || cardOnly == 0 {
+		t.Errorf("the generator has lost its aim: staff %d, outsiders %d, team-only %d, card-only %d", staff, outsiders, teamOnly, cardOnly)
 	}
 }
 
