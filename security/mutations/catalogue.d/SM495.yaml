@@ -1,0 +1,14 @@
+# Role resolution (internal/roles/resolve.go)
+
+- id: SM495
+  control: "A person grant stops giving its role at the instant it ends."
+  row: G82
+  asvs: V8.2.1
+  file: internal/roles/resolve.go
+  package: ./internal/roles
+  tests:
+    - TestHeldPersonGrantEndsAtItsEnd
+  find: |
+    	return a.Until.IsZero() || now.Before(a.Until)
+  replace: |
+    	return a.Until.IsZero() || !now.After(a.Until)
