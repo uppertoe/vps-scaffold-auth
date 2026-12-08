@@ -95,76 +95,81 @@ func TestStaffRulesDifferentialAgainstGateway(t *testing.T) {
 		for i := 0; i < n; i++ {
 			c := refgen.GenStaffCase(seed, i)
 			loaded := i%6 != 5 // some cases with role data that has never been read
-			srv, includes := stageStaffCase(t, c, !loaded)
-			where := "seed " + strconv.FormatUint(seed, 10) + " index " + strconv.Itoa(i) + " loaded=" + strconv.FormatBool(loaded)
+			// Each case is a subtest, so the server it stages (its parsed templates
+			// and its store) is released when the case ends, not at the end of the
+			// whole test: 240 servers held together took over a gigabyte.
+			t.Run("seed"+strconv.FormatUint(seed, 10)+"/case"+strconv.Itoa(i), func(t *testing.T) {
+				srv, includes := stageStaffCase(t, c, !loaded)
+				where := "seed " + strconv.FormatUint(seed, 10) + " index " + strconv.Itoa(i) + " loaded=" + strconv.FormatBool(loaded)
 
-			// G34: the staff-only lists, and the groups refused to outsiders.
-			if got, ok := srv.staffOnlyLists(ctx); ok != loaded {
-				t.Fatalf("%s: roleDataLoaded = %v", where, ok)
-			} else if want := refgen.StaffOnlyLists(c.Grants); loaded && !reflect.DeepEqual(got, want) {
-				t.Fatalf("%s: staff-only lists: gateway %v, reference %v", where, sortedTrue(got), sortedTrue(want))
-			}
-			want := refgen.StaffOnly(c.Grants, includes, loaded)
-			refused := srv.refusedTargets(ctx)
-			if (refused.all != "") != want.All {
-				t.Fatalf("%s: refused-all: gateway %q, reference %v", where, refused.all, want.All)
-			}
-			names := append(append(slices.Clone(c.Lists), c.DomainGroups...), "L1", " l2 ", "nonesuch", "Kitchen", " SENIOR ")
-			names = append(names, c.Lookalikes...) // none of them is a group, so none is refused
-			for _, g := range names {
-				_, got := refused.reason(g)
-				if got != want.Refuses(g) {
-					t.Fatalf("%s: group %q refused: gateway %v, reference %v (includes %v)", where, g, got, want.Refuses(g), includes)
+				// G34: the staff-only lists, and the groups refused to outsiders.
+				if got, ok := srv.staffOnlyLists(ctx); ok != loaded {
+					t.Fatalf("%s: roleDataLoaded = %v", where, ok)
+				} else if want := refgen.StaffOnlyLists(c.Grants); loaded && !reflect.DeepEqual(got, want) {
+					t.Fatalf("%s: staff-only lists: gateway %v, reference %v", where, sortedTrue(got), sortedTrue(want))
 				}
-			}
-
-			// G33: who is staff.
-			for _, e := range c.Emails {
-				got, _ := srv.knownRoleChecked(ctx, e)
-				isStaff := c.IsStaff(e, loaded)
-				if (got != authz.RoleDeny) != isStaff {
-					t.Fatalf("%s: %q is staff: gateway %v, reference %v", where, e, got != authz.RoleDeny, isStaff)
+				want := refgen.StaffOnly(c.Grants, includes, loaded)
+				refused := srv.refusedTargets(ctx)
+				if (refused.all != "") != want.All {
+					t.Fatalf("%s: refused-all: gateway %q, reference %v", where, refused.all, want.All)
 				}
-				if isStaff {
-					staff++
-				} else {
-					outsiders++
-				}
-				// G33 and G34: the lists an outsider keeps.
-				for _, tier := range []string{"guest", "user"} {
-					gotG := srv.withoutStaffOnlyListsForOutsider(ctx, e, tier, slices.Clone(c.Groups))
-					wantG := c.WithoutStaffOnlyForOutsider(e, tier, c.Groups, includes, loaded)
-					if strings.Join(gotG, ",") != strings.Join(wantG, ",") {
-						t.Fatalf("%s: groups of %q on tier %s: gateway %v, reference %v", where, e, tier, gotG, wantG)
+				names := append(append(slices.Clone(c.Lists), c.DomainGroups...), "L1", " l2 ", "nonesuch", "Kitchen", " SENIOR ")
+				names = append(names, c.Lookalikes...) // none of them is a group, so none is refused
+				for _, g := range names {
+					_, got := refused.reason(g)
+					if got != want.Refuses(g) {
+						t.Fatalf("%s: group %q refused: gateway %v, reference %v (includes %v)", where, g, got, want.Refuses(g), includes)
 					}
 				}
-			}
-			if loaded {
-				// Count the cases the F2 rule turns on: a domain group whose
-				// only roles are in a @team app, or only card roles.
-				for _, g := range c.DomainGroups {
-					var team, card, other bool
-					for _, gr := range c.Grants {
-						if gr.Kind != refgen.GkDomain || gr.Ref != g {
-							continue
-						}
-						switch {
-						case gr.App == "ledger":
-							team = true
-						case gr.App == "lab" && (gr.Role == "emergency" || gr.Role == "kiosk"):
-							card = true
-						default:
-							other = true
+
+				// G33: who is staff.
+				for _, e := range c.Emails {
+					got, _ := srv.knownRoleChecked(ctx, e)
+					isStaff := c.IsStaff(e, loaded)
+					if (got != authz.RoleDeny) != isStaff {
+						t.Fatalf("%s: %q is staff: gateway %v, reference %v", where, e, got != authz.RoleDeny, isStaff)
+					}
+					if isStaff {
+						staff++
+					} else {
+						outsiders++
+					}
+					// G33 and G34: the lists an outsider keeps.
+					for _, tier := range []string{"guest", "user"} {
+						gotG := srv.withoutStaffOnlyListsForOutsider(ctx, e, tier, slices.Clone(c.Groups))
+						wantG := c.WithoutStaffOnlyForOutsider(e, tier, c.Groups, includes, loaded)
+						if strings.Join(gotG, ",") != strings.Join(wantG, ",") {
+							t.Fatalf("%s: groups of %q on tier %s: gateway %v, reference %v", where, e, tier, gotG, wantG)
 						}
 					}
-					if team && !other && !card {
-						teamOnly++
-					}
-					if card && !other && !team {
-						cardOnly++
+				}
+				if loaded {
+					// Count the cases the F2 rule turns on: a domain group whose
+					// only roles are in a @team app, or only card roles.
+					for _, g := range c.DomainGroups {
+						var team, card, other bool
+						for _, gr := range c.Grants {
+							if gr.Kind != refgen.GkDomain || gr.Ref != g {
+								continue
+							}
+							switch {
+							case gr.App == "ledger":
+								team = true
+							case gr.App == "lab" && (gr.Role == "emergency" || gr.Role == "kiosk"):
+								card = true
+							default:
+								other = true
+							}
+						}
+						if team && !other && !card {
+							teamOnly++
+						}
+						if card && !other && !team {
+							cardOnly++
+						}
 					}
 				}
-			}
+			})
 		}
 	}
 	t.Logf("staff %d, outsiders %d; domain groups holding only @team roles %d, only card roles %d", staff, outsiders, teamOnly, cardOnly)
