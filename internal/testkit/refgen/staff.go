@@ -11,14 +11,28 @@ import (
 	"strings"
 )
 
+// Canon is a group's canonical name: trimmed, and with A to Z folded to a to
+// z and nothing else (not Unicode: the Kelvin sign stays as it is), which is
+// what the store's NOCASE collation makes equal. The store folds a name on
+// the way in, so every stored name is canonical.
+func Canon(name string) string {
+	b := []byte(strings.TrimSpace(name))
+	for i, c := range b {
+		if c >= 'A' && c <= 'Z' {
+			b[i] = c + 'a' - 'A'
+		}
+	}
+	return string(b)
+}
+
 // StaffOnlyLists are the lists that hold any app role other than User, for
 // an app or role the manifest declares or not, a card role included (G34).
-// The keys are the lists' names as the assignments spell them.
+// The keys are the lists' canonical names.
 func StaffOnlyLists(as []Grant) map[string]bool {
 	out := map[string]bool{}
 	for _, a := range as {
 		if a.Kind == GkList && a.Role != "user" {
-			out[a.Ref] = true
+			out[Canon(a.Ref)] = true
 		}
 	}
 	return out
@@ -50,7 +64,7 @@ func StaffOnly(as []Grant, includes map[string][]string, loaded bool) Refused {
 		g := frontier[0]
 		frontier = frontier[1:]
 		for _, inc := range includes[g] {
-			inc = strings.ToLower(strings.TrimSpace(inc))
+			inc = Canon(inc)
 			if !out.Groups[inc] {
 				out.Groups[inc] = true
 				frontier = append(frontier, inc)
@@ -62,7 +76,7 @@ func StaffOnly(as []Grant, includes map[string][]string, loaded bool) Refused {
 
 // Refuses reports whether group is refused to an outsider.
 func (r Refused) Refuses(group string) bool {
-	return r.All || r.Groups[strings.ToLower(strings.TrimSpace(group))]
+	return r.All || r.Groups[Canon(group)]
 }
 
 // StaffWorld is the role data the staff rules read.
@@ -120,7 +134,7 @@ func (w StaffWorld) IsStaff(email string, loaded bool) bool {
 }
 
 func reserved(g string) bool {
-	switch strings.ToLower(strings.TrimSpace(g)) {
+	switch Canon(g) {
 	case "admin", "user", "guest":
 		return true
 	}
@@ -138,7 +152,7 @@ func (w StaffWorld) WithoutStaffOnlyForOutsider(email, tier string, groups []str
 	lists := StaffOnlyLists(w.Grants)
 	var out []string
 	for _, g := range groups {
-		n := strings.ToLower(strings.TrimSpace(g))
+		n := Canon(g)
 		switch {
 		case reserved(g):
 			out = append(out, g)

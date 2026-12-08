@@ -15,11 +15,10 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/testkit/refgen"
 )
 
-// 6a. The model and the store keep a list's name as typed, and so does
-// Held; policy's withoutStaffOnly lower-cases a session's list before it
-// looks the name up among the staff-only lists, which are keyed as stored.
-// The admin pages store every group lower case, so the divergence needs a
-// name stored in mixed case by another route.
+// 6a. A group's name is folded (A to Z only) at the store boundary, and
+// policy folds a session's lists the same way (authz.CanonicalGroupName). The
+// model and the adapter do the same, so a list spelt in mixed case on either
+// side is one list.
 func TestDifferentialMixedCaseListNames(t *testing.T) {
 	seeds, n := corpusParams(t)
 	var first string
@@ -37,7 +36,7 @@ func TestDifferentialMixedCaseListNames(t *testing.T) {
 		}
 	}
 	if count > 0 {
-		t.Skipf("DEFECT, not fixed here (production code is out of scope): %d diverging cases. First, minimised:\n%s", count, first)
+		t.Fatalf("%d diverging cases. First, minimised:\n%s", count, first)
 	}
 }
 

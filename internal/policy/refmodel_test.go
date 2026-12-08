@@ -142,10 +142,10 @@ func heldBySession(c Case, a *mApp, o opts) ([]string, []mGrant) {
 			if o.reservedLists {
 				lists = append(slices.Clone(lists), r.Markers...)
 			}
-			if (reservedName(g.Ref) && !o.reservedLists) || !slices.Contains(lists, g.Ref) {
+			if (reservedName(g.Ref) && !o.reservedLists) || !slices.ContainsFunc(lists, func(l string) bool { return refgen.Canon(l) == refgen.Canon(g.Ref) }) {
 				continue
 			}
-			if outsider && staffOnly[g.Ref] && !o.ignoreStaffOnly {
+			if outsider && staffOnly[refgen.Canon(g.Ref)] && !o.ignoreStaffOnly {
 				continue
 			}
 			give(g)
@@ -261,7 +261,7 @@ func RefWith(c Case, o opts) mDecision {
 	// passed the manifest, which only a person's own sign-in gets to.
 	if (r.Kind == rkGuest || r.Kind == rkMember) && (d.Rule == "allow/person" || d.Rule == "deny/session") {
 		staffOnly := StaffOnlyLists(c.Grants)
-		groups = slices.DeleteFunc(slices.Clone(groups), func(x string) bool { return !reservedName(x) && staffOnly[x] })
+		groups = slices.DeleteFunc(slices.Clone(groups), func(x string) bool { return !reservedName(x) && staffOnly[refgen.Canon(x)] })
 	}
 	d.Groups = strings.Join(groups, ",")
 	return d
@@ -374,7 +374,7 @@ func refDecide(c Case, o opts) mDecision {
 }
 
 func reservedName(s string) bool {
-	switch strings.ToLower(strings.TrimSpace(s)) {
+	switch refgen.Canon(s) {
 	case "admin", "user", "guest":
 		return true
 	}

@@ -29,7 +29,11 @@ var assignKind = map[string]string{gkPerson: store.AssignPerson, gkList: store.A
 func toInput(t testing.TB, c Case) policy.Input {
 	var as []store.RoleAssignment
 	for _, g := range c.Grants {
-		as = append(as, store.RoleAssignment{App: g.App, Role: g.Role, Kind: assignKind[g.Kind], Ref: g.Ref, Until: g.Until})
+		ref := g.Ref
+		if g.Kind == gkList || g.Kind == gkDomain {
+			ref = refgen.Canon(ref) // the store folds a group's name on the way in
+		}
+		as = append(as, store.RoleAssignment{App: g.App, Role: g.Role, Kind: assignKind[g.Kind], Ref: ref, Until: g.Until})
 	}
 	r := c.Reader
 	groups := append(slices.Clone(r.Markers), r.Lists...)
