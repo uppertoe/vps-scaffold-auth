@@ -1,0 +1,14 @@
+# Form tokens (internal/session/csrf.go)
+
+- id: SM483
+  control: "A form token minted for one session is not handed to another session of the same browser."
+  row: G4
+  asvs: V3.5.1
+  file: internal/session/csrf.go
+  package: ./internal/session
+  tests:
+    - TestEnsureCSRFMintsAgainWhenTheSessionChanges
+  find: |
+    err == nil && p.Sub == sub {
+  replace: |
+    err == nil {

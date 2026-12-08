@@ -138,3 +138,47 @@ func TestSecretEnrolledByTheOldLibrary(t *testing.T) {
 		t.Errorf("code = %q, want 877905", c)
 	}
 }
+
+// When two of the steps accepted yield the same code, ValidateStep reports
+// the latest of them, as its documentation says: the replay guard keeps that
+// step, so reporting an earlier one would leave the same code valid for the
+// rest of its window. Two accepted steps share a code about once in 300,000
+// secrets, so the test searches for such a secret, the same one every run.
+func TestValidateStepReportsTheLatestMatchingStep(t *testing.T) {
+	at := time.Unix(1_800_000_000, 0)
+	now := stepAt(at)
+	for i := uint64(1); i < 5_000_000; i++ {
+		raw := []byte(fmt.Sprintf("seed-%012d", i))
+		var codes [3]string
+		for d := range codes {
+			codes[d] = hotp(raw, uint64(now+int64(d)-1))
+		}
+		latest := -1
+		for a := 0; a < 3; a++ {
+			for b := a + 1; b < 3; b++ {
+				if codes[a] == codes[b] {
+					latest = b
+				}
+			}
+		}
+		if latest < 0 {
+			continue
+		}
+		// The code at the latest of two equal pairs, or the later of the pair.
+		for b := 2; b >= 0; b-- {
+			for a := 0; a < b; a++ {
+				if codes[a] == codes[b] {
+					latest = b
+					b, a = -1, 3 // stop both loops
+				}
+			}
+		}
+		secret := b32NoPadding.EncodeToString(raw)
+		step, ok := validateStepAt(codes[latest], secret, at)
+		if !ok || step != now+int64(latest)-1 {
+			t.Fatalf("seed %d: code %s (steps %v) reported step %d, ok=%v; want %d", i, codes[latest], codes, step, ok, now+int64(latest)-1)
+		}
+		return
+	}
+	t.Fatal("no secret with two equal codes in the window was found")
+}

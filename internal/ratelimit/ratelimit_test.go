@@ -636,3 +636,38 @@ func TestDeficitSurvivesAWallClockStep(t *testing.T) {
 		t.Errorf("victim allowed %d after a wall-clock step, want the 1 its deficit leaves", n)
 	}
 }
+
+// A token refunded to a key is remembered when the key is forgotten again: a
+// correct code's refund lowers the deficit the key leaves, so the key comes
+// back at what it is owed. The slot is overwritten by the same key's later
+// deficit even when it is the smaller, since the bucket began from the slot.
+func TestForgottenKeyKeepsItsRefund(t *testing.T) {
+	l := New(4, time.Hour, WithMaxKeys(2))
+	clock := time.Unix(1_700_000_000, 0)
+	l.now = func() time.Time { return clock }
+	forgetV := func() {
+		t.Helper()
+		for i := 0; i < 10; i++ {
+			if _, ok := l.buckets["v"]; !ok {
+				return
+			}
+			clock = clock.Add(time.Millisecond)
+			l.Allow(fmt.Sprintf("other%d", i))
+		}
+		t.Fatal("the limiter never forgot the key")
+	}
+	l.Allow("v")
+	l.Allow("v") // two tokens spent
+	forgetV()    // leaves a deficit of 2
+	l.Allow("v") // a new bucket, begun from that deficit: 2 tokens, one now spent
+	l.Refund("v")
+	l.Refund("v") // 3 tokens: one refunded for the attempt made before the key was forgotten
+	forgetV()     // leaves a deficit of 1
+	got := 0
+	for l.Allow("v") {
+		got++
+	}
+	if got != 3 {
+		t.Errorf("the key came back with %d tokens, want 3: the deficit it left was 1", got)
+	}
+}

@@ -1,0 +1,14 @@
+# Sessions and their records (internal/store/sessions.go, ended_sessions.go)
+
+- id: SM481
+  control: "A record of a converted cookie is not listed from the second it expires."
+  row: G38
+  asvs: V7.3.1
+  file: internal/store/sessions.go
+  package: ./internal/store
+  tests:
+    - TestSessionsAreNotListedAtTheirExpiry
+  find: |
+    FROM migrated_sessions WHERE until > ?
+  replace: |
+    FROM migrated_sessions WHERE until >= ?

@@ -1,6 +1,9 @@
 package otp
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"strings"
 	"testing"
 )
@@ -73,5 +76,48 @@ func TestHashKeyed(t *testing.T) {
 	}
 	if len(h) != 64 {
 		t.Errorf("HashKeyed length = %d, want 64 hex chars", len(h))
+	}
+}
+
+// Every digit is a possible digit of a code: a generator whose range stops
+// short of one (a bound that is one too low) would shrink the space a guesser
+// has to search without any single code looking wrong.
+func TestGenerateUsesEveryDigit(t *testing.T) {
+	seen := map[rune]bool{}
+	for i := 0; i < 400; i++ {
+		c, err := Generate(6)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range c {
+			seen[r] = true
+		}
+	}
+	for d := '0'; d <= '9'; d++ {
+		if !seen[d] {
+			t.Errorf("digit %c never appeared in 2400 generated digits", d)
+		}
+	}
+}
+
+// The keyed hash is HMAC-SHA256 over the domain label and the code, under the
+// whole key: stored hashes stay valid across releases only if this is exact,
+// and a hash that ignored part of the key or the label would be shared with
+// other uses of the same secret.
+func TestHashKeyedIsTheDocumentedConstruction(t *testing.T) {
+	key := []byte("0123456789abcdef0123456789abcdef")
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte("vps-auth/otp-code/v1"))
+	mac.Write([]byte("123456"))
+	if got, want := HashKeyed("123456", key), hex.EncodeToString(mac.Sum(nil)); got != want {
+		t.Errorf("HashKeyed = %s, want %s", got, want)
+	}
+	// Keys that differ in a single byte, at either end, give different hashes.
+	for _, i := range []int{0, len(key) - 1} {
+		other := append([]byte(nil), key...)
+		other[i] ^= 1
+		if HashKeyed("123456", key) == HashKeyed("123456", other) {
+			t.Errorf("a change to key byte %d did not change the hash", i)
+		}
 	}
 }

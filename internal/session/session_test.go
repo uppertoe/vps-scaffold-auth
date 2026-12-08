@@ -96,6 +96,23 @@ func TestNeedsRenew(t *testing.T) {
 	}
 }
 
+// A break-glass or smoke session has a short, absolute life: it is never
+// renewed, however old, so that it ends when it was meant to.
+func TestShortLivedKindsAreNeverRenewed(t *testing.T) {
+	m := NewManager(testSecret, time.Hour, 30*time.Minute, "", true)
+	now := time.Unix(1_700_000_000, 0)
+	later := now.Add(10 * time.Hour)
+	for _, kind := range []string{KindBreakGlass, KindSmoke} {
+		id := &Identity{Email: "a@example.com", Groups: "user", Kind: kind, Iat: now.Unix()}
+		if m.NeedsRenew(id, later) {
+			t.Errorf("a %q session past the renewal threshold was renewed", kind)
+		}
+	}
+	if !m.NeedsRenew(&Identity{Email: "a@example.com", Groups: "user", Iat: now.Unix()}, later) {
+		t.Error("an ordinary session past the threshold did not need renewal")
+	}
+}
+
 func TestStateRoundTrip(t *testing.T) {
 	m := NewManager(testSecret, time.Hour, time.Minute, "", true)
 	now := time.Unix(1_700_000_000, 0)

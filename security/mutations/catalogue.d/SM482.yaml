@@ -1,0 +1,14 @@
+# Sessions and their records (internal/store/sessions.go, ended_sessions.go)
+
+- id: SM482
+  control: "The standard build's removal of sessions that carry a workspace removes those, and only those."
+  row: G94
+  asvs: V7.4.1
+  file: internal/store/sessions.go
+  package: ./internal/store
+  tests:
+    - TestDeleteTenantSessionsKeepsTheOthers
+  find: |
+    DELETE FROM sessions WHERE tenant != ''
+  replace: |
+    DELETE FROM sessions WHERE tenant = ''

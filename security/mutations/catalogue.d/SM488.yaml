@@ -1,0 +1,17 @@
+# The bound on a rate limiter's buckets (internal/ratelimit/ratelimit.go)
+
+- id: SM488
+  control: "A sweep of the limiter forgets only buckets that have refilled completely, never a spent one."
+  row: G28
+  asvs: V2.4.1
+  file: internal/ratelimit/ratelimit.go
+  package: ./internal/ratelimit
+  tests:
+    - TestForgottenKeyKeepsItsDeficit
+    - TestSweepKeepsSpentBuckets
+  find: |
+    if l.tokensAt(b, now) >= l.count {
+    			l.drop(b)
+  replace: |
+    if l.tokensAt(b, now) > 0 {
+    			l.drop(b)

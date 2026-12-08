@@ -1,0 +1,14 @@
+# Sessions and their records (internal/store/sessions.go, ended_sessions.go)
+
+- id: SM479
+  control: "The sweep of expired sessions removes an ended session's record only once the session would have expired."
+  row: G37
+  asvs: V7.4.1
+  file: internal/store/sessions.go
+  package: ./internal/store
+  tests:
+    - TestEndedSessionRecordsKeepTheLaterTimesAndOutliveTheSweep
+  find: |
+    DELETE FROM ended_sessions WHERE until <= ?
+  replace: |
+    DELETE FROM ended_sessions WHERE ended_at <= ?

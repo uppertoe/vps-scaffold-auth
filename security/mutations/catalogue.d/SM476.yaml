@@ -1,0 +1,14 @@
+# Sealed secrets (internal/secretbox/secretbox.go)
+
+- id: SM476
+  control: "Once the previous key is retired, a value it sealed is no longer opened."
+  row: G77
+  asvs: V11.2.2
+  file: internal/secretbox/secretbox.go
+  package: ./internal/secretbox
+  tests:
+    - TestKeyringFallsBackUntilRetired
+  find: |
+    func (k *Keyring) Retire() { k.previous.Store(nil) }
+  replace: |
+    func (k *Keyring) Retire() {}

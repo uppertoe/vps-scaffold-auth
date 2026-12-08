@@ -1,0 +1,15 @@
+# The two listeners keep to their own networks (internal/netsplit/netsplit.go)
+
+- id: SM472
+  control: "An address another container has claimed under the members alias is never taken as the gateway's own."
+  row: G27
+  asvs: V13.1.1
+  file: internal/netsplit/netsplit.go
+  package: ./internal/netsplit
+  tests:
+    - TestOwnAddrsKeepsOnlyThisHostsAddresses
+    - TestOwnAddrsRefusesANameThatIsNotOurs
+  find: |
+    if mine[a] && !a.IsLoopback()
+  replace: |
+    if !a.IsLoopback()

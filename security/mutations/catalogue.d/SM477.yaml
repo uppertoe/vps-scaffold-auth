@@ -1,0 +1,14 @@
+# Sessions and their records (internal/store/sessions.go, ended_sessions.go)
+
+- id: SM477
+  control: "An ended session's record keeps the later of its two last-until times when it is recorded again."
+  row: G37
+  asvs: V7.4.1
+  file: internal/store/ended_sessions.go
+  package: ./internal/store
+  tests:
+    - TestEndedSessionRecordsKeepTheLaterTimesAndOutliveTheSweep
+  find: |
+    until = MAX(until, excluded.until)
+  replace: |
+    until = excluded.until

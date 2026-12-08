@@ -1,0 +1,14 @@
+# Break-glass cards (internal/breakglass/token.go)
+
+- id: SM491
+  control: "A break-glass token carries 128 bits."
+  row: G7
+  asvs: V7.2.1
+  file: internal/breakglass/token.go
+  package: ./internal/breakglass
+  tests:
+    - TestGenerateTokenUniqueAndURLSafe
+  find: |
+    const tokenBytes = 16
+  replace: |
+    const tokenBytes = 8

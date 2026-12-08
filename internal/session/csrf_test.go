@@ -84,3 +84,49 @@ func TestCSRFPostedTokenMustMatchTheCookie(t *testing.T) {
 		}
 	}
 }
+
+// A browser that signs in as someone else is given a new form token: the one
+// it holds was minted for the earlier session, and EnsureCSRF hands back a
+// token only to the session it is bound to. Were it returned to the new
+// session, a token that was in the earlier person's pages would be valid for
+// the new one's.
+func TestEnsureCSRFMintsAgainWhenTheSessionChanges(t *testing.T) {
+	m := NewManager(testSecret, time.Hour, 30*time.Minute, "", true)
+	m.Subject = func(r *http.Request, now time.Time) string {
+		if id, ok := m.ReadSession(r, now); ok {
+			return id.Email
+		}
+		return ""
+	}
+	now := time.Unix(1_700_000_000, 0)
+	const ttl = 10 * time.Minute
+	sa, sb := httptest.NewRecorder(), httptest.NewRecorder()
+	if err := m.IssueSession(sa, "a@example.com", "admin", now); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.IssueSession(sb, "b@example.com", "admin", now); err != nil {
+		t.Fatal(err)
+	}
+	asA := httptest.NewRecorder()
+	tokA, err := m.EnsureCSRF(asA, reqWithCookies(sa), ttl, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, err := m.EnsureCSRF(httptest.NewRecorder(), reqWithCookies(sa, asA), ttl, now); err != nil || again != tokA {
+		t.Fatalf("the same session was not given its token again: %v", err)
+	}
+	asB := httptest.NewRecorder()
+	tokB, err := m.EnsureCSRF(asB, reqWithCookies(sb, asA), ttl, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tokB == tokA {
+		t.Fatal("a token bound to A was handed to B's session")
+	}
+	if m.VerifyCSRF(reqWithCookies(sb, asB), tokA, now) {
+		t.Error("a token bound to A verified under B's session")
+	}
+	if !m.VerifyCSRF(reqWithCookies(sb, asB), tokB, now) {
+		t.Error("the token minted for B did not verify under B's session")
+	}
+}

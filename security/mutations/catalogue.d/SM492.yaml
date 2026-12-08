@@ -1,0 +1,15 @@
+# Groups and roles (internal/authz/authz.go)
+
+- id: SM492
+  control: "A stored group named guest never confers the guest tier."
+  row: G9
+  asvs: V8.2.1
+  file: internal/authz/authz.go
+  package: ./internal/authz
+  tests:
+    - TestBuildGroupsDropsReservedStoredGroups
+    - TestGuestIsReservedGroup
+  find: |
+    case RoleAdmin, RoleUser, RoleGuest:
+  replace: |
+    case RoleAdmin, RoleUser:

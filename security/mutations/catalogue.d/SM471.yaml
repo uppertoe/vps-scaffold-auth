@@ -1,0 +1,14 @@
+# The two listeners keep to their own networks (internal/netsplit/netsplit.go)
+
+- id: SM471
+  control: "The public listener refuses a connection by the address it arrived on, never by the address it came from."
+  row: G27
+  asvs: V13.1.1
+  file: internal/netsplit/netsplit.go
+  package: ./internal/netsplit
+  tests:
+    - TestRefusingDecidesByTheLocalAddress
+  find: |
+    if !r.refuse.Has(c.LocalAddr()) {
+  replace: |
+    if !r.refuse.Has(c.RemoteAddr()) {

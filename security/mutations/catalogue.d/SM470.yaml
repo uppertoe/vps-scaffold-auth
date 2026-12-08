@@ -1,0 +1,14 @@
+# The two listeners keep to their own networks (internal/netsplit/netsplit.go)
+
+- id: SM470
+  control: "The public listener recognises a members address however a connection reports it, an IPv4 address written as IPv4-mapped IPv6 included."
+  row: G27
+  asvs: V13.1.1
+  file: internal/netsplit/netsplit.go
+  package: ./internal/netsplit
+  tests:
+    - TestSetHasMatchesAMappedLocalAddress
+  find: |
+    return s[ap.Addr().Unmap()]
+  replace: |
+    return s[ap.Addr()]

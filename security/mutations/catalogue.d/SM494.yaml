@@ -1,0 +1,20 @@
+# Groups and roles (internal/authz/authz.go)
+
+- id: SM494
+  control: "An address with no local part is not eligible to sign in as a guest."
+  row: G40
+  asvs: V6.3.1
+  file: internal/authz/authz.go
+  package: ./internal/authz
+  tests:
+    - TestGuestEligible
+  find: |
+    if at <= 0 || at == len(email)-1 {
+    		return false
+    	}
+    	return validPublicDomain
+  replace: |
+    if at < 0 || at == len(email)-1 {
+    		return false
+    	}
+    	return validPublicDomain

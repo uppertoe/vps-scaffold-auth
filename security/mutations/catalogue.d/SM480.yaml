@@ -1,0 +1,14 @@
+# Sessions and their records (internal/store/sessions.go, ended_sessions.go)
+
+- id: SM480
+  control: "A session is not listed from the second it expires."
+  row: G36
+  asvs: V7.3.1
+  file: internal/store/sessions.go
+  package: ./internal/store
+  tests:
+    - TestSessionsAreNotListedAtTheirExpiry
+  find: |
+    FROM sessions WHERE expires_at > ? ORDER BY id
+  replace: |
+    FROM sessions WHERE expires_at >= ? ORDER BY id

@@ -1,0 +1,14 @@
+# Form tokens (internal/session/csrf.go)
+
+- id: SM484
+  control: "A form token expires at the time it was minted for, not later."
+  row: G4
+  asvs: V3.5.1
+  file: internal/session/csrf.go
+  package: ./internal/session
+  tests:
+    - TestCSRFBindingAndExpiry
+  find: |
+    m.encode(typCSRF, csrfPayload{Nonce: nonce, Sub: sub}, now.Add(ttl))
+  replace: |
+    m.encode(typCSRF, csrfPayload{Nonce: nonce, Sub: sub}, now.Add(ttl+ttl))
