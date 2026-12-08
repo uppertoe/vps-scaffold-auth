@@ -1,6 +1,6 @@
 # The apps of the end-to-end benchmark (scripts/bench-e2e.sh), one TAB
 # between fields (internal/roles/manifest.go).
-@contract	2
+@contract	3
 
 bench1	user	User	app1.{$DOMAIN}
 @label	bench1	Bench app 1

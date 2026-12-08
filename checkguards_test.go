@@ -23,7 +23,7 @@ func TestCheckGuards(t *testing.T) {
 		code := runCheckGuards(path, &out, &errOut)
 		return code, out.String(), errOut.String()
 	}
-	if code, out, errOut := run("deploy/auth.caddy"); code != 0 || out != "deploy/auth.caddy keeps guard contract 2.\n" || errOut != "" {
+	if code, out, errOut := run("deploy/auth.caddy"); code != 0 || out != "deploy/auth.caddy keeps guard contract 3.\n" || errOut != "" {
 		t.Errorf("deploy/auth.caddy: code %d, stdout %q, stderr %q", code, out, errOut)
 	}
 	raw, err := os.ReadFile("deploy/auth.caddy")
@@ -45,7 +45,7 @@ func TestCheckGuards(t *testing.T) {
 	widened := strings.Replace(text[at:], "\t\t\theader Remote-Reader person\n\t\t}\n\t\thandle_response @allowed", "\t\t\theader Remote-Reader person\n\t\t\theader Remote-Reader network\n\t\t}\n\t\thandle_response @allowed", 1)
 	drifted := write("drifted.caddy", text[:at]+widened)
 	code, out, errOut := run(drifted)
-	if code != 1 || out != "" || !strings.Contains(errOut, "(auth_gate_person) differs from guard contract 2") ||
+	if code != 1 || out != "" || !strings.Contains(errOut, "(auth_gate_person) differs from guard contract 3") ||
 		!strings.Contains(errOut, "+ header Remote-Reader network") || !strings.Contains(errOut, "Copy deploy/auth.caddy") {
 		t.Errorf("drifted: code %d, stdout %q, stderr %q", code, out, errOut)
 	}

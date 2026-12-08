@@ -625,12 +625,12 @@ would then read other lines than the check does. The guard contract is a separat
 [app identity contract](security/app-identity-contract.md).
 
 Each version's snippets are in `internal/guardcontract/versions/N.caddy`,
-which the gateway embeds. The catalogues here declare version 2
-([`versions/2.caddy`](internal/guardcontract/versions/2.caddy)): version 1
+which the gateway embeds. The catalogues here declare version 3
+([`versions/3.caddy`](internal/guardcontract/versions/3.caddy)): version 1
 ([`versions/1.caddy`](internal/guardcontract/versions/1.caddy)) with every
-strip also deleting a client's `Remote-Assertion-ML-DSA-87` and every header
-whose name holds an underscore or a dot, and every gate copying the gateway's
-`Remote-Assertion-ML-DSA-87`. A server's copy of each named snippet must be
+strip also deleting a client's `Remote-Assertion-ML-DSA-87`, `Remote-Team`,
+`Remote-Tenant` and every header whose name holds an underscore or a dot, and
+every gate copying the gateway's `Remote-Assertion-ML-DSA-87`. A server's copy of each named snippet must be
 identical to that text, apart from comments, blank lines and spacing, so that
 copying `deploy/auth.caddy` whole is the way to keep it. A server's own
 additions, such as a snippet that serves icons without sign-in, belong in
@@ -659,8 +659,8 @@ runs `-check-guards` with the new image, in the server's CI and in the check
 before each deploy. In this repository, `caddy_contract_test.go` runs the
 same check on every catalogue shipped here.
 
-The catalogue declares its version on its first line, `# guard-contract: 2`.
-The gateway reads the number from the manifest's `@contract<TAB>2` line, and
+The catalogue declares its version on its first line, `# guard-contract: 3`.
+The gateway reads the number from the manifest's `@contract<TAB>3` line, and
 `-check-config` compares it with the version the gateway needs. When the
 manifest declares none or an older one, the check prints:
 
@@ -736,6 +736,13 @@ lists them in `expected_underscore_headers` or `expected_dot_headers`; the
 strips in version 2 are a second layer that holds when a server does, or runs
 an older Caddy. An app that reads a client's header spelt with an underscore
 or a dot must be given a hyphenated name instead.
+
+**Version 3.** This release ships guard contract 3 and still needs only 1, so a
+server on version 1 or 2 deploys as before. Version 3 changes one thing: both
+strips also delete a client's `Remote-Team`, the header an app that opts in to
+teams is sent, beside the `Remote-Tenant` that version 2 already deleted. The
+gateway sends no such header today, and no app opts in, so a server on version
+2 is not exposed in the meantime, but it should take version 3 before one does.
 
 #### Rotating the data key
 

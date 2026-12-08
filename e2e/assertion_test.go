@@ -35,18 +35,19 @@ var underscoreForged = map[string]string{
 	"Remote_Roles": "admin", "Remote_Reader": "person", "Remote_Assertion": forgedAssertion,
 	"Remote_Assertion_ML_DSA_87": forgedMLDSAAssertion, "X_Auth_App": "e2e-open", "X_Reader": "person",
 	"Remote.User": "boss@admins.example", "Remote.Roles": "admin", "Remote.Assertion": forgedAssertion,
+	"Remote_Team": "wforged", "Remote.Team": "wforged",
 	"Remote_Tenant": "wforged", "Remote.Tenant": "wforged",
 }
 
-// forgedTenant is a client's Remote-Tenant. The gateway sends no tenant
-// header (the tenant travels only as a claim in the signed note), and every
+// forgedTeam is a client's Remote-Team. The gateway sends no team
+// header (the team travels only as a claim in the signed note), and every
 // route deletes a client's copy, so no app ever receives one.
-const forgedTenant = "wforged"
+const forgedTeam = "wforged"
 
 // withUnderscores returns h with every header of underscoreForged added,
-// and a forged Remote-Tenant.
+// and a forged Remote-Team and Remote-Tenant (the header's name before the rename).
 func withUnderscores(h map[string]string) map[string]string {
-	out := map[string]string{"Remote-Tenant": forgedTenant}
+	out := map[string]string{"Remote-Team": forgedTeam, "Remote-Tenant": forgedTeam}
 	for k, v := range h {
 		out[k] = v
 	}
@@ -183,12 +184,15 @@ func appGotAssertion(t *testing.T, what string, h http.Header, app, reader strin
 		t.Errorf("%s: claims %s: %v", what, raw, err)
 		return
 	}
-	// The standard build signs no tenant, and no header carries one.
+	// The standard build signs no team, and no header carries one.
 	var keys map[string]json.RawMessage
 	if json.Unmarshal(raw, &keys) == nil {
-		if v, ok := keys["tenant"]; ok {
-			t.Errorf("%s: the note carries tenant %s; the standard build signs none", what, v)
+		if v, ok := keys["team"]; ok {
+			t.Errorf("%s: the note carries team %s; the standard build signs none", what, v)
 		}
+	}
+	if v := h.Values("Remote-Team"); len(v) != 0 {
+		t.Errorf("%s: the app received Remote-Team %q", what, v)
 	}
 	if v := h.Values("Remote-Tenant"); len(v) != 0 {
 		t.Errorf("%s: the app received Remote-Tenant %q", what, v)
