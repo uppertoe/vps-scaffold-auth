@@ -37,7 +37,7 @@ func genWorld() Case {
 }
 
 var (
-	genPeople  = []string{"sam@staff.example", "ada@staff.example", "mo@outside.example", "gil@gmail.example", "pat@partner.example", "kim@elsewhere.example"}
+	genPeople  = []string{"sam@staff.example", "ada@staff.example", "mo@outside.example", "gil@gmail.example", "pat@partner.example", "kim@elsewhere.example", "lee@sub.staff.example", "ned@deep.sub.partner.example", "ivy@staff.example.au", "oz@xstaff.example"}
 	genLists   = []string{"team", "senior", "ops", "rota"}
 	genAddrs   = []string{"10.1.2.3", "10.0.0.0", "10.255.255.255", "11.0.0.0", "9.255.255.255", "192.168.4.7", "192.168.5.7", "192.0.2.7", "2001:db8::1", "2001:db9::1", "::ffff:10.1.2.3", "::ffff:192.0.2.7", ""}
 	genNets    = []string{"ward", "clinic", "none", "nonesuch"}
@@ -95,8 +95,17 @@ func GenCase(seed uint64, i int) Case {
 			}
 		}
 	}
-	if chance(r, 0.15) { // a mixed-case address: grants name it in lower case
+	switch x := r.IntN(100); { // spelling: grants name an address in lower case
+	case x < 8:
 		rd.Email = strings.ToUpper(rd.Email[:1]) + rd.Email[1:]
+	case x < 16:
+		if rd.Kind != rkCard {
+			if i := strings.IndexByte(rd.Email, '@'); i >= 0 {
+				rd.Email = rd.Email[:i+1] + strings.ToUpper(rd.Email[i+1:]) // upper case in the domain part
+			}
+		}
+	case x < 20:
+		rd.Email = strings.ToUpper(rd.Email)
 	}
 	rd.Addr = netip.Addr{}
 	if s := pick(r, genAddrs); s != "" {
@@ -157,6 +166,9 @@ func GenCase(seed uint64, i int) Case {
 			if len(rd.Lists) > 0 && chance(r, 0.7) {
 				gr.Ref = pick(r, rd.Lists)
 			}
+			if chance(r, 0.08) { // legacy data: a list named like a tier token
+				gr.Ref = pick(r, genMarkers)
+			}
 		case gkDomain:
 			gr.Ref = pick(r, genDomains)
 		case gkNetwork:
@@ -181,7 +193,17 @@ func GenCase(seed uint64, i int) Case {
 	}
 	if rd.Kind == rkGuest && chance(r, 0.3) {
 		c.Grants = append(c.Grants, mGrant{App: g.App, Role: "user", Kind: gkDomain, Ref: pick(r, []string{"staffgroup", "partners"})})
-		c.Reader.Email = pick(r, []string{"gil.example", "pat.example", "mo.example"})
+		c.Reader.Email = pick(r, []string{"gil@staff.example", "pat@partner.example", "mo@outside.example", "lee@sub.staff.example"})
+	}
+
+	if (rd.Kind == rkStaff || rd.Kind == rkMember) && chance(r, 0.12) { // a subdomain of a role-holding domain
+		c.Grants = append(c.Grants, mGrant{App: g.App, Role: pick(r, []string{"user", "editor"}), Kind: gkDomain, Ref: pick(r, []string{"staffgroup", "partners"})})
+		c.Reader.Email = pick(r, []string{"lee@sub.staff.example", "ned@deep.sub.partner.example", "LEE@SUB.STAFF.EXAMPLE", "ivy@staff.example.au", "oz@xstaff.example"})
+	}
+	if (rd.Kind == rkStaff || rd.Kind == rkMember || rd.Kind == rkGuest) && chance(r, 0.08) { // a tier word that is also a list name (legacy data)
+		w := pick(r, genMarkers)
+		c.Grants = append(c.Grants, mGrant{App: g.App, Role: "user", Kind: gkList, Ref: w})
+		c.Reader.Markers = append(c.Reader.Markers, w)
 	}
 
 	// 4. Perturbations: expiry (at, just before and just after the end),

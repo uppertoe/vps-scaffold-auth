@@ -80,8 +80,11 @@ func TestRefModelProperties(t *testing.T) {
 							switch w.Kind {
 							case gkPerson:
 								ok = ok || w.Ref == strings.ToLower(c.Reader.Email)
-							case gkList, gkDomain:
+							case gkList:
 								ok = ok || c.Reader.Kind == rkStaff
+							case gkDomain:
+								// staff, or a member whose address is at the domain (G33; F2)
+								ok = ok || c.Reader.Kind == rkStaff || c.Reader.Kind == rkMember
 							}
 						}
 						if !ok {

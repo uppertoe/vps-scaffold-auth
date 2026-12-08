@@ -200,8 +200,10 @@ func guardAllowed(m roles.Manifest, g Guard) bool {
 //     elsewhere it is admitted, if at all, as a network, naming nobody;
 //   - a card role reaches Remote-Roles only for a card;
 //   - an outsider (a guest or a member) never holds a role above User
-//     through guests, a list (a staff-only one included), a domain or the
-//     network; a person assignment naming its own address is honoured
+//     through guests, a list (a staff-only one included) or the network,
+//     and a guest never matches a domain; a member whose address is at a
+//     role-holding domain is staff (G33) and holds the domain's roles until
+//     renewal re-tiers the session (see R01, finding F2); a person assignment naming its own address is honoured
 //     whatever the session's kind, by the owner's decision of 7 December
 //     2026 (see TestPersonAssignmentAppliesToAGuestSession);
 //   - adding a grant never turns an admission into a refusal;

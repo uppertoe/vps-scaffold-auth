@@ -136,6 +136,9 @@ type opts struct {
 	ignoreExpiry    bool
 	ignoreStaffOnly bool
 	outsiderDomain  bool // let a guest be matched by a domain
+	memberDomainCap bool // cap a member to User through a domain (the first, mistaken reading)
+	subdomain       bool // let a subdomain match its parent domain
+	reservedLists   bool // let a tier marker word count as a list
 	networkAtPerson bool // let the network speak at a person guard
 }
 
@@ -198,7 +201,14 @@ func (c Case) heldBySession(a *mApp, o opts) ([]string, []mGrant) {
 				give(g) // whatever the session's kind (owner's decision 2026-12-07)
 			}
 		case gkList:
-			if !slices.Contains(r.Lists, g.Ref) {
+			// A group stored under a tier name (admin, user, guest) is
+			// refused by the store; if legacy data holds one it is never
+			// a list a person is on (authz.IsReservedGroup's doc).
+			lists := r.Lists
+			if o.reservedLists {
+				lists = append(slices.Clone(lists), r.Markers...)
+			}
+			if (reservedName(g.Ref) && !o.reservedLists) || !slices.Contains(lists, g.Ref) {
 				continue
 			}
 			if outsider && staffOnly[g.Ref] && !o.ignoreStaffOnly {
@@ -211,15 +221,18 @@ func (c Case) heldBySession(a *mApp, o opts) ([]string, []mGrant) {
 			}
 			ok := false
 			for _, d := range c.Domains[g.Ref] {
-				if strings.ToLower(d) == domainOf(email) {
+				if strings.ToLower(d) == domainOf(email) || o.subdomain && strings.HasSuffix(domainOf(email), "."+strings.ToLower(d)) {
 					ok = true
 				}
 			}
 			if !ok {
 				continue
 			}
-			// An outsider never holds above User through a domain.
-			if outsider && g.Role != "user" {
+			// A guest never matches a domain (above). A member whose
+			// address is at a role-holding domain is staff under G33, so
+			// the session keeps the domain's roles until renewal re-tiers
+			// it; the owner reviewed this on PR 226 (finding F2).
+			if o.memberDomainCap && r.Kind == rkMember && g.Role != "user" {
 				continue
 			}
 			give(g)
@@ -327,6 +340,12 @@ func RefWith(c Case, o opts) mDecision {
 	if r.Kind == rkSmoke {
 		return deny("denied", "smoke", "smoke")
 	}
+	// 3a. A request with no session at a guard that names no app, or at a
+	// person guard, is sent to sign in before the role data is consulted
+	// (Decide's own doc, step 1; finding A1 was the model's mistake).
+	if r.Kind == rkNone && (!g.Named || g.Person) {
+		return deny("sign_in", "sign_in", "signin/anonymous_early")
+	}
 	// 2. Role data that cannot be relied on never admits.
 	if c.Unavailable {
 		return deny("unavailable", "unavailable", "unavailable")
@@ -408,6 +427,14 @@ func RefWith(c Case, o opts) mDecision {
 	deny("denied", "no_role", "deny/session", "role")
 	d.MayRecheck = !r.Renewed
 	return d
+}
+
+func reservedName(s string) bool {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "admin", "user", "guest":
+		return true
+	}
+	return false
 }
 
 func refusalFor(problem string) string {
