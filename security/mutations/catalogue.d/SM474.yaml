@@ -1,0 +1,16 @@
+# The admin second step (internal/totp/totp.go)
+
+- id: SM474
+  control: "When two accepted steps give the same code, the step reported is the latest, so the replay guard keeps the furthest step."
+  row: G85
+  asvs: V6.5.1
+  file: internal/totp/totp.go
+  package: ./internal/totp
+  tests:
+    - TestValidateStepReportsTheLatestMatchingStep
+  find: |
+    if m == 1 {
+    			at = step + d
+  replace: |
+    if m == 1 && at == 0 {
+    			at = step + d

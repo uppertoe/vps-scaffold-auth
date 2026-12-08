@@ -1,0 +1,14 @@
+# The bound on a rate limiter's buckets (internal/ratelimit/ratelimit.go)
+
+- id: SM489
+  control: "A forgotten key's slot keeps the key's own latest deficit, a refund included, and never a larger one left by an earlier bucket."
+  row: G28
+  asvs: V2.4.1
+  file: internal/ratelimit/ratelimit.go
+  package: ./internal/ratelimit
+  tests:
+    - TestForgottenKeyKeepsItsRefund
+  find: |
+    if s.tag == h || d > l.decayed(s, now) {
+  replace: |
+    if d > l.decayed(s, now) {

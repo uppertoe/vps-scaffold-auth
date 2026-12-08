@@ -1,0 +1,14 @@
+# Emailed codes (internal/otp/otp.go)
+
+- id: SM487
+  control: "The keyed hash of an emailed code depends on every byte of the key."
+  row: G10
+  asvs: V6.3.1
+  file: internal/otp/otp.go
+  package: ./internal/otp
+  tests:
+    - TestHashKeyedIsTheDocumentedConstruction
+  find: |
+    hmac.New(sha256.New, key)
+  replace: |
+    hmac.New(sha256.New, key[:len(key)/2])

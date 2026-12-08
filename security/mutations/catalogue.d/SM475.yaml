@@ -1,0 +1,14 @@
+# Sealed secrets (internal/secretbox/secretbox.go)
+
+- id: SM475
+  control: "A rotation whose previous key equals the current key is refused."
+  row: G77
+  asvs: V11.2.2
+  file: internal/secretbox/secretbox.go
+  package: ./internal/secretbox
+  tests:
+    - TestKeyringRefusesASamePreviousKey
+  find: |
+    if hmac.Equal(current, previous) {
+  replace: |
+    if false {

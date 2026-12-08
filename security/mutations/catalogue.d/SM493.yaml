@@ -1,0 +1,14 @@
+# Groups and roles (internal/authz/authz.go)
+
+- id: SM493
+  control: "A group name cannot carry the separator that joins a session's groups."
+  row: G9
+  asvs: V8.2.1
+  file: internal/authz/authz.go
+  package: ./internal/authz
+  tests:
+    - TestValidGroupName
+  find: |
+    case r == '-' || r == '_':
+  replace: |
+    case r == '-' || r == '_' || r == ',':

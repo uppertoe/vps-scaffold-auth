@@ -1,0 +1,14 @@
+# The admin second step (internal/totp/totp.go)
+
+- id: SM473
+  control: "An authenticator secret shorter than the minimum is refused."
+  row: G6
+  asvs: V6.5.1
+  file: internal/totp/totp.go
+  package: ./internal/totp
+  tests:
+    - TestShortSecretsAreRefused
+  find: |
+    len(key) >= minSecretSize
+  replace: |
+    len(key) > minSecretSize

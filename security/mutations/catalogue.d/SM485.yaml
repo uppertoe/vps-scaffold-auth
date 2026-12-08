@@ -1,0 +1,14 @@
+# Emailed codes (internal/otp/otp.go)
+
+- id: SM485
+  control: "The keyed hash of an emailed code is domain-separated from every other use of the secret."
+  row: G10
+  asvs: V6.3.1
+  file: internal/otp/otp.go
+  package: ./internal/otp
+  tests:
+    - TestHashKeyedIsTheDocumentedConstruction
+  find: |
+    mac.Write([]byte(hashKeyedInfo))
+    
+  replace: |

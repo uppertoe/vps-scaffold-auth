@@ -1,0 +1,14 @@
+# Emailed codes (internal/otp/otp.go)
+
+- id: SM486
+  control: "An emailed code may carry any of the ten digits in any place."
+  row: G10
+  asvs: V6.5.1
+  file: internal/otp/otp.go
+  package: ./internal/otp
+  tests:
+    - TestGenerateUsesEveryDigit
+  find: |
+    max := big.NewInt(int64(len(digits)))
+  replace: |
+    max := big.NewInt(int64(len(digits) - 1))

@@ -1,0 +1,14 @@
+# Session lifetime (internal/session/session.go)
+
+- id: SM490
+  control: "A smoke session is never renewed, however old."
+  row: G93
+  asvs: V7.2.1
+  file: internal/session/session.go
+  package: ./internal/session
+  tests:
+    - TestShortLivedKindsAreNeverRenewed
+  find: |
+    if id.Kind == KindBreakGlass || id.Kind == KindSmoke {
+  replace: |
+    if id.Kind == KindBreakGlass {
