@@ -1,0 +1,15 @@
+# A list assignment is stored under the list's canonical name (internal/store/roles.go)
+
+- id: SM546
+  control: "A list or domain-group assignment is stored naming the group in the canonical form."
+  row: G34
+  asvs: V8.2.1
+  file: internal/store/roles.go
+  package: ./internal/store
+  tests:
+    - TestStoreWritesGroupNamesCanonically
+  find: |
+    		a.Ref = canonGroup(a.Ref)
+    		// A group stored under a reserved name
+  replace: |
+    		// A group stored under a reserved name

@@ -19,29 +19,34 @@ import (
 )
 
 // doorCodes hands out authenticator codes the replay guard has not seen, from
-// the steps the validator accepts (skew 1), so a test can pass the door more
-// than once.
+// the steps the validator accepts (skew 1 either side of the real clock), so a
+// test can pass the door more than once. Each code is drawn from the step the
+// clock is in at the moment it is asked for, never one at or below a step
+// already handed out, so a slow run cannot hand out a code the validator has
+// since moved past.
 type doorCodes struct {
 	secret string
-	used   map[string]bool
+	last   int64 // the last step handed out, zero before any
 }
 
 func (d *doorCodes) next(t *testing.T) string {
 	t.Helper()
-	if d.used == nil {
-		d.used = map[string]bool{}
-	}
+	cur := time.Now().Unix() / 30
 	// In step order: the gateway refuses a code of a step at or below the
 	// last one it accepted.
-	for _, off := range []time.Duration{-30 * time.Second, 0, 30 * time.Second} {
-		code, _ := totp.GenerateCode(d.secret, time.Now().Add(off))
-		if !d.used[code] {
-			d.used[code] = true
-			return code
-		}
+	step := cur - 1
+	if d.last >= step {
+		step = d.last + 1
 	}
-	t.Fatal("no unused authenticator code")
-	return ""
+	if step > cur+1 {
+		t.Fatal("no unused authenticator code")
+	}
+	d.last = step
+	code, err := totp.GenerateCode(d.secret, time.Unix(step*30, 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return code
 }
 
 // passDoor signs the administrator in by email on hdr's device, opens the

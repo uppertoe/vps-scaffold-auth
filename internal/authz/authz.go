@@ -138,6 +138,29 @@ func BuildGroups(role string, dbGroups []string) string {
 	return strings.Join(out, ",")
 }
 
+// CanonicalGroupName is the one form in which list and group names are
+// stored and compared: trimmed, with the ASCII capitals A to Z lowered and
+// every other character left as it is. It is the fold SQLite's NOCASE
+// collation makes, so the store's lookups and every comparison in Go agree. A
+// fuller Unicode fold (strings.ToLower) is deliberately not used: it would
+// turn the Kelvin sign into "k", making a name no form accepts equal to a
+// valid one. A name that passes ValidGroupName is already canonical.
+func CanonicalGroupName(name string) string {
+	name = strings.TrimSpace(name)
+	for i := 0; i < len(name); i++ {
+		if c := name[i]; c >= 'A' && c <= 'Z' {
+			b := []byte(name)
+			for j := i; j < len(b); j++ {
+				if b[j] >= 'A' && b[j] <= 'Z' {
+					b[j] += 'a' - 'A'
+				}
+			}
+			return string(b)
+		}
+	}
+	return name
+}
+
 // IsReservedGroup reports whether name collides with a base role. A DB group
 // with such a name would be indistinguishable from
 // the role in a session's groups, silently conferring admin/user privilege,

@@ -1,0 +1,14 @@
+# The store reads every group name back in the canonical form (internal/store/sqlite_groups.go)
+
+- id: SM540
+  control: "A list stored in another case is named in the canonical form wherever the store hands it back, so a guest on a mixed-case staff-only list does not hold its role."
+  row: G34
+  asvs: V8.2.1
+  file: internal/store/sqlite_groups.go
+  package: ./internal/server
+  tests:
+    - TestGuestOnAMixedCaseStaffOnlyListIsRefused
+  find: |
+    func canonGroup(name string) string { return authz.CanonicalGroupName(name) }
+  replace: |
+    func canonGroup(name string) string { _ = authz.CanonicalGroupName; return name }

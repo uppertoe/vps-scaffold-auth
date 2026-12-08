@@ -1,0 +1,16 @@
+# The canonical group name folds only ASCII capitals (internal/authz/authz.go)
+
+- id: SM543
+  control: "The canonical form of a group name folds only A to Z, as SQLite's NOCASE does, so no other character makes two names one."
+  row: G34
+  asvs: V8.2.1
+  file: internal/authz/authz.go
+  package: ./internal/authz
+  tests:
+    - TestCanonicalGroupName
+  find: |
+    	name = strings.TrimSpace(name)
+    	for i := 0; i < len(name); i++ {
+  replace: |
+    	name = strings.ToLower(strings.TrimSpace(name))
+    	for i := 0; i < len(name); i++ {

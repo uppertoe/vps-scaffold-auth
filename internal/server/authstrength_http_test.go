@@ -142,6 +142,13 @@ func asRunHTTP(t *testing.T, seed uint64, idx int, seen map[string]int) {
 		if g := rec.Header().Get("Remote-Groups"); authz.HasGroup(g, authz.RoleAdmin) {
 			fail("Remote-Groups = %q carries admin, but the gateway sends none", g)
 		}
+		// Remote-Roles carries app roles only. The guard's app (anyGuard) holds
+		// just its User role, so an admin there, or the tier's group name,
+		// could only have come from the gateway's own admin tier.
+		roles := rec.Header().Get("Remote-Roles")
+		if authz.HasGroup(roles, authz.RoleAdmin) || strings.Contains(strings.ToLower(roles), authz.RoleAdmin) {
+			fail("Remote-Roles = %q carries the admin tier to an app", roles)
+		}
 		groups := sessionOf(t, srv, c).Groups
 		got := authz.HasGroup(groups, authz.RoleAdmin)
 		if got && !(m.listed && m.fresh() && (m.factor == asTOTP || m.factor == asPasskey)) {

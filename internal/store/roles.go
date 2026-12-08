@@ -184,7 +184,7 @@ func (s *SQLite) GroupKind(ctx context.Context, name string) (string, bool, erro
 
 func groupKindIn(ctx context.Context, q querier, name string) (string, bool, error) {
 	var kind string
-	err := q.QueryRowContext(ctx, `SELECT kind FROM groups WHERE name = ?`, name).Scan(&kind)
+	err := q.QueryRowContext(ctx, `SELECT kind FROM groups WHERE name = ? COLLATE NOCASE LIMIT 1`, canonGroup(name)).Scan(&kind)
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", false, nil
 	}
@@ -219,6 +219,9 @@ func (s *SQLite) CreateGroupOfKind(ctx context.Context, name, label, kind string
 	if ok && existing != kind {
 		return ErrGroupKind
 	}
+	if name, err = storedGroupName(ctx, s.db, name); err != nil {
+		return err
+	}
 	_, err = s.db.ExecContext(ctx,
 		`INSERT INTO groups (name, label, kind, created_at) VALUES (?, ?, ?, ?)
 		 ON CONFLICT(name) DO UPDATE SET label = excluded.label`,
@@ -245,6 +248,9 @@ func (s *SQLite) AddGroupDomain(ctx context.Context, group, domain string) error
 	if kind != GroupKindDomain {
 		return ErrGroupKind
 	}
+	if group, err = storedGroupName(ctx, s.db, group); err != nil {
+		return err
+	}
 	_, err = s.db.ExecContext(ctx,
 		`INSERT INTO group_domains (group_name, domain, created_at) VALUES (?, ?, ?)
 		 ON CONFLICT(group_name, domain) DO NOTHING`, group, d, time.Now().Unix())
@@ -254,7 +260,7 @@ func (s *SQLite) AddGroupDomain(ctx context.Context, group, domain string) error
 // RemoveGroupDomain removes a domain rule.
 func (s *SQLite) RemoveGroupDomain(ctx context.Context, group, domain string) error {
 	d := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(domain)), "@")
-	_, err := s.db.ExecContext(ctx, `DELETE FROM group_domains WHERE group_name = ? AND domain = ?`, group, d)
+	_, err := s.db.ExecContext(ctx, `DELETE FROM group_domains WHERE group_name = ? COLLATE NOCASE AND domain = ?`, canonGroup(group), d)
 	return err
 }
 
@@ -271,6 +277,7 @@ func (s *SQLite) ListGroupDomains(ctx context.Context) (map[string][]string, err
 		if err := rows.Scan(&g, &d); err != nil {
 			return nil, err
 		}
+		g = canonGroup(g)
 		out[g] = append(out[g], d)
 	}
 	return out, rows.Err()
@@ -287,6 +294,7 @@ func checkAssignment(ctx context.Context, q querier, a *RoleAssignment) error {
 	}
 	switch a.Kind {
 	case AssignDomainGroup, AssignList:
+		a.Ref = canonGroup(a.Ref)
 		// A group stored under a reserved name (legacy data, manual SQL)
 		// would be matched against a session's tier token, not its members.
 		if authz.IsReservedGroup(a.Ref) {
@@ -405,14 +413,20 @@ func (s *SQLite) GroupRoleCount(ctx context.Context, group string) (int, error) 
 func groupRoleCountIn(ctx context.Context, q querier, group string) (int, error) {
 	var n int
 	err := q.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM role_assignments WHERE kind IN (?, ?) AND ref = ?`,
-		AssignDomainGroup, AssignList, group).Scan(&n)
+		`SELECT COUNT(*) FROM role_assignments WHERE kind IN (?, ?) AND ref = ? COLLATE NOCASE`,
+		AssignDomainGroup, AssignList, canonGroup(group)).Scan(&n)
 	return n, err
 }
 
 func removeAssignment(ctx context.Context, q querier, app, role, kind, ref string) error {
 	if kind == AssignPerson {
 		ref = strings.ToLower(strings.TrimSpace(ref))
+	}
+	if kind == AssignList || kind == AssignDomainGroup {
+		_, err := q.ExecContext(ctx,
+			`DELETE FROM role_assignments WHERE app = ? AND role = ? AND kind = ? AND ref = ? COLLATE NOCASE`,
+			app, role, kind, canonGroup(ref))
+		return err
 	}
 	_, err := q.ExecContext(ctx,
 		`DELETE FROM role_assignments WHERE app = ? AND role = ? AND kind = ? AND ref = ?`,
@@ -439,6 +453,9 @@ func (s *SQLite) ListRoleAssignments(ctx context.Context, app string) ([]RoleAss
 		var until, created int64
 		if err := rows.Scan(&a.App, &a.Role, &a.Kind, &a.Ref, &until, &a.How, &a.CreatedBy, &created); err != nil {
 			return nil, err
+		}
+		if a.Kind == AssignList || a.Kind == AssignDomainGroup {
+			a.Ref = canonGroup(a.Ref)
 		}
 		if until > 0 {
 			a.Until = time.Unix(until, 0)
