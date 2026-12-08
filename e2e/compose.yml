@@ -13,7 +13,7 @@ services:
   caddy:
     # The digest the department server's scaffold pins (vps-base-template
     # docker/caddy.base.yml), so the test runs the Caddy production runs.
-    image: caddy:2-alpine@sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     environment:
       - DOMAIN=e2e.test
       - RESTORE_GUARD_DIR=/guard
@@ -117,13 +117,13 @@ services:
     # A stand-in for a gateway too old to know X-Auth-Require: it answers
     # every check 200, with no Remote-Reader. The person gate must not open on
     # it, and the role gate must send no X-Reader.
-    image: caddy:2-alpine@sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     command: ["caddy", "respond", "--listen", ":8080"]
 
   reader:
     # An app that reads group members, on its members network only. It is
     # the Caddy image only because that image is pinned already and has wget.
-    image: caddy:2-alpine@sha256:eb4d35b7452d1ab6171fbdbe8d9275b2301dad6dad92115d91e19fb9b24d510f
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     command: ["sleep", "3600"]
     networks: [reader_members]
 
