@@ -1,0 +1,15 @@
+# An address's spellings kept apart (internal/server/handlers.go)
+
+- id: SM192
+  control: "Two spellings of one address share one send limit, one ceiling and one daily cap on wrong codes."
+  row: G11
+  asvs: V6.3.8
+  file: internal/server/handlers.go
+  package: ./internal/server
+  tests:
+    - TestSpellingsShareTheSendLimits
+    - TestSpellingsShareTheDailyWrongCodeCap
+  find: |
+    	return strings.ToLower(strings.TrimSpace(s))
+  replace: |
+    	return strings.TrimSpace(s)
