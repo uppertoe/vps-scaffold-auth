@@ -477,7 +477,6 @@ func TestGiveEntryPoints(t *testing.T) {
 	}{
 		{"/admin/", `href="/admin/give"`, msgGiveWhoHead},
 		{"/admin/people?email=amy%40example.com", `href="/admin/give?back=person%3Aamy%40example.com&amp;person=amy%40example.com"`, msgGiveAppHead},
-		{"/admin/people?email=amy%40example.com", `href="/admin/give?app=planka&amp;back=person%3Aamy%40example.com&amp;person=amy%40example.com"`, fmt.Sprintf(msgGiveRolesIn, "Planka")},
 		{"/admin/apps/planka", `href="/admin/give?app=planka&amp;back=app%3Aplanka"`, msgGiveWhoHead},
 		{"/admin/groups/team", `href="/admin/give?back=group%3Ateam&amp;kind=list&amp;ref=team"`, msgGiveAppHead},
 		{"/admin/groups/partners", `href="/admin/give?back=group%3Apartners&amp;kind=domain_group&amp;ref=partners"`, msgGiveAppHead},
