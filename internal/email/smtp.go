@@ -129,7 +129,11 @@ func BuildMIME(from string, msg Message) []byte { return buildMIME(from, msg) }
 // whose HTML alternative is empty: a client that prefers HTML would otherwise
 // show an empty notice. The gateway's own emails all carry HTML; a
 // break-glass notifier built without WithEmail sends text only.
+//
+// Every line of each body is ended by CRLF (crlfLines), so no bare CR or bare
+// LF reaches the DATA stream.
 func buildMIME(from string, msg Message) []byte {
+	msg.Text, msg.HTML = crlfLines(msg.Text), crlfLines(msg.HTML)
 	var b strings.Builder
 	fmt.Fprintf(&b, "From: %s\r\n", sanitizeHeader(from))
 	fmt.Fprintf(&b, "To: %s\r\n", sanitizeHeader(msg.To))
@@ -166,6 +170,22 @@ func buildMIME(from string, msg Message) []byte {
 // additional headers or a body. Newlines are replaced with a single space.
 func sanitizeHeader(v string) string {
 	return strings.NewReplacer("\r", " ", "\n", " ").Replace(v)
+}
+
+// crlfLines ends every line of a body with CRLF: a CRLF is kept, and a bare
+// CR or a bare LF becomes one. net/smtp's DATA writer turns a bare LF into
+// CRLF and stuffs a dot only at the start of a line it has seen begin after
+// an LF; a bare CR passes through it, so "<CR>.<CR><LF>" would reach the
+// relay with its dot unstuffed, a sequence some servers take as the end of
+// the message (SMTP smuggling). With every break a CRLF, a dot after one is
+// always stuffed.
+func crlfLines(v string) string {
+	if !strings.ContainsAny(v, "\r\n") {
+		return v
+	}
+	v = strings.ReplaceAll(v, "\r\n", "\n")
+	v = strings.ReplaceAll(v, "\r", "\n")
+	return strings.ReplaceAll(v, "\n", "\r\n")
 }
 
 // randomBoundary returns an unguessable multipart boundary (hex, valid in the

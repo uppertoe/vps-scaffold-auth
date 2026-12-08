@@ -1,0 +1,14 @@
+# Every line break in an email body is sent as CRLF (internal/email/smtp.go)
+
+- id: SM500
+  control: "No bare CR or bare LF in an email body reaches the SMTP DATA stream."
+  row: G100
+  asvs: V1.3.11
+  file: internal/email/smtp.go
+  package: ./internal/email
+  tests:
+    - TestBuildMIMEEndsEveryLineWithCRLF
+  find: |
+    msg.Text, msg.HTML = crlfLines(msg.Text), crlfLines(msg.HTML)
+  replace: |
+    _ = crlfLines

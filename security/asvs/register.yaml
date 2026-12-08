@@ -169,8 +169,9 @@
   status: automated
   evidence:
     - test TestBuildMIMEStripsHeaderInjection
+    - test TestBuildMIMEEndsEveryLineWithCRLF
     - test TestOTPTokenHeader
-  note: "Mail headers are stripped of line breaks, and the OTP-Token header is sent only when its values are safe inside quoted strings."
+  note: "Mail headers are stripped of line breaks, every line break in a body is sent as CRLF, and the OTP-Token header is sent only when its values are safe inside quoted strings."
 - id: V1.3.12
   level: 3
   status: not-applicable
