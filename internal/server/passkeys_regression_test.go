@@ -104,6 +104,7 @@ func TestAPasskeySessionCannotAddAnotherPasskey(t *testing.T) {
 // the ceremony, so posts with no ceremony spent the account's attempts. The
 // code is now checked only on the confirmation page.
 func TestRegistrationPostsDoNotSpendAdminCodeAttempts(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	srv.cfg.TOTPEnabled = true
 	secret := provisionTOTP(t, srv, "admin@example.com")

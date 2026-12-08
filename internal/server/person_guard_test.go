@@ -50,6 +50,7 @@ func TestPersonGuardIsNotAnsweredByANetwork(t *testing.T) {
 // A person signed in as themselves passes the person guard exactly as the
 // ordinary guard, inside or outside a network.
 func TestPersonGuardAdmitsAPerson(t *testing.T) {
+	standardOnly(t)
 	srv, sender := rolesServer(t, "rdh=10.0.0.0/8")
 	mustDomainGroup(t, srv, "staff", "example.com")
 	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
@@ -108,6 +109,7 @@ func wantReader(t *testing.T, what string, rec interface {
 // Every admission says which kind of reader it admitted, and nothing else
 // about them.
 func TestVerifyNamesTheKindOfReader(t *testing.T) {
+	standardOnly(t)
 	srv, sender := rolesServer(t, "rdh=10.0.0.0/8")
 	mustDomainGroup(t, srv, "staff", "example.com")
 	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
@@ -138,6 +140,7 @@ func TestVerifyNamesACardReader(t *testing.T) {
 // The person guard judges a signed-in person by what they hold themselves: a
 // role given to the network they are inside does not count.
 func TestPersonGuardIgnoresTheNetworkForASession(t *testing.T) {
+	standardOnly(t)
 	srv, sender := rolesServer(t, "rdh=10.0.0.0/8")
 	mustDomainGroup(t, srv, "staff", "example.com")
 	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignGuests})

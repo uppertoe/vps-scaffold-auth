@@ -100,6 +100,13 @@ func (c *Config) checkBuild() error {
 	if err := demo.CheckFrameOrigin(c.DemoFrameOrigin, c.DemoDomain); err != nil {
 		return err
 	}
+	// The Front desk and the sign-in pages must be one site, so that the
+	// session cookie (SameSite=Lax) is sent inside the Front desk's frame
+	// without any third-party exception: the registrable domains, by the
+	// public suffix list, must be equal.
+	if err := demo.CheckSameSite(c.DemoFrameOrigin, u.Hostname()); err != nil {
+		return err
+	}
 	if c.EmailBackend != "capture" {
 		return fmt.Errorf("EMAIL_BACKEND must be capture: a demonstration gateway sends mail only to its capture mailbox")
 	}
@@ -160,6 +167,14 @@ func (c *Config) checkPersonasAPI() error {
 		if c.DemoWorkspaceMaxAge, err = time.ParseDuration(v); err != nil || c.DemoWorkspaceMaxAge < time.Minute || c.DemoWorkspaceMaxAge > maxWorkspaceMaxAge {
 			return fmt.Errorf("DEMO_WORKSPACE_MAX_AGE must be a duration from 1m to %s", maxWorkspaceMaxAge)
 		}
+	}
+	c.DemoCaptureSMTP = strings.TrimSpace(os.Getenv("DEMO_CAPTURE_SMTP"))
+	if ch, cp, err := net.SplitHostPort(c.DemoCaptureSMTP); err != nil {
+		return fmt.Errorf("DEMO_CAPTURE_SMTP must be the capture listener's IP address and port on the Front desk's network, such as 172.30.0.3:2525")
+	} else if ca, err := netip.ParseAddr(ch); err != nil || ca.Is4In6() || ca.Zone() != "" || !subnet.Contains(ca) || cp == "" {
+		return fmt.Errorf("DEMO_CAPTURE_SMTP must be the capture listener's IP address and port on the Front desk's network, such as 172.30.0.3:2525")
+	} else if n, err := strconv.Atoi(cp); err != nil || n < 1 || n > 65535 {
+		return fmt.Errorf("DEMO_CAPTURE_SMTP must be the capture listener's IP address and port on the Front desk's network, such as 172.30.0.3:2525")
 	}
 	c.DemoMaxWorkspaces = defaultMaxWorkspaces
 	if v := strings.TrimSpace(os.Getenv("DEMO_MAX_WORKSPACES")); v != "" {

@@ -56,6 +56,7 @@ func TestReadersPageMenuOverviewAndAccessLink(t *testing.T) {
 
 // Without any reader, neither the page nor its menu item nor the link exists.
 func TestReadersPageOffWithoutReaders(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "admin@example.com", nil)

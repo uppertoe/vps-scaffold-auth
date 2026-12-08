@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -21,14 +22,6 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/server"
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
-
-// Until its sign-in, personas and capture transport are in place, a
-// demonstration build refuses to serve after its checks.
-func TestDemoBuildDoesNotServeYet(t *testing.T) {
-	if config.Build != "demo" || buildIncomplete() == nil {
-		t.Fatalf("build %q, incomplete %v", config.Build, buildIncomplete())
-	}
-}
 
 // -check-config makes the demonstration build's refusals: a production
 // setting, and a database the demonstration did not make.
@@ -60,6 +53,7 @@ func TestCheckConfigRefusesProductionInTheDemoBuild(t *testing.T) {
 	t.Setenv("DEMO_PERSONAS_SUBNET", "172.30.0.0/24")
 	t.Setenv("DEMO_PERSONAS_TOKEN_HASH", strings.Repeat("ab", 32))
 	t.Setenv("DEMO_PERSONA_ROLES_FILE", "/etc/vps-auth/persona-roles.tsv")
+	t.Setenv("DEMO_CAPTURE_SMTP", "172.30.0.3:2525")
 	// An unmarked database (a standard gateway's) is refused.
 	path := filepath.Join(dir, "auth.db")
 	db, err := sql.Open("sqlite", "file:"+path)
@@ -75,21 +69,183 @@ func TestCheckConfigRefusesProductionInTheDemoBuild(t *testing.T) {
 	}
 }
 
-// P14: Caddy's container cannot reach the personas listener. This runs from
-// the demonstration end-to-end stack, which the next step brings; until
-// then it is skipped, and the gateway does not serve.
-func TestCaddyCannotReachThePersonasListener(t *testing.T) {
-	if caddyCheckPending {
-		t.Skip("P14 runs in the demonstration end-to-end stack of the next step (the sign-in pages and the capture transport)")
+// The demonstration gateway serves only because the end-to-end check that
+// Caddy's container cannot reach the personas listener (P14) exists and CI
+// enforces it: the required e2e job runs scripts/e2e-demo.sh as a plain step,
+// and nothing lets that job, or publish, pass while the step fails. This is
+// a backstop against weakening ci.yml, not a parser of every workflow form.
+func TestServingWaitsForTheCaddyCheck(t *testing.T) {
+	if buildIncomplete() != nil {
+		return // not serving: nothing to guard
 	}
-	t.Fatal("caddyCheckPending is off, but the end-to-end check is not wired here; run it from e2e")
+	if caddyCheckPending {
+		t.Fatal("buildIncomplete lets the demonstration gateway serve while the check that Caddy cannot reach the personas listener is pending")
+	}
+	src, err := os.ReadFile("e2e/demo/demo_test.go")
+	if err != nil || !strings.Contains(string(src), "func TestCaddyCannotReachThePersonasListener(") {
+		t.Fatal("the demonstration gateway serves, but e2e/demo has no TestCaddyCannotReachThePersonasListener")
+	}
+	raw, err := os.ReadFile(".github/workflows/ci.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobs := parseJobs(t, string(raw))
+	e2e, ok := jobs["e2e"]
+	if !ok {
+		t.Fatal("CI has no e2e job")
+	}
+	if e2e.cond != "" || e2e.continueOnError {
+		t.Errorf("the e2e job is conditional or may fail (if: %q)", e2e.cond)
+	}
+	for k, v := range e2e.env {
+		if k == "GOFLAGS" || strings.Contains(v, "-run") {
+			t.Errorf("the e2e job's env %s=%q can change which tests run", k, v)
+		}
+	}
+	found := false
+	for _, st := range e2e.steps {
+		if found {
+			continue
+		}
+		if strings.TrimSpace(st.run) == "scripts/e2e-demo.sh" {
+			if st.cond != "" || st.continueOnError || st.shell != "" {
+				t.Error("the step running scripts/e2e-demo.sh is conditional, may fail, or names its own shell")
+			}
+			for k, v := range st.env {
+				if k == "GOFLAGS" || strings.Contains(v, "-run") {
+					t.Errorf("the demonstration step's env %s=%q can change which tests run", k, v)
+				}
+			}
+			found = true
+			continue
+		}
+		if strings.Contains(st.run, "scripts/") && writesScripts(st.run) {
+			t.Errorf("a step before the demonstration step writes to scripts/: %q", st.run)
+		}
+	}
+	if !found {
+		t.Error("the e2e job does not run scripts/e2e-demo.sh")
+	}
+	if _, ok := jobs["e2e-demo"]; ok {
+		t.Error("a separate e2e-demo job is back: a skipped job counts as passing, so the check must be a step of e2e")
+	}
+	pub, ok := jobs["publish"]
+	if !ok {
+		t.Fatal("CI has no publish job")
+	}
+	if !slices.Contains(pub.needs, "e2e") {
+		t.Errorf("publish does not need e2e (needs %v)", pub.needs)
+	}
+	for name, j := range map[string]*ciJob{"e2e": e2e, "publish": pub} {
+		for _, f := range []string{"always()", "failure()", "!cancelled()"} {
+			if strings.Contains(j.cond, f) {
+				t.Errorf("the %s job's if: %q runs it past a failure", name, j.cond)
+			}
+		}
+	}
 }
 
-// The gateway may not serve while the check that Caddy cannot reach the
-// personas listener is still pending.
-func TestServingWaitsForTheCaddyCheck(t *testing.T) {
-	if caddyCheckPending && buildIncomplete() == nil {
-		t.Fatal("buildIncomplete lets the demonstration gateway serve before P14 passes")
+// writesScripts reports whether a step's command looks as if it writes a
+// file under scripts/.
+func writesScripts(run string) bool {
+	for _, w := range []string{"> scripts/", ">scripts/", ">> scripts/", "tee scripts/", "cp ", "mv ", "sed -i", "chmod", "rm ", "ln "} {
+		if strings.Contains(run, w) && strings.Contains(run, "scripts/") {
+			return true
+		}
+	}
+	return false
+}
+
+// ciJob is what TestServingWaitsForTheCaddyCheck reads of a CI job.
+type ciJob struct {
+	cond            string
+	continueOnError bool
+	needs           []string
+	env             map[string]string
+	steps           []ciStep
+}
+
+type ciStep struct {
+	run             string
+	cond            string
+	shell           string
+	continueOnError bool
+	env             map[string]string
+}
+
+// parseJobs reads the jobs of a GitHub Actions workflow in the shape this
+// repository writes it: two-space indentation, each job at two spaces, its
+// keys at four, its env entries at six, its steps as "- " items at six with
+// their keys at eight and their env entries at ten. It reads only what the
+// test needs.
+func parseJobs(t *testing.T, src string) map[string]*ciJob {
+	t.Helper()
+	jobs := map[string]*ciJob{}
+	var cur *ciJob
+	var step *ciStep
+	inJobs, inSteps, inJobEnv, inStepEnv := false, false, false, false
+	for _, line := range strings.Split(src, "\n") {
+		trim := strings.TrimSpace(line)
+		if trim == "" || strings.HasPrefix(trim, "#") {
+			continue
+		}
+		indent := len(line) - len(strings.TrimLeft(line, " "))
+		key, val, _ := strings.Cut(trim, ":")
+		val = strings.TrimSpace(val)
+		switch {
+		case indent == 0:
+			inJobs = trim == "jobs:"
+			cur, step, inSteps = nil, nil, false
+		case !inJobs:
+		case indent == 2:
+			if val != "" {
+				t.Fatalf("ci.yml: unexpected line in jobs: %q", line)
+			}
+			cur = &ciJob{env: map[string]string{}}
+			jobs[key] = cur
+			step, inSteps, inJobEnv = nil, false, false
+		case indent == 4 && cur != nil:
+			inSteps, inJobEnv = key == "steps", key == "env"
+			switch key {
+			case "if":
+				cur.cond = val
+			case "continue-on-error":
+				cur.continueOnError = val != "false"
+			case "needs":
+				for _, n := range strings.Split(strings.Trim(val, "[]"), ",") {
+					if n = strings.TrimSpace(n); n != "" {
+						cur.needs = append(cur.needs, n)
+					}
+				}
+			}
+		case inJobEnv && indent == 6:
+			cur.env[key] = val
+		case inSteps && indent == 6 && strings.HasPrefix(trim, "- "):
+			cur.steps = append(cur.steps, ciStep{env: map[string]string{}})
+			step = &cur.steps[len(cur.steps)-1]
+			inStepEnv = false
+			k, v, _ := strings.Cut(strings.TrimPrefix(trim, "- "), ":")
+			stepKey(step, k, strings.TrimSpace(v))
+		case inSteps && indent == 8 && step != nil:
+			inStepEnv = key == "env"
+			stepKey(step, key, val)
+		case inStepEnv && indent == 10 && step != nil:
+			step.env[key] = val
+		}
+	}
+	return jobs
+}
+
+func stepKey(st *ciStep, key, val string) {
+	switch key {
+	case "run":
+		st.run = val
+	case "if":
+		st.cond = val
+	case "shell":
+		st.shell = val
+	case "continue-on-error":
+		st.continueOnError = val != "false"
 	}
 }
 

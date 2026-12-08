@@ -1,0 +1,15 @@
+# The demonstration sign-in (G98)
+
+- id: SM299
+  control: "A sign-in state's nonce names the persona of the handoff it came from, and no other."
+  row: G98
+  asvs: V8.2.1
+  file: internal/store/personas_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestDemoStateNamesItsHandoff
+  find: |
+    		WHERE h.nonce = ? AND p.address = ? AND h.consumed_at >= ?`, nonce, address, since.Unix()).Scan(&n)
+  replace: |
+    		WHERE h.nonce = ? AND ? != '' AND h.consumed_at >= ?`, nonce, address, since.Unix()).Scan(&n)

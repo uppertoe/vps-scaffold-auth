@@ -541,6 +541,7 @@ func TestUnsealedTOTPSecretFailsClosed(t *testing.T) {
 
 // A card whose stored code is in clear draws no QR, as before.
 func TestUnsealedCardCodeDrawsNoQR(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	id, err := srv.store.CreateBreakGlassCode(context.Background(), store.BreakGlassCode{
 		Label: "Workshop 9", App: "handbook", Role: store.RoleUser, TokenEnc: "in-clear", TokenHash: "h9",

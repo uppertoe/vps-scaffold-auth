@@ -248,6 +248,7 @@ func testServerNoStaff(t testing.TB, adjust func(*config.Config)) (*Server, *cap
 }
 
 func TestAdminGetsAdminGroup(t *testing.T) {
+	standardOnly(t)
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	c.postForm("/request", url.Values{"email": {"admin@example.com"}})

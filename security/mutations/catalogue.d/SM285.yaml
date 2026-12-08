@@ -1,0 +1,15 @@
+# The demonstration sign-in (G98)
+
+- id: SM285
+  control: "A handoff destination is an https address on the demonstration domain."
+  row: G98
+  asvs: V8.2.1
+  file: internal/server/personas_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestDemoHandoffLimits
+  find: |
+    	if rd == "" || err != nil || ru.Scheme != "https" || !demo.Under(ru.Hostname(), p.s.cfg.DemoDomain) {
+  replace: |
+    	if rd == "" || err != nil || ru == nil {

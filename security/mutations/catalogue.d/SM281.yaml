@@ -1,0 +1,15 @@
+# The demonstration sign-in (G98)
+
+- id: SM281
+  control: "A handoff in a query is never read."
+  row: G98
+  asvs: V8.2.1
+  file: internal/server/signin_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestDemoHandoffSignIn
+  find: |
+    	if !s.frontDeskOrigin(r) || r.URL.RawQuery != "" {
+  replace: |
+    	if !s.frontDeskOrigin(r) {

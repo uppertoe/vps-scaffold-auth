@@ -11,7 +11,9 @@ package server
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -19,11 +21,13 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"os"
 	"path"
 	"strings"
 	"time"
 
+	"github.com/uppertoe/vps-scaffold-auth/internal/authz"
 	"github.com/uppertoe/vps-scaffold-auth/internal/demo"
 	"github.com/uppertoe/vps-scaffold-auth/internal/ratelimit"
 	"github.com/uppertoe/vps-scaffold-auth/internal/restoreguard"
@@ -68,12 +72,20 @@ type Personas struct {
 	// newAddress draws an address; a test may replace it to force a
 	// collision.
 	newAddress func(demo.Persona) string
-	// creates limits the workspaces each token may make in an hour.
-	creates *ratelimit.Limiter
+	// creates limits the workspaces each token may make in an hour, and
+	// handoffs the handoffs.
+	creates  *ratelimit.Limiter
+	handoffs *ratelimit.Limiter
 }
 
-// createsPerHour is how many workspaces one token may make in an hour.
-const createsPerHour = 60
+// createsPerHour is how many workspaces one token may make in an hour, and
+// handoffsPerHour how many handoffs; maxHandoffBody bounds a handoff's
+// request.
+const (
+	createsPerHour  = 60
+	handoffsPerHour = 600
+	maxHandoffBody  = 1024
+)
 
 // NewPersonas makes the personas API over the raw store st, recording each
 // revocation with g. The role map must give each persona only roles the
@@ -99,7 +111,7 @@ func (s *Server) NewPersonas(st *store.SQLite, g *restoreguard.Guard) (*Personas
 		}
 	}
 	p := &Personas{s: s, st: st, g: g, roles: rm, subnet: s.cfg.DemoPersonasSubnet, newAddress: demo.NewAddress,
-		creates: ratelimit.New(createsPerHour, time.Hour)}
+		creates: ratelimit.New(createsPerHour, time.Hour), handoffs: ratelimit.New(handoffsPerHour, time.Hour)}
 	for _, h := range s.cfg.DemoPersonasTokenHashes {
 		sum, err := demo.ParseTokenHash(h)
 		if err != nil {
@@ -147,13 +159,14 @@ func (p *Personas) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/demo/workspaces", p.handleCreate)
 	mux.HandleFunc("GET /v1/demo/workspaces/{id}", p.handleGet)
 	mux.HandleFunc("POST /v1/demo/workspaces/{id}/revoke", p.handleRevoke)
+	mux.HandleFunc("POST /v1/demo/workspaces/{id}/handoffs", p.handleHandoff)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { apiError(w, http.StatusNotFound, "not found") })
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != path.Clean(r.URL.Path) {
 			apiError(w, http.StatusNotFound, "not found")
 			return
 		}
-		if reason := p.refuse(r); reason != "" {
+		if reason := p.refuse(r, r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/handoffs")); reason != "" {
 			slog.Warn("personas: refused a request", "reason", reason, "client", r.RemoteAddr)
 			apiError(w, http.StatusUnauthorized, "refused")
 			return
@@ -166,7 +179,7 @@ func (p *Personas) Handler() http.Handler {
 // let it through: a source outside the network, a query, a cookie, a body,
 // or a missing or wrong bearer token. The token is read from the
 // Authorization header alone and is never logged.
-func (p *Personas) refuse(r *http.Request) string {
+func (p *Personas) refuse(r *http.Request, jsonBody bool) string {
 	ap, err := netip.ParseAddrPort(r.RemoteAddr)
 	if err != nil || !p.subnet.Contains(ap.Addr().Unmap()) {
 		return "source outside the network"
@@ -177,7 +190,13 @@ func (p *Personas) refuse(r *http.Request) string {
 	if len(r.Header.Values("Cookie")) > 0 {
 		return "a cookie"
 	}
-	if r.ContentLength != 0 || len(r.TransferEncoding) > 0 {
+	switch {
+	case jsonBody:
+		// A handoff's request is a small JSON body, never a token.
+		if r.ContentLength < 1 || r.ContentLength > maxHandoffBody || r.Header.Get("Content-Type") != "application/json" {
+			return "a body that is not a handoff request"
+		}
+	case r.ContentLength != 0 || len(r.TransferEncoding) > 0:
 		return "a body"
 	}
 	auth := r.Header.Values("Authorization")
@@ -367,6 +386,9 @@ func (p *Personas) Sweep(ctx context.Context) (int, error) {
 	if err := p.st.PruneDemoTombstones(ctx, p.s.now().Add(-tombstoneAge)); err != nil {
 		slog.Error("personas: old tombstones could not be pruned; the sweep goes on", "err", logErr(err))
 	}
+	if err := p.st.PruneDemoHandoffs(ctx, p.s.now(), p.s.now().Add(-p.s.cfg.OTPTTL)); err != nil {
+		slog.Error("personas: expired handoffs could not be pruned; the sweep goes on", "err", logErr(err))
+	}
 	ids, err := p.st.ExpiredDemoWorkspaces(ctx, p.s.now())
 	if err != nil {
 		return 0, err
@@ -440,4 +462,53 @@ func tokenKey(r *http.Request) string {
 	tok, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	sum := sha256.Sum256([]byte(tok))
 	return hex.EncodeToString(sum[:])
+}
+
+// handleHandoff gives the Front desk a single-use handoff for one live
+// persona of a live workspace, and one destination on the demonstration's
+// domain. The token is returned once and stored only as its SHA-256.
+func (p *Personas) handleHandoff(w http.ResponseWriter, r *http.Request) {
+	if !p.handoffs.Allow(tokenKey(r)) {
+		apiError(w, http.StatusTooManyRequests, "too many handoffs in the last hour")
+		return
+	}
+	id := r.PathValue("id")
+	if !demo.ValidWorkspaceID(id) {
+		apiError(w, http.StatusNotFound, "not found")
+		return
+	}
+	var req struct {
+		UID string `json:"uid"`
+		RD  string `json:"rd"`
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxHandoffBody))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&req); err != nil || !demo.ValidPersonaID(req.UID) {
+		apiError(w, http.StatusBadRequest, "a handoff needs a persona's uid and a destination")
+		return
+	}
+	rd := authz.SafeRedirect(req.RD, p.s.cfg.Domain, "")
+	ru, err := url.Parse(rd)
+	if rd == "" || err != nil || ru.Scheme != "https" || !demo.Under(ru.Hostname(), p.s.cfg.DemoDomain) {
+		apiError(w, http.StatusBadRequest, "the destination must be an https address on the demonstration's domain")
+		return
+	}
+	var raw [32]byte
+	rand.Read(raw[:])
+	tok := base64.RawURLEncoding.EncodeToString(raw[:])
+	sum := sha256.Sum256([]byte(tok))
+	now := p.s.now()
+	exp := now.Add(demoHandoffTTL)
+	ok, err := p.st.CreateDemoHandoff(r.Context(), sum[:], store.DemoHandoff{Workspace: id, UID: req.UID, Redirect: rd, Expires: exp}, demoMaxHandoffs, now)
+	switch {
+	case errors.Is(err, store.ErrHandoffsFull):
+		apiError(w, http.StatusTooManyRequests, "the workspace holds as many unused handoffs as it may")
+	case err != nil:
+		slog.Error("personas: a handoff could not be made", "err", logErr(err))
+		apiError(w, http.StatusInternalServerError, "the handoff could not be made")
+	case !ok:
+		apiError(w, http.StatusNotFound, "not found")
+	default:
+		apiJSON(w, http.StatusCreated, map[string]string{"handoff": tok, "expires": exp.UTC().Format(time.RFC3339)})
+	}
 }

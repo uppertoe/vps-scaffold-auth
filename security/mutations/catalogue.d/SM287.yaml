@@ -1,0 +1,17 @@
+# The demonstration sign-in (G98)
+
+- id: SM287
+  control: "/demo/switch refuses a post from another origin."
+  row: G98
+  asvs: V8.2.1
+  file: internal/server/signin_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestDemoSendAndSwitchAreSameOrigin
+  find: |
+    func (s *Server) handleDemoSwitch(w http.ResponseWriter, r *http.Request) {
+    	if !s.requireSameOrigin(w, r) {
+  replace: |
+    func (s *Server) handleDemoSwitch(w http.ResponseWriter, r *http.Request) {
+    	if false {

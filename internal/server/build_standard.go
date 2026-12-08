@@ -4,6 +4,8 @@ package server
 
 import (
 	"context"
+	"html/template"
+	"net/http"
 
 	"github.com/uppertoe/vps-scaffold-auth/internal/policy"
 	"github.com/uppertoe/vps-scaffold-auth/internal/roles"
@@ -28,6 +30,26 @@ func (s *Server) personaSignInAllowed(context.Context, string) error {
 	_ = s.personas
 	return nil
 }
+
+// The standard build's side of the demonstration sign-in's hooks: each does
+// nothing, and the standard build's routes, headers and pages are as they
+// were.
+
+func (s *Server) demoRoutes(*http.ServeMux)                              {}
+func (s *Server) demoFilter(next http.Handler) http.Handler              { return next }
+func (s *Server) demoPage(page string, _ *pageData) string               { return page }
+func (s *Server) demoScripts(pageData) []string                          { return nil }
+func loadDemoTemplates(pages, *template.Template) error                  { return nil }
+func (s *Server) sessionTenant(context.Context, *session.Identity) error { return nil }
+
+// frameHeaders keeps every response out of any frame.
+func (s *Server) frameHeaders(w http.ResponseWriter, _ *http.Request) http.ResponseWriter {
+	w.Header().Set("X-Frame-Options", "DENY")
+	return w
+}
+
+// demoRedact leaves every value as it is in the standard build.
+func demoRedact(v string) string { return v }
 
 // tenantFor is the tenant an admission's notes carry in the standard build:
 // the workspace policy.Decide admitted the person within, and only when the

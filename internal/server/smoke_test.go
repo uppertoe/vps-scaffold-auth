@@ -398,6 +398,7 @@ func TestSignOutEveryoneEndsTheSmokeSession(t *testing.T) {
 // A restore found at start ends a smoke session made before it, and the
 // number reported leaves it out.
 func TestRestoreEndsTheSmokeSession(t *testing.T) {
+	standardOnly(t)
 	ctx := context.Background()
 	w := newRestoreWorld(t)
 	amy := newClient(t, w.srv.Handler())

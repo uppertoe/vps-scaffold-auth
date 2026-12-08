@@ -1,0 +1,15 @@
+# The demonstration sign-in (G98)
+
+- id: SM295
+  control: "Each personas token may make at most 600 handoffs an hour."
+  row: G98
+  asvs: V8.2.1
+  file: internal/server/personas_demo.go
+  package: ./internal/server
+  tags: demo
+  tests:
+    - TestDemoHandoffLimits
+  find: |
+    	if !p.handoffs.Allow(tokenKey(r)) {
+  replace: |
+    	if false && !p.handoffs.Allow(tokenKey(r)) {

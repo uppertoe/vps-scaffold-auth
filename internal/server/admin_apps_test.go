@@ -223,6 +223,7 @@ func TestSaveIsAtomicAuditedAndEmailedOnce(t *testing.T) {
 
 // One failing change leaves every change and record unsaved.
 func TestApplyRoleChangesIsAllOrNothing(t *testing.T) {
+	standardOnly(t)
 	srv, _, _ := appsAdmin(t)
 	ctx := context.Background()
 	give := []store.RoleAssignment{

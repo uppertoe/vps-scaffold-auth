@@ -123,6 +123,7 @@ func readSession(t *testing.T, srv *Server, c *client) *session.Identity {
 // The whole staff journey: an email code on a phone, the offer, a passkey,
 // then a sign-in with the passkey alone that names it in the session.
 func TestPasskeyOfferRegisterAndSignIn(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	c := newClient(t, srv.Handler())
 	rec := phoneSignIn(t, c, sender, "user@example.com")
@@ -162,6 +163,7 @@ func TestPasskeyOfferRegisterAndSignIn(t *testing.T) {
 // The offer is for phones, for anyone who signs in with an email code
 // (staff, administrators, members and guests), and once per phone.
 func TestPasskeyOfferOnlyWhereItHelps(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	openToGuestsForTest(t, srv, "apply")
 	c := newClient(t, srv.Handler())
@@ -190,6 +192,7 @@ func TestPasskeyOfferOnlyWhereItHelps(t *testing.T) {
 
 // Off by default: no script, no routes, and the CSP keeps forbidding scripts.
 func TestPasskeysOffByDefault(t *testing.T) {
+	standardOnly(t)
 	srv, _ := testServer(t)
 	c := newClient(t, srv.Handler())
 	rec := c.get("/login", phone)
@@ -274,6 +277,7 @@ func TestRemovingAPasskeyEndsItsSessions(t *testing.T) {
 // Adding a passkey needs a recent sign-in, so a stolen session cookie cannot
 // be turned into a lasting passkey.
 func TestAddingAPasskeyNeedsARecentSignIn(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	start := time.Now()
 	srv.now = func() time.Time { return start }
@@ -449,6 +453,7 @@ func TestPasskeyFromBeforePromotionIsReplacedAtTheDoor(t *testing.T) {
 
 // The checks that hold the ceremony to this host and this moment.
 func TestPasskeySignInRefusals(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	c := newClient(t, srv.Handler())
 	a := passkeytest.New()
@@ -502,6 +507,7 @@ func TestPasskeySignInRefusals(t *testing.T) {
 
 // A registration challenge is bound to the address it was minted for.
 func TestRegistrationChallengeIsBoundToItsAccount(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	victim := newClient(t, srv.Handler())
 	offer := phoneSignIn(t, victim, sender, "user@example.com").Body.String()
@@ -523,6 +529,7 @@ func newPolicyFor(c *config.Config) *authz.Policy {
 // A capital in AUTH_PUBLIC_URL does not break passkeys: browsers write the
 // origin in lower case.
 func TestPasskeysWithCapitalisedPublicURL(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, func(c *config.Config) { c.PublicURL = "https://Auth.Example.com" })
 	c := newClient(t, srv.Handler())
 	a := passkeytest.New()
@@ -567,6 +574,7 @@ func TestChallengeGuardExpiryRestartAndCap(t *testing.T) {
 // Adding a passkey emails the account holder, in the approved wording, with a
 // link to their passkeys page.
 func TestAddingAPasskeySendsANotice(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	srv.loc = time.UTC
 	at := time.Date(2026, 11, 2, 15, 14, 0, 0, time.UTC)
@@ -619,6 +627,7 @@ func TestAddingAPasskeySendsANotice(t *testing.T) {
 // Removing a passkey emails the account holder, in the approved wording,
 // laid out like the notice for an addition.
 func TestRemovingAPasskeySendsANotice(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	srv.loc = time.UTC
 	at := time.Date(2026, 11, 4, 11, 52, 0, 0, time.UTC)
@@ -691,6 +700,7 @@ func TestPasskeyNoticeEscapesTheBrandName(t *testing.T) {
 // the authenticator code first, so that every administrator's passkey is one
 // added under the second factor.
 func TestAdminWithoutSecondStepCannotAddPasskeyDirectly(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, func(c *config.Config) { c.TOTPEnabled = true })
 	provisionTOTP(t, srv, "admin@example.com")
 	c := newClient(t, srv.Handler())

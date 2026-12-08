@@ -1,0 +1,16 @@
+# The demonstration's end-to-end stack: the demonstration gateway, one club
+# app behind the role guard, and the gateway's sign-in host. Keep comments
+# free of braces.
+{
+	admin off
+	local_certs
+	skip_install_trust
+	auto_https disable_redirects
+}
+
+import /etc/caddy/auth.caddy
+
+club.{$DOMAIN} {
+	vars scaffold_gateway auth:8080
+	import role "club" "user" whoami:80
+}

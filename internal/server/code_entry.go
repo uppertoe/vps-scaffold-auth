@@ -83,7 +83,7 @@ func (s *Server) handleResendCode(w http.ResponseWriter, r *http.Request) {
 			sent = 0
 		}
 		auto = powAuto(r, held)
-		if err := s.sessions.SetState(w, session.State{Email: st.Email, Redirect: rd, Remember: st.Remember, Sent: sent}, s.cfg.OTPTTL, now); err != nil {
+		if err := s.sessions.SetState(w, session.State{Email: st.Email, Redirect: rd, Remember: st.Remember, Sent: sent, Handoff: st.Handoff}, s.cfg.OTPTTL, now); err != nil {
 			s.render(w, http.StatusInternalServerError, "message", pageData{Title: "Something went wrong", Redirect: rd})
 			return
 		}

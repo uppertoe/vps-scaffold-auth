@@ -126,6 +126,7 @@ func TestWhoIsStaff(t *testing.T) {
 // host is a guest. Removing the domain group's last role ends the staff
 // session at its next request.
 func TestStaffSignIn(t *testing.T) {
+	standardOnly(t)
 	srv, sender := staffServer(t, "")
 	if page := newClient(t, srv.Handler()).get("/login", nil).Body.String(); !strings.Contains(page, "This page is for <strong>example.com") {
 		t.Error("the sign-in page does not suggest the staff domain")
@@ -267,6 +268,7 @@ func TestGroupsPageMarksOutsiders(t *testing.T) {
 // whose domain leaves every domain group but who still holds a role becomes
 // a member.
 func TestDomainGroupChangesTheTierAtTheNextRequest(t *testing.T) {
+	standardOnly(t)
 	srv, sender := staffServer(t, "")
 	ctx := context.Background()
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignPerson, Ref: "p@elsewhere.org", How: store.AssignedByAdmin})
@@ -303,6 +305,7 @@ func TestDomainGroupChangesTheTierAtTheNextRequest(t *testing.T) {
 // signs in again. insights-admins is staff only, so the guest holds no role
 // through it and stays a guest rather than a member.
 func TestGuestStaysAGuestWhenItsDomainBecomesStaff(t *testing.T) {
+	standardOnly(t)
 	srv, sender := staffServer(t, "")
 	ctx := context.Background()
 	const addr = "visitor@newdomain.org"
@@ -472,6 +475,7 @@ func (assignmentsReadFail) ListRoleAssignments(context.Context, string) ([]store
 // the members endpoint, fails a feed sync and says so at start; once the
 // data can be read, the same session works.
 func TestRoleDataNeverLoaded(t *testing.T) {
+	standardOnly(t)
 	var body atomic.Value
 	var hits atomic.Int32
 	body.Store(`["amy@example.com"]`)

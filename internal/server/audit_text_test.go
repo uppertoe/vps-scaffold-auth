@@ -11,6 +11,7 @@ import (
 // The audit says each event's target and detail in words, and shows
 // anything it does not recognise as recorded.
 func TestAuditText(t *testing.T) {
+	standardOnly(t)
 	srv, _, _ := giveServer(t)
 	w, err := srv.loadRolesWorld(context.Background())
 	if err != nil {

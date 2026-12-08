@@ -65,6 +65,7 @@ func signInFromComputer(t *testing.T, c *client, a *passkeytest.Authenticator) (
 // on the passkeys page only once the person chooses to add one, behind the
 // warning. A phone's passkeys page is as it was.
 func TestComputerPasskeyIsOfferedOnlyOnRequest(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	c := newClient(t, srv.Handler())
 	if rec := computerSignIn(t, c, sender, "user@example.com"); rec.Code != http.StatusFound {
@@ -105,6 +106,7 @@ func TestComputerPasskeyIsOfferedOnlyOnRequest(t *testing.T) {
 // passkeys page names it as this computer's. Only a computer that holds one
 // is asked for a passkey at sign-in.
 func TestComputerPasskeyRegisterAndSignIn(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	c := newClient(t, srv.Handler())
 	computerSignIn(t, c, sender, "user@example.com")
@@ -180,6 +182,7 @@ func TestComputerPasskeyRegisterAndSignIn(t *testing.T) {
 // as a phone reached over Bluetooth or a QR code, is refused and stores
 // nothing. A phone's registration is taken as it comes, as it always was.
 func TestComputerRefusesAPasskeyHeldElsewhere(t *testing.T) {
+	standardOnly(t)
 	for name, mut := range map[string]func(a *passkeytest.Authenticator){
 		"a phone over a QR code": func(a *passkeytest.Authenticator) { a.Attachment, a.Transports = "cross-platform", []string{"hybrid"} },
 		"hybrid and internal, cross": func(a *passkeytest.Authenticator) {
@@ -403,6 +406,7 @@ func TestComputerPasskeyRemoval(t *testing.T) {
 // not asked to forget it until a sign-in with it is refused. Another
 // person's passkey on the same computer, still held, is kept.
 func TestPasskeyRemovedElsewhereIsDroppedQuietly(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	c := newClient(t, srv.Handler())
 	computerSignIn(t, c, sender, "user@example.com")
@@ -439,6 +443,7 @@ func TestPasskeyRemovedElsewhereIsDroppedQuietly(t *testing.T) {
 // wrong backup, never asks a browser to forget a passkey on a page load: the
 // computer's list is dropped quietly, and its passkeys stay in the browser.
 func TestEmptyDatabaseNeverAsksABrowserToForget(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, nil)
 	c := newClient(t, srv.Handler())
 	computerSignIn(t, c, sender, "user@example.com")
@@ -503,6 +508,7 @@ func TestPasskeysHereBounds(t *testing.T) {
 // could set for the whole domain, is ignored: it neither makes a computer
 // ask for a passkey nor hides the computer's own list.
 func TestPasskeysHereCookieCannotBePlanted(t *testing.T) {
+	standardOnly(t)
 	srv, sender := pkServer(t, func(c *config.Config) { c.CookieInsecure = false })
 	c := newClient(t, srv.Handler())
 	computerSignIn(t, c, sender, "user@example.com")

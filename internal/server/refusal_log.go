@@ -166,7 +166,7 @@ const maxLogValue = logsafe.MaxValue
 // logValue is v as the log may carry it: every character logsafe.Unsafe
 // refuses, line breaks included, becomes a space (ASVS V16.4.1), and
 // anything past maxLogValue bytes is cut and marked.
-func logValue(v string) string { return logsafe.Value(v) }
+func logValue(v string) string { return logsafe.Value(demoRedact(v)) }
 
 // logErr is err's message as the log may carry it, cleaned as logValue
 // cleans a value but cut at logsafe.MaxError bytes, since an error may wrap

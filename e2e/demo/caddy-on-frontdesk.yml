@@ -1,0 +1,7 @@
+# The negative control for TestCaddyCannotReachThePersonasListener: Caddy
+# attached to the Front desk's network, where the check must fail.
+# scripts/e2e-demo.sh applies it after the main pass and requires the check
+# to fail, so a check that cannot see a reachable listener fails the run.
+services:
+  caddy:
+    networks: [default, frontdesk]
