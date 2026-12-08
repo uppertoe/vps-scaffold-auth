@@ -36,7 +36,7 @@ A person starts a bay and becomes its lead. The demonstration's visitor sign-in 
 
 Four rules are built in and are not settings.
 
-- The organisation's administrators can always reach every bay.
+- The organisation's administrators can always manage every bay: they see its members and leads, appoint a lead, and close it. They hold no role inside a bay unless they give themselves one, which is recorded in the audit like any other grant. This wording awaits the owner's confirmation.
 - A bay always keeps at least one lead, so the last lead cannot leave.
 - Closing a bay retires it. Its records are kept for a fixed period and are then deleted.
 - Nothing a lead does reaches outside the bay.
@@ -66,19 +66,18 @@ A read-only inventory found these. Each is carried out in the plan below.
 - The ID reservation and its `workspace-created` ledger kind go, because generated IDs are never reused. Removals stay in the recovery ledger.
 - One role-resolution rule refuses app-wide grants in bay apps.
 - Circuit's device cookie uses `device.Write(w, r, v)`. `BindWriter`, `Unwrap` and `ErrUnbound` go.
-- The per-bay access-review clock is deferred.
+- The per-bay access-review clock is replaced by the review that the admin-simplification proposal decides.
 
-## Points where the code contradicts a decision
+## Points where the code contradicted a decision, and how each is settled
 
-These are recorded, not resolved.
+The coordinator settled these on 8 December 2026.
 
-1. **Administrators reaching every bay.** G99 and `administrators.md` say that being an administrator gives no role in any app. In the standard build, `policy.Decide` admits a person only within a workspace of which they are a current member. "Administrators can always reach every bay" therefore needs a new path, and it sits uneasily with refusing app-wide grants. The decision does not say which role an administrator holds inside a bay they have not joined.
-2. **Administrators making bays.** Today only gateway administrators create workspaces, add members and give roles. The decision moves all of that to the lead, so the admin-only change audit and the emails to other administrators need a new owner and a new trigger.
-3. **The access review.** G99 has the 180-day review run per workspace, role and person (SM-listed mutations cover `reviewWorkspaceRoles`). Deferring it leaves bay roles with no periodic review until the clock returns. The assurance pages that cite it need to say so.
-4. **Typed bay IDs.** Today `assertion.ValidTenant` checks an ID that an administrator types. Random IDs make that check a check on Interlock's own output.
-5. **The demonstration is live.** The stored session tenant and `Remote-Tenant` are in use by the demonstration build now (pull request 220). The rename step below is therefore not free of a live user, as the plan assumed, and the demonstration must move to standard bays in the same coordinated change.
-6. **Pull requests 102 and 404 are open, not merged.** Pull request 102 (Circuit) and pull request 404 (Machine) both carry the old wire names. They are still held, so renaming is cheap, but they must be changed or closed rather than merged first.
-7. **Lead-managed roles and the members API.** The members API refuses an app that uses bays, because a group is not scoped to one. The decision does not say whether a bay-scoped members listing is wanted.
+1. **Administrators and bays.** G99 stands: an administrator holds no app role by being an administrator. Interlock gains no new admission path in `policy.Decide`. The built-in rule above is worded accordingly and awaits the owner's confirmation.
+2. **Lead actions.** A lead's membership and role changes go through the same audit records and notification emails as an administrator's, triggered by the lead's action.
+3. **Bay role review.** Periodic review of bay roles is decided with the admin-simplification proposal, under its Oversee responsibility. It is not deferred indefinitely.
+4. **The demonstration.** The demonstration build uses the persona tenant and `Remote-Tenant` today. Step 1 renames both together and the demonstration host is redeployed in the same change. No external user depends on the names.
+5. **Open pull requests.** Circuit pull request 102 is closed, not renamed. Machine pull request 404 is held and renamed as part of step 1.
+6. **Members API.** The members API is unchanged. A bay-scoped members read waits for an app that needs one, as pull request 223 already says.
 
 ## Work plan
 
@@ -86,11 +85,11 @@ Each step lists the repository, what changes, what is removed and how it is prov
 
 1. **Rename to bay across the wire names.** The names are the `Remote-Tenant` header, the `@tenant` manifest marker, the `tenant` claim, the `scaffold-tenant` snippet line, `GATEWAY_SENDS_TENANT`, and Circuit's `kit_ws` marker cookie.
    - Interlock changes `App.Tenant`, the header strip in the Caddy contract, the identity contract, G94 and G99.
-   - Circuit changes the claim reader, the snippet and the cookie in pull request 102 before it closes in step 5.
-   - Machine changes the renderer and `check-app-declarations.py` in pull request 404.
+   - Circuit pull request 102 is closed and not renamed; the new names are first written in step 5.
+   - Machine pull request 404 is held and renamed here, with the renderer and `check-app-declarations.py`. The persona tenant and `Remote-Tenant` in the demonstration are renamed together, and the demonstration host is redeployed in the same change.
    - Nothing is removed except the old names. Proof is the existing strip test in `caddy_contract_test.go`, the end-to-end forged-header case in `e2e/chain_test.go` under the new name, the Machine golden-manifest tests, and a repository search showing no old name remains. The mutation entries that name the old header are renamed, not retired.
 2. **Bays span apps.** Interlock changes the bay's key from (app, ID) to the organisation, adds a per-app opt-in, and moves the choice page and per-session choice to be one choice for all apps. Removed: the per-app ownership of a workspace. Proof is new tests that one member of two bays is admitted to two apps in each, that a bay's roles in one app give nothing in another, and that the note cache keys still differ. SM420 to SM469 are reviewed, and those about per-app ownership are retired and replaced.
 3. **The demonstration moves to standard bays.** Interlock removes `tenantFor` and `refuseTenantApps` from `build_demo.go`, the stored session tenant, `TestDemoBuildRefusesATenantManifest` and the persona-tenant text in G94 and G97. A visitor's sign-in starts a bay and makes the persona its lead. Proof is the demonstration's own sign-in tests rewritten against bays, `scripts/check-no-demo.sh`, and a drill: a fresh demonstration visit on the test VPS, then a second visit that cannot see the first's records.
-4. **Interlock simplifications.** Interlock generates random IDs and refuses typed ones. It removes `ReserveWorkspaceID` and the `workspace-created` ledger kind, and keeps the removal kinds. It adds the lead role, the last-lead rule, the administrators' path (contradiction 1), closing with a retention period, and the single role-resolution rule. It defers `reviewWorkspaceRoles`. Proof is the restore tests rewritten (a restored database never reuses an ID because none repeats), new tests for each built-in rule, mutations added for the last-lead rule and the app-wide refusal, and the retired mutations for the reservation and the per-bay review listed in the pull request.
+4. **Interlock simplifications.** Interlock generates random IDs and refuses typed ones. It removes `ReserveWorkspaceID` and the `workspace-created` ledger kind, and keeps the removal kinds. It adds the lead role, the last-lead rule, the administrators' management rights (no new admission path), closing with a retention period, and the single role-resolution rule. A lead's membership and role changes use the same audit records and notification emails as an administrator's, triggered by the lead's action. `reviewWorkspaceRoles` waits for the review decided with the admin-simplification proposal. Proof is the restore tests rewritten (a restored database never reuses an ID because none repeats), new tests for each built-in rule, mutations added for the last-lead rule and the app-wide refusal, and the retired mutations for the reservation and the per-bay review listed in the pull request.
 5. **Circuit: close pull request 102 and rebuild on file-per-bay.** Circuit ports what survives: the 401 for a missing claim, the refusal of network and card routes in a bay app, the matrix's `OwnerElsewhere` row, and the stale-form check. It removes the tenant predicate machinery in `ownership/`, and `BindWriter`, `Unwrap` and `ErrUnbound` from `device/`. The device cookie uses `device.Write(w, r, v)`. It adds file selection, creation on the first signed claim, idle closing and a compose open-file limit. Proof is the experiment's six wrong queries run as tests against the kit, kitmutate entries added for file selection and retired for the predicate, kitgate against the new Interlock image, and a 300-bay run on the test VPS that stays under the open-file limit.
 6. **Gas adoption.** Gas moves to bays through the kit from step 5. It removes any tenant column or predicate it carries. Proof is Gas's own tests, a drill on the test VPS that starts two bays, closes one and restores the file for it, and shows the closed bay unreachable.
