@@ -478,8 +478,9 @@ an app-wide grant, a group, another bay, a card, a suspension or the set of
 roles.
 
 **An administrator's access to a bay.** Administrators manage every bay and
-hold no standing access to its records. An administrator reaches a bay's
-records only through a self-grant. A self-grant is temporary, lasting 8 hours
+hold no standing access to its records. An administrator who has not joined a
+bay reaches its records only through a self-grant, or may join the bay as an
+ordinary member or lead with a reason, as the bay invariants describe. A self-grant is temporary, lasting 8 hours
 by default and 12 at most, and needs a reason. The audit records it as its own
 kind of change, and Interlock always emails the other administrators and the
 bay's lead. No setting turns that email off.
@@ -502,7 +503,8 @@ This replaces the per-role clock that SM446, SM447 and SM463 cover today.
 ### (f) Removing a grant never adds access
 
 **Background.** R01's reference model generated 411,960 removals of a role, a
-membership or a list, and in 321 of them the removal of a privileged
+membership or a list, as property 4 of pull request 226's description first
+recorded, and in 321 of them the removal of a privileged
 assignment from a staff-only list opened the list to external members. The
 cause is that Interlock infers a list's staff-only property from the roles the
 list holds, so taking away the last privileged role also takes away the
@@ -616,9 +618,11 @@ the same day.
 5. A suspended person is also refused at sign-in.
 6. Sync now is removed.
 7. Any include that an app reads is settled if the migration export finds one.
-8. Administrators manage every bay but hold no standing access to its records.
-   A self-grant is temporary, needs a reason, is recorded distinctly in the
-   audit and is always emailed to the other administrators and the bay's lead.
+8. Administrators manage every bay but hold no standing access to its records
+   unless they join a bay as an ordinary member or lead, which needs a reason
+   and is audited and emailed. A self-grant is temporary, needs a reason, is
+   recorded distinctly in the audit and is always emailed to the other
+   administrators and the bay's lead.
 9. Suspending a person is immediate and lasts until lifted. Suspending a whole
    group, domain, network or public app is an emergency brake with the limits
    in (a).
