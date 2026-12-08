@@ -8,6 +8,8 @@ weight: 11
 lastmod: 2026-12-08
 ---
 
+On 8 December 2026 the owner renamed a bay to a team, as the [administration pages](proposals/admin-pages/index.md) record. This page keeps the word "bay" until the rename work reaches it.
+
 This page records the owner's decisions of 8 December 2026 and the order of work that follows from them. It describes no running behaviour. The [administration proposal](proposals/admin-simplification.md) sets out the pages and the declared file, and the [bay invariants](proposals/bay-invariants.md) list the guarantees that the work must keep and the tests that hold them. Today's code calls the same idea a workspace in Interlock (the gateway) and a tenant in Circuit (the app kit). The work plan below renames both.
 
 ## What a bay is
