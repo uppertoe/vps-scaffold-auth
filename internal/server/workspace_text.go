@@ -63,17 +63,19 @@ const (
 // The app page's refusals of a workspace change. Each says that nothing
 // has been changed, and why.
 const (
-	msgWsBadID       = "The workspace has not been created, because its ID must start with a lower-case letter and use only lower-case letters, digits, - or _, up to 64 characters."
-	msgWsNoName      = "The workspace has not been created, because it needs a name of up to 80 characters."
-	msgWsIDUsed      = "The workspace has not been created, because %s has used the ID %s already."
-	msgWsNotTenant   = "%s does not use workspaces, so nothing has been changed."
-	msgWsNoSuch      = "Nothing has been changed, because that workspace does not exist or has been retired."
-	msgWsBadAddress  = "The member has not been added, because the address is not a complete email address."
-	msgWsBadDate     = "The member has not been added, because the end date is not a date."
-	msgWsPastDate    = "The member has not been added, because the end date has passed."
-	msgWsNotMember   = "The role has not been given, because that person is not a member of the workspace."
-	msgWsNoSuchRole  = "The role has not been given, because %s does not declare it."
-	msgWsAppWideRole = "%s uses workspaces, so a role in it can be given only to a member of a workspace. Nothing has been changed."
+	msgWsBadID            = "The workspace has not been created, because its ID must start with a lower-case letter and use only lower-case letters, digits, - or _, up to 64 characters."
+	msgWsNoName           = "The workspace has not been created, because it needs a name of up to 80 characters."
+	msgWsIDUsed           = "The workspace has not been created, because %s has used the ID %s already."
+	msgWsNotTenant        = "%s does not use workspaces, so nothing has been changed."
+	msgWsNoSuch           = "Nothing has been changed, because that workspace does not exist or has been retired."
+	msgWsBadAddress       = "The member has not been added, because the address is not a complete email address."
+	msgWsBadDate          = "The member has not been added, because the end date is not a date."
+	msgWsPastDate         = "The member has not been added, because the end date has passed."
+	msgWsNotMember        = "The role has not been given, because that person is not a member of the workspace."
+	msgWsNoSuchRole       = "The role has not been given, because %s does not declare it."
+	msgWsBadAddressRemove = "The member has not been removed, because the address is not a complete email address."
+	msgWsNoSuchRoleTake   = "The role has not been removed, because %s does not declare it."
+	msgWsAppWideRole      = "%s uses workspaces, so a role in it can be given only to a member of a workspace. Nothing has been changed."
 )
 
 // The notices after a workspace change.

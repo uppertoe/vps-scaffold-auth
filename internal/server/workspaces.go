@@ -613,7 +613,7 @@ func (s *Server) handleWorkspaceMemberRemove(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if !plainAddress(addr) {
-		s.renderApp(w, r, http.StatusBadRequest, c.a, nil, nil, msgWsBadAddress)
+		s.renderApp(w, r, http.StatusBadRequest, c.a, nil, nil, msgWsBadAddressRemove)
 		return
 	}
 	e := s.wsEvent(r, c, store.AdminActionWorkspaceMemberRemove, addr)
@@ -663,11 +663,11 @@ func (s *Server) handleWorkspaceRoleTake(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if !plainAddress(addr) {
-		s.renderApp(w, r, http.StatusBadRequest, c.a, nil, nil, msgWsBadAddress)
+		s.renderApp(w, r, http.StatusBadRequest, c.a, nil, nil, msgWsBadAddressRemove)
 		return
 	}
 	if _, declared := c.a.Roles[role]; !declared {
-		s.renderApp(w, r, http.StatusBadRequest, c.a, nil, nil, fmt.Sprintf(msgWsNoSuchRole, c.a.Label))
+		s.renderApp(w, r, http.StatusBadRequest, c.a, nil, nil, fmt.Sprintf(msgWsNoSuchRoleTake, c.a.Label))
 		return
 	}
 	e := s.wsEvent(r, c, store.AdminActionWorkspaceRoleTake, role+" "+addr)

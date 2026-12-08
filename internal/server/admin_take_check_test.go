@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"fmt"
+	"html"
 	"net/http"
 	"net/url"
 	"strings"
@@ -71,21 +73,26 @@ func TestWorkspaceRemoveAndTakeRefuseBadInput(t *testing.T) {
 	loginAs(t, admin, sender, "admin@example.com", nil)
 	sender.reset()
 	before, _ := srv.store.ListAdminEvents(context.Background(), 100, 0)
-	cases := []struct{ path, email, role string }{
-		{"north/members/remove", "not an address", ""},
-		{"north/members/remove", "amy@example.com\r\nBcc: x@example.com", ""},
-		{"North/members/remove", "amy@example.com", ""},
-		{strings.Repeat("a", 65) + "/members/remove", "amy@example.com", ""},
-		{"north/roles/remove", "not an address", "admin"},
-		{"north/roles/remove", "amy@example.com", "owner"},
-		{"north/roles/remove", "amy@example.com", strings.Repeat("r", 2000)},
-		{"north/roles/remove", "amy@example.com", "admin\r"},
-		{"%0d/roles/remove", "amy@example.com", "admin"},
+	noRole := fmt.Sprintf(msgWsNoSuchRoleTake, srv.appRoles.Apps["ledger"].Label)
+	cases := []struct{ path, email, role, want string }{
+		{"north/members/remove", "not an address", "", msgWsBadAddressRemove},
+		{"north/members/remove", "amy@example.com\r\nBcc: x@example.com", "", msgWsBadAddressRemove},
+		{"North/members/remove", "amy@example.com", "", msgWsNoSuch},
+		{strings.Repeat("a", 65) + "/members/remove", "amy@example.com", "", msgWsNoSuch},
+		{"north/roles/remove", "not an address", "admin", msgWsBadAddressRemove},
+		{"north/roles/remove", "amy@example.com", "owner", noRole},
+		{"north/roles/remove", "amy@example.com", strings.Repeat("r", 2000), noRole},
+		{"north/roles/remove", "amy@example.com", "admin\r", noRole},
+		{"%0d/roles/remove", "amy@example.com", "admin", msgWsNoSuch},
 	}
 	for _, tc := range cases {
 		form := url.Values{"csrf": {csrfOf(t, admin, "/admin/apps/ledger")}, "email": {tc.email}, "role": {tc.role}}
-		if rec := admin.postForm("/admin/apps/ledger/workspaces/"+tc.path, form); rec.Code != http.StatusBadRequest {
+		rec := admin.postForm("/admin/apps/ledger/workspaces/"+tc.path, form)
+		if rec.Code != http.StatusBadRequest {
 			t.Errorf("%s %q %q: status %d, want 400", tc.path, tc.email, tc.role, rec.Code)
+		}
+		if !strings.Contains(html.UnescapeString(rec.Body.String()), tc.want) {
+			t.Errorf("%s %q %q: the page does not say %q", tc.path, tc.email, tc.role, tc.want)
 		}
 	}
 	after, _ := srv.store.ListAdminEvents(context.Background(), 100, 0)

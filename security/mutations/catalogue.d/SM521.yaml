@@ -10,7 +10,7 @@
     - TestWorkspaceRemoveAndTakeRefuseBadInput
   find: |
     	if _, declared := c.a.Roles[role]; !declared {
-    		s.renderApp(w, r, http.StatusBadRequest, c.a, nil, nil, fmt.Sprintf(msgWsNoSuchRole, c.a.Label))
+    		s.renderApp(w, r, http.StatusBadRequest, c.a, nil, nil, fmt.Sprintf(msgWsNoSuchRoleTake, c.a.Label))
     		return
     	}
     	e := s.wsEvent(r, c, store.AdminActionWorkspaceRoleTake
