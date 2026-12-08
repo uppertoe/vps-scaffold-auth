@@ -4,6 +4,12 @@ This is the register of what the security chain assumes, what enforces each
 assumption, and which test proves it. A change that touches the chain updates
 this file in the same pull request. A review starts here.
 
+The tables in this file are generated from the files in `docs/assumptions/`,
+one file for each assumption, and `scripts/regen.sh` rewrites them. A person
+or an agent who needs one assumption loads `docs/assumptions/<id>.md`, such
+as `docs/assumptions/C1.md`, rather than reading this whole file. A change to
+an assumption is made in its own file, and the tables here follow from it.
+
 The chain is: a browser, Caddy with the guard snippets in `deploy/auth.caddy`,
 the gateway, and the app behind the guard. The unit tests prove what the
 gateway decides. The end-to-end suite (`scripts/e2e.sh`, `e2e/chain_test.go`)
