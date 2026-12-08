@@ -9,6 +9,10 @@
   tests:
     - TestBuildMIMEEndsEveryLineWithCRLF
   find: |
-    msg.Text, msg.HTML = crlfLines(msg.Text), crlfLines(msg.HTML)
+    		b.WriteString(qpBody(msg.Text))
+    		b.WriteString("\r\n")
+    		return []byte(b.String())
   replace: |
-    _ = crlfLines
+    		b.WriteString(msg.Text)
+    		b.WriteString("\r\n")
+    		return []byte(b.String())

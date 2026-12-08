@@ -6,6 +6,8 @@ import (
 	"crypto/tls"
 	"encoding/hex"
 	"fmt"
+	"mime"
+	"mime/quotedprintable"
 	"net"
 	"net/smtp"
 	"strings"
@@ -130,21 +132,21 @@ func BuildMIME(from string, msg Message) []byte { return buildMIME(from, msg) }
 // show an empty notice. The gateway's own emails all carry HTML; a
 // break-glass notifier built without WithEmail sends text only.
 //
-// Every line of each body is ended by CRLF (crlfLines), so no bare CR or bare
-// LF reaches the DATA stream.
+// Each body is sent quoted-printable (qpBody), so no bare CR or bare LF
+// reaches the DATA stream.
 func buildMIME(from string, msg Message) []byte {
-	msg.Text, msg.HTML = crlfLines(msg.Text), crlfLines(msg.HTML)
 	var b strings.Builder
 	fmt.Fprintf(&b, "From: %s\r\n", sanitizeHeader(from))
 	fmt.Fprintf(&b, "To: %s\r\n", sanitizeHeader(msg.To))
-	fmt.Fprintf(&b, "Subject: %s\r\n", sanitizeHeader(msg.Subject))
+	fmt.Fprintf(&b, "Subject: %s\r\n", encodeHeaderText(sanitizeHeader(msg.Subject)))
 	if v := OTPTokenHeader(msg); v != "" {
 		fmt.Fprintf(&b, "OTP-Token: %s\r\n", sanitizeHeader(v))
 	}
 	b.WriteString("MIME-Version: 1.0\r\n")
 	if msg.HTML == "" {
-		b.WriteString("Content-Type: text/plain; charset=UTF-8\r\n\r\n")
-		b.WriteString(msg.Text)
+		b.WriteString("Content-Type: text/plain; charset=UTF-8\r\n")
+		b.WriteString("Content-Transfer-Encoding: quoted-printable\r\n\r\n")
+		b.WriteString(qpBody(msg.Text))
 		b.WriteString("\r\n")
 		return []byte(b.String())
 	}
@@ -152,40 +154,53 @@ func buildMIME(from string, msg Message) []byte {
 	fmt.Fprintf(&b, "Content-Type: multipart/alternative; boundary=%q\r\n\r\n", boundary)
 
 	fmt.Fprintf(&b, "--%s\r\n", boundary)
-	b.WriteString("Content-Type: text/plain; charset=UTF-8\r\n\r\n")
-	b.WriteString(msg.Text)
+	b.WriteString("Content-Type: text/plain; charset=UTF-8\r\n")
+	b.WriteString("Content-Transfer-Encoding: quoted-printable\r\n\r\n")
+	b.WriteString(qpBody(msg.Text))
 	b.WriteString("\r\n\r\n")
 
 	fmt.Fprintf(&b, "--%s\r\n", boundary)
-	b.WriteString("Content-Type: text/html; charset=UTF-8\r\n\r\n")
-	b.WriteString(msg.HTML)
+	b.WriteString("Content-Type: text/html; charset=UTF-8\r\n")
+	b.WriteString("Content-Transfer-Encoding: quoted-printable\r\n\r\n")
+	b.WriteString(qpBody(msg.HTML))
 	b.WriteString("\r\n\r\n")
 
 	fmt.Fprintf(&b, "--%s--\r\n", boundary)
 	return []byte(b.String())
 }
 
+// qpBody encodes a body as quoted-printable. The encoding keeps every line
+// within 76 characters, well under SMTP's limit of 998, and sends text that is
+// not ASCII, such as a name with an accent, as 7-bit, so a relay that does
+// not offer 8BITMIME neither rejects nor alters it.
+//
+// The encoding also closes SMTP smuggling. The encoder writes each LF or CRLF
+// in the body as CRLF, and a bare CR as "=0D", so the DATA stream holds no
+// bare CR or LF. net/smtp's DATA writer stuffs a dot only at the start of a
+// line it has seen begin after an LF, so a bare CR would let "<CR>.<CR><LF>",
+// which some servers take as the end of the message, reach the relay with its
+// dot unstuffed. With every break a CRLF, a dot after one is always stuffed.
+// A body cannot write a boundary line of its own either: the boundary is
+// random, and the encoder escapes "=" as "=3D".
+func qpBody(v string) string {
+	var b strings.Builder
+	w := quotedprintable.NewWriter(&b)
+	// Writing to a strings.Builder cannot fail.
+	_, _ = w.Write([]byte(v))
+	_ = w.Close()
+	return b.String()
+}
+
+// encodeHeaderText encodes a header value as an RFC 2047 encoded word when
+// it holds text that is not ASCII, and returns it unchanged otherwise. CR and
+// LF are removed first (sanitizeHeader), so the encoding cannot fold a line.
+func encodeHeaderText(v string) string { return mime.QEncoding.Encode("UTF-8", v) }
+
 // sanitizeHeader strips CR and LF so a value carried into an email header
 // (e.g. an admin-set break-glass label flowing into the Subject) cannot inject
 // additional headers or a body. Newlines are replaced with a single space.
 func sanitizeHeader(v string) string {
 	return strings.NewReplacer("\r", " ", "\n", " ").Replace(v)
-}
-
-// crlfLines ends every line of a body with CRLF: a CRLF is kept, and a bare
-// CR or a bare LF becomes one. net/smtp's DATA writer turns a bare LF into
-// CRLF and stuffs a dot only at the start of a line it has seen begin after
-// an LF; a bare CR passes through it, so "<CR>.<CR><LF>" would reach the
-// relay with its dot unstuffed, a sequence some servers take as the end of
-// the message (SMTP smuggling). With every break a CRLF, a dot after one is
-// always stuffed.
-func crlfLines(v string) string {
-	if !strings.ContainsAny(v, "\r\n") {
-		return v
-	}
-	v = strings.ReplaceAll(v, "\r\n", "\n")
-	v = strings.ReplaceAll(v, "\r", "\n")
-	return strings.ReplaceAll(v, "\n", "\r\n")
 }
 
 // randomBoundary returns an unguessable multipart boundary (hex, valid in the
