@@ -1,13 +1,7 @@
 package main
 
-// The end-to-end benchmark (scripts/bench-e2e.sh): load sent from a machine of
-// its own, over TLS, through Caddy and the production guard snippets, to the
-// gateway and an app on the server under test. docs/benchmarks.md, "End to
-// end through Caddy", records a run.
-//
-//	benchload seedmany -db PATH -n N -apps K   seed N people's sessions; print their tokens
-//	benchload codes -listen ADDR               read the gateway's log on stdin; serve the codes it mailed
-//	benchload e2e -addr IP:443 ...             guarded requests, or the realistic mix, at a rate or flat out
+// The end-to-end benchmark (scripts/bench-e2e.sh). The subcommands and how
+// to run them are in docs/benchmarks.md, "How to reproduce".
 
 import (
 	"bufio"

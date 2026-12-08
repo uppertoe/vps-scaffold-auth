@@ -1,39 +1,8 @@
 #!/usr/bin/env bash
 #
-# bench-e2e.sh — the end-to-end capacity benchmark: TLS, Caddy with the
-# production guard snippets and site preamble, the gateway and an app on one
-# server under test, and the load from a second machine. docs/benchmarks.md,
-# "End to end through Caddy", records a run and how it was made.
-#
-# Needs two fresh, disposable Ubuntu machines reachable as root over SSH
-# (the platform's drill boxes were used), and Go and Python 3 here. It installs Docker
-# on the server under test, builds the gateway's image there from this
-# checkout, and leaves both machines as they are: delete them afterwards.
-#
-#   SUT_SSH_CONFIG=... SUT_HOST=... SUT_IP=... \
-#   GEN_SSH_CONFIG=... GEN_HOST=... scripts/bench-e2e.sh OUTDIR [PHASE...]
-#
-# The phases, all by default, in this order:
-#   setup    install Docker, build and start the stack, seed 10,000 sessions
-#   a        guarded requests at 500, 2,000 and 10,000 sessions
-#   fine     2,000 sessions at the rates between the ramp's steps
-#   nolog    scenario A at 2,000 sessions with Caddy's access log off
-#   gc       the collector's work at 500 and 10,000 sessions, then
-#            scenario A at 10,000 without GOMEMLIMIT
-#   tls      flat out with none, 2% and all requests on a new connection
-#   mldsa    scenario A at 2,000 sessions with an ML-DSA-87 key as well
-#   b        the realistic mix at 10,000 sessions
-#   c        the cold start, three times
-#   collect  stop the sampler and fetch its samples
-# Each step's results are appended to OUTDIR/results.txt as key=value lines,
-# and the server's one-second samples are fetched to OUTDIR/samples.txt;
-# scripts/bench-e2e/summarise.py prints the table from the two.
-#
-# Settings, all optional:
-#   BENCH_RATES     the open-loop rates to try in turn, per second
-#   BENCH_FINE_RATES the rates of the fine phase ("450 500 550")
-#   BENCH_STEP      how long each step is counted (20s), after 5s not counted
-#   BENCH_SESSIONS  the session counts for scenario A ("500 2000 10000")
+# bench-e2e.sh: the end-to-end capacity benchmark, run against two disposable
+# machines. The phases, settings and requirements are in docs/benchmarks.md,
+# "How to reproduce".
 
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
