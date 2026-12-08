@@ -405,6 +405,43 @@ SUT_SSH_CONFIG=... SUT_HOST=... SUT_IP=... GEN_SSH_CONFIG=... GEN_HOST=... \
 python3 scripts/bench-e2e/summarise.py OUTDIR
 ```
 
-The script's header lists its phases and settings. It needs two fresh,
-disposable Ubuntu machines reachable as root over SSH; this run used two of
-the platform's drill boxes (vps-base-template's `scripts/drillbox`), held for 42 minutes at a cost of US$0.06.
+The script needs two fresh, disposable Ubuntu machines reachable as root
+over SSH, and Go and Python 3 on the machine it runs from; this run used two
+of the platform's drill boxes (vps-base-template's `scripts/drillbox`), held
+for 42 minutes at a cost of US$0.06. It installs Docker on the server under
+test, builds the gateway's image there from the checkout, and leaves both
+machines as they are, so delete them afterwards.
+
+Pass `PHASE` names after `OUTDIR` to run some of the phases; the default is
+all of them, in this order:
+
+| Phase | What it does |
+|---|---|
+| `setup` | Installs Docker, builds and starts the stack, and seeds 10,000 sessions. |
+| `a` | Sends guarded requests at 500, 2,000 and 10,000 sessions. |
+| `fine` | Runs 2,000 sessions at the rates between the ramp's steps. |
+| `nolog` | Runs scenario A at 2,000 sessions with Caddy's access log off. |
+| `gc` | Measures the collector's work at 500 and 10,000 sessions, then runs scenario A at 10,000 without `GOMEMLIMIT`. |
+| `tls` | Runs flat out with none, 2% and all requests on a new connection. |
+| `mldsa` | Runs scenario A at 2,000 sessions with an ML-DSA-87 key as well. |
+| `b` | Runs the realistic mix at 10,000 sessions. |
+| `c` | Measures the cold start, three times. |
+| `collect` | Stops the sampler and fetches its samples. |
+
+Each step's results are appended to `OUTDIR/results.txt` as key=value lines,
+and the server's one-second samples are fetched to `OUTDIR/samples.txt`;
+`scripts/bench-e2e/summarise.py` prints the table from the two. These
+settings are optional:
+
+| Setting | Meaning |
+|---|---|
+| `BENCH_RATES` | The open-loop rates to try in turn, per second. |
+| `BENCH_FINE_RATES` | The rates of the `fine` phase (`450 500 550`). |
+| `BENCH_STEP` | How long each step is counted (`20s`), after 5 s not counted. |
+| `BENCH_SESSIONS` | The session counts for scenario A (`500 2000 10000`). |
+
+The load generator, `cmd/benchload`, has three subcommands: `seedmany -db
+PATH -n N -apps K` seeds N people's sessions and prints their tokens;
+`codes -listen ADDR` reads the gateway's log on standard input and serves
+the codes it mailed; and `e2e -addr IP:443 ...` sends guarded requests, or
+the realistic mix, at a rate or flat out.
