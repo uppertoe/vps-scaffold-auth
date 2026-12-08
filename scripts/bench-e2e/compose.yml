@@ -5,7 +5,7 @@
 # test's short sessions and decision log. scripts/bench-e2e.sh writes .env.
 services:
   caddy:
-    image: caddy:2.11.7-alpine
+    image: caddy:2.11.7-alpine@sha256:e70b164da81ef698b3ad19af799ea6086ce6d9e48ed4079eb9fe26f6fbf14ee5
     environment:
       - DOMAIN=bench.test
     ports:
