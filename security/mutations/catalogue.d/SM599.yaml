@@ -1,0 +1,14 @@
+# A From that sanitizeHeader would change is refused, not cleaned (internal/email/address.go)
+
+- id: SM599
+  control: "A From that sanitizeHeader would change, or an empty From, is refused rather than sent cleaned."
+  row: G100
+  asvs: V1.3.11
+  file: internal/email/address.go
+  package: ./internal/email
+  tests:
+    - TestAddressesAreRefusedNotCleaned
+  find: |
+    	if !cleanHeaderValue(from) {
+  replace: |
+    	if from == "\x00never" {

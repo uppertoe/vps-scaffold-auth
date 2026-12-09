@@ -1,0 +1,14 @@
+# A To that sanitizeHeader would change is refused, not cleaned (internal/email/address.go)
+
+- id: SM600
+  control: "A To that sanitizeHeader would change is refused, so the To header and the SMTP RCPT name the same address."
+  row: G100
+  asvs: V1.3.11
+  file: internal/email/address.go
+  package: ./internal/email
+  tests:
+    - TestAddressesAreRefusedNotCleaned
+  find: |
+    	if !cleanHeaderValue(to) {
+  replace: |
+    	if to == "" {

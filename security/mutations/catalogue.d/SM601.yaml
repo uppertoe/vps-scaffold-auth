@@ -1,0 +1,14 @@
+# A To must be one bare address (internal/email/address.go)
+
+- id: SM601
+  control: "A To must be exactly one bare address: no display name and no list."
+  row: G100
+  asvs: V1.3.11
+  file: internal/email/address.go
+  package: ./internal/email
+  tests:
+    - TestAddressesAreRefusedNotCleaned
+  find: |
+    	if err != nil || a.Address != to {
+  replace: |
+    	if err != nil || a == nil {

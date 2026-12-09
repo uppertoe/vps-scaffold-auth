@@ -30,6 +30,9 @@ type resendRequest struct {
 
 // Send delivers a single message.
 func (s *ResendSender) Send(ctx context.Context, msg Message) error {
+	if err := checkAddresses(s.From, msg.To); err != nil {
+		return err
+	}
 	req0 := resendRequest{
 		From:    s.From,
 		To:      []string{msg.To},

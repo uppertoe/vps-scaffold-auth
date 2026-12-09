@@ -35,8 +35,11 @@ type SMTPSender struct {
 
 // Send delivers a single message over an authenticated, TLS-protected channel.
 func (s *SMTPSender) Send(ctx context.Context, msg Message) error {
+	body, err := BuildMIME(s.From, msg)
+	if err != nil {
+		return err
+	}
 	addr := fmt.Sprintf("%s:%d", s.Host, s.Port)
-	body := buildMIME(s.From, msg)
 	tlsCfg := &tls.Config{ServerName: s.Host, MinVersion: tls.VersionTLS12}
 
 	// Every step of the exchange is bounded by the context: the dial honours
@@ -116,8 +119,14 @@ func (s *SMTPSender) Send(ctx context.Context, msg Message) error {
 
 // BuildMIME is the message as SMTPSender writes it after DATA: headers,
 // sanitised, and the text and HTML parts. Another transport, such as a
-// demonstration build's capture transport, sends the same bytes.
-func BuildMIME(from string, msg Message) []byte { return buildMIME(from, msg) }
+// demonstration build's capture transport, sends the same bytes. A From or To
+// that is not exactly one clean address is refused, and nothing is built.
+func BuildMIME(from string, msg Message) ([]byte, error) {
+	if err := checkAddresses(from, msg.To); err != nil {
+		return nil, err
+	}
+	return buildMIME(from, msg), nil
+}
 
 // buildMIME assembles a minimal multipart/alternative message with text and
 // HTML parts. The boundary is random per message so a body that contains
@@ -276,6 +285,11 @@ func foldHeader(words []string) string {
 	n := len("Subject: ")
 	for i, w := range words {
 		switch {
+		case i == 0 && n+len(w) > 78:
+			// The first word does not fit after "Subject: ", so the
+			// value starts on a continuation line.
+			b.WriteString("\r\n ")
+			n = 1
 		case i == 0:
 		case w != "" && n+1+len(w) > 78:
 			b.WriteString("\r\n")
@@ -294,8 +308,24 @@ func foldHeader(words []string) string {
 // sanitizeHeader strips CR and LF so a value carried into an email header
 // (e.g. an admin-set break-glass label flowing into the Subject) cannot inject
 // additional headers or a body. Newlines are replaced with a single space.
+//
+// It also replaces invalid UTF-8 with U+FFFD, turns a tab into a space, and
+// drops every other control character (C0, DEL and C1) and the bidirectional
+// embeddings, overrides and isolates (U+202A to U+202E, U+2066 to U+2069),
+// which could make a reader show a label reordered, such as backwards
+// (TestSubjectCarriesNoControlOrBidiOverride).
 func sanitizeHeader(v string) string {
-	return strings.NewReplacer("\r", " ", "\n", " ").Replace(v)
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == '\r' || r == '\n' || r == '\t':
+			return ' '
+		case r < 0x20 || r == 0x7f || r >= 0x80 && r <= 0x9f:
+			return -1
+		case r >= 0x202a && r <= 0x202e || r >= 0x2066 && r <= 0x2069:
+			return -1
+		}
+		return r
+	}, strings.ToValidUTF8(v, string(utf8.RuneError)))
 }
 
 // randomBoundary returns an unguessable multipart boundary (hex, valid in the

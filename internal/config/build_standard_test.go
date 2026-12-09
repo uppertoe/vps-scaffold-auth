@@ -48,3 +48,42 @@ func TestStandardBuildHasNoCaptureTransport(t *testing.T) {
 		t.Fatalf("EMAIL_BACKEND=capture: %v", err)
 	}
 }
+
+// EMAIL_FROM is refused when the gateway starts unless it is exactly one
+// address with no control or bidirectional characters, for both mail
+// transports: a From of only controls would otherwise be sent as an empty
+// From, and a list would be sent as it stands.
+func TestEmailFromIsOneCleanAddress(t *testing.T) {
+	bad := []string{"\x01\x1b", "auth@example.org, eve@example.org", "auth\u202E@example.org", "auth", "auth@example.org\r\nBcc: eve@example.org"}
+	set := func(backend, from string) {
+		setValid(t)
+		t.Setenv("EMAIL_BACKEND", backend)
+		t.Setenv("SMTP_HOST", "smtp.example.org")
+		t.Setenv("RESEND_API_KEY", "k")
+		t.Setenv("EMAIL_FROM", from)
+	}
+	for _, backend := range []string{"smtp", "resend"} {
+		for _, from := range bad {
+			set(backend, from)
+			_, err := Load()
+			if err == nil || !strings.Contains(err.Error(), "EMAIL_FROM must be exactly one address") ||
+				!strings.Contains(err.Error(), `"Example Sign-in" <auth@example.org>`) {
+				t.Errorf("%s: EMAIL_FROM %q: %v, want the EMAIL_FROM refusal showing the quoted form", backend, from, err)
+			}
+		}
+		for in, want := range map[string]string{
+			"Sign-in <auth@example.org>":           "Sign-in <auth@example.org>",
+			"Sign-in: Example <auth@example.org>":  `"Sign-in: Example" <auth@example.org>`,
+			"Backbar @ Example <auth@example.org>": `"Backbar @ Example" <auth@example.org>`,
+			"Sign-in\tExample <auth@example.org>":  `"Sign-in Example" <auth@example.org>`,
+		} {
+			set(backend, in)
+			c, err := Load()
+			if err != nil {
+				t.Errorf("%s: EMAIL_FROM %q was refused: %v", backend, in, err)
+			} else if c.EmailFrom != want {
+				t.Errorf("%s: EMAIL_FROM %q is sent as %q, want %q", backend, in, c.EmailFrom, want)
+			}
+		}
+	}
+}

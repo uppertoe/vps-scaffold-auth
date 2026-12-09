@@ -1,0 +1,14 @@
+# A quoted display name escapes quotes and backslashes (internal/email/address.go)
+
+- id: SM605
+  control: "A quote or backslash in a display name that the gateway quotes is escaped, so it cannot end the quoted name early."
+  row: G100
+  asvs: V1.3.11
+  file: internal/email/address.go
+  package: ./internal/email
+  tests:
+    - TestNormalizeFromQuotesADisplayName
+  find: |
+    	quoted := `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(name) + `" <` + addr + `>`
+  replace: |
+    	quoted := `"` + name + `" <` + addr + `>`
