@@ -16,7 +16,7 @@ func teamManifest(t *testing.T) roles.Manifest {
 		"ledger\tuser\tUser\tledger.example.com\n"+
 			"ledger\tadmin\tAdministrator\tledger.example.com\n"+
 			"@team\tledger\n"+
-			"caffeine\tuser\tUser\tcaffeine.example.com\n"), "example.com", nil)
+			"canteen\tuser\tUser\tcanteen.example.com\n"), "example.com", nil)
 	if !m.Apps["ledger"].Team {
 		t.Fatal("ledger is not a @team app")
 	}
@@ -95,12 +95,12 @@ func TestDecideInTeam(t *testing.T) {
 // reads.
 func TestDecideOutsideTeamAppHasNoTeam(t *testing.T) {
 	in := teamInput(t, Staff, "amy@example.com", "", "north")
-	in.Guard = Guard{Named: true, App: "caffeine", Host: "caffeine.example.com"}
-	in.Grants.Assignments = append(in.Grants.Assignments, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
-	in.Teams.Spaces = append(in.Teams.Spaces, store.Team{App: "caffeine", ID: "north"})
-	in.Teams.Members = append(in.Teams.Members, store.TeamMember{App: "caffeine", Team: "north", Email: "amy@example.com"})
+	in.Guard = Guard{Named: true, App: "canteen", Host: "canteen.example.com"}
+	in.Grants.Assignments = append(in.Grants.Assignments, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
+	in.Teams.Spaces = append(in.Teams.Spaces, store.Team{App: "canteen", ID: "north"})
+	in.Teams.Members = append(in.Teams.Members, store.TeamMember{App: "canteen", Team: "north", Email: "amy@example.com"})
 	d := Decide(in)
 	if d.Outcome != Allow || d.Team != "" {
-		t.Fatalf("caffeine: %v with team %q, want admitted with none", d.Outcome, d.Team)
+		t.Fatalf("canteen: %v with team %q, want admitted with none", d.Outcome, d.Team)
 	}
 }

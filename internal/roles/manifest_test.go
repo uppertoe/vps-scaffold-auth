@@ -116,9 +116,9 @@ func TestManifestDecide(t *testing.T) {
 func TestManifestRoleLinesUnchanged(t *testing.T) {
 	// A manifest of role lines only, as phase 1 wrote it, reads as before:
 	// no label, source, paths or card pages.
-	m, logs := parseLogged(t, "caffeine\tuser\tUser\tcaffeine.{$DOMAIN}")
-	a := m.Apps["caffeine"]
-	if a == nil || len(logs) != 0 || a.Label != "caffeine" || a.Source != "" || a.Paths != nil || a.CardPages != nil {
+	m, logs := parseLogged(t, "canteen\tuser\tUser\tcanteen.{$DOMAIN}")
+	a := m.Apps["canteen"]
+	if a == nil || len(logs) != 0 || a.Label != "canteen" || a.Source != "" || a.Paths != nil || a.CardPages != nil {
 		t.Errorf("app %+v logs %q", a, logs)
 	}
 }

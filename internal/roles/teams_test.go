@@ -24,11 +24,11 @@ const teamManifest = "ledger\tuser\tUser\tledger.example.com\n" +
 	"@team\tledger\textra\n" +
 	"atlas\tuser\tUser\tatlas.example.com\n" +
 	"@team\tatlas\n" +
-	"caffeine\tuser\tUser\tcaffeine.example.com\n" +
-	"caffeine\temergency\tEmergency\tcaffeine.example.com\n" +
-	"@card-role\tcaffeine\temergency\n" +
-	"@path\tcaffeine\t*\tuser\n" +
-	"@card-page\tcaffeine\t/\tHome\n"
+	"canteen\tuser\tUser\tcanteen.example.com\n" +
+	"canteen\temergency\tEmergency\tcanteen.example.com\n" +
+	"@card-role\tcanteen\temergency\n" +
+	"@path\tcanteen\t*\tuser\n" +
+	"@card-page\tcanteen\t/\tHome\n"
 
 func teamFixture(t *testing.T) (Manifest, []string) {
 	t.Helper()
@@ -42,14 +42,14 @@ func teamFixture(t *testing.T) (Manifest, []string) {
 // skipped wherever they stand, and another app's are kept.
 func TestTeamLine(t *testing.T) {
 	m, logs := teamFixture(t)
-	if !m.Apps["ledger"].Team || !m.Apps["atlas"].Team || m.Apps["caffeine"].Team {
-		t.Fatalf("team: ledger %v, atlas %v, caffeine %v", m.Apps["ledger"].Team, m.Apps["atlas"].Team, m.Apps["caffeine"].Team)
+	if !m.Apps["ledger"].Team || !m.Apps["atlas"].Team || m.Apps["canteen"].Team {
+		t.Fatalf("team: ledger %v, atlas %v, canteen %v", m.Apps["ledger"].Team, m.Apps["atlas"].Team, m.Apps["canteen"].Team)
 	}
 	if l := m.Apps["ledger"]; len(l.CardRoles) != 0 || len(l.CardPages) != 0 {
 		t.Errorf("ledger kept card lines: %v %v", l.CardRoles, l.CardPages)
 	}
-	if c := m.Apps["caffeine"]; !c.CardRoles["emergency"] || len(c.CardPages) != 1 {
-		t.Errorf("caffeine lost its card lines: %v %v", c.CardRoles, c.CardPages)
+	if c := m.Apps["canteen"]; !c.CardRoles["emergency"] || len(c.CardPages) != 1 {
+		t.Errorf("canteen lost its card lines: %v %v", c.CardRoles, c.CardPages)
 	}
 	joined := strings.Join(logs, "\n")
 	for _, want := range []string{"@team for ledger declared twice", `names app "nowhere"`, "@team wants 2 tab-separated fields", "where no card holds a role, so its card role is skipped", "so its card page is skipped"} {
@@ -57,10 +57,10 @@ func TestTeamLine(t *testing.T) {
 			t.Errorf("no log line with %q in:\n%s", want, joined)
 		}
 	}
-	if !m.Team("ledger") || m.Team("caffeine") || m.Team("nowhere") {
+	if !m.Team("ledger") || m.Team("canteen") || m.Team("nowhere") {
 		t.Error("Manifest.Team is wrong")
 	}
-	if m.AppWide("ledger", "user") || !m.AppWide("caffeine", "user") || m.AppWide("caffeine", "emergency") {
+	if m.AppWide("ledger", "user") || !m.AppWide("canteen", "user") || m.AppWide("canteen", "emergency") {
 		t.Error("Manifest.AppWide is wrong")
 	}
 }
@@ -102,7 +102,7 @@ func TestAppWideSourcesGiveNothingInTeamApp(t *testing.T) {
 	env := Env{Networks: map[string][]netip.Prefix{"rdh": {netip.MustParsePrefix("10.0.0.0/8")}},
 		Domains: map[string][]string{"staff": {"example.com"}}, Now: time.Now()}
 	var as []store.RoleAssignment
-	for _, app := range []string{"ledger", "caffeine"} {
+	for _, app := range []string{"ledger", "canteen"} {
 		as = append(as,
 			store.RoleAssignment{App: app, Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"},
 			store.RoleAssignment{App: app, Role: "user", Kind: store.AssignList, Ref: "team"},
@@ -122,7 +122,7 @@ func TestAppWideSourcesGiveNothingInTeamApp(t *testing.T) {
 			t.Errorf("%s holds %v in a @team app", name, got)
 		}
 		if name != "card" {
-			if got := Held(m.Apps["caffeine"], sub, as, env); len(got) == 0 {
+			if got := Held(m.Apps["canteen"], sub, as, env); len(got) == 0 {
 				t.Errorf("%s holds nothing in an app-wide app", name)
 			}
 		}
@@ -139,7 +139,7 @@ func teamDataFixture(now time.Time) Teams {
 	return Teams{
 		Spaces: []store.Team{
 			{App: "ledger", ID: "north"}, {App: "ledger", ID: "south"}, {App: "ledger", ID: "old", RetiredAt: now.Add(-time.Hour)},
-			{App: "atlas", ID: "north"}, {App: "caffeine", ID: "north"},
+			{App: "atlas", ID: "north"}, {App: "canteen", ID: "north"},
 		},
 		Members: []store.TeamMember{
 			{App: "ledger", Team: "north", Email: "amy@example.com"},
@@ -147,7 +147,7 @@ func teamDataFixture(now time.Time) Teams {
 			{App: "ledger", Team: "old", Email: "amy@example.com"},
 			{App: "ledger", Team: "south", Email: "bob@example.com", Until: now.Add(time.Minute)},
 			{App: "ledger", Team: "north", Email: "cat@example.com", Until: now},
-			{App: "caffeine", Team: "north", Email: "amy@example.com"},
+			{App: "canteen", Team: "north", Email: "amy@example.com"},
 			// A membership of a team with no row gives nothing.
 			{App: "ledger", Team: "ghost", Email: "amy@example.com"},
 		},
@@ -180,7 +180,7 @@ func TestTeamHeldIsIsolated(t *testing.T) {
 	if got := w.MemberOf(atlas, "amy@example.com", now); len(got) != 0 {
 		t.Errorf("amy is a member of %v in atlas, want none", got)
 	}
-	if got := w.MemberOf(m.Apps["caffeine"], "amy@example.com", now); len(got) != 0 {
+	if got := w.MemberOf(m.Apps["canteen"], "amy@example.com", now); len(got) != 0 {
 		t.Errorf("a team row of an app without @team counts: %v", got)
 	}
 	if got := w.MemberOf(ledger, "bob@example.com", now); strings.Join(got, ",") != "south" {

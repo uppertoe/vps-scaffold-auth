@@ -130,7 +130,7 @@ func TestLeftoverRemoveTakesOnlyWhatItNames(t *testing.T) {
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "editor", Kind: store.AssignPerson, Ref: "daniel@example.org", How: store.AssignedByAdmin})
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "editor", Kind: store.AssignPerson, Ref: "daniel@example.org", How: store.AssignedByAdmin})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "editor", Kind: store.AssignPerson, Ref: "daniel@example.org", How: store.AssignedByAdmin})
 	form := url.Values{"take": {"editor|person|nobody@example.org"}, "csrf": {csrfOf(t, c, "/admin/apps/enquiries")}}
 	rec := c.postForm("/admin/apps/enquiries/review", form)
 	if got := changeValues(rec.Body.String()); len(got) != 0 {
@@ -141,8 +141,8 @@ func TestLeftoverRemoveTakesOnlyWhatItNames(t *testing.T) {
 	if rec := c.postForm("/admin/apps/enquiries/save", url.Values{"csrf": {csrfOf(t, c, "/admin/apps/enquiries")}, "c": vals}); rec.Code != http.StatusFound {
 		t.Fatalf("save = %d", rec.Code)
 	}
-	if as, _ := srv.store.ListRoleAssignments(context.Background(), "caffeine"); len(as) != 1 {
-		t.Errorf("caffeine's assignment was taken from the enquiries page: %+v", as)
+	if as, _ := srv.store.ListRoleAssignments(context.Background(), "canteen"); len(as) != 1 {
+		t.Errorf("canteen's assignment was taken from the enquiries page: %+v", as)
 	}
 }
 
@@ -228,7 +228,7 @@ func TestRemovedAppPageIsAdminOnly(t *testing.T) {
 		}
 	}
 	mustDomainGroup(t, srv, "staff", "example.com")
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
 	user := newClient(t, srv.Handler())
 	loginAs(t, user, sender, "user@example.com", nil)
 	for _, path := range []string{"/admin/apps/cms"} {
@@ -254,14 +254,14 @@ func TestUndeclaredRoleNeitherAdmitsNorIsSent(t *testing.T) {
 	ctx := context.Background()
 	mustDomainGroup(t, srv, "staff", "example.com")
 	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "editor", Kind: store.AssignPerson, Ref: "user@example.com", How: store.AssignedByAdmin})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "editor", Kind: store.AssignPerson, Ref: "user@example.com", How: store.AssignedByAdmin})
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
 
-	wantDenied(t, "user role by a leftover role alone", c.get("/verify", roleGuard("caffeine", "")))
+	wantDenied(t, "user role by a leftover role alone", c.get("/verify", roleGuard("canteen", "")))
 
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "admin", Kind: store.AssignPerson, Ref: "user@example.com", How: store.AssignedByAdmin})
-	rec := c.get("/verify", roleGuard("caffeine", ""))
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "admin", Kind: store.AssignPerson, Ref: "user@example.com", How: store.AssignedByAdmin})
+	rec := c.get("/verify", roleGuard("canteen", ""))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("user role by a declared role = %d", rec.Code)
 	}

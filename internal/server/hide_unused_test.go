@@ -64,7 +64,7 @@ func checkShown(t *testing.T, where, body string, shown bool, wants ...string) {
 func mustCardMade(t *testing.T, srv *Server) {
 	t.Helper()
 	if _, err := srv.store.CreateBreakGlassCode(context.Background(), store.BreakGlassCode{
-		Label: "Kit 1", App: "caffeine", Role: "user", TokenEnc: "e1", TokenHash: "t1",
+		Label: "Kit 1", App: "canteen", Role: "user", TokenEnc: "e1", TokenHash: "t1",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +101,7 @@ func TestCardSettingsShownForAWithdrawnCard(t *testing.T) {
 	standardOnly(t)
 	srv, c := hideAdmin(t, testAppRolesWithPaths)
 	if _, err := srv.store.CreateBreakGlassCode(context.Background(), store.BreakGlassCode{
-		Label: "Old kit", App: "caffeine", Role: "user", TokenEnc: "e1", TokenHash: "t1", Status: store.BreakGlassRevoked,
+		Label: "Old kit", App: "canteen", Role: "user", TokenEnc: "e1", TokenHash: "t1", Status: store.BreakGlassRevoked,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -115,10 +115,10 @@ func TestCardSettingsShownForAWithdrawnCard(t *testing.T) {
 func TestCardsShownWhenTheManifestDeclaresThem(t *testing.T) {
 	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
-	_, c := hideAdmin(t, testAppRolesWithPaths+"@card-page\tcaffeine\t/\tHome\n")
+	_, c := hideAdmin(t, testAppRolesWithPaths+"@card-page\tcanteen\t/\tHome\n")
 	checkShown(t, "settings", page(t, c, "/admin/settings"), true, cardSettingsText, logoCardText)
 	checkShown(t, "apps", page(t, c, "/admin/apps"), true, redRowText)
-	checkShown(t, "caffeine", page(t, c, "/admin/apps/caffeine"), true, `<div class="kind">People and cards</div>`)
+	checkShown(t, "canteen", page(t, c, "/admin/apps/canteen"), true, `<div class="kind">People and cards</div>`)
 }
 
 func TestAppsKeyRedRowHiddenUntilACardIsMade(t *testing.T) {
@@ -134,8 +134,8 @@ func TestAppsKeyAmberRowHiddenUntilGuestsOrANetworkHoldARole(t *testing.T) {
 	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	for _, holder := range []store.RoleAssignment{
-		{App: "caffeine", Role: "user", Kind: store.AssignGuests},
-		{App: "caffeine", Role: "user", Kind: store.AssignNetwork, Ref: "Office"},
+		{App: "canteen", Role: "user", Kind: store.AssignGuests},
+		{App: "canteen", Role: "user", Kind: store.AssignNetwork, Ref: "Office"},
 	} {
 		srv, c := hideAdmin(t, testAppRolesWithPaths)
 		checkShown(t, "apps, unused", page(t, c, "/admin/apps"), false, amberRowText)
@@ -150,9 +150,9 @@ func TestPickerHeadingNamesCardsOnlyWhenItOffersOne(t *testing.T) {
 	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	_, c := hideAdmin(t, testAppRolesWithPaths)
-	body := page(t, c, "/admin/apps/caffeine")
-	checkShown(t, "caffeine", body, false, "People and cards")
-	checkShown(t, "caffeine", body, true, `<div class="kind">People</div>`)
+	body := page(t, c, "/admin/apps/canteen")
+	checkShown(t, "canteen", body, false, "People and cards")
+	checkShown(t, "canteen", body, true, `<div class="kind">People</div>`)
 }
 
 func TestInvitationsHeaderHiddenUntilAnInvitationIsSent(t *testing.T) {
@@ -166,7 +166,7 @@ func TestInvitationsHeaderHiddenUntilAnInvitationIsSent(t *testing.T) {
 
 	now := time.Now()
 	if _, err := srv.store.CreateInvitations(context.Background(), []store.Invitation{{
-		Email: "k.lee@example.org", App: "caffeine", Role: "user", TokenHash: "h", CreatedBy: "admin@example.com",
+		Email: "k.lee@example.org", App: "canteen", Role: "user", TokenHash: "h", CreatedBy: "admin@example.com",
 		CreatedAt: now, SentAt: now, ExpiresAt: now.Add(inviteTTL),
 	}}, nil); err != nil {
 		t.Fatal(err)
@@ -206,5 +206,5 @@ func TestUnusedFeaturesKeptWhereProposed(t *testing.T) {
 	checkShown(t, "home", home, true, "Break-glass cards", "New card", "Make a card that opens one app for whoever carries it.", "Invite someone")
 	checkShown(t, "home", home, false, "a room or a laboratory")
 	checkShown(t, "apps", page(t, c, "/admin/apps"), true, "Reach, from the most people to the fewest", "Anyone carrying a break-glass card", "Anyone with an email address")
-	checkShown(t, "caffeine", page(t, c, "/admin/apps/caffeine"), true, "Guests", "Invite by email")
+	checkShown(t, "canteen", page(t, c, "/admin/apps/canteen"), true, "Guests", "Invite by email")
 }

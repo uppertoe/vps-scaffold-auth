@@ -19,13 +19,13 @@ func TestEndedPersonHoldsNothing(t *testing.T) {
 	// Standard build only: uses the admin pages, which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, c := appsAdmin(t)
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignPerson, Ref: "ended@example.com",
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignPerson, Ref: "ended@example.com",
 		How: store.AssignedByAdmin, Until: srv.now().Add(-time.Hour)})
 	body := html.UnescapeString(c.get("/admin/apps", nil).Body.String())
-	if !strings.Contains(body, ">caffeine</a>, so nobody can reach it.") {
+	if !strings.Contains(body, ">canteen</a>, so nobody can reach it.") {
 		t.Error("an app held only by an ended person is not reported as closed")
 	}
-	page := html.UnescapeString(c.get("/admin/apps/caffeine", nil).Body.String())
+	page := html.UnescapeString(c.get("/admin/apps/canteen", nil).Body.String())
 	roles := page[strings.Index(page, `id="roles"`):strings.Index(page, `id="people"`)]
 	if strings.Contains(roles, "One person") || !strings.Contains(roles, "Closed") {
 		t.Error("the role row counts the ended person")
@@ -44,7 +44,7 @@ func TestOverviewTokensCappedAndMatched(t *testing.T) {
 	srv, _, c := appsAdmin(t)
 	for _, g := range []string{"a-staff", "b-staff", "c-staff", "d-staff", "e-staff"} {
 		mustDomainGroup(t, srv, g, g+".example.org")
-		mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: g})
+		mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: g})
 	}
 	body := html.UnescapeString(c.get("/admin/apps", nil).Body.String())
 	if n := strings.Count(body, " capped"); n != 2 || !strings.Contains(body, ">+2 more</button>") {
@@ -133,7 +133,7 @@ func TestOverviewAgreesWithTheOtherPages(t *testing.T) {
 	openInvitation(t, srv, "k.lee@metro.example", srv.now().Add(-8*24*time.Hour))
 	body := html.UnescapeString(c.get("/admin/", nil).Body.String())
 	for _, want := range []string{
-		"Nobody can reach caffeine.",
+		"Nobody can reach canteen.",
 		"k.lee@metro.example has not accepted the invitation to Fellowship enquiries.",
 	} {
 		if !strings.Contains(body, want) {
@@ -159,7 +159,7 @@ func TestDomainRemovalAndDeleteConfirmations(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignDomainGroup, Ref: "rdh-staff"})
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "rdh-staff"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: "rdh-staff"})
 	page := html.UnescapeString(c.get("/admin/groups/rdh-staff", nil).Body.String())
 	if strings.Contains(page, `action="/admin/groups/rdh-staff/domains/delete"`) {
 		t.Error("Remove acts without a confirmation")
@@ -168,7 +168,7 @@ func TestDomainRemovalAndDeleteConfirmations(t *testing.T) {
 		t.Error("the delete confirmation does not say the group holds roles, or still offers to delete it")
 	}
 	page = html.UnescapeString(c.get("/admin/groups/rdh-staff?remove=rdh.org.example", nil).Body.String())
-	want := fmt.Sprintf(msgDomainRemoveHolds, "RDH staff", "two roles", "caffeine and Fellowship enquiries") + " " +
+	want := fmt.Sprintf(msgDomainRemoveHolds, "RDH staff", "two roles", "canteen and Fellowship enquiries") + " " +
 		fmt.Sprintf(msgDomainRemoveLast, "rdh.org.example", "rdh.org.example", "RDH staff")
 	if !strings.Contains(page, want) || !strings.Contains(page, `action="/admin/groups/rdh-staff/domains/delete"`) {
 		t.Errorf("the removal confirmation lacks %q, or its button", want)
@@ -196,7 +196,7 @@ func TestOutsideListMemberIsMarkedEvenWithARole(t *testing.T) {
 	if !strings.Contains(page, "not staff") {
 		t.Error("a member of a list with no role is not marked")
 	}
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignList, Ref: "relievers"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignList, Ref: "relievers"})
 	page = c.get("/admin/groups/relievers", nil).Body.String()
 	// The person signs in as a member through the role, and older guards
 	// treat a member as a guest: this membership still admits them wherever

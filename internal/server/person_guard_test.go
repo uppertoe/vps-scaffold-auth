@@ -143,12 +143,12 @@ func TestVerifyNamesACardReader(t *testing.T) {
 func TestPersonGuardIgnoresTheNetworkForASession(t *testing.T) {
 	srv, sender := rolesServer(t, "rdh=10.0.0.0/8")
 	mustDomainGroup(t, srv, "staff", "example.com")
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignGuests})
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignGuests})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
 	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
 
 	guest := newClient(t, srv.Handler()) // inside the network
-	loginAs(t, guest, sender, "stranger@gmail.com", url.Values{"rd": {"https://caffeine.example.com/"}})
+	loginAs(t, guest, sender, "stranger@gmail.com", url.Values{"rd": {"https://canteen.example.com/"}})
 	if rec := guest.get("/verify", roleGuard("nd", "")); rec.Code != http.StatusOK {
 		t.Fatalf("a guest inside the network at the ordinary guard = %d, want 200", rec.Code)
 	}

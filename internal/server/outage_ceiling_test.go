@@ -113,8 +113,8 @@ func newOutageRig(t *testing.T) *outageRig {
 	t.Helper()
 	srv, sender := rolesServer(t, "rdh=10.0.0.0/8")
 	mustDomainGroup(t, srv, "staff", "example.com")
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "admin", Kind: store.AssignPerson, Ref: "user@example.com", How: store.AssignedByAdmin})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "admin", Kind: store.AssignPerson, Ref: "user@example.com", How: store.AssignedByAdmin})
 	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
 	o := &outageRig{srv: srv, sender: sender, clock: time.Now().Truncate(time.Second), logs: proclogtest.Capture(t), t: t}
 	srv.now = func() time.Time { return o.clock }
@@ -123,8 +123,8 @@ func newOutageRig(t *testing.T) *outageRig {
 	o.person = mintSession(t, srv, session.Identity{Email: "user@example.com", Groups: "user"}, 24*time.Hour)
 	o.anon = newClient(t, srv.Handler())
 	o.guards = map[string]map[string]string{
-		"a person":         roleGuard("caffeine", ""),
-		"a role guard":     roleGuard("caffeine", "admin"),
+		"a person":         roleGuard("canteen", ""),
+		"a role guard":     roleGuard("canteen", "admin"),
 		"a network reader": roleGuard("nd", ""),
 	}
 	return o

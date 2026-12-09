@@ -25,8 +25,8 @@ const testAppRolesWithPaths = "enquiries\tuser\tUser\tenquiries.{$DOMAIN}\n" +
 	"@open\tenquiries\t/ /faq\tRead before signing in\n" +
 	"@path\tenquiries\t/admin/*\tadmin\n" +
 	"@path\tenquiries\t*\tuser\n" +
-	"caffeine\tuser\tUser\tcaffeine.{$DOMAIN}\n" +
-	"@path\tcaffeine\t*\tuser\n"
+	"canteen\tuser\tUser\tcanteen.{$DOMAIN}\n" +
+	"@path\tcanteen\t*\tuser\n"
 
 // appsAdmin is a server with the manifest above, a network "RDH", two
 // administrators, and a client signed in as the first.
@@ -86,7 +86,7 @@ func TestAppsOverview(t *testing.T) {
 	body := html.UnescapeString(rec.Body.String())
 	for _, want := range []string{
 		"Each app's roles, and who holds them.",
-		"Nobody holds the User role in ", ">caffeine</a>, so nobody can reach it.",
+		"Nobody holds the User role in ", ">canteen</a>, so nobody can reach it.",
 		"Nobody holds this role.", "Closed", "Everything else", "/admin/*", "One open to everyone",
 		"Reach, from the most people to the fewest", "Anyone on the RDH network",
 	} {
@@ -108,9 +108,9 @@ func TestAppsOverview(t *testing.T) {
 		t.Errorf("the person view does not say what the address can open")
 	}
 	// The filter keeps matching apps only.
-	body = c.get("/admin/apps?q=caff", nil).Body.String()
-	if strings.Contains(body, "Fellowship enquiries</b>") || !strings.Contains(body, "caffeine</b>") {
-		t.Error("filter did not keep caffeine alone")
+	body = c.get("/admin/apps?q=cant", nil).Body.String()
+	if strings.Contains(body, "Fellowship enquiries</b>") || !strings.Contains(body, "canteen</b>") {
+		t.Error("filter did not keep canteen alone")
 	}
 }
 
@@ -308,9 +308,9 @@ func TestDeleteGroupThatHoldsRolesIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignList, Ref: "exec"})
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignList, Ref: "exec"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignList, Ref: "exec"})
 	page := c.get("/admin/groups/exec", nil).Body.String()
-	for _, want := range []string{"Roles this group holds", "Fellowship enquiries: Administrator", "caffeine: User", "Give a role with Give access, or on an app's page. A change to this group affects every role listed here."} {
+	for _, want := range []string{"Roles this group holds", "Fellowship enquiries: Administrator", "canteen: User", "Give a role with Give access, or on an app's page. A change to this group affects every role listed here."} {
 		if !strings.Contains(html.UnescapeString(page), want) {
 			t.Errorf("group page lacks %q", want)
 		}
@@ -364,7 +364,7 @@ func TestDomainGroupPages(t *testing.T) {
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "hotmail.com is a public email service") {
 		t.Errorf("webmail domain = %d", rec.Code)
 	}
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "metro-staff"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: "metro-staff"})
 	srv.roleData(ctx)
 	sender.reset()
 	clearNotices(sender, 1) // the email about creating the group
@@ -380,7 +380,7 @@ func TestDomainGroupPages(t *testing.T) {
 		t.Errorf("emails = %+v", mail)
 	}
 	page = html.UnescapeString(c.get("/admin/groups/metro-staff", nil).Body.String())
-	for _, want := range []string{"Organisation", "@metro.edu.example", "@metrohealth.example", "Add the domain", "caffeine: User"} {
+	for _, want := range []string{"Organisation", "@metro.edu.example", "@metrohealth.example", "Add the domain", "canteen: User"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("domain group page lacks %q", want)
 		}

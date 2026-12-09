@@ -107,7 +107,7 @@ func TestAdmissionRecordsRoleUseOncePerDay(t *testing.T) {
 			t.Fatalf("verify = %d, want 200", rec.Code)
 		}
 	}
-	wantDenied(t, "another app", c.get("/verify", roleGuard("caffeine", "")))
+	wantDenied(t, "another app", c.get("/verify", roleGuard("canteen", "")))
 	if n := cs.writes.Load(); n != 1 {
 		t.Errorf("writes after three admissions and a refusal = %d, want 1", n)
 	}
@@ -115,7 +115,7 @@ func TestAdmissionRecordsRoleUseOncePerDay(t *testing.T) {
 	if err != nil || !last.Equal(base) {
 		t.Errorf("last use = %v, %v; want %v", last, err, base)
 	}
-	if last, _ := srv.store.LastRoleUse(context.Background(), "p@metro.example", "caffeine"); !last.IsZero() {
+	if last, _ := srv.store.LastRoleUse(context.Background(), "p@metro.example", "canteen"); !last.IsZero() {
 		t.Errorf("a refusal was recorded as use: %v", last)
 	}
 	// The next day is written again.
@@ -341,7 +341,7 @@ func TestOnlyPersonGrantsAreReviewed(t *testing.T) {
 		{App: "enquiries", Role: "admin", Kind: store.AssignDomainGroup, Ref: "metro"},
 		{App: "enquiries", Role: "user", Kind: store.AssignList, Ref: "fellows"},
 		{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"},
-		{App: "caffeine", Role: "user", Kind: store.AssignGuests},
+		{App: "canteen", Role: "user", Kind: store.AssignGuests},
 	}
 	for _, a := range others {
 		mustAssign(t, srv, a)
@@ -410,7 +410,7 @@ func TestAccessSummary(t *testing.T) {
 	mustAssign(t, srv, gone)
 	runAt(srv, base.Add(166*day))
 	// Due: a grant given later, noticed in the week of the first removal.
-	soon := personGrant("caffeine", "user", "soon@metro.example")
+	soon := personGrant("canteen", "user", "soon@metro.example")
 	mustAssign(t, srv, soon)
 	if err := srv.store.RecordRoleUse(context.Background(), soon.Ref, soon.App, base.Add(15*day)); err != nil {
 		t.Fatal(err)
@@ -430,10 +430,10 @@ func TestAccessSummary(t *testing.T) {
 	last := got[len(got)-1]
 	for _, want := range []string{
 		"The gateway removed these roles this week, because the people who held them had not used the app for 180 days:\n- gone@metro.example · enquiries · Administrator\n",
-		"These roles will be removed on the date shown unless the person uses the app before then:\n- soon@metro.example · caffeine · User · " + srv.longDate(base.Add(195*day)) + "\n",
+		"These roles will be removed on the date shown unless the person uses the app before then:\n- soon@metro.example · canteen · User · " + srv.longDate(base.Add(195*day)) + "\n",
 		"These people and groups hold each app's roles:\n",
 		"- enquiries · User · ",
-		"- caffeine · User · soon@metro.example\n",
+		"- canteen · User · soon@metro.example\n",
 		"Open the Apps page: https://auth.example.com/admin/apps\n",
 	} {
 		if !strings.Contains(last.Text, want) {

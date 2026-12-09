@@ -129,8 +129,8 @@ func TestAssertionForAPersonAndANetwork(t *testing.T) {
 	srv, sender := rolesServer(t, "rdh=10.0.0.0/8")
 	withSigner(t, srv)
 	mustDomainGroup(t, srv, "staff", "example.com")
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "admin", Kind: store.AssignPerson, Ref: "user@example.com", How: store.AssignedByAdmin})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "admin", Kind: store.AssignPerson, Ref: "user@example.com", How: store.AssignedByAdmin})
 	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
 
 	fixedClock(srv)
@@ -139,19 +139,19 @@ func TestAssertionForAPersonAndANetwork(t *testing.T) {
 	if c["sub"] != "" || c["reader"] != "network" || c["roles"] != "user" {
 		t.Errorf("a network reader's claims = %v", c)
 	}
-	noAssertion(t, "no session, no network role", anon.get("/verify", roleGuard("caffeine", "")))
-	noAssertion(t, "no app named", anon.get("/verify", map[string]string{"X-Forwarded-Host": "caffeine.example.com"}))
+	noAssertion(t, "no session, no network role", anon.get("/verify", roleGuard("canteen", "")))
+	noAssertion(t, "no app named", anon.get("/verify", map[string]string{"X-Forwarded-Host": "canteen.example.com"}))
 
 	p := newClient(t, srv.Handler())
 	loginAs(t, p, sender, "user@example.com", nil)
-	c = checkAssertion(t, "a person", srv, p.get("/verify", roleGuard("caffeine", "admin")), "caffeine")
+	c = checkAssertion(t, "a person", srv, p.get("/verify", roleGuard("canteen", "admin")), "canteen")
 	if c["sub"] != "user@example.com" || c["reader"] != "person" || !strings.Contains(c["roles"].(string), "admin") {
 		t.Errorf("a person's claims = %v", c)
 	}
-	checkAssertion(t, "a person through the person guard", srv, p.get("/verify", personGuard("caffeine", "")), "caffeine")
+	checkAssertion(t, "a person through the person guard", srv, p.get("/verify", personGuard("canteen", "")), "canteen")
 	noAssertion(t, "a person refused by an app", p.get("/verify", roleGuard("enquiries", "")))
 	noAssertion(t, "a person at an undeclared role", p.get("/verify", roleGuard("nd", "admin")))
-	noAssertion(t, "a guard on another app's host", p.get("/verify", map[string]string{"X-Auth-App": "caffeine", "X-Forwarded-Host": "nd.example.com"}))
+	noAssertion(t, "a guard on another app's host", p.get("/verify", map[string]string{"X-Auth-App": "canteen", "X-Forwarded-Host": "nd.example.com"}))
 }
 
 // A break-glass card is a card in its own app; a person guard refuses it.
@@ -199,10 +199,10 @@ func TestNoSigningKeyNoAssertion(t *testing.T) {
 		t.Fatal("a signer without AUTH_SIGNING_KEY")
 	}
 	mustDomainGroup(t, srv, "staff", "example.com")
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
-	rec := c.get("/verify", roleGuard("caffeine", ""))
+	rec := c.get("/verify", roleGuard("canteen", ""))
 	if v := rec.Result().Header.Values("Remote-Assertion"); rec.Code != http.StatusOK || len(v) != 1 || v[0] != "" {
 		t.Errorf("without a key: %d with Remote-Assertion %q, want 200 and one empty value", rec.Code, v)
 	}

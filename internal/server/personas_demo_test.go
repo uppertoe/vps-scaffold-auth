@@ -31,7 +31,7 @@ const (
 	personasToken     = "the-front-desk-token-0123456789abcdef"
 	personasNextToken = "the-next-front-desk-token-fedcba9876543210"
 	frontDesk         = "172.30.0.5:40000"
-	personasRoleMap   = "member\tcaffeine\tuser\nvolunteer\tcaffeine\tuser\nvolunteer\tenquiries\tuser\nadmin\tcaffeine\tadmin\n"
+	personasRoleMap   = "member\tcanteen\tuser\nvolunteer\tcanteen\tuser\nvolunteer\tenquiries\tuser\nadmin\tcanteen\tadmin\n"
 )
 
 func hashOf(tok string) string {
@@ -247,7 +247,7 @@ func TestPersonasAreMade(t *testing.T) {
 				roles = append(roles, a.App+":"+a.Role)
 			}
 		}
-		wantRoles := map[string]string{"Alex Morgan": "caffeine:user", "Jamie Chen": "caffeine:user enquiries:user", "Taylor Reid": "caffeine:admin"}[p.Name]
+		wantRoles := map[string]string{"Alex Morgan": "canteen:user", "Jamie Chen": "canteen:user enquiries:user", "Taylor Reid": "canteen:admin"}[p.Name]
 		if strings.Join(roles, " ") != wantRoles {
 			t.Errorf("%s holds %v, want %s", p.Name, roles, wantRoles)
 		}
@@ -315,13 +315,13 @@ func countTeams(t *testing.T, st *store.SQLite) int {
 // that is not a persona, refuses the API.
 func TestPersonaRoleMapIsChecked(t *testing.T) {
 	for name, m := range map[string]string{
-		"an undeclared app":   "member\tnosuch\tuser\nvolunteer\tcaffeine\tuser\nadmin\tcaffeine\tadmin\n",
-		"an undeclared role":  "member\tcaffeine\towner\nvolunteer\tcaffeine\tuser\nadmin\tcaffeine\tadmin\n",
-		"a card role":         "member\tcaffeine\tuser\nvolunteer\tcaffeine\tuser\nadmin\tcaffeine\temergency\n",
-		"not a persona":       "boss\tcaffeine\tadmin\nmember\tcaffeine\tuser\nvolunteer\tcaffeine\tuser\nadmin\tcaffeine\tadmin\n",
-		"a persona with none": "member\tcaffeine\tuser\nvolunteer\tcaffeine\tuser\n",
+		"an undeclared app":   "member\tnosuch\tuser\nvolunteer\tcanteen\tuser\nadmin\tcanteen\tadmin\n",
+		"an undeclared role":  "member\tcanteen\towner\nvolunteer\tcanteen\tuser\nadmin\tcanteen\tadmin\n",
+		"a card role":         "member\tcanteen\tuser\nvolunteer\tcanteen\tuser\nadmin\tcanteen\temergency\n",
+		"not a persona":       "boss\tcanteen\tadmin\nmember\tcanteen\tuser\nvolunteer\tcanteen\tuser\nadmin\tcanteen\tadmin\n",
+		"a persona with none": "member\tcanteen\tuser\nvolunteer\tcanteen\tuser\n",
 	} {
-		srv, _ := rolesServerWithManifest(t, testAppRoles+"caffeine\temergency\tEmergency\tcaffeine.{$DOMAIN}\n@card-role\tcaffeine\temergency\n")
+		srv, _ := rolesServerWithManifest(t, testAppRoles+"canteen\temergency\tEmergency\tcanteen.{$DOMAIN}\n@card-role\tcanteen\temergency\n")
 		demoPersonaSettings(t, srv.cfg, m)
 		st := srv.store.(*store.SQLite)
 		if _, err := srv.NewPersonas(st, restoreguard.Open("", st, time.Now)); err == nil {
@@ -353,7 +353,7 @@ func TestPersonasRevocation(t *testing.T) {
 	w.signInPersona(t, ca, a, 0)
 	w.signInPersona(t, cb, b, 0)
 	teamOf := func(c *client) string {
-		rec := c.get("/verify", roleGuard("caffeine", ""))
+		rec := c.get("/verify", roleGuard("canteen", ""))
 		if rec.Code != http.StatusOK {
 			return ""
 		}
@@ -392,7 +392,7 @@ func TestPersonasRevocation(t *testing.T) {
 			t.Error("a session row of team A is still stored after the revocation")
 		}
 	}
-	wantLogin(t, "A's session after the revocation", ca.get("/verify", roleGuard("caffeine", "")))
+	wantLogin(t, "A's session after the revocation", ca.get("/verify", roleGuard("canteen", "")))
 	w.ownPost(pending, "/verify-code", url.Values{"code": {code}, "rd": {testRD}})
 	for _, x := range w.srv.live.byID {
 		if x.Email == a.Personas[1].Address {
@@ -454,7 +454,7 @@ func TestPersonasRevocationRacesASignIn(t *testing.T) {
 				t.Fatalf("run %d: a retired persona has a live session", i)
 			}
 		}
-		if rec := c.get("/verify", roleGuard("caffeine", "")); rec.Code == http.StatusOK {
+		if rec := c.get("/verify", roleGuard("canteen", "")); rec.Code == http.StatusOK {
 			t.Fatalf("run %d: the retired persona was admitted", i)
 		}
 	}

@@ -44,19 +44,19 @@ func noteClaims(t *testing.T, c *NoteCache, tok string) Claims {
 func TestNoteCacheKeyIsTheClaims(t *testing.T) {
 	c := testCache(t)
 	now := time.Unix(1_800_000_000, 0)
-	first := mustMint(c.Mint("caffeine", "amy@example.com", "user", "person", "", now))
-	if again := mustMint(c.Mint("caffeine", "amy@example.com", "user", "person", "", now.Add(10*time.Second))); again != first {
+	first := mustMint(c.Mint("canteen", "amy@example.com", "user", "person", "", now))
+	if again := mustMint(c.Mint("canteen", "amy@example.com", "user", "person", "", now.Add(10*time.Second))); again != first {
 		t.Fatal("the same claims 10 seconds later were signed again")
 	}
 	changes := []struct {
 		name                    string
 		aud, sub, roles, reader string
 	}{
-		{"a role given", "caffeine", "amy@example.com", "user,admin", "person"},
-		{"a role taken", "caffeine", "amy@example.com", "", "person"},
+		{"a role given", "canteen", "amy@example.com", "user,admin", "person"},
+		{"a role taken", "canteen", "amy@example.com", "", "person"},
 		{"another app", "nd", "amy@example.com", "user", "person"},
-		{"another person", "caffeine", "bob@example.com", "user", "person"},
-		{"another kind of reader", "caffeine", "amy@example.com", "user", "card"},
+		{"another person", "canteen", "bob@example.com", "user", "person"},
+		{"another kind of reader", "canteen", "amy@example.com", "user", "card"},
 	}
 	for _, ch := range changes {
 		tok := mustMint(c.Mint(ch.aud, ch.sub, ch.roles, ch.reader, "", now.Add(10*time.Second)))
@@ -69,7 +69,7 @@ func TestNoteCacheKeyIsTheClaims(t *testing.T) {
 			t.Errorf("%s: claims %+v", ch.name, cl)
 		}
 	}
-	if again := mustMint(c.Mint("caffeine", "amy@example.com", "user", "person", "", now.Add(20*time.Second))); again != first {
+	if again := mustMint(c.Mint("canteen", "amy@example.com", "user", "person", "", now.Add(20*time.Second))); again != first {
 		t.Error("the first claims' note was lost when other claims were signed")
 	}
 }
@@ -79,21 +79,21 @@ func TestNoteCacheKeyIsTheClaims(t *testing.T) {
 func TestNoteCacheReuseWindow(t *testing.T) {
 	c := testCache(t)
 	now := time.Unix(1_800_000_000, 0)
-	first := mustMint(c.Mint("caffeine", "amy@example.com", "user", "person", "", now))
-	if got := mustMint(c.Mint("caffeine", "amy@example.com", "user", "person", "", now.Add(45*time.Second))); got != first {
+	first := mustMint(c.Mint("canteen", "amy@example.com", "user", "person", "", now))
+	if got := mustMint(c.Mint("canteen", "amy@example.com", "user", "person", "", now.Add(45*time.Second))); got != first {
 		t.Error("with exactly 15 seconds left, the note was signed again")
 	}
-	later := mustMint(c.Mint("caffeine", "amy@example.com", "user", "person", "", now.Add(45*time.Second+time.Millisecond)))
+	later := mustMint(c.Mint("canteen", "amy@example.com", "user", "person", "", now.Add(45*time.Second+time.Millisecond)))
 	if later == first {
 		t.Fatal("with less than 15 seconds left, the note was sent again")
 	}
 	if cl := noteClaims(t, c, later); cl.Iat != now.Unix()+45 || cl.Exp != now.Unix()+105 {
 		t.Errorf("the new note's iat %d, exp %d", cl.Iat, cl.Exp)
 	}
-	if got := mustMint(c.Mint("caffeine", "amy@example.com", "user", "person", "", now.Add(50*time.Second))); got != later {
+	if got := mustMint(c.Mint("canteen", "amy@example.com", "user", "person", "", now.Add(50*time.Second))); got != later {
 		t.Error("the new note was not kept")
 	}
-	if got := mustMint(c.Mint("caffeine", "amy@example.com", "user", "person", "", now.Add(44*time.Second))); got == later {
+	if got := mustMint(c.Mint("canteen", "amy@example.com", "user", "person", "", now.Add(44*time.Second))); got == later {
 		t.Error("a note was sent at a time before its iat")
 	}
 }
@@ -108,34 +108,34 @@ func TestNoteCacheIsBounded(t *testing.T) {
 	c := testCache(t)
 	now := time.Unix(1_800_000_000, 0)
 	for i := range NoteCacheSize {
-		mustMint(c.Mint("caffeine", fmt.Sprintf("p%d@example.com", i), "user", "person", "", now))
+		mustMint(c.Mint("canteen", fmt.Sprintf("p%d@example.com", i), "user", "person", "", now))
 	}
 	if c.Len() != NoteCacheSize {
 		t.Fatalf("%d notes after %d identities", c.Len(), NoteCacheSize)
 	}
-	extra := mustMint(c.Mint("caffeine", "extra@example.com", "user", "person", "", now))
+	extra := mustMint(c.Mint("canteen", "extra@example.com", "user", "person", "", now))
 	if c.Len() != NoteCacheSize {
 		t.Errorf("a full cache grew to %d", c.Len())
 	}
 	if cl := noteClaims(t, c, extra); cl.Sub != "extra@example.com" {
 		t.Errorf("the unstored note's claims %+v", cl)
 	}
-	if again := mustMint(c.Mint("caffeine", "extra@example.com", "user", "person", "", now)); again == extra {
+	if again := mustMint(c.Mint("canteen", "extra@example.com", "user", "person", "", now)); again == extra {
 		t.Error("the note signed while the cache was full was stored")
 	}
 	// A note already held is replaced in place when it is renewed.
-	mustMint(c.Mint("caffeine", "p0@example.com", "user", "person", "", now.Add(46*time.Second)))
+	mustMint(c.Mint("canteen", "p0@example.com", "user", "person", "", now.Add(46*time.Second)))
 	if c.Len() != NoteCacheSize {
 		t.Errorf("renewing a held note left %d", c.Len())
 	}
 	// Every note but p0's has expired 60 seconds on: a new identity sweeps
 	// them out and is stored.
 	late := now.Add(61 * time.Second)
-	tok := mustMint(c.Mint("caffeine", "late@example.com", "user", "person", "", late))
+	tok := mustMint(c.Mint("canteen", "late@example.com", "user", "person", "", late))
 	if c.Len() != 2 {
 		t.Errorf("after the sweep, %d notes, want p0's and the new one", c.Len())
 	}
-	if again := mustMint(c.Mint("caffeine", "late@example.com", "user", "person", "", late)); again != tok {
+	if again := mustMint(c.Mint("canteen", "late@example.com", "user", "person", "", late)); again != tok {
 		t.Error("the note signed after the sweep was not stored")
 	}
 }
@@ -157,9 +157,9 @@ func TestNoteCacheSignsOnceForConcurrentMisses(t *testing.T) {
 	toks := make(chan string, callers+1)
 	var wg sync.WaitGroup
 	for range callers {
-		wg.Go(func() { toks <- mustMint(c.Mint("caffeine", "amy@example.com", "user", "person", "", now)) })
+		wg.Go(func() { toks <- mustMint(c.Mint("canteen", "amy@example.com", "user", "person", "", now)) })
 	}
-	wg.Go(func() { toks <- mustMint(c.Mint("caffeine", "bob@example.com", "user", "person", "", now)) })
+	wg.Go(func() { toks <- mustMint(c.Mint("canteen", "bob@example.com", "user", "person", "", now)) })
 	// Wait until every caller is either signing or waiting on a flight.
 	deadline := time.Now().Add(5 * time.Second)
 	for signs.Load() < 2 && time.Now().Before(deadline) {
@@ -193,13 +193,13 @@ func TestNoteCacheFlightThatPanics(t *testing.T) {
 	c.mint = func(string, string, string, string, string, time.Time) (string, error) { panic("signing failed") }
 	func() {
 		defer func() { _ = recover() }()
-		mustMint(c.Mint("caffeine", "amy@example.com", "user", "person", "", time.Unix(1_800_000_000, 0)))
+		mustMint(c.Mint("canteen", "amy@example.com", "user", "person", "", time.Unix(1_800_000_000, 0)))
 	}()
 	c.mint = sign
 	if len(c.flights) != 0 {
 		t.Fatal("a failed flight was left behind")
 	}
-	if tok := mustMint(c.Mint("caffeine", "amy@example.com", "user", "person", "", time.Unix(1_800_000_000, 0))); tok == "" {
+	if tok := mustMint(c.Mint("canteen", "amy@example.com", "user", "person", "", time.Unix(1_800_000_000, 0))); tok == "" {
 		t.Fatal("no note after a failed flight")
 	}
 }

@@ -71,7 +71,7 @@ func TestDecisionLogCoversEveryReader(t *testing.T) {
 	srv, _ := rolesServer(t, "rdh=10.0.0.0/8")
 	logs := withDecisionLog(t, srv)
 	mustDomainGroup(t, srv, "staff", "example.com")
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignPerson, Ref: "outsider@other.org", How: store.AssignedByAdmin})
 	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
 	person := mintSession(t, srv, session.Identity{Email: "nurse@example.com", Groups: "user"}, time.Hour)
@@ -84,23 +84,23 @@ func TestDecisionLogCoversEveryReader(t *testing.T) {
 			t.Fatalf("%s: %d, want %d", what, got, want)
 		}
 	}
-	status("person, own role", person.get("/verify", roleGuard("caffeine", "")), http.StatusOK)
-	status("person, no role", person.get("/verify", roleGuard("caffeine", "admin")), http.StatusFound)
+	status("person, own role", person.get("/verify", roleGuard("canteen", "")), http.StatusOK)
+	status("person, no role", person.get("/verify", roleGuard("canteen", "admin")), http.StatusFound)
 	status("member, own role", member.get("/verify", roleGuard("enquiries", "")), http.StatusOK)
-	status("member, no role", member.get("/verify", roleGuard("caffeine", "")), http.StatusFound)
+	status("member, no role", member.get("/verify", roleGuard("canteen", "")), http.StatusFound)
 	status("anonymous, network role", anon.get("/verify", roleGuard("nd", "")), http.StatusOK)
-	status("anonymous, no network role", anon.get("/verify", roleGuard("caffeine", "")), http.StatusFound)
-	status("person, no app", person.get("/verify", map[string]string{"X-Forwarded-Host": "caffeine.example.com"}), http.StatusFound)
+	status("anonymous, no network role", anon.get("/verify", roleGuard("canteen", "")), http.StatusFound)
+	status("person, no app", person.get("/verify", map[string]string{"X-Forwarded-Host": "canteen.example.com"}), http.StatusFound)
 	status("person, undeclared role", person.get("/verify", roleGuard("nd", "admin")), http.StatusFound)
 
 	recs := decisionRecords(t, srv, logs)
 	checkDecisions(t, recs, []wantDecision{
-		{"allow", "caffeine", "user", "person", "role", true},
-		{"deny", "caffeine", "admin", "person", "no_role", true},
+		{"allow", "canteen", "user", "person", "role", true},
+		{"deny", "canteen", "admin", "person", "no_role", true},
 		{"allow", "enquiries", "user", "member", "role", true},
-		{"deny", "caffeine", "user", "member", "no_role", true},
+		{"deny", "canteen", "user", "member", "no_role", true},
 		{"allow", "nd", "user", "anonymous", "network", false},
-		{"deny", "caffeine", "user", "anonymous", "sign_in", false},
+		{"deny", "canteen", "user", "anonymous", "sign_in", false},
 		{"deny", "", "", "person", "no_app", true},
 		{"deny", "nd", "admin", "person", "guard", true},
 	})
@@ -167,7 +167,7 @@ func TestDecisionLogOffByDefault(t *testing.T) {
 	if srv.decisions != nil || srv.cfg.LogDecisions {
 		t.Fatal("the decision log is on without LOG_DECISIONS")
 	}
-	if rec := newClient(t, srv.Handler()).get("/verify", roleGuard("caffeine", "")); rec.Code != http.StatusFound {
+	if rec := newClient(t, srv.Handler()).get("/verify", roleGuard("canteen", "")); rec.Code != http.StatusFound {
 		t.Errorf("/verify with no session = %d", rec.Code)
 	}
 }

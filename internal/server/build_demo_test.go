@@ -20,10 +20,10 @@ func TestDemoBuildRefusesATeamManifest(t *testing.T) {
 	dir := t.TempDir()
 	with := filepath.Join(dir, "with.tsv")
 	without := filepath.Join(dir, "without.tsv")
-	if err := os.WriteFile(with, []byte("caffeine\tuser\tUser\tcaffeine.{$DOMAIN}\nledger\tuser\tUser\tledger.{$DOMAIN}\n@team\tledger\n"), 0o600); err != nil {
+	if err := os.WriteFile(with, []byte("canteen\tuser\tUser\tcanteen.{$DOMAIN}\nledger\tuser\tUser\tledger.{$DOMAIN}\n@team\tledger\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(without, []byte("caffeine\tuser\tUser\tcaffeine.{$DOMAIN}\n"), 0o600); err != nil {
+	if err := os.WriteFile(without, []byte("canteen\tuser\tUser\tcanteen.{$DOMAIN}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := loadAppRoles(with, "example.com", nil); err == nil || !strings.Contains(err.Error(), "ledger declares @team") {

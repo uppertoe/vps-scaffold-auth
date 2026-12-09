@@ -30,9 +30,9 @@ func TestChoiceReturnsOnlyToTheApp(t *testing.T) {
 	loginAs(t, amy, sender, "amy@example.com", nil)
 	for rd, want := range map[string]string{
 		"https://ledger.example.com/reports":   "https://ledger.example.com/reports",
-		"https://caffeine.example.com/steal":   "https://ledger.example.com/",
+		"https://canteen.example.com/steal":    "https://ledger.example.com/",
 		"https://evil.example.net/":            "https://ledger.example.com/",
-		"//caffeine.example.com/":              "https://ledger.example.com/",
+		"//canteen.example.com/":               "https://ledger.example.com/",
 		"https://ledger.example.com.evil.net/": "https://ledger.example.com/",
 	} {
 		csrf := extractCSRF(t, amy.get("/team?app=ledger", nil).Body.String())
@@ -60,12 +60,12 @@ func TestOnlyAPersonChoosesATeam(t *testing.T) {
 	// A break-glass card's session, which the gateway reads as a session,
 	// is sent to sign in before its form token is looked at.
 	path := filepath.Join(t.TempDir(), "app-roles.tsv")
-	if err := os.WriteFile(path, []byte(teamAppRoles+"@path\tcaffeine\t*\tuser\n@card-page\tcaffeine\t/\tHome\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(teamAppRoles+"@path\tcanteen\t*\tuser\n@card-page\tcanteen\t/\tHome\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	srv2, _ := testServerWith(t, func(c *config.Config) { c.AppRolesFile = path })
 	card := newClient(t, srv2.Handler())
-	card.scan(mintCardAs(t, srv2, "Ward 4", "caffeine", "user"))
+	card.scan(mintCardAs(t, srv2, "Ward 4", "canteen", "user"))
 	if id := sessionOf(t, srv2, card); id == nil || id.Kind != session.KindBreakGlass {
 		t.Fatal("the card's scan started no card session")
 	}
@@ -124,7 +124,7 @@ func TestTeamInvitationGivesNoSignIn(t *testing.T) {
 	now := clk.Now()
 	invs := []store.Invitation{
 		{Email: "jo@partner.org", App: "ledger", Role: "user", TokenHash: otp.Hash("ledger-invite-token"), CreatedBy: "admin@example.com", CreatedAt: now, SentAt: now, ExpiresAt: now.Add(inviteTTL)},
-		{Email: "kim@partner.org", App: "caffeine", Role: "user", TokenHash: otp.Hash("caffeine-invite-token"), CreatedBy: "admin@example.com", CreatedAt: now, SentAt: now, ExpiresAt: now.Add(inviteTTL)},
+		{Email: "kim@partner.org", App: "canteen", Role: "user", TokenHash: otp.Hash("canteen-invite-token"), CreatedBy: "admin@example.com", CreatedAt: now, SentAt: now, ExpiresAt: now.Add(inviteTTL)},
 	}
 	if _, err := srv.store.CreateInvitations(context.Background(), invs, nil); err != nil {
 		t.Fatal(err)
@@ -144,7 +144,7 @@ func TestTeamInvitationGivesNoSignIn(t *testing.T) {
 	if rec := c.get("/invite/ledger-invite-token", nil); rec.Code != http.StatusNotFound {
 		t.Errorf("the @team invitation's link = %d, want 404", rec.Code)
 	}
-	if rec := c.get("/invite/caffeine-invite-token", nil); rec.Code != http.StatusOK {
+	if rec := c.get("/invite/canteen-invite-token", nil); rec.Code != http.StatusOK {
 		t.Errorf("the app-wide invitation's link = %d, want 200", rec.Code)
 	}
 }
@@ -180,7 +180,7 @@ func TestChoicePageRevealsNoApp(t *testing.T) {
 	amy := newClient(t, srv.Handler())
 	loginAs(t, amy, sender, "amy@example.com", nil)
 	var first string
-	for i, app := range []string{"ledger", "caffeine", "nowhere"} {
+	for i, app := range []string{"ledger", "canteen", "nowhere"} {
 		rec := amy.get("/team?app="+app, nil)
 		body := html.UnescapeString(rec.Body.String())
 		if rec.Code != http.StatusForbidden || !strings.Contains(body, msgTeamNoneTitle) || strings.Contains(body, app) {
@@ -197,7 +197,7 @@ func TestChoicePageRevealsNoApp(t *testing.T) {
 	loginAs(t, bob, sender, "bob@example.com", nil)
 	csrf := extractCSRF(t, bob.get("/team?app=ledger", nil).Body.String())
 	var answers []string
-	for _, app := range []string{"ledger", "caffeine"} {
+	for _, app := range []string{"ledger", "canteen"} {
 		rec := bob.postForm("/team", url.Values{"csrf": {csrf}, "app": {app}, "team": {"east"}})
 		answers = append(answers, strings.ReplaceAll(rec.Body.String(), app, "APP"))
 		if rec.Code != http.StatusForbidden {

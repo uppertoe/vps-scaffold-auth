@@ -21,7 +21,7 @@ import (
 
 // teamAppRoles adds two @team apps to the test manifest: ledger, with a User
 // and an Administrator role and an admin area, and atlas, with a User role
-// only. caffeine and the others stay app-wide.
+// only. canteen and the others stay app-wide.
 const teamAppRoles = testAppRoles +
 	"ledger\tuser\tUser\tledger.{$DOMAIN}\n" +
 	"ledger\tadmin\tAdministrator\tledger.{$DOMAIN}\n" +
@@ -267,7 +267,7 @@ func TestForgedChoiceIsRefused(t *testing.T) {
 		{"a team held by someone else", "ledger", "east"},
 		{"another app's team", "ledger", "west"},
 		{"a team that does not exist", "ledger", "nowhere"},
-		{"an app that does not use teams", "caffeine", "north"},
+		{"an app that does not use teams", "canteen", "north"},
 	} {
 		rec := amy.postForm("/team", url.Values{"csrf": {csrf}, "app": {tc.app}, "team": {tc.team}})
 		if rec.Code != http.StatusForbidden && rec.Code != http.StatusNotFound {
@@ -322,7 +322,7 @@ func TestSwitchNeedsTheFormToken(t *testing.T) {
 	}
 	token := extractCSRF(t, amy.get("/team?app=ledger", nil).Body.String())
 	cross := amy.postWith("/team", url.Values{"csrf": {token}, "app": {"ledger"}, "team": {"south"}},
-		map[string]string{"Origin": "https://caffeine.example.com", "Sec-Fetch-Site": "same-site"})
+		map[string]string{"Origin": "https://canteen.example.com", "Sec-Fetch-Site": "same-site"})
 	if cross.Code != http.StatusForbidden {
 		t.Errorf("from another origin: status %d, want 403", cross.Code)
 	}
@@ -392,21 +392,21 @@ func TestAppWithoutTeamLineGetsNone(t *testing.T) {
 	mustTeam(t, srv, "ledger", "north")
 	mustMember(t, srv, "ledger", "north", "amy@example.com", time.Time{}, "user")
 	mustDomainGroup(t, srv, "staff", "example.com")
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
-	// A team row naming caffeine, as an app that has lost its @team
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
+	// A team row naming canteen, as an app that has lost its @team
 	// line would keep.
-	mustTeam(t, srv, "caffeine", "north")
-	mustMember(t, srv, "caffeine", "north", "amy@example.com", time.Time{}, "user")
+	mustTeam(t, srv, "canteen", "north")
+	mustMember(t, srv, "canteen", "north", "amy@example.com", time.Time{}, "user")
 	amy := newClient(t, srv.Handler())
 	loginAs(t, amy, sender, "amy@example.com", nil)
-	if _, ok := noteTeam(t, "caffeine", amy.get("/verify", roleGuard("caffeine", ""))); ok {
+	if _, ok := noteTeam(t, "canteen", amy.get("/verify", roleGuard("canteen", ""))); ok {
 		t.Error("an app without @team was sent a team")
 	}
 	wantTeam(t, "ledger", amy.get("/verify", roleGuard("ledger", "")), "north", "user")
 	var logs []string
 	srv.warnTeams(context.Background(), func(f string, a ...any) { logs = append(logs, f) })
 	if len(logs) != 1 || !strings.Contains(logs[0], "does not declare @team") {
-		t.Errorf("start-up warnings %q, want one about caffeine's kept teams", logs)
+		t.Errorf("start-up warnings %q, want one about canteen's kept teams", logs)
 	}
 }
 
@@ -487,12 +487,12 @@ func TestCardAndNetworkGetNoTeam(t *testing.T) {
 	srv, _, _ := teamServer(t, nil)
 	mustTeam(t, srv, "ledger", "north")
 	mustAssign(t, srv, store.RoleAssignment{App: "ledger", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
 	anon := newClient(t, srv.Handler())
 	if rec := anon.get("/verify", roleGuard("ledger", "")); rec.Code == http.StatusOK {
 		t.Errorf("a network reader was admitted to a @team app")
 	}
-	if _, ok := noteTeam(t, "a network reader elsewhere", anon.get("/verify", roleGuard("caffeine", ""))); ok {
+	if _, ok := noteTeam(t, "a network reader elsewhere", anon.get("/verify", roleGuard("canteen", ""))); ok {
 		t.Error("a network reader was sent a team")
 	}
 	// A card for the @team app, written to the store directly: the app
@@ -652,7 +652,7 @@ func TestAppWideGrantRefusedInTeamApp(t *testing.T) {
 	if _, _, ok := srv.inviteRole("ledger:user"); ok {
 		t.Error("an invitation to a @team app's role was accepted")
 	}
-	if _, _, ok := srv.inviteRole("caffeine:user"); !ok {
+	if _, _, ok := srv.inviteRole("canteen:user"); !ok {
 		t.Error("an invitation to an app-wide role was refused")
 	}
 	// The page shows the Teams section and no app-wide holders.
@@ -722,9 +722,9 @@ func TestRetiredIdNotReusable(t *testing.T) {
 		}
 	}
 	// A team in an app that does not use teams is refused.
-	form := url.Values{"csrf": {csrfOf(t, admin, "/admin/apps/caffeine")}, "id": {"north"}, "name": {"North"}}
-	if rec := admin.postForm("/admin/apps/caffeine/teams", form); rec.Code != http.StatusBadRequest {
-		t.Errorf("a team in caffeine: status %d, want 400", rec.Code)
+	form := url.Values{"csrf": {csrfOf(t, admin, "/admin/apps/canteen")}, "id": {"north"}, "name": {"North"}}
+	if rec := admin.postForm("/admin/apps/canteen/teams", form); rec.Code != http.StatusBadRequest {
+		t.Errorf("a team in canteen: status %d, want 400", rec.Code)
 	}
 }
 
@@ -782,7 +782,7 @@ func TestTeamAppGrantMakesNobodyStaff(t *testing.T) {
 	if srv.known(context.Background(), "jo@partner.org") {
 		t.Error("a domain group holding a @team app's role made its domain staff")
 	}
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "partners"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: "partners"})
 	if !srv.known(context.Background(), "jo@partner.org") {
 		t.Error("a domain group holding an app-wide role did not make its domain staff")
 	}

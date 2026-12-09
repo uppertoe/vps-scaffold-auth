@@ -41,20 +41,20 @@ func assertUntouched(t *testing.T, rec interface{ Result() *http.Response }, sen
 func TestBackToSignInFormSendsSignedInBrowserOn(t *testing.T) {
 	// Standard build only: signs in through /request, which the demonstration build closes.
 	standardOnly(t)
-	const caffeine = "https://caffeine.example.com/doses?x=1"
+	const canteen = "https://canteen.example.com/doses?x=1"
 	for _, p := range resentShapes {
 		for _, path := range []string{"/request", "/verify-code"} {
 			t.Run(p.name+" "+path, func(t *testing.T) {
 				srv, sender := testServer(t)
 				c := newClient(t, srv.Handler())
-				loginAs(t, c, sender, "user@example.com", url.Values{"rd": {caffeine}})
+				loginAs(t, c, sender, "user@example.com", url.Values{"rd": {canteen}})
 				before := c.cookies[session.SessionCookie].Value
 				sender.reset()
 
-				form := url.Values{"email": {"other@example.com"}, "code": {"000000"}, "rd": {caffeine}}
+				form := url.Values{"email": {"other@example.com"}, "code": {"000000"}, "rd": {canteen}}
 				rec := c.postWith(path, form, p.headers)
-				if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != caffeine {
-					t.Fatalf("%s = %d to %q, want 303 to %s", path, rec.Code, rec.Header().Get("Location"), caffeine)
+				if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != canteen {
+					t.Fatalf("%s = %d to %q, want 303 to %s", path, rec.Code, rec.Header().Get("Location"), canteen)
 				}
 				assertUntouched(t, rec, sender)
 				if c.cookies[session.SessionCookie].Value != before {
@@ -95,8 +95,8 @@ func TestBackToSignInFormTakesRDFromQuery(t *testing.T) {
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
-	rec := c.postWith("/request?rd="+url.QueryEscape("https://caffeine.example.com/"), url.Values{"email": {"user@example.com"}}, backFromApp)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "https://caffeine.example.com/" {
+	rec := c.postWith("/request?rd="+url.QueryEscape("https://canteen.example.com/"), url.Values{"email": {"user@example.com"}}, backFromApp)
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "https://canteen.example.com/" {
 		t.Fatalf("/request = %d to %q", rec.Code, rec.Header().Get("Location"))
 	}
 }
@@ -112,7 +112,7 @@ func TestBackToSignInFormWithoutSessionIsRefused(t *testing.T) {
 			c := newClient(t, srv.Handler())
 			sender.reset()
 			for _, path := range []string{"/request", "/verify-code", "/totp"} {
-				rec := c.postWith(path, url.Values{"email": {"user@example.com"}, "code": {"000000"}, "rd": {"https://caffeine.example.com/"}}, p.headers)
+				rec := c.postWith(path, url.Values{"email": {"user@example.com"}, "code": {"000000"}, "rd": {"https://canteen.example.com/"}}, p.headers)
 				if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "Please start from the sign-in page") {
 					t.Errorf("%s = %d, want the refusal page", path, rec.Code)
 				}
@@ -133,7 +133,7 @@ func TestBackToSignInFormWithEndedSessionIsRefused(t *testing.T) {
 	stale := c.cookies[session.SessionCookie]
 	c.postWith("/logout", nil, nil)
 	c.cookies[session.SessionCookie] = stale // the browser kept the old cookie
-	rec := c.postWith("/request", url.Values{"email": {"user@example.com"}, "rd": {"https://caffeine.example.com/"}}, backFromApp)
+	rec := c.postWith("/request", url.Values{"email": {"user@example.com"}, "rd": {"https://canteen.example.com/"}}, backFromApp)
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("/request with an ended session = %d, want 403", rec.Code)
 	}
@@ -154,7 +154,7 @@ func TestBackToSignInFormWithCardSessionIsRefused(t *testing.T) {
 	before := c.cookies[session.SessionCookie].Value
 	sender.reset()
 	for _, path := range []string{"/request", "/verify-code", "/totp"} {
-		rec := c.postWith(path, url.Values{"email": {"user@example.com"}, "code": {"000000"}, "rd": {"https://caffeine.example.com/"}}, backFromApp)
+		rec := c.postWith(path, url.Values{"email": {"user@example.com"}, "code": {"000000"}, "rd": {"https://canteen.example.com/"}}, backFromApp)
 		if rec.Code != http.StatusForbidden || !strings.Contains(rec.Body.String(), "Please start from the sign-in page") {
 			t.Errorf("%s = %d, want the refusal page", path, rec.Code)
 		}
@@ -193,8 +193,8 @@ func TestBackToTOTPForm(t *testing.T) {
 	srv2, sender2 := testServer(t)
 	c2 := newClient(t, srv2.Handler())
 	loginAs(t, c2, sender2, "admin@example.com", nil)
-	rec = c2.postWith("/totp", url.Values{"rd": {"https://caffeine.example.com/"}}, backFromApp)
-	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "https://caffeine.example.com/" {
+	rec = c2.postWith("/totp", url.Values{"rd": {"https://canteen.example.com/"}}, backFromApp)
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "https://canteen.example.com/" {
 		t.Fatalf("/totp with the tier = %d to %q", rec.Code, rec.Header().Get("Location"))
 	}
 }

@@ -25,7 +25,7 @@ import (
 // staffServer is a server shaped like the department's: app roles, route
 // manifests with application-role lists, a refused list in the settings, a
 // feed, a members reader, apply.example.com open to guests, and a domain
-// group "staff" carrying example.com and holding caffeine's User role, which
+// group "staff" carrying example.com and holding canteen's User role, which
 // makes example.com the staff domain. A second domain group, "partner",
 // carries partner.org and holds no role.
 func staffServer(t *testing.T, feedURL string) (*Server, *captureSender) {
@@ -48,7 +48,7 @@ func staffServer(t *testing.T, feedURL string) (*Server, *captureSender) {
 	openToGuestsForTest(t, srv, "apply")
 	mustDomainGroup(t, srv, "staff", "example.com")
 	mustDomainGroup(t, srv, "partner", "partner.org")
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
 	// insights-admins and rdh-advisers hold an Administrator role, so both
 	// are staff only.
 	for _, g := range []string{"insights-admins", "rdh-advisers"} {
@@ -60,12 +60,12 @@ func staffServer(t *testing.T, feedURL string) (*Server, *captureSender) {
 	return srv, sender
 }
 
-// partnerRole gives the partner domain group caffeine's User role, or takes
+// partnerRole gives the partner domain group canteen's User role, or takes
 // it away, through the store, and forgets the cached role data as the app
 // page does.
 func partnerRole(t *testing.T, srv *Server, give bool) {
 	t.Helper()
-	a := store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "partner"}
+	a := store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: "partner"}
 	if give {
 		mustAssign(t, srv, a)
 		return
@@ -148,7 +148,7 @@ func TestStaffSignIn(t *testing.T) {
 		t.Errorf("stranger session = kind %q groups %q, want a guest", id.Kind, id.Groups)
 	}
 
-	if err := removeRoleAssignment(context.Background(), srv.store, "caffeine", "user", store.AssignDomainGroup, "staff"); err != nil {
+	if err := removeRoleAssignment(context.Background(), srv.store, "canteen", "user", store.AssignDomainGroup, "staff"); err != nil {
 		t.Fatal(err)
 	}
 	srv.forgetRoles()
@@ -228,7 +228,7 @@ func TestRefusedListsStrippedFromOutsiders(t *testing.T) {
 		}
 	}
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "admin", Kind: store.AssignList, Ref: "prototypes"})
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignList, Ref: "planka-users"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignList, Ref: "planka-users"})
 	if got := srv.computeGroups(ctx, "amy@example.com", authz.RoleUser); got != "user,insights-admins,planka-users,prototypes" {
 		t.Errorf("staff groups = %q", got)
 	}
@@ -356,7 +356,7 @@ func TestFeedListStrippedAfterItsDomainGoes(t *testing.T) {
 	if got := srv.computeGroups(ctx, "amy@example.com", authz.RoleGuest); got != "guest" {
 		t.Errorf("guest-tier groups = %q, want guest only", got)
 	}
-	if err := removeRoleAssignment(ctx, srv.store, "caffeine", "user", store.AssignDomainGroup, "staff"); err != nil {
+	if err := removeRoleAssignment(ctx, srv.store, "canteen", "user", store.AssignDomainGroup, "staff"); err != nil {
 		t.Fatal(err)
 	}
 	srv.forgetRoles()
@@ -562,7 +562,7 @@ func TestUndeclaredAssignmentMakesNobodyStaff(t *testing.T) {
 	srv, _ := staffServer(t, "")
 	ctx := context.Background()
 	mustAssign(t, srv, store.RoleAssignment{App: "removed", Role: "user", Kind: store.AssignDomainGroup, Ref: "partner"})
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "editor", Kind: store.AssignDomainGroup, Ref: "partner"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "editor", Kind: store.AssignDomainGroup, Ref: "partner"})
 	if srv.known(ctx, "x@partner.org") {
 		t.Error("an assignment the manifest does not declare makes its domain staff")
 	}

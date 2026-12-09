@@ -33,14 +33,14 @@ func TestPasskeyPageIsRoleAware(t *testing.T) {
 	// Standard build only: passkeys are closed in the demonstration build.
 	standardOnly(t)
 	srv, sender := rolesServerWith(t, func(c *config.Config) { c.PasskeysEnabled = true })
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignPerson, Ref: "visitor@other.org", How: store.AssignedByAdmin})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignPerson, Ref: "visitor@other.org", How: store.AssignedByAdmin})
 	c := newClient(t, srv.Handler())
 	phoneSignIn(t, c, sender, "visitor@other.org")
 	if rec := c.get("/passkeys", phone); rec.Code != http.StatusOK {
 		t.Fatalf("passkeys page for a role holder = %d, want 200", rec.Code)
 	}
 	// Once the role is taken away, the page sends them to sign in.
-	if err := removeRoleAssignment(t.Context(), srv.store, "caffeine", "user", store.AssignPerson, "visitor@other.org"); err != nil {
+	if err := removeRoleAssignment(t.Context(), srv.store, "canteen", "user", store.AssignPerson, "visitor@other.org"); err != nil {
 		t.Fatal(err)
 	}
 	srv.forgetRoles()
@@ -60,7 +60,7 @@ func TestCodeAlertsAreRoleAware(t *testing.T) {
 		c.OTPResendCooldown = 0
 	})
 	srv.cfg.AdminEmails = []string{"admin@example.com"}
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignPerson, Ref: "visitor@other.org", How: store.AssignedByAdmin})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignPerson, Ref: "visitor@other.org", How: store.AssignedByAdmin})
 	for i := 1; i <= 3; i++ {
 		requestFrom(newClient(t, srv.Handler()), fmt.Sprintf("198.51.100.%d", i), "visitor@other.org")
 		requestFrom(newClient(t, srv.Handler()), fmt.Sprintf("198.51.101.%d", i), "stranger@other.org")

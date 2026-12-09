@@ -82,18 +82,18 @@ func TestRoleGuardLoginHint(t *testing.T) {
 			want: hint{rqd: "rdh.org.example"},
 		},
 		{
-			name: "a domain group and guests", app: "caffeine", role: "user",
+			name: "a domain group and guests", app: "canteen", role: "user",
 			setup: func(t *testing.T, srv *Server) {
-				assignDomains(t, srv, "caffeine", "user", "rdh", "rdh.org.example")
-				mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignGuests})
+				assignDomains(t, srv, "canteen", "user", "rdh", "rdh.org.example")
+				mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignGuests})
 			},
 			want: hint{rqr: "1"},
 		},
 		{
-			name: "a domain group and a network", app: "caffeine", role: "user",
+			name: "a domain group and a network", app: "canteen", role: "user",
 			setup: func(t *testing.T, srv *Server) {
-				assignDomains(t, srv, "caffeine", "user", "rdh", "rdh.org.example")
-				mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignNetwork, Ref: "workshop"})
+				assignDomains(t, srv, "canteen", "user", "rdh", "rdh.org.example")
+				mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignNetwork, Ref: "workshop"})
 			},
 			want: hint{rqr: "1"},
 		},
@@ -120,7 +120,7 @@ func TestRoleGuardLoginHint(t *testing.T) {
 				assignDomains(t, srv, "enquiries", "admin", "rdh", "rdh.org.example")
 				mustListGroup(t, srv, "exec")
 				mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignList, Ref: "exec"})
-				mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "admin", Kind: store.AssignList, Ref: "exec"})
+				mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "admin", Kind: store.AssignList, Ref: "exec"})
 			},
 			want: hint{rqd: "rdh.org.example"},
 		},

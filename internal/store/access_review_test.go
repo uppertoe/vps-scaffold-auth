@@ -19,7 +19,7 @@ func TestRoleUseKeepsTheLatest(t *testing.T) {
 	if got, err := s.LastRoleUse(ctx, "p@metro.example", "enquiries"); err != nil || !got.Equal(t0) {
 		t.Errorf("last use = %v, %v; want %v", got, err, t0)
 	}
-	if got, err := s.LastRoleUse(ctx, "p@metro.example", "caffeine"); err != nil || !got.IsZero() {
+	if got, err := s.LastRoleUse(ctx, "p@metro.example", "canteen"); err != nil || !got.IsZero() {
 		t.Errorf("last use of another app = %v, %v; want none", got, err)
 	}
 	all, err := s.ListRoleUse(ctx)

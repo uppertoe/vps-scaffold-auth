@@ -20,15 +20,15 @@ import (
 // code request and a code check. Run with -benchmem; docs/benchmarks.md
 // records the results and how to reproduce them.
 
-// benchServer is a gateway with a staff domain that holds caffeine's User
+// benchServer is a gateway with a staff domain that holds canteen's User
 // role, one person who also holds its admin role, and a network that holds
 // nd's User role.
 func benchServer(b *testing.B) (*Server, *captureSender) {
 	b.Helper()
 	srv, sender := rolesServer(b, "rdh=10.0.0.0/8")
 	mustDomainGroup(b, srv, "staff", "example.com")
-	mustAssign(b, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
-	mustAssign(b, srv, store.RoleAssignment{App: "caffeine", Role: "admin", Kind: store.AssignPerson, Ref: "user@example.com", How: store.AssignedByAdmin})
+	mustAssign(b, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
+	mustAssign(b, srv, store.RoleAssignment{App: "canteen", Role: "admin", Kind: store.AssignPerson, Ref: "user@example.com", How: store.AssignedByAdmin})
 	mustAssign(b, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
 	return srv, sender
 }
@@ -58,7 +58,7 @@ func benchVerify(b *testing.B, srv *Server, ck *http.Cookie, guard map[string]st
 func BenchmarkVerifyPerson(b *testing.B) {
 	srv, _ := benchServer(b)
 	c := mintSession(b, srv, session.Identity{Email: "amy@example.com", Groups: "user"}, 24*time.Hour)
-	benchVerify(b, srv, c.cookies[session.SessionCookie], roleGuard("caffeine", ""), http.StatusOK)
+	benchVerify(b, srv, c.cookies[session.SessionCookie], roleGuard("canteen", ""), http.StatusOK)
 }
 
 // BenchmarkVerifyPersonDecisionLog is BenchmarkVerifyPerson with the
@@ -69,7 +69,7 @@ func BenchmarkVerifyPersonDecisionLog(b *testing.B) {
 	srv.decisions = newDecisionLog(subjectKey(srv.cfg.SessionSecret), io.Discard)
 	b.Cleanup(srv.FlushDecisions)
 	c := mintSession(b, srv, session.Identity{Email: "amy@example.com", Groups: "user"}, 24*time.Hour)
-	benchVerify(b, srv, c.cookies[session.SessionCookie], roleGuard("caffeine", ""), http.StatusOK)
+	benchVerify(b, srv, c.cookies[session.SessionCookie], roleGuard("canteen", ""), http.StatusOK)
 }
 
 // BenchmarkVerifyPersonEd25519 is BenchmarkVerifyPerson with
@@ -79,7 +79,7 @@ func BenchmarkVerifyPersonEd25519(b *testing.B) {
 	srv, _ := benchServer(b)
 	srv.signer, _ = assertion.NewSigner(make([]byte, 32), srv.origin)
 	c := mintSession(b, srv, session.Identity{Email: "amy@example.com", Groups: "user"}, 24*time.Hour)
-	benchVerify(b, srv, c.cookies[session.SessionCookie], roleGuard("caffeine", ""), http.StatusOK)
+	benchVerify(b, srv, c.cookies[session.SessionCookie], roleGuard("canteen", ""), http.StatusOK)
 }
 
 // BenchmarkVerifyPersonBothKeys adds AUTH_SIGNING_KEY_ML_DSA_87: each
@@ -92,13 +92,13 @@ func BenchmarkVerifyPersonBothKeys(b *testing.B) {
 	m, _ := assertion.NewMLDSASigner(make([]byte, 32), srv.origin)
 	srv.mldsa = assertion.NewNoteCache(m)
 	c := mintSession(b, srv, session.Identity{Email: "amy@example.com", Groups: "user"}, 24*time.Hour)
-	benchVerify(b, srv, c.cookies[session.SessionCookie], roleGuard("caffeine", ""), http.StatusOK)
+	benchVerify(b, srv, c.cookies[session.SessionCookie], roleGuard("canteen", ""), http.StatusOK)
 }
 
 func BenchmarkVerifyRoleGuard(b *testing.B) {
 	srv, _ := benchServer(b)
 	c := mintSession(b, srv, session.Identity{Email: "user@example.com", Groups: "user"}, 24*time.Hour)
-	benchVerify(b, srv, c.cookies[session.SessionCookie], roleGuard("caffeine", "admin"), http.StatusOK)
+	benchVerify(b, srv, c.cookies[session.SessionCookie], roleGuard("canteen", "admin"), http.StatusOK)
 }
 
 func BenchmarkVerifyNetworkReader(b *testing.B) {
