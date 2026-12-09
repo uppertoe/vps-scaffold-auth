@@ -1,4 +1,4 @@
-# guard-contract: 2
+# guard-contract: 3
 #
 # The line above is this catalogue's guard contract. Version N is the exact
 # text of the guard, gate and helper snippets in the gateway's
@@ -427,8 +427,12 @@ auth.{$DOMAIN} {
 	header_up -X-Auth-App
 	header_up -X-Auth-Role
 	header_up -X-Auth-Require
-	# Reserved for tenancy (security/app-identity-contract.md): no app may
-	# ever read a client's copy.
+	# Reserved for teams (security/app-identity-contract.md): no app may
+	# ever read a client's copy. Remote-Tenant is the header's name before
+	# the rename and is stripped as well, so that no server can be forged
+	# while some still render the old name; remove it with the other items of
+	# the migration-cleanup in design-docs/proposals/admin-simplification.md.
+	header_up -Remote-Team
 	header_up -Remote-Tenant
 }
 
@@ -462,7 +466,9 @@ auth.{$DOMAIN} {
 	request_header -X-Auth-Require
 	request_header -X-Auth-App
 	request_header -X-Auth-Role
-	# Reserved for tenancy: deleted ahead of any app reading it.
+	# Reserved for teams: deleted ahead of any app reading it, with the old
+	# name Remote-Tenant (see strip_public).
+	request_header -Remote-Team
 	request_header -Remote-Tenant
 	# The gateway's signed identity assertion, which the guard copies from
 	# /verify's answer. A client's copy is deleted, so the only assertion an

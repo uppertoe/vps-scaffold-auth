@@ -1,10 +1,10 @@
-# A replayed creation leaves the workspace in use (internal/store/workspaces.go)
+# A replayed creation leaves the team in use (internal/store/teams.go)
 
 - id: SM467
-  control: "A creation replayed after a restore keeps the ID as a retired workspace, which nobody can use."
+  control: "A creation replayed after a restore keeps the ID as a retired team, which nobody can use."
   row: G99
   asvs: V8.2.2
-  file: internal/store/workspaces.go
+  file: internal/store/teams.go
   package: ./internal/restoreguard
   tests:
     - TestCreatedIdNotReusableAfterRestore

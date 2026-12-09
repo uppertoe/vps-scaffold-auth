@@ -16,10 +16,10 @@
   <div><dt>Open to everyone</dt><dd>{{.OpenText}}</dd></div>
 </dl>
 
-{{with .Workspaces}}
-<h2 class="sec" id="workspaces">{{.Heading}}</h2>
+{{with .Teams}}
+<h2 class="sec" id="teams">{{.Heading}}</h2>
 <p class="secnote wrap">{{.Note}}</p>
-<form class="addperson" method="post" action="/admin/apps/{{$app}}/workspaces">
+<form class="addperson" method="post" action="/admin/apps/{{$app}}/teams">
   <input type="hidden" name="csrf" value="{{$csrf}}">
   <label>{{.Labels.ID}} <input type="text" name="id" required maxlength="64" pattern="[a-z][a-z0-9_\-]{0,63}" autocomplete="off"></label>
   <label>{{.Labels.Name}} <input type="text" name="name" required maxlength="80" autocomplete="off"></label>
@@ -28,8 +28,8 @@
 <p class="secnote wrap">{{.Labels.IDHint}}</p>
 {{$sec := .}}
 {{range .Spaces}}
-{{$ws := .ID}}
-<h3 class="sec" id="ws-{{.ID}}">{{.Name}} <span class="mono muted">{{.ID}}</span></h3>
+{{$team := .ID}}
+<h3 class="sec" id="team-{{.ID}}">{{.Name}} <span class="mono muted">{{.ID}}</span></h3>
 <div class="rlist tbl wsmembers">
   <div class="rrow colhead"><div>{{$sec.Labels.Member}}</div><div>{{$sec.Labels.Roles}}</div><div>{{$sec.Labels.Until}}</div><div></div></div>
   {{range .Members}}
@@ -37,24 +37,24 @@
   <div class="rrow">
     <div title="{{.Email}}">{{template "who" .Email}}</div>
     <div data-label="{{$sec.Labels.Roles}}">
-      {{range .Held}}<form method="post" action="/admin/apps/{{$app}}/workspaces/{{$ws}}/roles/remove"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="email" value="{{$who}}"><input type="hidden" name="role" value="{{.Role}}"><span>{{.Label}}</span> <button type="submit" class="rm">{{$sec.Labels.Take}}</button></form>{{else}}<span class="muted">{{$sec.Labels.NoRoles}}</span>{{end}}
-      {{if .Others}}<form method="post" action="/admin/apps/{{$app}}/workspaces/{{$ws}}/roles"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="email" value="{{$who}}"><select name="role">{{range .Others}}<option value="{{.Role}}">{{.Label}}</option>{{end}}</select> <button type="submit" class="ghost">{{$sec.Labels.Give}}</button></form>{{end}}
+      {{range .Held}}<form method="post" action="/admin/apps/{{$app}}/teams/{{$team}}/roles/remove"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="email" value="{{$who}}"><input type="hidden" name="role" value="{{.Role}}"><span>{{.Label}}</span> <button type="submit" class="rm">{{$sec.Labels.Take}}</button></form>{{else}}<span class="muted">{{$sec.Labels.NoRoles}}</span>{{end}}
+      {{if .Others}}<form method="post" action="/admin/apps/{{$app}}/teams/{{$team}}/roles"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="email" value="{{$who}}"><select name="role">{{range .Others}}<option value="{{.Role}}">{{.Label}}</option>{{end}}</select> <button type="submit" class="ghost">{{$sec.Labels.Give}}</button></form>{{end}}
     </div>
     <div data-label="{{$sec.Labels.Until}}" class="num">{{if .NoEnd}}<span class="none">{{.Until}}</span>{{else}}{{.Until}}{{end}}</div>
-    <div><form method="post" action="/admin/apps/{{$app}}/workspaces/{{$ws}}/members/remove"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="email" value="{{.Email}}"><button type="submit" class="rm">{{$sec.Labels.Remove}}</button></form></div>
+    <div><form method="post" action="/admin/apps/{{$app}}/teams/{{$team}}/members/remove"><input type="hidden" name="csrf" value="{{$csrf}}"><input type="hidden" name="email" value="{{.Email}}"><button type="submit" class="rm">{{$sec.Labels.Remove}}</button></form></div>
   </div>
   {{else}}
   <div class="rrow empty"><div class="muted">{{$sec.NoMembers}}</div></div>
   {{end}}
 </div>
-<form class="addperson" method="post" action="/admin/apps/{{$app}}/workspaces/{{$ws}}/members">
+<form class="addperson" method="post" action="/admin/apps/{{$app}}/teams/{{$team}}/members">
   <input type="hidden" name="csrf" value="{{$csrf}}">
   <label>{{$sec.Labels.AddLabel}} <input type="email" name="email" required placeholder="name@example.org" autocomplete="off"></label>
   <label>{{$sec.Labels.AddUntil}} <input type="date" name="until" min="{{$sec.Today}}"></label>
   <button type="submit" class="ghost">{{$sec.Labels.Add}}</button>
 </form>
 {{if .Asking}}
-<div class="rrow confirmrow"><div class="confirmbox"><p>{{.AskText}}</p><div class="acts"><form method="post" action="/admin/apps/{{$app}}/workspaces/{{$ws}}/retire"><input type="hidden" name="csrf" value="{{$csrf}}"><button type="submit" class="danger">{{$sec.Labels.RetireYes}}</button></form><a class="btnlink quiet" href="/admin/apps/{{$app}}#ws-{{$ws}}">{{.Keep}}</a></div></div></div>
+<div class="rrow confirmrow"><div class="confirmbox"><p>{{.AskText}}</p><div class="acts"><form method="post" action="/admin/apps/{{$app}}/teams/{{$team}}/retire"><input type="hidden" name="csrf" value="{{$csrf}}"><button type="submit" class="danger">{{$sec.Labels.RetireYes}}</button></form><a class="btnlink quiet" href="/admin/apps/{{$app}}#team-{{$team}}">{{.Keep}}</a></div></div></div>
 {{else}}
 <p><a class="ghostlink" href="{{.RetireHref}}">{{$sec.Labels.Retire}}</a></p>
 {{end}}
@@ -63,7 +63,7 @@
 {{end}}
 {{with .Retired}}<p class="secnote wrap">{{.}}</p>{{end}}
 {{if .Left}}
-<h2 class="sec" id="ws-left">{{.LeftHead}}</h2>
+<h2 class="sec" id="team-left">{{.LeftHead}}</h2>
 <p class="secnote wrap">{{.LeftNote}}</p>
 <div class="rlist tbl orphans">
   <div class="rrow colhead"><div>Role</div><div>Held by</div><div></div></div>

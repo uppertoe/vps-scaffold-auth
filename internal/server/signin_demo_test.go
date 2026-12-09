@@ -40,11 +40,11 @@ func demoSignInWorld(t *testing.T) *personasWorld {
 	return w
 }
 
-// handoffFor asks the personas API for a handoff to persona i of ws.
-func (w *personasWorld) handoffFor(t *testing.T, ws workspaceJSON, i int, rd string) (int, string) {
+// handoffFor asks the personas API for a handoff to persona i of team.
+func (w *personasWorld) handoffFor(t *testing.T, team teamJSON, i int, rd string) (int, string) {
 	t.Helper()
-	body, _ := json.Marshal(map[string]string{"uid": ws.Personas[i].UID, "rd": rd})
-	req := httptest.NewRequest(http.MethodPost, "/v1/demo/workspaces/"+ws.ID+"/handoffs", bytes.NewReader(body))
+	body, _ := json.Marshal(map[string]string{"uid": team.Personas[i].UID, "rd": rd})
+	req := httptest.NewRequest(http.MethodPost, "/v1/demo/workspaces/"+team.ID+"/handoffs", bytes.NewReader(body))
 	req.RemoteAddr = frontDesk
 	req.Header.Set("Authorization", "Bearer "+personasToken)
 	req.Header.Set("Content-Type", "application/json")
@@ -83,10 +83,10 @@ func (w *personasWorld) ownPost(c *client, path string, form url.Values) *httpte
 	return c.do(req)
 }
 
-// signInPersona signs a browser in as persona i of ws through the handoff.
-func (w *personasWorld) signInPersona(t *testing.T, c *client, ws workspaceJSON, i int) {
+// signInPersona signs a browser in as persona i of team through the handoff.
+func (w *personasWorld) signInPersona(t *testing.T, c *client, team teamJSON, i int) {
 	t.Helper()
-	code, h := w.handoffFor(t, ws, i, testRD)
+	code, h := w.handoffFor(t, team, i, testRD)
 	if code != http.StatusCreated {
 		t.Fatalf("handoff: %d", code)
 	}
@@ -104,12 +104,12 @@ func (w *personasWorld) signInPersona(t *testing.T, c *client, ws workspaceJSON,
 }
 
 // H1, H2, H10, B, G: a handoff signs one persona in, once, only from the
-// Front desk's exact origin, with its workspace as the session's tenant.
+// Front desk's exact origin, with its team as the session's team.
 func TestDemoHandoffSignIn(t *testing.T) {
 	w := demoSignInWorld(t)
-	ws := w.create(t)
-	alex := ws.Personas[0]
-	code, h := w.handoffFor(t, ws, 0, testRD)
+	team := w.create(t)
+	alex := team.Personas[0]
+	code, h := w.handoffFor(t, team, 0, testRD)
 	if code != http.StatusCreated || len(h) < 40 {
 		t.Fatalf("handoff: %d %q", code, h)
 	}
@@ -174,14 +174,14 @@ func TestDemoHandoffSignIn(t *testing.T) {
 	if rec := w.ownPost(c, "/verify-code", url.Values{"code": {otp}, "rd": {testRD}}); rec.Code/100 != 3 || !strings.HasPrefix(rec.Header().Get("Location"), testRD) {
 		t.Fatalf("/verify-code: %d to %q", rec.Code, rec.Header().Get("Location"))
 	}
-	var tenant string
+	var got string
 	for _, x := range w.srv.live.byID {
 		if x.Email == alex.Address {
-			tenant = x.Tenant
+			got = x.Team
 		}
 	}
-	if tenant != ws.ID {
-		t.Errorf("the persona's session has tenant %q, want %q", tenant, ws.ID)
+	if got != team.ID {
+		t.Errorf("the persona's session has team %q, want %q", got, team.ID)
 	}
 	// Signed in: the code page sends the visitor on to the app.
 	if rec := c.get("/demo/code", nil); rec.Code != http.StatusSeeOther {
@@ -190,34 +190,34 @@ func TestDemoHandoffSignIn(t *testing.T) {
 }
 
 // C: handoffs are checked, capped, limited, pruned and deleted with their
-// workspace; a handoff for a revoked workspace signs nobody in (H5).
+// team; a handoff for a revoked team signs nobody in (H5).
 func TestDemoHandoffLimits(t *testing.T) {
 	w := demoSignInWorld(t)
-	ws, other := w.create(t), w.create(t)
+	team, other := w.create(t), w.create(t)
 	for name, rd := range map[string]string{"another domain": "https://evil.example/", "http": "http://club.demo.test/", "a look-alike": "https://club.demo.test.evil.example/", "empty": ""} {
-		if code, _ := w.handoffFor(t, ws, 0, rd); code != http.StatusBadRequest {
+		if code, _ := w.handoffFor(t, team, 0, rd); code != http.StatusBadRequest {
 			t.Errorf("rd %s: %d", name, code)
 		}
 	}
 	// A destination SafeRedirect accepts under a wider DOMAIN, but outside
 	// the demonstration's domain.
 	w.srv.cfg.Domain = "test"
-	if code, _ := w.handoffFor(t, ws, 0, "https://club.other.test/"); code != http.StatusBadRequest {
+	if code, _ := w.handoffFor(t, team, 0, "https://club.other.test/"); code != http.StatusBadRequest {
 		t.Errorf("a destination outside DEMO_DOMAIN: %d", code)
 	}
 	w.srv.cfg.Domain = "demo.test"
-	// Another workspace's persona.
-	mixed := ws
+	// Another team's persona.
+	mixed := team
 	mixed.Personas = other.Personas
 	if code, _ := w.handoffFor(t, mixed, 0, testRD); code != http.StatusNotFound {
-		t.Errorf("another workspace's persona: %d", code)
+		t.Errorf("another team's persona: %d", code)
 	}
 	for i := range demoMaxHandoffs {
-		if code, _ := w.handoffFor(t, ws, i%3, testRD); code != http.StatusCreated {
+		if code, _ := w.handoffFor(t, team, i%3, testRD); code != http.StatusCreated {
 			t.Fatalf("handoff %d: %d", i, code)
 		}
 	}
-	if code, _ := w.handoffFor(t, ws, 0, testRD); code != http.StatusTooManyRequests {
+	if code, _ := w.handoffFor(t, team, 0, testRD); code != http.StatusTooManyRequests {
 		t.Errorf("over the cap: %d", code)
 	}
 	// Pruned once expired.
@@ -226,20 +226,20 @@ func TestDemoHandoffLimits(t *testing.T) {
 	if _, err := w.p.Sweep(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	code, h := w.handoffFor(t, ws, 0, testRD)
+	code, h := w.handoffFor(t, team, 0, testRD)
 	if code != http.StatusCreated {
 		t.Fatalf("after the prune: %d", code)
 	}
-	// Revoke deletes the workspace's handoffs.
-	if err := w.p.Revoke(context.Background(), ws.ID); err != nil {
+	// Revoke deletes the team's handoffs.
+	if err := w.p.Revoke(context.Background(), team.ID); err != nil {
 		t.Fatal(err)
 	}
 	if rec := start(newClient(t, w.srv.Handler()), h, testFrontDesk); rec.Code != http.StatusGone {
-		t.Errorf("a handoff of a revoked workspace: %d", rec.Code)
+		t.Errorf("a handoff of a revoked team: %d", rec.Code)
 	}
 	// The per-token hourly limit.
 	w2 := demoSignInWorld(t)
-	w2.srv.cfg.DemoMaxWorkspaces = 100
+	w2.srv.cfg.DemoMaxTeams = 100
 	ws2 := w2.create(t)
 	limited := 0
 	for range handoffsPerHour + demoMaxHandoffs {
@@ -249,7 +249,7 @@ func TestDemoHandoffLimits(t *testing.T) {
 			continue
 		}
 		_ = h
-		// Spend every handoff, so that the workspace's cap of unused ones
+		// Spend every handoff, so that the team's cap of unused ones
 		// never answers for the hourly limit.
 		w2.st.PruneDemoHandoffs(context.Background(), w2.srv.now().Add(time.Hour), w2.srv.now().Add(time.Hour))
 	}
@@ -261,19 +261,19 @@ func TestDemoHandoffLimits(t *testing.T) {
 // H5: a revocation between /demo/send and /verify-code signs nobody in.
 func TestDemoRevocationDuringSignIn(t *testing.T) {
 	w := demoSignInWorld(t)
-	ws := w.create(t)
+	team := w.create(t)
 	c := newClient(t, w.srv.Handler())
-	_, h := w.handoffFor(t, ws, 0, testRD)
+	_, h := w.handoffFor(t, team, 0, testRD)
 	start(c, h, testFrontDesk)
 	w.sender.reset()
 	w.ownPost(c, "/demo/send", nil)
 	otp := w.sender.code()
-	if err := w.p.Revoke(context.Background(), ws.ID); err != nil {
+	if err := w.p.Revoke(context.Background(), team.ID); err != nil {
 		t.Fatal(err)
 	}
 	w.ownPost(c, "/verify-code", url.Values{"code": {otp}, "rd": {testRD}})
 	for _, x := range w.srv.live.byID {
-		if x.Email == ws.Personas[0].Address {
+		if x.Email == team.Personas[0].Address {
 			t.Fatal("a persona revoked during its sign-in has a session")
 		}
 	}
@@ -292,11 +292,11 @@ func TestDemoRevocationDuringSignIn(t *testing.T) {
 // page; a GET or a POST without the token ends nothing.
 func TestDemoSwitch(t *testing.T) {
 	w := demoSignInWorld(t)
-	ws := w.create(t)
+	team := w.create(t)
 	c := newClient(t, w.srv.Handler())
-	w.signInPersona(t, c, ws, 0)
-	alex, jamie := ws.Personas[0], ws.Personas[1]
-	_, h := w.handoffFor(t, ws, 1, testRD)
+	w.signInPersona(t, c, team, 0)
+	alex, jamie := team.Personas[0], team.Personas[1]
+	_, h := w.handoffFor(t, team, 1, testRD)
 	rec := start(c, h, testFrontDesk)
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "Switch to "+jamie.Name) || !strings.Contains(rec.Body.String(), "signed in as "+alex.Name) {
 		t.Fatalf("the switch page: %d %.300s", rec.Code, rec.Body)
@@ -353,7 +353,7 @@ func TestDemoClosedRoutes(t *testing.T) {
 		"/passkey/login", "/passkey.js", "/passkeys", "/passkeys/confirm", "/passkeys/register", "/passkeys/1/remove",
 		"/break", "/break/sometoken", "/break/activate", "/card-logo/1",
 		"/account/delete", "/totp", "/totp/setup", "/totp/setup/confirm",
-		"/admin", "/admin/", "/admin/people", "/admin/apps", "/workspace",
+		"/admin", "/admin/", "/admin/people", "/admin/apps", "/team",
 	})
 	// /login asks for no address.
 	rec := newClient(t, w.srv.Handler()).get("/login?rd="+url.QueryEscape(testRD), nil)
@@ -516,9 +516,9 @@ func TestDemoFraming(t *testing.T) {
 // that is not small JSON.
 func TestDemoHandoffRequestShape(t *testing.T) {
 	w := demoSignInWorld(t)
-	ws := w.create(t)
+	team := w.create(t)
 	send := func(ct string, body string) int {
-		req := httptest.NewRequest(http.MethodPost, "/v1/demo/workspaces/"+ws.ID+"/handoffs", strings.NewReader(body))
+		req := httptest.NewRequest(http.MethodPost, "/v1/demo/workspaces/"+team.ID+"/handoffs", strings.NewReader(body))
 		req.RemoteAddr = frontDesk
 		req.Header.Set("Authorization", "Bearer "+personasToken)
 		if ct != "" {
@@ -528,7 +528,7 @@ func TestDemoHandoffRequestShape(t *testing.T) {
 		w.h.ServeHTTP(rec, req)
 		return rec.Code
 	}
-	good := `{"uid":"` + ws.Personas[0].UID + `","rd":"` + testRD + `"}`
+	good := `{"uid":"` + team.Personas[0].UID + `","rd":"` + testRD + `"}`
 	if code := send("application/json", good); code != http.StatusCreated {
 		t.Fatalf("a good request: %d", code)
 	}
@@ -536,7 +536,7 @@ func TestDemoHandoffRequestShape(t *testing.T) {
 		"form":        {"application/x-www-form-urlencoded", "uid=x"},
 		"no type":     {"", good},
 		"too big":     {"application/json", `{"uid":"` + strings.Repeat("a", 2000) + `"}`},
-		"extra field": {"application/json", `{"uid":"` + ws.Personas[0].UID + `","rd":"` + testRD + `","email":"x@y"}`},
+		"extra field": {"application/json", `{"uid":"` + team.Personas[0].UID + `","rd":"` + testRD + `","email":"x@y"}`},
 		"bad uid":     {"application/json", `{"uid":"p1","rd":"` + testRD + `"}`},
 	} {
 		if code := send(c[0], c[1]); code == http.StatusCreated {
@@ -550,9 +550,9 @@ func TestDemoHandoffRequestShape(t *testing.T) {
 // when the browser sends neither Origin nor Sec-Fetch-Site.
 func TestDemoSendNeedsTheFormToken(t *testing.T) {
 	w := demoSignInWorld(t)
-	ws := w.create(t)
+	team := w.create(t)
 	c := newClient(t, w.srv.Handler())
-	_, h := w.handoffFor(t, ws, 0, testRD)
+	_, h := w.handoffFor(t, team, 0, testRD)
 	start(c, h, testFrontDesk)
 	w.sender.reset()
 	if rec := w.ownPost(c, "/demo/send", url.Values{"csrf": {"wrong"}}); rec.Code != http.StatusForbidden {
@@ -574,12 +574,12 @@ func TestDemoSendNeedsTheFormToken(t *testing.T) {
 // persona's address, neither sends a code nor shows the code page.
 func TestDemoStateNamesItsHandoff(t *testing.T) {
 	w := demoSignInWorld(t)
-	ws := w.create(t)
+	team := w.create(t)
 	c := newClient(t, w.srv.Handler())
-	_, h := w.handoffFor(t, ws, 0, testRD)
+	_, h := w.handoffFor(t, team, 0, testRD)
 	start(c, h, testFrontDesk) // for the form token
 	rec := httptest.NewRecorder()
-	if err := w.srv.sessions.SetState(rec, session.State{Email: ws.Personas[0].Address, Redirect: testRD}, time.Minute, w.srv.now()); err != nil {
+	if err := w.srv.sessions.SetState(rec, session.State{Email: team.Personas[0].Address, Redirect: testRD}, time.Minute, w.srv.now()); err != nil {
 		t.Fatal(err)
 	}
 	for _, ck := range rec.Result().Cookies() {
@@ -590,7 +590,7 @@ func TestDemoStateNamesItsHandoff(t *testing.T) {
 	}
 	// A state naming a nonce no used handoff carries.
 	rec = httptest.NewRecorder()
-	if err := w.srv.sessions.SetState(rec, session.State{Email: ws.Personas[0].Address, Redirect: testRD, Handoff: "made-up-nonce"}, time.Minute, w.srv.now()); err != nil {
+	if err := w.srv.sessions.SetState(rec, session.State{Email: team.Personas[0].Address, Redirect: testRD, Handoff: "made-up-nonce"}, time.Minute, w.srv.now()); err != nil {
 		t.Fatal(err)
 	}
 	for _, ck := range rec.Result().Cookies() {
@@ -603,16 +603,16 @@ func TestDemoStateNamesItsHandoff(t *testing.T) {
 		t.Errorf("/demo/code with a state naming another nonce: %d", got.Code)
 	}
 	// A used handoff's nonce names its own persona only.
-	_, h2 := w.handoffFor(t, ws, 0, testRD)
+	_, h2 := w.handoffFor(t, team, 0, testRD)
 	sum := sha256.Sum256([]byte(h2))
 	if _, _, ok, err := w.st.ConsumeDemoHandoff(context.Background(), sum[:], "nonce-for-alex", w.srv.now()); err != nil || !ok {
 		t.Fatalf("consume: %v %v", ok, err)
 	}
 	since := w.srv.now().Add(-time.Minute)
-	if ok, _ := w.st.DemoHandoffStarted(context.Background(), "nonce-for-alex", ws.Personas[0].Address, since); !ok {
+	if ok, _ := w.st.DemoHandoffStarted(context.Background(), "nonce-for-alex", team.Personas[0].Address, since); !ok {
 		t.Error("the nonce does not name its own persona")
 	}
-	if ok, _ := w.st.DemoHandoffStarted(context.Background(), "nonce-for-alex", ws.Personas[1].Address, since); ok {
+	if ok, _ := w.st.DemoHandoffStarted(context.Background(), "nonce-for-alex", team.Personas[1].Address, since); ok {
 		t.Error("a nonce from Alex's handoff names Jamie")
 	}
 	// A used handoff cannot be used again, with any nonce.
@@ -630,9 +630,9 @@ func TestDemoCodePageLoadsCodeJS(t *testing.T) {
 	w := demoSignInWorld(t)
 	w.srv.cfg.OTPPoWBits = 1
 	w.srv.cfg.OTPMaxDailyWrongSite = 1
-	ws := w.create(t)
+	team := w.create(t)
 	c := newClient(t, w.srv.Handler())
-	_, h := w.handoffFor(t, ws, 0, testRD)
+	_, h := w.handoffFor(t, team, 0, testRD)
 	start(c, h, testFrontDesk)
 	w.ownPost(c, "/demo/send", nil)
 	w.ownPost(c, "/verify-code", url.Values{"code": {"000000"}, "rd": {testRD}}) // spends the site's one wrong code
@@ -647,24 +647,24 @@ func TestDemoCodePageLoadsCodeJS(t *testing.T) {
 }
 
 // An expired handoff that the sweeper has not yet pruned is refused, and so
-// is one whose workspace is past its expiry.
+// is one whose team is past its expiry.
 func TestDemoExpiredHandoffIsRefused(t *testing.T) {
 	w := demoSignInWorld(t)
-	ws := w.create(t)
-	_, h := w.handoffFor(t, ws, 0, testRD)
+	team := w.create(t)
+	_, h := w.handoffFor(t, team, 0, testRD)
 	start0 := w.srv.now()
 	w.srv.now = func() time.Time { return start0.Add(demoHandoffTTL + time.Second) }
 	if rec := start(newClient(t, w.srv.Handler()), h, testFrontDesk); rec.Code != http.StatusGone || !strings.Contains(rec.Body.String(), msgDemoHandoffGone) {
 		t.Errorf("an expired, unpruned handoff: %d", rec.Code)
 	}
-	// A workspace past its expiry, before the sweeper has revoked it.
+	// A team past its expiry, before the sweeper has revoked it.
 	w.srv.now = func() time.Time { return start0 }
-	w.srv.cfg.DemoWorkspaceMaxAge = time.Minute
+	w.srv.cfg.DemoTeamMaxAge = time.Minute
 	ws2 := w.create(t)
 	_, h2 := w.handoffFor(t, ws2, 0, testRD)
 	w.srv.now = func() time.Time { return start0.Add(time.Minute + time.Second) }
 	if rec := start(newClient(t, w.srv.Handler()), h2, testFrontDesk); rec.Code != http.StatusGone {
-		t.Errorf("a handoff for an expired workspace: %d", rec.Code)
+		t.Errorf("a handoff for an expired team: %d", rec.Code)
 	}
 }
 
@@ -685,10 +685,10 @@ func TestDemoRedactsPersonaAddresses(t *testing.T) {
 // a good form token.
 func TestDemoSendAndSwitchAreSameOrigin(t *testing.T) {
 	w := demoSignInWorld(t)
-	ws := w.create(t)
+	team := w.create(t)
 	c := newClient(t, w.srv.Handler())
-	w.signInPersona(t, c, ws, 0)
-	_, h := w.handoffFor(t, ws, 1, testRD)
+	w.signInPersona(t, c, team, 0)
+	_, h := w.handoffFor(t, team, 1, testRD)
 	page := start(c, h, testFrontDesk)
 	tok := formValue(page.Body.String(), "csrf")
 	for _, path := range []string{"/demo/send", "/demo/switch"} {
@@ -701,7 +701,7 @@ func TestDemoSendAndSwitchAreSameOrigin(t *testing.T) {
 		}
 	}
 	for _, x := range w.srv.live.byID {
-		if x.Email == ws.Personas[0].Address {
+		if x.Email == team.Personas[0].Address {
 			return
 		}
 	}

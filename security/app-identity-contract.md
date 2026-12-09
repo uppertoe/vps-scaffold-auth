@@ -98,9 +98,10 @@ One name is reserved and is not sent today: `uid`, for a stable user
 identifier that survives a change of address. The provider does not hold one
 yet, and `sub` remains the address.
 
-One claim is optional, and is described under version 2: `tenant`, the
-workspace a request is admitted within. The provider sends it only to an app
-that opts into workspaces with a `@tenant` line in its snippet.
+One claim is optional, and is described under version 2: `team`, the
+team a request is admitted within. The provider sends it only to an app
+that opts into teams with a `@team` line in its snippet, together with the
+deprecated `tenant`, which holds the same value.
 
 An app ignores any claim it does not know, so a claim can be added without
 breaking an app.
@@ -243,7 +244,7 @@ token may be up to 16 KiB. The binding of `sub` and `roles` to the headers is
 unchanged.
 
 **Reuse.** The provider may send one note for up to 45 seconds of its 60, to
-every admission whose `aud`, `sub`, `roles`, `reader` and `tenant` are
+every admission whose `aud`, `sub`, `roles`, `reader` and `team` are
 byte-identical to its claims, because ML-DSA-87 signing is costly. A note is never sent with
 less than 15 seconds left. Its `jti` therefore names the note, not the
 request, and an app must not refuse a repeated `jti`. An app may in turn
@@ -251,45 +252,55 @@ remember the SHA-256 of each note it has verified until its `exp`, and skip
 only the signature check for a note it has already verified; every other
 check still runs on every request.
 
-**The workspace.** Both assertions may carry `tenant`, the workspace the
+**The team.** Both assertions may carry `team`, the team the
 request is admitted within, identically in each. It is a string matching
 `^[a-z][a-z0-9_-]{0,63}$`; the provider refuses to sign any other value. When
-there is no workspace the key is absent, never `""` or `null`. There is no
-tenant header: the provider sends no `Remote-Tenant`, the guards copy none,
-and the proxy deletes a client's copy on every route (C2, G94).
+there is no team the key is absent, never `""` or `null`. There is no
+team header: the provider sends no `Remote-Team`, the guards copy none,
+and the proxy deletes a client's copy on every route (C2, G94). The proxy
+deletes a client's `Remote-Tenant` as well, the header's name before the
+rename.
 
-The standard build sends `tenant` only to an app whose snippet declares
-`@tenant` (the manifest line `@tenant<TAB>app`), and only for a person's own
+The claim was called `tenant` before the rename. For the transition, both
+assertions also carry `tenant`, with the same value as `team`, and leave
+both keys out together when there is no team. `tenant` is deprecated: an app
+reads `team`, and may fall back to `tenant` only while the provider still
+sends it. The provider stops sending `tenant` once Circuit reads `team`
+(teams step 5). Since sending `team` beside `tenant` adds a claim and
+changes none, this is still version 1 of the contract.
+
+The standard build sends `team` only to an app whose snippet declares
+`@team` (the manifest line `@team<TAB>app`), and only for a person's own
 sign-in. A card, a network reader and the deploy check never carry one, and
-an app without `@tenant` is never sent one. In a `@tenant` app every role is
-held within one workspace: the `roles` of a note are the roles of the
-workspace its `tenant` names, never another's, and nothing given to the whole
+an app without `@team` is never sent one. In a `@team` app every role is
+held within one team: the `roles` of a note are the roles of the
+team its `team` names, never another's, and nothing given to the whole
 app (a domain group, a list, a network, guests, a card or an invitation)
-gives a role there. A person may be a member of several workspaces of the
+gives a role there. A person may be a member of several teams of the
 app; they choose one on the provider's choice page
-(`https://<auth host>/workspace?app=<app>`, which an app may link to as its
-"switch workspace" control), and the provider checks the choice against
+(`https://<auth host>/team?app=<app>`, which an app may link to as its
+"switch team" control), and the provider checks the choice against
 their memberships at every request. A person who is a member of none is
 refused before the app sees the request (G99). A demonstration build signs
-the workspace of the visit its persona session belongs to (G94).
+the team of the visit its persona session belongs to (G94).
 
-A `tenant`, when present, binds the request to that workspace, and a missing
-`tenant` means no workspace. An app that scopes its data by workspace:
+A `team`, when present, binds the request to that team, and a missing
+`team` means no team. An app that scopes its data by team:
 
-- reads `tenant` only from an assertion it has verified in enforce mode,
+- reads `team` only from an assertion it has verified in enforce mode,
   never from a header and never in warn mode, and refuses to start without
   that mode;
-- reads `tenant` on every request and never caches it, since the same
-  session's next request may carry another workspace, or none;
-- keys each account on (`tenant`, `sub`), never on `sub` alone, so that one
-  address in two workspaces is two separate accounts;
-- ends its own session, and starts a new one, whenever `tenant` differs from
+- reads `team` on every request and never caches it, since the same
+  session's next request may carry another team, or none;
+- keys each account on (`team`, `sub`), never on `sub` alone, so that one
+  address in two teams is two separate accounts;
+- ends its own session, and starts a new one, whenever `team` differs from
   the one its session was started under, including when it appears or goes;
-- refuses a request whose `tenant` does not match the rule above, and treats
-  a request with no `tenant` as belonging to no workspace, never to a default
+- refuses a request whose `team` does not match the rule above, and treats
+  a request with no `team` as belonging to no team, never to a default
   one.
 
-The provider's ML-DSA-87 note is reused only for an admission whose `tenant`
+The provider's ML-DSA-87 note is reused only for an admission whose `team`
 is also byte-identical (see Reuse).
 
 **Moving an app.** The provider signs both assertions while any app is

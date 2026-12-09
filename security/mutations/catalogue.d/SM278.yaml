@@ -10,6 +10,6 @@
   tests:
     - TestCaptureSendsOnlyToALivePersona
   find: |
-    	if !ok || !validTenant(ws) {
+    	if !ok || !validTeam(team) {
   replace: |
     	if _ = ok; false {

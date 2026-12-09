@@ -1,7 +1,7 @@
 # The demonstration sign-in (G98)
 
 - id: SM276
-  control: "A persona session takes its workspace as its tenant."
+  control: "A persona session takes its team as its team."
   row: G98
   asvs: V8.2.1
   file: internal/server/signin_demo.go
@@ -10,6 +10,6 @@
   tests:
     - TestDemoHandoffSignIn
   find: |
-    	id.Tenant = ws
+    	id.Team = team
   replace: |
-    	_ = ws
+    	_ = team

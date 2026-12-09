@@ -58,9 +58,9 @@ type Server struct {
 	powUsed *powGuard
 	access  *accessAudit
 	roleUse *roleUseLog // each person's last admission to each app (access_review.go)
-	// wsUse is each person's last admission to each workspace
-	// (workspaces.go), for the access review.
-	wsUse   workspaceUseLog
+	// teamUse is each person's last admission to each team
+	// (teams.go), for the access review.
+	teamUse teamUseLog
 	members *membersAPI   // the members endpoint (see members_api.go)
 	live    *liveSessions // the signed-in sessions (see sessions.go)
 	// personas is a demonstration build's personas API (personas_demo.go);
@@ -204,8 +204,8 @@ func New(cfg *config.Config, st store.Store, sender email.Sender) (*Server, erro
 	s.warnPlainWebhookAtStart(context.Background())
 	s.logRetiredSettings(logPrintf)
 	s.logSigner(logPrintf)
-	s.warnTenantRows(logPrintf)
-	s.warnWorkspaces(context.Background(), logPrintf)
+	s.warnTeamRows(logPrintf)
+	s.warnTeams(context.Background(), logPrintf)
 	s.logDomainGroupReads(context.Background())
 	s.clearStaleReaderApprovals(context.Background())
 	if cfg.LogDecisions {
@@ -304,9 +304,9 @@ func (s *Server) routes() http.Handler {
 	// A guest deletes their own account (account_delete.go).
 	mux.HandleFunc("GET /account/delete", s.handleAccountDeletePage)
 	mux.HandleFunc("POST /account/delete", s.handleAccountDelete)
-	// The choice of workspace in a @tenant app (workspaces.go).
-	mux.HandleFunc("GET /workspace", s.handleWorkspace) // workspacePath
-	mux.HandleFunc("POST /workspace", s.handleWorkspaceChoose)
+	// The choice of team in a @team app (teams.go).
+	mux.HandleFunc("GET /team", s.handleTeam) // teamPath
+	mux.HandleFunc("POST /team", s.handleTeamChoose)
 
 	// Admin subtree: one gate wraps the whole /admin/ tree. The inner mux
 	// matches on the full path, so no prefix stripping is needed.

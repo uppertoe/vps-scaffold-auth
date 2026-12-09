@@ -33,11 +33,11 @@ type Session struct {
 	LastSeen time.Time
 	// Device is a short summary of the browser, such as "Safari on iPhone".
 	Device string
-	// Tenant is the workspace the session belongs to, empty for none. It is
+	// Team is the team the session belongs to, empty for none. It is
 	// set when the session is created and never changed by a renewal. Only
 	// a demonstration build's sign-in sets it; the standard build refuses a
 	// session that has one (loadSessions in the server).
-	Tenant string
+	Team string
 }
 
 // SessionStore holds the signed-in sessions.
@@ -56,9 +56,9 @@ type SessionStore interface {
 	TouchSession(ctx context.Context, id int64, at time.Time) error
 	// DeleteSessions deletes the sessions with these IDs.
 	DeleteSessions(ctx context.Context, ids []int64) error
-	// DeleteTenantSessions deletes every session that has a workspace,
+	// DeleteTeamSessions deletes every session that has a team,
 	// which the standard build refuses.
-	DeleteTenantSessions(ctx context.Context) error
+	DeleteTeamSessions(ctx context.Context) error
 	// ListSessions returns every session that has not expired at now.
 	ListSessions(ctx context.Context, now time.Time) ([]Session, error)
 	// ListMigratedSessions returns the converted old-format cookies whose
@@ -107,10 +107,10 @@ type ctxExecer interface {
 
 func insertSession(ctx context.Context, db ctxExecer, x Session) (int64, error) {
 	res, err := db.ExecContext(ctx, `INSERT INTO sessions
-		(hash, email, kind, groups, totp, step, passkey_id, card_id, signed_in_at, renewed_at, ttl, expires_at, last_seen_at, device, tenant)
+		(hash, email, kind, groups, totp, step, passkey_id, card_id, signed_in_at, renewed_at, ttl, expires_at, last_seen_at, device, team)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		x.Hash, x.Email, x.Kind, x.Groups, boolInt(x.TOTP), x.Step, x.Passkey, x.Card,
-		x.SignedIn.Unix(), x.Renewed.Unix(), int64(x.TTL.Seconds()), x.Expires.Unix(), x.LastSeen.Unix(), x.Device, x.Tenant)
+		x.SignedIn.Unix(), x.Renewed.Unix(), int64(x.TTL.Seconds()), x.Expires.Unix(), x.LastSeen.Unix(), x.Device, x.Team)
 	if err != nil {
 		return 0, err
 	}
@@ -169,17 +169,17 @@ func (s *SQLite) DeleteSessions(ctx context.Context, ids []int64) error {
 	return err
 }
 
-// DeleteTenantSessions deletes every session with a workspace, in one
+// DeleteTeamSessions deletes every session with a team, in one
 // statement.
-func (s *SQLite) DeleteTenantSessions(ctx context.Context) error {
-	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE tenant != ''`)
+func (s *SQLite) DeleteTeamSessions(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM sessions WHERE team != ''`)
 	return err
 }
 
 // ListSessions returns every session that has not expired at now.
 func (s *SQLite) ListSessions(ctx context.Context, now time.Time) ([]Session, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id, hash, email, kind, groups, totp, step, passkey_id, card_id,
-		signed_in_at, renewed_at, ttl, expires_at, last_seen_at, device, tenant
+		signed_in_at, renewed_at, ttl, expires_at, last_seen_at, device, team
 		FROM sessions WHERE expires_at > ? ORDER BY id`, now.Unix())
 	if err != nil {
 		return nil, err
@@ -191,7 +191,7 @@ func (s *SQLite) ListSessions(ctx context.Context, now time.Time) ([]Session, er
 		var totp int
 		var signedIn, renewed, ttl, expires, seen int64
 		if err := rows.Scan(&x.ID, &x.Hash, &x.Email, &x.Kind, &x.Groups, &totp, &x.Step, &x.Passkey, &x.Card,
-			&signedIn, &renewed, &ttl, &expires, &seen, &x.Device, &x.Tenant); err != nil {
+			&signedIn, &renewed, &ttl, &expires, &seen, &x.Device, &x.Team); err != nil {
 			return nil, err
 		}
 		x.TOTP = totp != 0

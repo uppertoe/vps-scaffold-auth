@@ -61,24 +61,30 @@ type Claims struct {
 	Iat    int64  `json:"iat"`
 	Exp    int64  `json:"exp"`
 	Jti    string `json:"jti"`
-	// Tenant is the workspace the session belongs to. It is left out of the
+	// Team is the team the session belongs to. It is left out of the
 	// JSON when empty, never sent as "" or null, so a note from a session
-	// with no workspace has no tenant key at all. The standard build has
-	// no session with a workspace, so it never sends the claim. When
-	// present it matches ValidTenant.
+	// with no team has no team key at all. The standard build has
+	// no session with a team, so it never sends the claim. When
+	// present it matches ValidTeam.
+	Team string `json:"team,omitempty"`
+	// Tenant is the same value as Team, under the claim's name before the
+	// rename to team. It is deprecated: it is signed beside team so that an
+	// app that still reads tenant (Circuit before teams step 5) keeps its
+	// team scoping, and it is removed once Circuit reads team. Adding team
+	// beside it is additive, so the contract stays at version 1.
 	Tenant string `json:"tenant,omitempty"`
 }
 
-// ErrTenant is Mint's refusal of a tenant that ValidTenant refuses.
-var ErrTenant = errors.New("assertion: the tenant must start with a lower-case letter and hold at most 64 lower-case letters, digits, hyphens and underscores")
+// ErrTeam is Mint's refusal of a team that ValidTeam refuses.
+var ErrTeam = errors.New("assertion: the team must start with a lower-case letter and hold at most 64 lower-case letters, digits, hyphens and underscores")
 
-// ValidTenant reports whether t is a tenant a note may carry: one to 64
+// ValidTeam reports whether t is a team a note may carry: one to 64
 // bytes, the first a lower-case ASCII letter and each other a lower-case
 // ASCII letter, a digit, "-" or "_" (^[a-z][a-z0-9_-]{0,63}$). The letter
-// first keeps a tenant from reading as a number, so that "0100" and "100"
+// first keeps a team from reading as a number, so that "0100" and "100"
 // can never compare equal in a column with numeric affinity. The empty
-// tenant, meaning none, is not valid here; Mint leaves it out instead.
-func ValidTenant(t string) bool {
+// team, meaning none, is not valid here; Mint leaves it out instead.
+func ValidTeam(t string) bool {
 	if len(t) == 0 || len(t) > 64 || t[0] < 'a' || t[0] > 'z' {
 		return false
 	}
@@ -91,10 +97,10 @@ func ValidTenant(t string) bool {
 	return true
 }
 
-// checkTenant is Mint's check of a tenant: empty (none) or valid.
-func checkTenant(t string) error {
-	if t != "" && !ValidTenant(t) {
-		return ErrTenant
+// checkTeam is Mint's check of a team: empty (none) or valid.
+func checkTeam(t string) error {
+	if t != "" && !ValidTeam(t) {
+		return ErrTeam
 	}
 	return nil
 }
@@ -133,10 +139,10 @@ func (s *Signer) PublicKey() ed25519.PublicKey { return s.key.Public().(ed25519.
 
 // Mint returns a compact JWS for an admitted request to the app aud, with
 // sub, roles and reader exactly as the gateway sends them in Remote-User,
-// Remote-Roles and Remote-Reader, and the session's tenant, empty for none.
-// It refuses a tenant ValidTenant refuses (ErrTenant), and signs nothing.
-func (s *Signer) Mint(aud, sub, roles, reader, tenant string, now time.Time) (string, error) {
-	if err := checkTenant(tenant); err != nil {
+// Remote-Roles and Remote-Reader, and the session's team, empty for none.
+// It refuses a team ValidTeam refuses (ErrTeam), and signs nothing.
+func (s *Signer) Mint(aud, sub, roles, reader, team string, now time.Time) (string, error) {
+	if err := checkTeam(team); err != nil {
 		return "", err
 	}
 	var jti [12]byte // 96 bits
@@ -145,7 +151,7 @@ func (s *Signer) Mint(aud, sub, roles, reader, tenant string, now time.Time) (st
 	c, err := json.Marshal(Claims{
 		Iss: s.iss, Aud: aud, Sub: sub, Roles: roles, Reader: reader,
 		Iat: iat, Exp: iat + int64(Lifetime/time.Second), Jti: b64.EncodeToString(jti[:]),
-		Tenant: tenant,
+		Team: team, Tenant: team,
 	})
 	if err != nil {
 		// Claims holds only strings and integers, which always encode.

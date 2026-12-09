@@ -1,0 +1,22 @@
+{{define "title"}}{{.Title}}{{end}}
+{{define "content"}}
+<h1>{{.Title}}</h1>
+{{with .Team}}
+<p class="sub">{{.Lead}}</p>
+{{with .Current}}
+<p class="sub">{{$.Team.Labels.Current}}</p>
+<div class="pk-row team-row"><span class="name">{{.Name}}</span></div>
+{{end}}
+{{range .Options}}
+<form method="post" action="/team" class="pk-row team-row">
+  <input type="hidden" name="csrf" value="{{$.CSRF}}">
+  <input type="hidden" name="app" value="{{$.Team.App}}">
+  <input type="hidden" name="rd" value="{{$.Team.Redirect}}">
+  <input type="hidden" name="team" value="{{.ID}}">
+  <span class="name">{{.Name}}</span>
+  <button type="submit">{{$.Team.Labels.Open}}</button>
+</form>
+{{end}}
+{{if .ReturnHref}}<div class="links"><a href="{{.ReturnHref}}">{{.Labels.Return}}</a></div>{{end}}
+{{end}}
+{{end}}

@@ -68,10 +68,10 @@ func Honoured(a store.RoleAssignment) bool {
 //   - a domain rule never matches a guest or a break-glass session;
 //   - a guests assignment admits any signed-in person who is not break-glass;
 //   - a person assignment counts until its end, and a list by membership;
-//   - in a @tenant app nothing here gives a role: its roles are held only
-//     within a workspace (Workspaces.WorkspaceHeld).
+//   - in a @team app nothing here gives a role: its roles are held only
+//     within a team (Teams.TeamHeld).
 func Held(ap *App, s Subject, as []store.RoleAssignment, env Env) []string {
-	if ap == nil || ap.Tenant {
+	if ap == nil || ap.Team {
 		return []string{}
 	}
 	app := ap.Name
@@ -161,7 +161,7 @@ func MaySignIn(m Manifest, email string, lists map[string]bool, as []store.RoleA
 	}
 	domain := email[i+1:]
 	for _, a := range as {
-		if m.CardRole(a.App, a.Role) || m.Tenant(a.App) {
+		if m.CardRole(a.App, a.Role) || m.Team(a.App) {
 			continue
 		}
 		switch a.Kind {
@@ -193,7 +193,7 @@ func MaySignIn(m Manifest, email string, lists map[string]bool, as []store.RoleA
 // the role, and when there are no domains at all. Cards and invitations are
 // not assignments; the caller weighs them.
 func SignInDomains(ap *App, role string, as []store.RoleAssignment, env Env) (domains []string, onlyDomains bool) {
-	if ap == nil || ap.Tenant {
+	if ap == nil || ap.Team {
 		return nil, false
 	}
 	onlyDomains = true
@@ -225,21 +225,21 @@ func SignInDomains(ap *App, role string, as []store.RoleAssignment, env Env) (do
 	return domains, onlyDomains && len(domains) > 0
 }
 
-// Workspaces are the workspace grants a decision reads, as the store holds
-// them: the workspaces, who is a member of each, and the roles each member
+// Teams are the team grants a decision reads, as the store holds
+// them: the teams, who is a member of each, and the roles each member
 // holds there.
-type Workspaces struct {
-	Spaces  []store.Workspace
-	Members []store.WorkspaceMember
-	Roles   []store.WorkspaceRole
+type Teams struct {
+	Spaces  []store.Team
+	Members []store.TeamMember
+	Roles   []store.TeamRole
 }
 
-// MemberOf returns the workspaces of app a that email is a current member
-// of, sorted: the workspace exists and is not retired, and the membership
-// has not reached its end. A nil app, or one that is not a @tenant app, has
+// MemberOf returns the teams of app a that email is a current member
+// of, sorted: the team exists and is not retired, and the membership
+// has not reached its end. A nil app, or one that is not a @team app, has
 // none.
-func (w Workspaces) MemberOf(a *App, email string, now time.Time) []string {
-	if a == nil || !a.Tenant {
+func (w Teams) MemberOf(a *App, email string, now time.Time) []string {
+	if a == nil || !a.Team {
 		return nil
 	}
 	email = strings.ToLower(strings.TrimSpace(email))
@@ -254,27 +254,27 @@ func (w Workspaces) MemberOf(a *App, email string, now time.Time) []string {
 	}
 	var out []string
 	for _, m := range w.Members {
-		if m.App == a.Name && m.Email == email && live[m.Workspace] && (m.Until.IsZero() || now.Before(m.Until)) {
-			out = append(out, m.Workspace)
+		if m.App == a.Name && m.Email == email && live[m.Team] && (m.Until.IsZero() || now.Before(m.Until)) {
+			out = append(out, m.Team)
 		}
 	}
 	sort.Strings(out)
 	return slices.Compact(out)
 }
 
-// WorkspaceHeld returns the roles email holds in workspace ws of app a,
-// sorted: only while email is a current member of ws (MemberOf), only from
-// the grants made in ws itself, and only roles a declares that are not card
-// roles. A grant in any other workspace, of this app or another, gives
+// TeamHeld returns the roles email holds in team of app a,
+// sorted: only while email is a current member of team (MemberOf), only from
+// the grants made in team itself, and only roles a declares that are not card
+// roles. A grant in any other team, of this app or another, gives
 // nothing here.
-func (w Workspaces) WorkspaceHeld(a *App, email, ws string, now time.Time) []string {
-	if ws == "" || !slices.Contains(w.MemberOf(a, email, now), ws) {
+func (w Teams) TeamHeld(a *App, email, team string, now time.Time) []string {
+	if team == "" || !slices.Contains(w.MemberOf(a, email, now), team) {
 		return []string{}
 	}
 	email = strings.ToLower(strings.TrimSpace(email))
 	held := map[string]bool{}
 	for _, r := range w.Roles {
-		if r.App != a.Name || r.Workspace != ws || r.Email != email || a.CardRole(r.Role) {
+		if r.App != a.Name || r.Team != team || r.Email != email || a.CardRole(r.Role) {
 			continue
 		}
 		if _, declared := a.Roles[r.Role]; declared {
@@ -289,13 +289,13 @@ func (w Workspaces) WorkspaceHeld(a *App, email, ws string, now time.Time) []str
 	return out
 }
 
-// MaySignIn reports whether email is a current member of a workspace of
-// some @tenant app in m and holds a role there, so that a workspace's
+// MaySignIn reports whether email is a current member of a team of
+// some @team app in m and holds a role there, so that a team's
 // member may sign in as anyone else given a role may.
-func (w Workspaces) MaySignIn(m Manifest, email string, now time.Time) bool {
+func (w Teams) MaySignIn(m Manifest, email string, now time.Time) bool {
 	for _, a := range m.Apps {
-		for _, ws := range w.MemberOf(a, email, now) {
-			if len(w.WorkspaceHeld(a, email, ws, now)) > 0 {
+		for _, team := range w.MemberOf(a, email, now) {
+			if len(w.TeamHeld(a, email, team, now)) > 0 {
 				return true
 			}
 		}

@@ -5,8 +5,8 @@
 // to /demo/start, and Interlock shows that persona's sign-in page. No
 // address is ever typed: /demo/send sends the code to the persona the
 // server has recorded, under exactly /request's limits, and the ordinary
-// /verify-code signs the persona in, with its workspace as the session's
-// tenant. The sign-in pages may be framed by the Front desk's exact origin,
+// /verify-code signs the persona in, with its team as the session's
+// team. The sign-in pages may be framed by the Front desk's exact origin,
 // and by nothing else.
 
 package server
@@ -88,13 +88,13 @@ func (s *Server) demoScripts(data pageData) []string {
 }
 
 // The routes the demonstration build closes: every page that takes a typed
-// address or enrols a credential, and the choice of workspace, since the
-// build refuses every @tenant app (refuseTenantApps). Each answers as an
+// address or enrols a credential, and the choice of team, since the
+// build refuses every @team app (refuseTeamApps). Each answers as an
 // unknown path does.
 var demoClosedExact = map[string]bool{
 	"/request": true, "/passkey/login": true, "/passkey.js": true, "/passkeys": true,
 	"/break": true, "/account/delete": true, "/totp": true, "/admin": true,
-	"/workspace": true,
+	"/team": true,
 }
 
 var demoClosedPrefixes = []string{"/invite/", "/passkeys/", "/break/", "/totp/", "/admin/", "/card-logo/"}
@@ -356,7 +356,7 @@ func (s *Server) demoSend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// A retired persona fails the handoff check above: retiring deletes
-	// the workspace's handoffs and the persona's row, which the check
+	// the team's handoffs and the persona's row, which the check
 	// joins.
 	if err := s.store.DeleteExpiredCodes(r.Context(), now); err != nil {
 		slog.Error("prune expired codes", "err", logErr(err))
@@ -396,28 +396,28 @@ func (s *Server) handleDemoCode(w http.ResponseWriter, r *http.Request) {
 		ResendWait: s.resendWait(st.Sent, now), PoW: s.powFor(r, st.Email, now, false)})
 }
 
-// sessionTenant gives a persona's session its workspace as its tenant. Any
+// sessionTeam gives a persona's session its team. Any
 // other address keeps none.
-func (s *Server) sessionTenant(ctx context.Context, id *session.Identity) error {
+func (s *Server) sessionTeam(ctx context.Context, id *session.Identity) error {
 	if !strings.HasSuffix(id.Email, "@"+demo.AddressDomain) {
 		return nil
 	}
 	if s.personas == nil {
 		return errGrantGone
 	}
-	_, ws, ok, err := s.personas.st.DemoPersonaByAddress(ctx, id.Email)
+	_, team, ok, err := s.personas.st.DemoPersonaByAddress(ctx, id.Email)
 	if err != nil {
 		return err
 	}
 	if !ok {
 		return errGrantGone
 	}
-	id.Tenant = ws
+	id.Team = team
 	return nil
 }
 
 // demoHandoffTTL is how long a handoff lasts, and demoMaxHandoffs how many
-// unused ones a workspace may hold.
+// unused ones a team may hold.
 const (
 	demoHandoffTTL  = 2 * time.Minute
 	demoMaxHandoffs = 10

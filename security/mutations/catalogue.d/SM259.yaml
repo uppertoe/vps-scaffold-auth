@@ -1,14 +1,14 @@
 # The demonstration personas API (G97)
 
 - id: SM259
-  control: "No more workspaces are made than the demonstration allows."
+  control: "No more teams are made than the demonstration allows."
   row: G97
   asvs: V8.2.1
   file: internal/store/personas_demo.go
   package: ./internal/store
   tags: demo
   tests:
-    - TestDemoWorkspaceCreate
+    - TestDemoTeamCreate
   find: |
     	if live >= max {
   replace: |

@@ -1,13 +1,13 @@
-# A role is given in a retired workspace (internal/store/workspaces.go)
+# A role is given in a retired team (internal/store/teams.go)
 
 - id: SM459
-  control: "A role is given only in a workspace that exists and is not retired."
+  control: "A role is given only in a team that exists and is not retired."
   row: G99
   asvs: V8.2.1
-  file: internal/store/workspaces.go
+  file: internal/store/teams.go
   package: ./internal/store
   tests:
-    - TestWorkspaceChoicesAreForgotten
+    - TestTeamChoicesAreForgotten
   find: |
     	} else if !ok {
     		return ErrNotAMember

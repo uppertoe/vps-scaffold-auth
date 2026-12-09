@@ -11,7 +11,7 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 
 | Package | Files | Lines | Code lines |
 |---|---:|---:|---:|
-| `internal/assertion` | 3 | 646 | 436 |
+| `internal/assertion` | 3 | 652 | 437 |
 | `internal/authz` | 1 | 290 | 197 |
 | `internal/breakglass` | 9 | 1947 | 1464 |
 | `internal/config` | 7 | 1657 | 1121 |
@@ -20,12 +20,12 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/passkey` | 1 | 553 | 355 |
 | `internal/policy` | 1 | 540 | 325 |
 | `internal/ratelimit` | 1 | 398 | 254 |
-| `internal/roles` | 2 | 954 | 678 |
+| `internal/roles` | 2 | 967 | 683 |
 | `internal/secretbox` | 1 | 184 | 113 |
 | `internal/session` | 5 | 892 | 513 |
 | `internal/totp` | 2 | 291 | 208 |
 | `internal/server` (39 of its 109 files, below) | 39 | 11609 | 7925 |
-| **Total** | **74** | **20147** | **13716** |
+| **Total** | **74** | **20166** | **13722** |
 
 The files of `internal/server` counted:
 
@@ -175,8 +175,8 @@ without a method answers every method.
 | public | `POST /sessions/end-others` | `s.handleOwnEndOtherSessions` |
 | public | `GET /account/delete` | `s.handleAccountDeletePage` |
 | public | `POST /account/delete` | `s.handleAccountDelete` |
-| public | `GET /workspace` | `s.handleWorkspace` |
-| public | `POST /workspace` | `s.handleWorkspaceChoose` |
+| public | `GET /team` | `s.handleTeam` |
+| public | `POST /team` | `s.handleTeamChoose` |
 | public | `/admin/` | `s.requireAdmin(…)` |
 | public | `GET /admin` | `an inline function` |
 | public | `/` | `s.handleRoot` |
@@ -193,12 +193,12 @@ without a method answers every method.
 | admin (behind requireAdmin) | `POST /admin/apps/{app}/review` | `s.handleAdminAppReview` |
 | admin (behind requireAdmin) | `POST /admin/apps/{app}/edit` | `s.handleAdminAppEdit` |
 | admin (behind requireAdmin) | `POST /admin/apps/{app}/save` | `s.handleAdminAppSave` |
-| admin (behind requireAdmin) | `POST /admin/apps/{app}/workspaces` | `s.handleWorkspaceCreate` |
-| admin (behind requireAdmin) | `POST /admin/apps/{app}/workspaces/{ws}/retire` | `s.handleWorkspaceRetire` |
-| admin (behind requireAdmin) | `POST /admin/apps/{app}/workspaces/{ws}/members` | `s.handleWorkspaceMember` |
-| admin (behind requireAdmin) | `POST /admin/apps/{app}/workspaces/{ws}/members/remove` | `s.handleWorkspaceMemberRemove` |
-| admin (behind requireAdmin) | `POST /admin/apps/{app}/workspaces/{ws}/roles` | `s.handleWorkspaceRole` |
-| admin (behind requireAdmin) | `POST /admin/apps/{app}/workspaces/{ws}/roles/remove` | `s.handleWorkspaceRoleTake` |
+| admin (behind requireAdmin) | `POST /admin/apps/{app}/teams` | `s.handleTeamCreate` |
+| admin (behind requireAdmin) | `POST /admin/apps/{app}/teams/{team}/retire` | `s.handleTeamRetire` |
+| admin (behind requireAdmin) | `POST /admin/apps/{app}/teams/{team}/members` | `s.handleTeamMember` |
+| admin (behind requireAdmin) | `POST /admin/apps/{app}/teams/{team}/members/remove` | `s.handleTeamMemberRemove` |
+| admin (behind requireAdmin) | `POST /admin/apps/{app}/teams/{team}/roles` | `s.handleTeamRole` |
+| admin (behind requireAdmin) | `POST /admin/apps/{app}/teams/{team}/roles/remove` | `s.handleTeamRoleTake` |
 | admin (behind requireAdmin) | `GET /admin/invitations` | `s.handleAdminInvites` |
 | admin (behind requireAdmin) | `GET /admin/invitations/new` | `s.handleAdminNewInvite` |
 | admin (behind requireAdmin) | `POST /admin/invitations/check` | `s.handleAdminInviteCheck` |

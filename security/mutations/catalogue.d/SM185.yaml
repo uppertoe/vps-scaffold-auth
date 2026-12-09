@@ -1,14 +1,14 @@
-# A new token drops the session's workspace (internal/server/sessions.go)
+# A new token drops the session's team (internal/server/sessions.go)
 
 - id: SM185
-  control: "A new token for an existing session keeps the session's workspace."
+  control: "A new token for an existing session keeps the session's team."
   row: G94
   asvs: V8.2.1
   file: internal/server/sessions.go
   package: ./internal/server
   tests:
-    - TestRotationKeepsTheTenant
+    - TestRotationKeepsTheTeam
   find: |
-    		Tenant: id.Tenant,
+    		Team: id.Team,
   replace: |
-    		Tenant: "",
+    		Team: "",

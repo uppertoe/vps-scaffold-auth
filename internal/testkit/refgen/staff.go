@@ -88,9 +88,9 @@ type StaffWorld struct {
 }
 
 // holdsAppWideRole: the domain group holds at least one role the manifest
-// declares, in an app that is not a @tenant app, that is not a card role.
+// declares, in an app that is not a @team app, that is not a card role.
 // Anything else (an app or role the manifest does not declare, a card role,
-// a role of a @tenant app) makes nobody staff (G33).
+// a role of a @team app) makes nobody staff (G33).
 func (w StaffWorld) holdsAppWideRole(group string) bool {
 	for _, g := range w.Grants {
 		if g.Kind != GkDomain || g.Ref != group {
@@ -98,7 +98,7 @@ func (w StaffWorld) holdsAppWideRole(group string) bool {
 		}
 		for i := range w.Apps {
 			a := &w.Apps[i]
-			if a.Name == g.App && !a.Tenant && a.Declares(g.Role) && !a.IsCardRole(g.Role) {
+			if a.Name == g.App && !a.Team && a.Declares(g.Role) && !a.IsCardRole(g.Role) {
 				return true
 			}
 		}
@@ -165,7 +165,7 @@ func (w StaffWorld) WithoutStaffOnlyForOutsider(email, tier string, groups []str
 }
 
 // StaffCase is a generated world for the staff rules: domain groups holding
-// roles of every kind (app-wide, @tenant, card, undeclared), lists holding
+// roles of every kind (app-wide, @team, card, undeclared), lists holding
 // roles above User, includes between lists, and addresses to ask about.
 type StaffCase struct {
 	StaffWorld
@@ -180,7 +180,7 @@ type StaffCase struct {
 func StaffApps() []App {
 	return []App{
 		{Name: "lab", Hosts: []string{"lab.example.com"}, Roles: []string{"user", "editor", "admin", "emergency", "kiosk"}, CardRoles: []string{"emergency", "kiosk"}},
-		{Name: "ledger", Hosts: []string{"ledger.example.com"}, Roles: []string{"user", "editor"}, Tenant: true},
+		{Name: "ledger", Hosts: []string{"ledger.example.com"}, Roles: []string{"user", "editor"}, Team: true},
 		{Name: "shop", Hosts: []string{"shop.example.com"}, Roles: []string{"user", "admin"}},
 	}
 }
@@ -205,7 +205,7 @@ func GenStaffCase(seed uint64, i int) StaffCase {
 	}
 	roles := []struct{ app, role string }{
 		{"lab", "user"}, {"lab", "editor"}, {"lab", "admin"}, {"lab", "emergency"}, {"lab", "kiosk"}, // app-wide and card
-		{"ledger", "user"}, {"ledger", "editor"}, // @tenant
+		{"ledger", "user"}, {"ledger", "editor"}, // @team
 		{"shop", "user"}, {"shop", "admin"},
 		{"ghost", "user"}, {"lab", "retired"}, // undeclared app, undeclared role
 	}

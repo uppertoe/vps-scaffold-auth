@@ -1,14 +1,14 @@
-# Removing a member keeps their sessions' choices of the workspace (internal/store/workspaces.go)
+# Removing a member keeps their sessions' choices of the team (internal/store/teams.go)
 
 - id: SM461
-  control: "Removing a member from a workspace forgets their sessions' choices of it."
+  control: "Removing a member from a team forgets their sessions' choices of it."
   row: G99
   asvs: V8.2.2
-  file: internal/store/workspaces.go
+  file: internal/store/teams.go
   package: ./internal/store
   tests:
-    - TestWorkspaceChoicesAreForgotten
+    - TestTeamChoicesAreForgotten
   find: |
-    `DELETE FROM workspace_choices WHERE app = ? AND workspace = ? AND session_id IN
+    `DELETE FROM team_choices WHERE app = ? AND team = ? AND session_id IN
   replace: |
-    `DELETE FROM workspace_choices WHERE 0 AND app = ? AND workspace = ? AND session_id IN
+    `DELETE FROM team_choices WHERE 0 AND app = ? AND team = ? AND session_id IN

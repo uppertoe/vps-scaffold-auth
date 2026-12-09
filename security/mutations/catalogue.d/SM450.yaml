@@ -1,13 +1,13 @@
-# A workspace role the app does not declare is given (internal/server/workspaces.go)
+# A team role the app does not declare is given (internal/server/teams.go)
 
 - id: SM450
-  control: "A workspace role is one the app declares."
+  control: "A team role is one the app declares."
   row: G99
   asvs: V8.2.1
-  file: internal/server/workspaces.go
+  file: internal/server/teams.go
   package: ./internal/server
   tests:
-    - TestWorkspaceRoleMustBeDeclared
+    - TestTeamRoleMustBeDeclared
   find: |
     	if _, declared := c.a.Roles[role]; !declared || c.a.CardRole(role) {
   replace: |

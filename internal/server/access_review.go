@@ -221,8 +221,8 @@ func (s *Server) runAccessReview(ctx context.Context) {
 		slog.Error("access review: pruning", "err", logErr(err))
 	}
 	var due []reviewGrant
-	if err := s.store.PruneWorkspaceReview(ctx, now.Add(-s.reviewRetention())); err != nil {
-		slog.Error("access review: pruning workspace use", "err", logErr(err))
+	if err := s.store.PruneTeamReview(ctx, now.Add(-s.reviewRetention())); err != nil {
+		slog.Error("access review: pruning team use", "err", logErr(err))
 	}
 	if s.cfg.AccessReviewUnused > 0 {
 		var err error
@@ -230,7 +230,7 @@ func (s *Server) runAccessReview(ctx context.Context) {
 			slog.Error("access review", "err", logErr(err))
 			return
 		}
-		if err := s.reviewWorkspaceRoles(ctx, now); err != nil {
+		if err := s.reviewTeamRoles(ctx, now); err != nil {
 			slog.Error("access review", "err", logErr(err))
 		}
 	}

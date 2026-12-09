@@ -19,9 +19,9 @@ type App struct {
 	Hosts     []string
 	Roles     []string // every declared role, the user role included
 	CardRoles []string // the declared roles only a card can hold
-	// Tenant opts the app into workspaces (a @tenant line): nothing app-wide
+	// Team opts the app into teams (a @team line): nothing app-wide
 	// gives a role in it. The default world has none; the staff cases do.
-	Tenant bool
+	Team bool
 }
 
 func (a *App) Declares(role string) bool { return slices.Contains(a.Roles, role) }
@@ -110,7 +110,7 @@ func (c Case) AppNamed(name string) *App {
 
 // ManifestText is the app roles manifest of apps, in the file's own format:
 // one line for each role, then a @card-role line for each card role and a
-// @tenant line for each @tenant app.
+// @team line for each @team app.
 func ManifestText(apps []App) string {
 	var b strings.Builder
 	for _, a := range apps {
@@ -120,8 +120,8 @@ func ManifestText(apps []App) string {
 		for _, r := range a.CardRoles {
 			fmt.Fprintf(&b, "@card-role\t%s\t%s\n", a.Name, r)
 		}
-		if a.Tenant {
-			fmt.Fprintf(&b, "@tenant\t%s\n", a.Name)
+		if a.Team {
+			fmt.Fprintf(&b, "@team\t%s\n", a.Name)
 		}
 	}
 	return b.String()

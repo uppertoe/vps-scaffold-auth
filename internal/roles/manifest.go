@@ -42,8 +42,8 @@ import (
 //	@role-note<TAB>app<TAB>role<TAB>note  one sentence on what role lets a
 //	                                      person do, shown where an
 //	                                      administrator gives the role
-//	@tenant<TAB>app                   the app's people belong to isolated
-//	                                  workspaces (see Tenant)
+//	@team<TAB>app                   the app's people belong to isolated
+//	                                  teams (see Team)
 //
 // One more keyword line names no app. It declares which guard contract the
 // Caddy catalogue the manifest was rendered beside keeps: the exact guard,
@@ -82,12 +82,12 @@ import (
 // each logged and skipped. A keyword the gateway does not
 // know is logged and skipped, so a newer scaffold can add one.
 //
-// A @tenant line opts the app into workspaces: every role in it is held
-// within one workspace (internal/store workspaces), and nothing app-wide
+// A @team line opts the app into teams: every role in it is held
+// within one team (internal/store teams), and nothing app-wide
 // gives one. Its lines are read before every other keyword line, so that a
-// @card-role or @card-page line for a @tenant app, which would let a card
-// hold a role outside any workspace, is logged and skipped wherever it
-// stands in the file. A second @tenant line for an app is logged and
+// @card-role or @card-page line for a @team app, which would let a card
+// hold a role outside any team, is logged and skipped wherever it
+// stands in the file. A second @team line for an app is logged and
 // skipped.
 const (
 	lineLabel    = "@label"
@@ -98,7 +98,12 @@ const (
 	lineCardRole = "@card-role"
 	lineRoleNote = "@role-note"
 	lineContract = "@contract"
-	lineTenant   = "@tenant"
+	lineTeam     = "@team"
+	// lineTenant is the old name of lineTeam, accepted for this release so
+	// that a manifest rendered before the rename still loads. Remove it, and
+	// its uses below, with the other items of the migration-cleanup in
+	// design-docs/proposals/admin-simplification.md.
+	lineTenant = "@tenant"
 )
 
 // maxContract is the largest guard contract a manifest may declare, so that
@@ -126,11 +131,11 @@ type App struct {
 	// RoleNotes are the @role-note lines: role -> one sentence on what it
 	// lets a person do.
 	RoleNotes map[string]string
-	// Tenant is set by a @tenant line: the app's roles are held only within
-	// a workspace, and the signed note carries the chosen workspace as its
-	// tenant. No domain group, list, network, guests, card, invitation or
+	// Team is set by a @team line: the app's roles are held only within
+	// a team, and the signed note carries the chosen team as its
+	// team. No domain group, list, network, guests, card, invitation or
 	// app-wide person grant gives a role in such an app.
-	Tenant bool
+	Team bool
 }
 
 // Path is one @path or @open line: a set of patterns and what they need.
@@ -211,16 +216,16 @@ func (m Manifest) Ordinary(app, role string) bool {
 
 // AppWide reports whether role is an ordinary role of app that an app-wide
 // grant (a domain group, list, network, guests or a person given the role
-// in the whole app) can hold: false for every role of a @tenant app, whose
-// roles are held only within a workspace.
+// in the whole app) can hold: false for every role of a @team app, whose
+// roles are held only within a team.
 func (m Manifest) AppWide(app, role string) bool {
-	return m.Ordinary(app, role) && !m.Tenant(app)
+	return m.Ordinary(app, role) && !m.Team(app)
 }
 
-// Tenant reports whether app is declared and opted into workspaces.
-func (m Manifest) Tenant(app string) bool {
+// Team reports whether app is declared and opted into teams.
+func (m Manifest) Team(app string) bool {
 	a, ok := m.Apps[app]
-	return ok && a.Tenant
+	return ok && a.Team
 }
 
 // Sorted returns the apps ordered by label, then name.
@@ -398,14 +403,14 @@ func ParseManifest(r io.Reader, domain string, logf func(format string, args ...
 	// are read last.
 	var cards []keywordLine
 	contract, sawContract := 0, false
-	// @tenant lines first, so that every card line is checked against them.
+	// @team lines first, so that every card line is checked against them.
 	for _, k := range keywords {
-		if k.f[0] == lineTenant {
-			parseTenant(apps, k, logf)
+		if isTeamLine(k) {
+			parseTeam(apps, k, logf)
 		}
 	}
 	for _, k := range keywords {
-		if k.f[0] == lineTenant {
+		if isTeamLine(k) {
 			continue
 		}
 		if k.f[0] == lineContract {
@@ -445,8 +450,16 @@ func parseContract(k keywordLine, logf func(string, ...any)) int {
 	return n
 }
 
-// parseTenant reads a @tenant line.
-func parseTenant(apps map[string]*App, k keywordLine, logf func(string, ...any)) {
+// isTeamLine reports whether k opts an app into teams: @team, or the
+// deprecated @tenant (lineTenant), which means the same.
+func isTeamLine(k keywordLine) bool { return k.f[0] == lineTeam || k.f[0] == lineTenant }
+
+// parseTeam reads a @team line, or a @tenant line, which it treats the same
+// and logs as deprecated (lineTenant).
+func parseTeam(apps map[string]*App, k keywordLine, logf func(string, ...any)) {
+	if k.f[0] == lineTenant {
+		logf("app roles: line %d: %s is deprecated and is read as %s; render the manifest again with a renderer that writes %s", k.n, lineTenant, lineTeam, lineTeam)
+	}
 	if len(k.f) != 2 {
 		logf("app roles: line %d: %s wants 2 tab-separated fields, got %d", k.n, k.f[0], len(k.f))
 		return
@@ -456,10 +469,10 @@ func parseTenant(apps map[string]*App, k keywordLine, logf func(string, ...any))
 	switch {
 	case a == nil:
 		logf("app roles: line %d: %s names app %q, which declares no roles here", k.n, k.f[0], name)
-	case a.Tenant:
+	case a.Team:
 		logf("app roles: line %d: %s for %s declared twice", k.n, k.f[0], name)
 	default:
-		a.Tenant = true
+		a.Team = true
 	}
 }
 
@@ -533,8 +546,8 @@ func parseKeyword(apps map[string]*App, k keywordLine, logf func(string, ...any)
 		}
 		a.Paths = append(a.Paths, p)
 	case lineCardPage:
-		if a.Tenant {
-			logf("app roles: line %d: %s is a workspace app (@tenant), where no card holds a role, so its card page is skipped", k.n, a.Name)
+		if a.Team {
+			logf("app roles: line %d: %s is a team app (@team), where no card holds a role, so its card page is skipped", k.n, a.Name)
 			return
 		}
 		path, label := f[2], f[3]
@@ -554,8 +567,8 @@ func parseKeyword(apps map[string]*App, k keywordLine, logf func(string, ...any)
 		}
 		a.CardPages = append(a.CardPages, CardPage{Path: path, Label: label})
 	case lineCardRole:
-		if a.Tenant {
-			logf("app roles: line %d: %s is a workspace app (@tenant), where no card holds a role, so its card role is skipped", k.n, a.Name)
+		if a.Team {
+			logf("app roles: line %d: %s is a team app (@team), where no card holds a role, so its card role is skipped", k.n, a.Name)
 			return
 		}
 		role := f[2]

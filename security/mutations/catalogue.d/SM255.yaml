@@ -8,7 +8,7 @@
   package: ./internal/store
   tags: demo
   tests:
-    - TestDemoWorkspaceRetire
+    - TestDemoTeamRetire
   find: |
     		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO demo_tombstones (address, retired_at) VALUES (?, ?)`, a, now.Unix()); err != nil {
   replace: |
