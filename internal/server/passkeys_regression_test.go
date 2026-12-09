@@ -140,3 +140,20 @@ func totpNow(t *testing.T, secret string, at time.Time) string {
 	}
 	return c
 }
+
+// awayFromPeriodEnd waits, when fewer than three seconds remain in the
+// current 30-second period, until the next one begins. The gateway checks a
+// code against the wall clock with one period either side, so a test that
+// makes a code for the period before or after the current one fails if a
+// period ends between making the code and the gateway checking it (as
+// TestReplacingAnAuthenticatorEndsSessions did on CI, 9 December 2026). A
+// test that makes such codes calls this first, so that it runs within one
+// period.
+func awayFromPeriodEnd(t *testing.T) {
+	t.Helper()
+	const period, margin = 30 * time.Second, 3 * time.Second
+	now := time.Now()
+	if left := now.Truncate(period).Add(period).Sub(now); left < margin {
+		time.Sleep(left + 50*time.Millisecond)
+	}
+}

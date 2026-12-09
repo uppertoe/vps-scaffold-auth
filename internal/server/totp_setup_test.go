@@ -30,6 +30,7 @@ const firstCodeForTest = "3f9a1c07be52d84e6a0b9c13f7e2d5a8"
 // and boss, who has none.
 func setupServer(t *testing.T, adjust func(*config.Config)) (*Server, *captureSender, *client) {
 	t.Helper()
+	awayFromPeriodEnd(t)
 	srv, sender := testServerWith(t, func(c *config.Config) {
 		c.TOTPEnabled = true
 		c.AdminEmails = []string{"admin@example.com", "boss@example.com"}
@@ -517,6 +518,7 @@ func TestPendingSecretExpires(t *testing.T) {
 // sessions that passed the admin step end, a session that never passed it
 // carries on, and this session keeps the tier under a new token.
 func TestReplaceOwnAuthenticator(t *testing.T) {
+	awayFromPeriodEnd(t)
 	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender, admin := setupServer(t, nil)
@@ -584,6 +586,7 @@ func TestReplaceOwnAuthenticator(t *testing.T) {
 
 // Cancelling a new authenticator keeps the current one.
 func TestCancelOwnAuthenticator(t *testing.T) {
+	awayFromPeriodEnd(t)
 	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, admin := setupServer(t, nil)
@@ -815,6 +818,7 @@ func startOwn(t *testing.T, c *client, code string) *httptest.ResponseRecorder {
 // authenticator without a right code from the current one: none, a wrong
 // one, or one already used is refused, and no pending secret is made.
 func TestStolenTierCannotReplaceTheAuthenticator(t *testing.T) {
+	awayFromPeriodEnd(t)
 	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, _, admin := setupServer(t, nil)
