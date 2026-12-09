@@ -8,7 +8,7 @@ weight: 14
 lastmod: 2026-12-08
 ---
 
-This page records the owner's decisions of 8 December 2026 on how the administration pages describe access, and the approved designs of two pages. It describes no running behaviour, and nothing in it has been built. The [administration proposal](../admin-simplification.md) sets out the full page map, and the [bays page](../../bays.md) sets out the rules for what this page now calls a team.
+This page records the owner's decisions of 8 December 2026 on how the administration pages describe access, and the approved designs of two pages. It describes no running behaviour, and nothing in it has been built. The [administration proposal](../admin-simplification.md) sets out the full page map, and the [teams page](../../teams.md) sets out the rules for what this page now calls a team.
 
 ## How the pages describe access
 
@@ -25,7 +25,7 @@ The owner chose "team" and kept "group". The other names were agreed in discussi
 | Domain group | Trusted organisation | Staff are credentialed because their address is at a trusted organisation's domain. |
 | Member, as a kind of sign-in | Visiting | "Member" now means only a member of a team. |
 | Emergency brake | Group suspension | A group suspension lapses after 24 hours unless the server repository makes it permanent. |
-| An administrator's self-grant in a bay | Temporary role | The rules for it are unchanged. |
+| An administrator's self-grant in a team | Temporary role | The rules for it are unchanged. |
 | Give access | Grant a role | |
 
 Wire names, setting names and code identifiers outside the team rename keep their current names.

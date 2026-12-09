@@ -20,7 +20,7 @@ import (
 // capture listener takes the recipient's team from its own registry and
 // uses this header only to check it. The string stays "X-Backbar-Workspace":
 // it is a contract with Circuit's mail/capture.go listener, in another
-// repository, and is renamed with Circuit at step 5 of design-docs/bays.md.
+// repository, and is renamed with Circuit at step 5 of design-docs/teams.md.
 const TeamHeader = "X-Backbar-Workspace"
 
 // CaptureFrom is the sender of every captured sign-in message.

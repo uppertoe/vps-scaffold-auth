@@ -28,7 +28,7 @@ declares, who the gateway gives them to, and who may sign in.
 [Administrators](administrators.md) covers the admin tier, its second factor
 and its records. [Break-glass cards](break-glass-cards.md) explains emergency
 access by QR code and the risk it carries.
-[Bays](bays.md) records the decision on what a bay is, how bays are stored and the order of work to bring the code into line. [What the gateway holds](what-the-gateway-holds.md) lists the records the
+[Teams](teams.md) records the decision on what a team is, how teams are stored and the order of work to bring the code into line. [What the gateway holds](what-the-gateway-holds.md) lists the records the
 gateway keeps and how each is protected.
 [Security hardening](security-hardening.md) gathers the defences in one place,
 and [Reviews](reviews.md) records how the gateway has been reviewed and what
