@@ -8,7 +8,8 @@ weight: 2
 lastmod: 2026-12-05
 ---
 
-The gateway puts one sign-in in front of an organisation's web tools. A
+The gateway is Interlock, the component of Backbar that handles sign-in and
+access. It puts one sign-in in front of an organisation's web tools. A
 person enters their work email address, receives a code by email and types it
 in. From then on, the gateway decides on every request to every protected tool
 whether that person holds a role that opens the page they asked for. It stores
