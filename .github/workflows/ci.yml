@@ -91,6 +91,37 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: python3 scripts/check-retired-terms.py --data scripts/retired-terms.json --base "$BASE_SHA"
 
+  estate-terms:
+    # A change may not name the private estate: its servers, organisations,
+    # domains or apps. The list is private, so it lives in the ESTATE_TERMS
+    # secret and in no repository. A fork's pull request cannot read the
+    # secret, so there the check says it did not run; everywhere else it is
+    # required, so a deleted or renamed secret fails. A push is compared with
+    # the commit before it, and a scheduled or manual run, or a new tag, only
+    # proves the secret is there. No term is ever printed, and a line that
+    # must name one carries estate-ok. The script is Machine's, copied
+    # unchanged.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: No private estate names in added lines
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          ESTATE_TERMS: ${{ secrets.ESTATE_TERMS }}
+          REQUIRE: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          set -euo pipefail
+          python3 scripts/tests/test_check_estate_terms.py
+          req=""
+          if [ "$REQUIRE" = true ]; then req=--require; fi
+          if [ -n "$BASE_SHA" ] && [ "$BASE_SHA" != 0000000000000000000000000000000000000000 ]; then
+            python3 scripts/check-estate-terms.py $req --base "$BASE_SHA"
+          else
+            python3 scripts/check-estate-terms.py $req --diff /dev/null
+          fi
+
   fuzz:
     # The property tests' seeds run in `go test`; this explores beyond them
     # for a short while on every change. A failure is a real counter-example:
