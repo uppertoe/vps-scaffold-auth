@@ -170,7 +170,7 @@ func TestAdminFontsServedFromSelf(t *testing.T) {
 
 func TestTileLettersAndInitials(t *testing.T) {
 	for in, want := range map[string]string{
-		"Roster insights": "Ri", "NoteBook": "Nb", "Planka": "Pl", "AIR-DB": "Ad", "X": "X", "": "?", "handbook": "Ha",
+		"Reading insights": "Ri", "NoteBook": "Nb", "Planka": "Pl", "LAB-DB": "Ld", "X": "X", "": "?", "handbook": "Ha",
 	} {
 		if got := tileLetters(in); got != want {
 			t.Errorf("tileLetters(%q) = %q, want %q", in, got, want)

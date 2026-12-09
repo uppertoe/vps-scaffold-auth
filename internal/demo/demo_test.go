@@ -18,7 +18,7 @@ func TestDomainsAreExactlyTheList(t *testing.T) {
 			t.Errorf("CheckDomain(%q): %v", d, err)
 		}
 	}
-	for _, d := range []string{"", "example.com", "rch-anaesthesia.org", "BACKBAR.RUN", "backbar.run.", "www.backbar.run", "evilbackbar.run", "test", "localhost"} {
+	for _, d := range []string{"", "example.com", "department.example.org", "BACKBAR.RUN", "backbar.run.", "www.backbar.run", "evilbackbar.run", "test", "localhost"} {
 		if CheckDomain(d) == nil {
 			t.Errorf("CheckDomain(%q) passed", d)
 		}

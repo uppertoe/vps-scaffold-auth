@@ -232,12 +232,12 @@ the same person and guard.
 The confirmation reads like these examples.
 
 > Jane's direct access to Planka has been removed. Jane can still open
-> Planka as a User, because her address is at rch.org.au, the hospital email
-> domain, which the server repository declares. If Jane should not open
+> Planka as a User, because her address is at hospital.example.org, the hospital
+> email domain, which the server repository declares. If Jane should not open
 > Planka at all, you can suspend her.
 
 > Sam has been removed from the equipment committee. Sam can still open
-> AIR-DB as an Administrator, because Sam was given that role directly by
+> Records as an Administrator, because Sam was given that role directly by
 > Alex until 1 March 2027.
 
 > Caffeine admits anyone on the hospital network, so Jane can also open
@@ -261,38 +261,38 @@ and no way to name a person. It is the second of the three places that the teams
 period, the break-glass settings and the App feeds approvals. The feed tokens
 stay in the encrypted settings.
 
-This example is inferred for RCH from the app snippets, the auth service's
-compose file and the deployment's records, and its `staff-only` values are
-illustrative. The migration's export writes the
+This example is modelled on one anaesthesia department's app snippets, auth
+service compose file and deployment records, with every name replaced, and its
+`staff-only` values are illustrative. The migration's export writes the
 real file from the live database, and the comparison in (d) proves it.
 
 ```yaml
 version: 1
-organisation: RCH Anaesthesia
+organisation: Example Anaesthesia
 
 domains:
-  rch.org.au:
+  hospital.example.org:
     label: hospital email domain
     address-form: first.last
-  mcri.edu.au:
-    label: Murdoch Children's Research Institute
+  institute.example.org:
+    label: a research institute
 
 networks:
   hospital:
     label: hospital network, including guest Wi-Fi
-    ranges: [203.16.40.0/21]
+    ranges: [203.0.113.0/24]
 
 groups:
-  rch-consultants:
+  consultants:
     label: Consultants
     staff-only: true
     feed: https://roster.{$DOMAIN}/feeds/staff/consultants.json
-  rch-fellows:
+  fellows:
     label: Fellows
     staff-only: true
     feed: https://roster.{$DOMAIN}/feeds/staff/fellows.json
     rotating: true
-  rch-registrars:
+  registrars:
     label: Registrars
     staff-only: true
     feed: https://roster.{$DOMAIN}/feeds/staff/registrars.json
@@ -303,20 +303,20 @@ feeds:
 
 apps:
   caffeine:
-    user: [rch.org.au, mcri.edu.au, network hospital]
-  neverdrugs:
-    user: [rch.org.au, mcri.edu.au, network hospital]
+    user: [hospital.example.org, institute.example.org, network hospital]
+  formulary:
+    user: [hospital.example.org, institute.example.org, network hospital]
   handbook:
-    user: [rch.org.au, mcri.edu.au]
-  narrator:
-    user: [rch.org.au]
-  air-db:
-    user: [rch.org.au]
-  roster-insights:
-    user: [rch.org.au]
+    user: [hospital.example.org, institute.example.org]
+  letters:
+    user: [hospital.example.org]
+  records:
+    user: [hospital.example.org]
+  insights:
+    user: [hospital.example.org]
   planka:
-    user: [rch.org.au]
-    reads: [rch-consultants, rch-fellows, rch-registrars]
+    user: [hospital.example.org]
+    reads: [consultants, fellows, registrars]
   # Each remaining app is listed in the same way. An app that admits only
   # named people is listed with "user: []", so that a closed app is a
   # decision rather than an omission.
@@ -381,9 +381,9 @@ authored by a bot.
 
 ### (d) Proving the migration changes nobody's access
 
-**Proposal.** The migration has six steps for each server, run on RCH first
-and MCH second. MCH is the simpler case: one network with two ranges, no
-feeds and no app reading a group.
+**Proposal.** The migration has six steps for each server, run on the larger
+server first and the smaller second. The smaller server is the simpler case: one
+network with two ranges, no feeds and no app reading a group.
 
 1. **Export.** A new one-shot command, `-export-access`, reads the live
    database read-only inside the running container and writes `access.yaml`
@@ -406,8 +406,8 @@ gateway derives for that list today. It also writes a report of everything it ca
    session (staff, member, guest, card, none) for each. The addresses are the
    first, last and one address outside each network range, with no session
    and with each kind of session. The guards are every app, role and host in
-   the manifest, as a role guard and as a person guard. RCH has about
-   40 guards, so the comparison is about 200,000 calls to a pure function and
+   the manifest, as a role guard and as a person guard. The larger server has
+   about 40 guards, so the comparison is about 200,000 calls to a pure function and
    takes seconds. It also compares who may sign in and as which kind, the
    domains the sign-in page names for each guard, the members each approved
    app is given by the members endpoint, and the set of staff-only lists. Any

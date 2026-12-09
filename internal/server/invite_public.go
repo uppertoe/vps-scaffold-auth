@@ -88,7 +88,7 @@ type invitePage struct {
 }
 
 // inviteRoleWords is how the invitation says what it gives: "to use
-// Fellowship enquiries as an administrator", or "to use Narrator" for the
+// Fellowship enquiries as an administrator", or "to use Letters" for the
 // user role.
 func inviteRoleWords(a *roles.App, role string) string {
 	if role == roles.UserRole {
@@ -108,7 +108,7 @@ func roleAs(label string) string {
 }
 
 // inviteBoxLine is the box's second line: "As an administrator, until 31
-// January 2027", "To use Narrator", and so on.
+// January 2027", "To use Letters", and so on.
 func (s *Server) inviteBoxLine(a *roles.App, v store.Invitation) string {
 	line := roleAs(roleLabel(a, v.Role))
 	if v.Role == roles.UserRole {

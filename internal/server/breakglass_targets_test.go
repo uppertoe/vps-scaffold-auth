@@ -14,8 +14,8 @@ import (
 )
 
 // staffOnlyListServer builds a server whose lists hold the roles of an RDH-like
-// deployment: airdb_admin holds AIR-DB's Administrator role, prototypes
-// holds AIR-DB's Administrator and Narrator's User, planka-admins holds
+// deployment: records_admin holds Records' Administrator role, prototypes
+// holds Records' Administrator and Letters' User, planka-admins holds
 // Planka's Administrator, and planka-users holds Planka's User only. bg_warehouse
 // holds no role. The first three are staff only; planka-users and
 // bg_warehouse are not. adjust is applied to the settings (nil for none).
@@ -23,15 +23,15 @@ func staffOnlyListServer(t *testing.T, adjust func(*config.Config)) (*Server, *c
 	t.Helper()
 	srv, sender := testServerWith(t, adjust)
 	ctx := context.Background()
-	for _, g := range []string{"airdb_admin", "prototypes", "planka-admins", "planka-users", "bg_warehouse"} {
+	for _, g := range []string{"records_admin", "prototypes", "planka-admins", "planka-users", "bg_warehouse"} {
 		if err := srv.store.CreateGroupOfKind(ctx, g, "", store.GroupKindList); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, a := range []store.RoleAssignment{
-		{App: "air-db", Role: "admin", Kind: store.AssignList, Ref: "airdb_admin"},
-		{App: "air-db", Role: "admin", Kind: store.AssignList, Ref: "prototypes"},
-		{App: "narrator", Role: "user", Kind: store.AssignList, Ref: "prototypes"},
+		{App: "records", Role: "admin", Kind: store.AssignList, Ref: "records_admin"},
+		{App: "records", Role: "admin", Kind: store.AssignList, Ref: "prototypes"},
+		{App: "letters", Role: "user", Kind: store.AssignList, Ref: "prototypes"},
 		{App: "planka", Role: "admin", Kind: store.AssignList, Ref: "planka-admins"},
 		{App: "planka", Role: "user", Kind: store.AssignList, Ref: "planka-users"},
 	} {
@@ -46,7 +46,7 @@ func TestStaffOnlyListsFromRoles(t *testing.T) {
 	srv, _ := staffOnlyListServer(t, nil)
 	ctx := context.Background()
 	got := srv.refusedTargets(ctx)
-	for _, g := range []string{"airdb_admin", "prototypes", "planka-admins"} {
+	for _, g := range []string{"records_admin", "prototypes", "planka-admins"} {
 		if r, _ := got.reason(g); r != refusedAppRole {
 			t.Errorf("%s: reason %q, want %q", g, r, refusedAppRole)
 		}
@@ -107,7 +107,7 @@ func TestGuestMembershipRefusedForAppRoleGroup(t *testing.T) {
 
 	// Pasting a stranger and a colleague: the page lists the stranger as not
 	// addable and offers only the colleague.
-	rec := c.postForm("/admin/groups/airdb_admin/members", url.Values{"csrf": {tok}, "emails": {strangerAddr + "\nstaff@example.com"}})
+	rec := c.postForm("/admin/groups/records_admin/members", url.Values{"csrf": {tok}, "emails": {strangerAddr + "\nstaff@example.com"}})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("paste = %d, want the confirmation page", rec.Code)
 	}
@@ -122,24 +122,24 @@ func TestGuestMembershipRefusedForAppRoleGroup(t *testing.T) {
 	}
 
 	// A direct request naming the stranger adds nothing.
-	rec = c.postForm("/admin/groups/airdb_admin/members/confirm", url.Values{"csrf": {tok}, "add": {strangerAddr}})
+	rec = c.postForm("/admin/groups/records_admin/members/confirm", url.Values{"csrf": {tok}, "add": {strangerAddr}})
 	if rec.Code != http.StatusFound {
 		t.Fatalf("confirm = %d", rec.Code)
 	}
-	if m, _ := srv.store.ListGroupMembers(ctx, "airdb_admin"); len(m) != 0 {
-		t.Fatalf("stranger added to airdb_admin: %v", m)
+	if m, _ := srv.store.ListGroupMembers(ctx, "records_admin"); len(m) != 0 {
+		t.Fatalf("stranger added to records_admin: %v", m)
 	}
 	if page := c.get("/admin/groups", nil).Body.String(); !strings.Contains(page, adminWarnings["members-refused"]) {
 		t.Error("the groups page does not say why nothing was added")
 	}
 
 	// A member of staff is added, with the stranger in the same request left out.
-	rec = c.postForm("/admin/groups/airdb_admin/members/confirm", url.Values{"csrf": {tok}, "add": {strangerAddr, "staff@example.com"}})
+	rec = c.postForm("/admin/groups/records_admin/members/confirm", url.Values{"csrf": {tok}, "add": {strangerAddr, "staff@example.com"}})
 	if rec.Code != http.StatusFound {
 		t.Fatalf("confirm = %d", rec.Code)
 	}
-	if m, _ := srv.store.ListGroupMembers(ctx, "airdb_admin"); len(m) != 1 || m[0] != "staff@example.com" {
-		t.Errorf("airdb_admin members = %v, want only the staff member", m)
+	if m, _ := srv.store.ListGroupMembers(ctx, "records_admin"); len(m) != 1 || m[0] != "staff@example.com" {
+		t.Errorf("records_admin members = %v, want only the staff member", m)
 	}
 
 	// An ordinary group still takes the stranger.
@@ -189,12 +189,12 @@ func TestGuestCannotReachAppRoleThroughInclude(t *testing.T) {
 	if _, err := srv.store.AddGroupMembers(ctx, "collaborators", []string{strangerAddr, "staff@example.com"}); err != nil {
 		t.Fatal(err)
 	}
-	policy := groupGuard(t, srv, "airdb_admin")
+	policy := groupGuard(t, srv, "records_admin")
 	// Signed in before the include exists: the refusal at the guard re-reads
 	// the groups, and the re-read must drop the role as well.
 	early := newClient(t, srv.Handler())
 	loginGuest(t, early, sender, strangerAddr)
-	if err := srv.store.AddGroupInclude(ctx, "airdb_admin", "collaborators"); err != nil {
+	if err := srv.store.AddGroupInclude(ctx, "records_admin", "collaborators"); err != nil {
 		t.Fatal(err)
 	}
 	if rec := early.get("/verify", policy); rec.Code == http.StatusOK {
@@ -203,8 +203,8 @@ func TestGuestCannotReachAppRoleThroughInclude(t *testing.T) {
 
 	guest := newClient(t, srv.Handler())
 	loginGuest(t, guest, sender, strangerAddr)
-	if id := sessionOf(t, srv, guest); strings.Contains(","+id.Groups+",", ",airdb_admin,") {
-		t.Errorf("guest session groups = %q, want no airdb_admin", id.Groups)
+	if id := sessionOf(t, srv, guest); strings.Contains(","+id.Groups+",", ",records_admin,") {
+		t.Errorf("guest session groups = %q, want no records_admin", id.Groups)
 	}
 	if rec := guest.get("/verify", policy); rec.Code == http.StatusOK {
 		t.Error("a guest reached an application role through an include")
@@ -236,7 +236,7 @@ func TestIncludeBringingOutsidersIntoAppRoleRefused(t *testing.T) {
 	if _, err := srv.store.AddGroupMembers(ctx, "staff", []string{"staff@example.com"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.store.AddGroupInclude(ctx, "airdb_admin", "middle"); err != nil {
+	if err := srv.store.AddGroupInclude(ctx, "records_admin", "middle"); err != nil {
 		t.Fatal(err)
 	}
 	c := newClient(t, srv.Handler())
@@ -250,18 +250,18 @@ func TestIncludeBringingOutsidersIntoAppRoleRefused(t *testing.T) {
 		}
 		return ck.Value
 	}
-	for _, g := range []string{"airdb_admin", "middle"} {
+	for _, g := range []string{"records_admin", "middle"} {
 		if loc := include(g, "collaborators"); !strings.Contains(loc, "include-refused") {
 			t.Fatalf("include of outsiders into %s: %q, want include-refused", g, loc)
 		}
-		members, _, _ := srv.store.GroupMembersResolved(ctx, "airdb_admin")
+		members, _, _ := srv.store.GroupMembersResolved(ctx, "records_admin")
 		for _, m := range members {
 			if m == strangerAddr {
 				t.Fatalf("the refused include into %s was kept", g)
 			}
 		}
 	}
-	if loc := include("airdb_admin", "staff"); !strings.Contains(loc, "include-added") {
+	if loc := include("records_admin", "staff"); !strings.Contains(loc, "include-added") {
 		t.Fatalf("include of staff: %q, want include-added", loc)
 	}
 }
