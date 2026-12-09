@@ -75,7 +75,7 @@ func TestEmailFromIsOneCleanAddress(t *testing.T) {
 			"Sign-in <auth@example.org>":           "Sign-in <auth@example.org>",
 			"Sign-in: Example <auth@example.org>":  `"Sign-in: Example" <auth@example.org>`,
 			"Backbar @ Example <auth@example.org>": `"Backbar @ Example" <auth@example.org>`,
-			"Sign-in\tExample <auth@example.org>":  `"Sign-in Example" <auth@example.org>`,
+			"Sign-in\tExample <auth@example.org>":  "Sign-in Example <auth@example.org>",
 		} {
 			set(backend, in)
 			c, err := Load()

@@ -157,16 +157,20 @@ func boundaryOf(mimeMsg string) string {
 	return rest[:j]
 }
 
-func TestExtractAddr(t *testing.T) {
+func TestEnvelopeSender(t *testing.T) {
 	cases := map[string]string{
-		"Login <auth@example.com>": "auth@example.com",
-		"auth@example.com":         "auth@example.com",
-		"  auth@example.com  ":     "auth@example.com",
+		"Login <auth@example.com>":   "auth@example.com",
+		"auth@example.com":           "auth@example.com",
+		"  auth@example.com  ":       "auth@example.com",
+		"auth@example.com (Sign-in)": "auth@example.com",
 	}
 	for in, want := range cases {
-		if got := extractAddr(in); got != want {
-			t.Errorf("extractAddr(%q) = %q, want %q", in, got, want)
+		if got, err := envelopeSender(in); err != nil || got != want {
+			t.Errorf("envelopeSender(%q) = %q, %v; want %q", in, got, err, want)
 		}
+	}
+	if got, err := envelopeSender("not an address"); err == nil {
+		t.Errorf("envelopeSender of no address = %q, want an error", got)
 	}
 }
 

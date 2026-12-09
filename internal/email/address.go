@@ -28,14 +28,21 @@ func cleanHeaderValue(v string) bool { return v != "" && sanitizeHeader(v) == v 
 // calls it for EMAIL_FROM when the gateway starts, and every send calls it
 // again.
 func CheckFrom(from string) error {
-	if !cleanHeaderValue(from) {
+	if !cleanHeaderValue(from) || len(from) > maxFrom {
 		return ErrFromAddress
 	}
-	if _, err := mail.ParseAddress(from); err != nil {
+	// The name is checked as decoded too: an encoded word could otherwise
+	// carry a control or bidirectional character, or invalid UTF-8.
+	if a, err := mail.ParseAddress(from); err != nil || len(a.Address) > maxAddress || strings.ContainsAny(a.Address, " \t") || sanitizeHeader(a.Name) != a.Name {
 		return ErrFromAddress
 	}
 	return nil
 }
+
+// maxAddress is SMTP's limit on an address (RFC 5321, 4.5.3.1.3, less the
+// angle brackets), and maxFrom bounds a whole From, so that no line of the
+// From header can pass RFC 5322's 998 characters.
+const maxAddress, maxFrom = 254, 512
 
 // NormalizeFrom returns EMAIL_FROM as the From to send. A From that CheckFrom
 // accepts is returned unchanged. A From of the form `Name <address>` whose
@@ -46,12 +53,23 @@ func NormalizeFrom(from string) (string, error) {
 	if CheckFrom(from) == nil {
 		return from, nil
 	}
+	// A tab reads as a space. A From that is then one clean address is sent
+	// with its tabs as spaces, and only a display name that does not parse
+	// is quoted.
 	v := strings.ReplaceAll(from, "\t", " ")
+	if CheckFrom(v) == nil {
+		return v, nil
+	}
+	if _, err := mail.ParseAddress(v); err == nil {
+		return "", ErrFromAddress
+	}
 	i := strings.LastIndex(v, "<")
 	if i < 0 || !strings.HasSuffix(v, ">") || !cleanHeaderValue(v) {
 		return "", ErrFromAddress
 	}
-	name, addr := strings.TrimSpace(v[:i]), v[i+1:len(v)-1]
+	// An unquoted display name reads with each run of spaces as one space,
+	// so the quoted name is written that way too.
+	name, addr := strings.Join(strings.FieldsFunc(v[:i], func(r rune) bool { return r == ' ' }), " "), v[i+1:len(v)-1]
 	if name == "" || strings.ContainsAny(addr, "<> ") {
 		return "", ErrFromAddress
 	}
@@ -72,7 +90,7 @@ func checkTo(to string) error {
 		return ErrToAddress
 	}
 	a, err := mail.ParseAddress(to)
-	if err != nil || a.Address != to {
+	if err != nil || a.Address != to || len(to) > maxAddress {
 		return ErrToAddress
 	}
 	return nil
