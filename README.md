@@ -1191,8 +1191,9 @@ in six sections with Settings at the foot of the sidebar:
 - **Home (`/admin/`)**: four tasks (Give access, Check a person, Invite
   someone, New card), "Waiting on you" with one button for each thing that
   needs an administrator, and how widely each app is open.
-- **People (`/admin/people`)**: one person's page, with what they can open and
-  why, their lists, sessions, recent activity and invitations. Its tabs hold
+- **People (`/admin/people`)**: one person's page, with how they are
+  credentialed, each role they hold and the source it comes through, their
+  groups, teams, sessions, recent activity and invitations. Its tabs hold
   **Invitations** and **Sessions**.
 - **Apps (`/admin/apps`)**: each app's roles and who holds them, the paths
   each role opens, and, with `ROUTE_ACCESS_FILE`, who can reach each site.

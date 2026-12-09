@@ -27,6 +27,7 @@ const (
 	iconCard    = "k-card"
 	iconLock    = "k-lock"
 	iconApp     = "k-app"
+	iconTeam    = "k-team"
 )
 
 // accessStep is one step of the widest-access scale, widest first.
