@@ -6,12 +6,12 @@ import (
 	"crypto/tls"
 	"encoding/hex"
 	"fmt"
-	"mime"
 	"mime/quotedprintable"
 	"net"
 	"net/smtp"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // smtpDefaultTimeout bounds a send whose context carries no deadline. net/smtp
@@ -191,10 +191,105 @@ func qpBody(v string) string {
 	return b.String()
 }
 
-// encodeHeaderText encodes a header value as an RFC 2047 encoded word when
-// it holds text that is not ASCII, and returns it unchanged otherwise. CR and
-// LF are removed first (sanitizeHeader), so the encoding cannot fold a line.
-func encodeHeaderText(v string) string { return mime.QEncoding.Encode("UTF-8", v) }
+// encodeHeaderText returns a header value, after "Name: ", ready to write:
+// encoded where it must be and folded so that no line is long. CR and LF are
+// removed first (sanitizeHeader), so only the fold below breaks a line.
+//
+// A value is sent as RFC 2047 encoded words, every byte of it, when it holds
+// text that is not ASCII, when it holds "=?" (so that an ASCII label which
+// looks like an encoded word reads as the text it is, not as what it would
+// decode to), or when one of its words is too long to fold. Otherwise it is
+// sent as it is. Either way the value is folded at its spaces, with CRLF and
+// a space, so that each continuation line is within 78 characters and no
+// line passes SMTP's 998 (TestSubjectFoldsAndSurvives).
+func encodeHeaderText(v string) string {
+	if needsEncodedWords(v) {
+		return foldHeader(qWords(v))
+	}
+	return foldHeader(strings.Split(v, " "))
+}
+
+// maxPlainWord is the longest word sent unencoded: a continuation line of a
+// space and the word is then within 78 characters.
+const maxPlainWord = 76
+
+// needsEncodedWords also encodes a run of spaces, which would otherwise be a
+// long line with nowhere to fold it, and a space at either end, which a
+// reader trims from a plain header; encoded, each space is "_".
+func needsEncodedWords(v string) bool {
+	if strings.Contains(v, "=?") || strings.Contains(v, "  ") || strings.HasPrefix(v, " ") || strings.HasSuffix(v, " ") {
+		return true
+	}
+	for i := 0; i < len(v); i++ {
+		if c := v[i]; c < ' ' || c > '~' {
+			return true
+		}
+	}
+	for _, w := range strings.Split(v, " ") {
+		if len(w) > maxPlainWord {
+			return true
+		}
+	}
+	return false
+}
+
+// qWords encodes all of v as RFC 2047 Q-encoded words of at most 75
+// characters each, never splitting a character's bytes between two words.
+// A reader joins adjacent encoded words with no space between them, so the
+// words together decode to exactly v, its spaces included.
+func qWords(v string) []string {
+	const prefix, suffix = "=?UTF-8?q?", "?="
+	const room = 75 - len(prefix) - len(suffix)
+	var words []string
+	var cur strings.Builder
+	for _, r := range v {
+		var enc string
+		switch {
+		case r == ' ':
+			enc = "_"
+		case r < utf8.RuneSelf && (r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("!*+-/", r)):
+			enc = string(r)
+		default:
+			var buf [utf8.UTFMax]byte
+			for _, c := range buf[:utf8.EncodeRune(buf[:], r)] {
+				enc += fmt.Sprintf("=%02X", c)
+			}
+		}
+		if cur.Len()+len(enc) > room {
+			words = append(words, prefix+cur.String()+suffix)
+			cur.Reset()
+		}
+		cur.WriteString(enc)
+	}
+	if cur.Len() > 0 || len(words) == 0 {
+		words = append(words, prefix+cur.String()+suffix)
+	}
+	return words
+}
+
+// foldHeader joins words with spaces, breaking the line before a word with
+// CRLF and a space where the line would pass 78 characters. An empty word,
+// from a run of spaces, never starts a line, so no continuation line holds
+// only white space. The first line is counted as if "Subject: " came first.
+func foldHeader(words []string) string {
+	var b strings.Builder
+	n := len("Subject: ")
+	for i, w := range words {
+		switch {
+		case i == 0:
+		case w != "" && n+1+len(w) > 78:
+			b.WriteString("\r\n")
+			n = 0
+			fallthrough
+		default:
+			b.WriteByte(' ')
+			n++
+		}
+		b.WriteString(w)
+		n += len(w)
+	}
+	return b.String()
+}
 
 // sanitizeHeader strips CR and LF so a value carried into an email header
 // (e.g. an admin-set break-glass label flowing into the Subject) cannot inject

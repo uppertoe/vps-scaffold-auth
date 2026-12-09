@@ -1,0 +1,14 @@
+# A long Subject is folded (internal/email/smtp.go)
+
+- id: SM595
+  control: "A long Subject is folded with CRLF and a space, so no header line passes 78 characters after the first, or SMTP's 998."
+  row: G100
+  asvs: V1.3.11
+  file: internal/email/smtp.go
+  package: ./internal/email
+  tests:
+    - TestSubjectFoldsAndSurvives
+  find: |
+    		case w != "" && n+1+len(w) > 78:
+  replace: |
+    		case w != "" && n+1+len(w) > 1<<30:
