@@ -315,6 +315,7 @@ func TestAddingAPasskeyNeedsARecentSignIn(t *testing.T) {
 // grade and its sign-in needs no authenticator code. Added when the sign-in is
 // no longer recent, it needs the code with the request.
 func TestAdminPasskeys(t *testing.T) {
+	awayFromPeriodEnd(t)
 	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := pkServer(t, func(c *config.Config) { c.TOTPEnabled = true })

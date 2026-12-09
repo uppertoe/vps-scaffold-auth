@@ -213,6 +213,7 @@ func TestRevokingACardEndsItsSessions(t *testing.T) {
 // Replacing or removing an administrator's authenticator ends every session
 // it passed; setting up a first one ends nothing.
 func TestReplacingAnAuthenticatorEndsSessions(t *testing.T) {
+	awayFromPeriodEnd(t)
 	// Standard build only: the admin door (/totp), which the demonstration build does not route.
 	standardOnly(t)
 	srv, sender := testServer(t)
