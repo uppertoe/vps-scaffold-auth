@@ -61,7 +61,7 @@ Active-active is re-examined only if a measured need arises.
 
 ## The measured ceiling
 
-On the smallest production server, a Hetzner `cpx12` with one shared vCPU
+On the smallest production server, a server with one shared vCPU
 and 2 GB, Caddy and Interlock answered guarded requests over TLS with a p99
 under 50 ms at these rates:
 

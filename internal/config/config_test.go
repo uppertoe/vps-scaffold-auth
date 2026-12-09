@@ -382,7 +382,7 @@ func TestRetiredSettingsAreReportedAndIgnored(t *testing.T) {
 	}
 	var names []string
 	for _, r := range RetiredSettings {
-		t.Setenv(r.Name, "airdb_admin, planka-admins")
+		t.Setenv(r.Name, "records_admin, planka-admins")
 		names = append(names, r.Name)
 		if r.Warning == "" || !strings.Contains(r.Warning, r.Name) {
 			t.Errorf("the warning for %s does not name it: %q", r.Name, r.Warning)

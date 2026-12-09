@@ -216,14 +216,14 @@ copies it to the app on the internal network.
 
 ## End to end through Caddy
 
-Measured on 7 December 2026, between 12:28 and 13:10 UTC, on two Hetzner
-drill boxes in Helsinki (hel1), both deleted afterwards. The gateway was
+Measured on 7 December 2026, between 12:28 and 13:10 UTC, on two drill boxes,
+both deleted afterwards. The gateway was
 built from `main` at 3f612e9. The test used Caddy 2.11.7; Machine, the
 platform (vps-base-template), now pins Caddy 2.11.9.
 
 | | Server under test | Load generator |
 |---|---|---|
-| Type | `cpx12`: 1 shared AMD vCPU, 2 GB, like the smallest production server | `cpx22`: 2 shared AMD vCPUs, 4 GB |
+| Type | 1 shared AMD vCPU, 2 GB, like the smallest production server | 2 shared AMD vCPUs, 4 GB |
 | Software | Ubuntu, kernel 6.8, Docker 29.1.3, Caddy 2.11.7, the gateway's image | `benchload e2e` |
 
 ### Method

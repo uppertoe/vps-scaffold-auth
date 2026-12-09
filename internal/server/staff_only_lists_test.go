@@ -27,14 +27,14 @@ var serverLists = []struct {
 	{
 		server: "RDH",
 		holds: []store.RoleAssignment{
-			{App: "air-db", Role: "admin", Ref: "airdb_admin"},
-			{App: "air-db", Role: "admin", Ref: "prototypes"},
-			{App: "narrator", Role: "user", Ref: "prototypes"},
+			{App: "records", Role: "admin", Ref: "records_admin"},
+			{App: "records", Role: "admin", Ref: "prototypes"},
+			{App: "letters", Role: "user", Ref: "prototypes"},
 			{App: "enquiries", Role: "admin", Ref: "fellowship_admin"},
 			{App: "planka", Role: "admin", Ref: "planka-admins"},
 			{App: "roster", Role: "admin", Ref: "insights-admins"},
 		},
-		byRoles: []string{"airdb_admin", "fellowship_admin", "insights-admins", "planka-admins", "prototypes"},
+		byRoles: []string{"fellowship_admin", "insights-admins", "planka-admins", "prototypes", "records_admin"},
 	},
 	{
 		server: "MDH",

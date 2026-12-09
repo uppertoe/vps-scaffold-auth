@@ -15,7 +15,7 @@ import (
 // The all-roles shape: every gated site is behind a role guard.
 const testRDHRoles = "insights\tuser\tUser\tinsights.{$DOMAIN}\n" +
 	"insights\tadmin\tAdministrator\tinsights.{$DOMAIN}\n" +
-	"@label\tinsights\tRoster insights\n" +
+	"@label\tinsights\tReading insights\n" +
 	"@path\tinsights\t*\tuser\n"
 
 const testRDHAccess = "insights.{$DOMAIN}\troles\tinsights user admin\n" +
@@ -135,7 +135,7 @@ func TestAppsReachListsRoleGuardedSites(t *testing.T) {
 	}
 	for _, want := range []string{
 		"insights.example.com",
-		`App roles: see <a href="/admin/apps/insights">Roster insights</a>`,
+		`App roles: see <a href="/admin/apps/insights">Reading insights</a>`,
 		"dept.example.com",
 		"Open to everyone",
 		html.EscapeString(msgReachIntro),
