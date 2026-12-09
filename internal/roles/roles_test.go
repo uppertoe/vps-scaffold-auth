@@ -19,7 +19,7 @@ func TestParseManifest(t *testing.T) {
 		"roster\tadmin\tAdministrator\troster.{$DOMAIN}", // no user role: left out
 		"bad line",
 		"Caps\tuser\tUser\tx.{$DOMAIN}",
-		"caffeine\tuser\t\tcaffeine.{$DOMAIN}, CAFFEINE.{$DOMAIN}",
+		"canteen\tuser\t\tcanteen.{$DOMAIN}, CANTEEN.{$DOMAIN}",
 		"enquiries\tuser\tAgain\tenquiries.{$DOMAIN}",
 		"",
 	}, "\n")
@@ -28,20 +28,20 @@ func TestParseManifest(t *testing.T) {
 	if len(m.Apps) != 2 {
 		t.Fatalf("apps = %v", m.Apps)
 	}
-	if !m.Has("enquiries", "admin") || !m.Has("enquiries", "user") || !m.Has("caffeine", "user") {
+	if !m.Has("enquiries", "admin") || !m.Has("enquiries", "user") || !m.Has("canteen", "user") {
 		t.Errorf("missing roles: %+v", m.Apps)
 	}
-	if m.Has("roster", "admin") || m.Has("caffeine", "admin") || m.Has("nope", "user") {
+	if m.Has("roster", "admin") || m.Has("canteen", "admin") || m.Has("nope", "user") {
 		t.Error("Has admits an undeclared app or role")
 	}
 	if m.Apps["enquiries"].Roles["user"] != "User" {
 		t.Errorf("a duplicate line replaced the label: %q", m.Apps["enquiries"].Roles["user"])
 	}
-	if m.Apps["caffeine"].Roles["user"] != "user" {
-		t.Errorf("empty label not defaulted: %q", m.Apps["caffeine"].Roles["user"])
+	if m.Apps["canteen"].Roles["user"] != "user" {
+		t.Errorf("empty label not defaulted: %q", m.Apps["canteen"].Roles["user"])
 	}
-	if want := []string{"caffeine.example.org"}; !reflect.DeepEqual(m.Apps["caffeine"].Hosts, want) {
-		t.Errorf("hosts = %v, want %v", m.Apps["caffeine"].Hosts, want)
+	if want := []string{"canteen.example.org"}; !reflect.DeepEqual(m.Apps["canteen"].Hosts, want) {
+		t.Errorf("hosts = %v, want %v", m.Apps["canteen"].Hosts, want)
 	}
 	if len(logs) != 4 {
 		t.Errorf("logged %d problems, want 4: %q", len(logs), logs)

@@ -40,7 +40,7 @@ func TestRefusalsAreLogged(t *testing.T) {
 	logs := proclogtest.Capture(t)
 	reader := mintSession(t, srv, session.Identity{Email: "nurse@example.com", Groups: "user"}, time.Hour)
 
-	if rec := reader.get("/verify", roleGuard("caffeine", "admin")); rec.Code != http.StatusFound || !strings.Contains(rec.Header().Get("Location"), "/denied?") {
+	if rec := reader.get("/verify", roleGuard("canteen", "admin")); rec.Code != http.StatusFound || !strings.Contains(rec.Header().Get("Location"), "/denied?") {
 		t.Fatalf("a reader without the role = %d to %q", rec.Code, rec.Header().Get("Location"))
 	}
 	cross := map[string]string{"Origin": "https://evil.example.org", "Sec-Fetch-Site": "cross-site"}
@@ -65,7 +65,7 @@ func TestRefusalsAreLogged(t *testing.T) {
 	}
 
 	for kind, want := range map[string][]string{
-		refusedRole:           {`refused (role): the reader holds no role in the app that admits them app=caffeine client=10.0.0.1 email=nurse@example.com host=caffeine.example.com reader=person role=admin`},
+		refusedRole:           {`refused (role): the reader holds no role in the app that admits them app=canteen client=10.0.0.1 email=nurse@example.com host=canteen.example.com reader=person role=admin`},
 		refusedOrigin:         {`refused (origin): a post from another origin client=10.0.0.1 origin=https://evil.example.org route=POST /logout sec_fetch_site=cross-site`},
 		refusedAdminOrigin:    {`refused (admin origin): a post from another origin client=10.0.0.1 origin=https://evil.example.org route=POST /admin/sessions/end`},
 		refusedAdminFormToken: {`refused (admin form token): the form token is missing, expired or not this session's client=10.0.0.1 route=POST /admin/sessions/end`, `route=POST /admin/invitations/{id}/resend`},

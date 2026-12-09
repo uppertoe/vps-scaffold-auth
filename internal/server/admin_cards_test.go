@@ -18,17 +18,17 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
-// A manifest with card pages: Notebook offers two, Caffeine none.
+// A manifest with card pages: Notebook offers two, Canteen none.
 const testCardManifest = "notebook\tuser\tUser\tnotebook.{$DOMAIN}\n" +
 	"@label\tnotebook\tNotebook\n" +
 	"@path\tnotebook\t*\tuser\n" +
 	"@card-page\tnotebook\t/\tNotebook home page\n" +
 	"@card-page\tnotebook\t/search\tItem search\n" +
-	"caffeine\tuser\tUser\tcaffeine.{$DOMAIN}\n" +
-	"caffeine\tadmin\tAdministrator\tcaffeine.{$DOMAIN}\n" +
-	"@label\tcaffeine\tCaffeine\n" +
-	"@path\tcaffeine\t/admin/*\tadmin\n" +
-	"@path\tcaffeine\t*\tuser\n"
+	"canteen\tuser\tUser\tcanteen.{$DOMAIN}\n" +
+	"canteen\tadmin\tAdministrator\tcanteen.{$DOMAIN}\n" +
+	"@label\tcanteen\tCanteen\n" +
+	"@path\tcanteen\t/admin/*\tadmin\n" +
+	"@path\tcanteen\t*\tuser\n"
 
 // cardsAdmin is a server with card pages in its manifest, a domain group
 // "staff" (example.com and mdri.edu.example) holding Notebook, two
@@ -94,7 +94,7 @@ func TestNewCardOpensOnlyCardPagesAsUser(t *testing.T) {
 	}
 	for name, extra := range map[string]url.Values{
 		"a path no card page names":  {"app": {"notebook"}, "page.notebook": {"/admin"}},
-		"an app with no card pages":  {"app": {"caffeine"}, "page.caffeine": {"/"}},
+		"an app with no card pages":  {"app": {"canteen"}, "page.canteen": {"/"}},
 		"an app not in the manifest": {"app": {"roster"}, "page.roster": {"/"}},
 		"a group and no app":         {"group": {"bg_warehouse"}},
 		"a new group and no app":     {"group_new": {"warehouse-b"}, "redirect": {"https://notebook.example.com/"}},
@@ -242,7 +242,7 @@ func TestAdminScanIsATest(t *testing.T) {
 		t.Fatalf("session = %+v", id)
 	}
 	// The card's session reaching another app sees which app the card opens.
-	rec = anon.get("/denied?rd="+url.QueryEscape("https://caffeine.example.com/"), nil)
+	rec = anon.get("/denied?rd="+url.QueryEscape("https://canteen.example.com/"), nil)
 	body = html.UnescapeString(rec.Body.String())
 	for _, want := range []string{"This card does not open this app", "The card for Assembly Lab 1 opens Notebook only.", "Go to Notebook", "Sign in with your email"} {
 		if !strings.Contains(body, want) {

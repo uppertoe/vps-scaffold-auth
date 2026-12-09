@@ -240,8 +240,8 @@ The confirmation reads like these examples.
 > Records as an Administrator, because Sam was given that role directly by
 > Alex until 1 March 2027.
 
-> Caffeine admits anyone on the hospital network, so Jane can also open
-> Caffeine while she is on that network.
+> Canteen admits anyone on the hospital network, so Jane can also open
+> Canteen while she is on that network.
 
 The same lines appear before the change, so the administrator can stop and
 choose Suspend instead. A team lead sees only the sources inside the team, because `Decide`'s sources
@@ -302,7 +302,7 @@ feeds:
   hold-after: 12h
 
 apps:
-  caffeine:
+  canteen:
     user: [hospital.example.org, institute.example.org, network hospital]
   formulary:
     user: [hospital.example.org, institute.example.org, network hospital]

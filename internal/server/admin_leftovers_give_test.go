@@ -37,16 +37,16 @@ func TestRemovedAppPageGivesNothingOnReviewOrEdit(t *testing.T) {
 		t.Logf("%s -> %d values %q", p, rec.Code, changeValues(rec.Body.String()))
 	}
 	// cross-app take via save on stand-in
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "admin", Kind: store.AssignPerson, Ref: "daniel@example.org", How: store.AssignedByAdmin})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "admin", Kind: store.AssignPerson, Ref: "daniel@example.org", How: store.AssignedByAdmin})
 	c.postForm("/admin/apps/cms/save", url.Values{"csrf": {csrfOf(t, c, "/admin/apps/cms")}, "c": {"take|admin|person|daniel@example.org|0", "give|user|guests||0", "give|user|domain|staff|0"}})
-	if as, _ := srv.store.ListRoleAssignments(context.Background(), "caffeine"); len(as) != 1 {
-		t.Errorf("caffeine touched: %+v", as)
+	if as, _ := srv.store.ListRoleAssignments(context.Background(), "canteen"); len(as) != 1 {
+		t.Errorf("canteen touched: %+v", as)
 	}
 	if as, _ := srv.store.ListRoleAssignments(context.Background(), "cms"); len(as) != 1 {
 		t.Errorf("cms changed: %+v", as)
 	}
 	// path-encoded names
-	for _, p := range []string{"/admin/apps/..%2Fcaffeine", "/admin/apps/cms%2F..", "/admin/apps/%63ms"} {
+	for _, p := range []string{"/admin/apps/..%2Fcanteen", "/admin/apps/cms%2F..", "/admin/apps/%63ms"} {
 		rec := c.get(p, nil)
 		t.Logf("%s -> %d %s", p, rec.Code, rec.Header().Get("Location"))
 	}

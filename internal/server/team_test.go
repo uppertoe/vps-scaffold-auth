@@ -61,7 +61,7 @@ func TestNoRequestSetsATeam(t *testing.T) {
 	withSigner(t, srv)
 	withMLDSASigner(t, srv)
 	mustDomainGroup(t, srv, "staff", "example.com")
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
 	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
 	fixedClock(srv)
 
@@ -70,9 +70,9 @@ func TestNoRequestSetsATeam(t *testing.T) {
 
 	p := newClient(t, srv.Handler())
 	loginAs(t, p, sender, "user@example.com", nil)
-	noTeamIn(t, "a person", p.get("/verify", roleGuard("caffeine", "")))
+	noTeamIn(t, "a person", p.get("/verify", roleGuard("canteen", "")))
 
-	forged := roleGuard("caffeine", "")
+	forged := roleGuard("canteen", "")
 	forged["Remote-Team"] = "wforged"
 	forged["X-Remote-Team"] = "wforged"
 	forged["Team"] = "wforged"
@@ -93,7 +93,7 @@ func TestStandardBuildRefusesATeamSession(t *testing.T) {
 	withSigner(t, srv)
 	withMLDSASigner(t, srv)
 	mustDomainGroup(t, srv, "staff", "example.com")
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
 	fixedClock(srv)
 	ctx := context.Background()
 
@@ -101,7 +101,7 @@ func TestStandardBuildRefusesATeamSession(t *testing.T) {
 	loginAs(t, demo, sender, "demo@example.com", nil)
 	plain := newClient(t, srv.Handler())
 	loginAs(t, plain, sender, "plain@example.com", nil)
-	noTeamIn(t, "before", demo.get("/verify", roleGuard("caffeine", "")))
+	noTeamIn(t, "before", demo.get("/verify", roleGuard("canteen", "")))
 
 	// Rewrite the first session's row as a demonstration build would have
 	// written it: the same token, with a team.
@@ -152,8 +152,8 @@ func TestStandardBuildRefusesATeamSession(t *testing.T) {
 		t.Fatalf("a second start found %d rows with a team (%v), want 0", again.teamRows, err)
 	}
 
-	wantLogin(t, "the demonstration session's cookie", demo.get("/verify", roleGuard("caffeine", "")))
-	noTeamIn(t, "the session without a team", plain.get("/verify", roleGuard("caffeine", "")))
+	wantLogin(t, "the demonstration session's cookie", demo.get("/verify", roleGuard("canteen", "")))
+	noTeamIn(t, "the session without a team", plain.get("/verify", roleGuard("canteen", "")))
 
 	var got []string
 	logf := func(f string, a ...any) { got = append(got, fmt.Sprintf(f, a...)) }
@@ -183,7 +183,7 @@ func TestAdmitSignsTheSessionTeam(t *testing.T) {
 	fixedClock(srv)
 
 	rec := httptest.NewRecorder()
-	srv.admit(rec, "caffeine", "alex.morgan.k4q7za@demo.example.invalid", "user", "person", "wk4q7z", srv.now())
+	srv.admit(rec, "canteen", "alex.morgan.k4q7za@demo.example.invalid", "user", "person", "wk4q7z", srv.now())
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d", rec.Code)
 	}
@@ -198,7 +198,7 @@ func TestAdmitSignsTheSessionTeam(t *testing.T) {
 
 	for _, bad := range []string{"0100", "W", "a\r\nX-Evil: 1", "{http.reverse_proxy.header.Remote-Team}"} {
 		rec := httptest.NewRecorder()
-		srv.admit(rec, "caffeine", "amy@example.com", "user", "person", bad, srv.now())
+		srv.admit(rec, "canteen", "amy@example.com", "user", "person", bad, srv.now())
 		if rec.Code != http.StatusInternalServerError {
 			t.Errorf("team %q: status %d, want 500", bad, rec.Code)
 		}

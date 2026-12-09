@@ -90,8 +90,8 @@ func TestRoleAssignments(t *testing.T) {
 	}
 	until := time.Unix(1_900_000_000, 0)
 	ok := []RoleAssignment{
-		{App: "caffeine", Role: "user", Kind: AssignDomainGroup, Ref: "staff"},
-		{App: "caffeine", Role: "user", Kind: AssignNetwork, Ref: "rdh"},
+		{App: "canteen", Role: "user", Kind: AssignDomainGroup, Ref: "staff"},
+		{App: "canteen", Role: "user", Kind: AssignNetwork, Ref: "rdh"},
 		{App: "roster", Role: "user", Kind: AssignList, Ref: "advisers"},
 		{App: "roster", Role: "admin", Kind: AssignPerson, Ref: "A.Citizen@RDH.org.example", How: AssignedByAdmin, CreatedBy: "boss@x"},
 		{App: "enquiries", Role: "user", Kind: AssignGuests},

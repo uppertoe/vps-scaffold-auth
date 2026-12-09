@@ -162,8 +162,8 @@ func TestMemberLosesAListAtTheNextRequestOnceItIsStaffOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	testGuardApp(t, srv, "planka")
-	testGuardApp(t, srv, "caffeine")
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignPerson, Ref: strangerAddr, How: store.AssignedByAdmin})
+	testGuardApp(t, srv, "canteen")
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignPerson, Ref: strangerAddr, How: store.AssignedByAdmin})
 	c := newClient(t, srv.Handler())
 	loginGuest(t, c, sender, strangerAddr)
 	if rec := c.get("/verify", roleGuard("planka", "")); rec.Code != http.StatusOK {
@@ -173,7 +173,7 @@ func TestMemberLosesAListAtTheNextRequestOnceItIsStaffOnly(t *testing.T) {
 	if rec := c.get("/verify", roleGuard("planka", "")); rec.Code == http.StatusOK {
 		t.Error("the member still reaches Planka through planka-users once it is staff only")
 	}
-	if rec := c.get("/verify", roleGuard("caffeine", "")); rec.Code != http.StatusOK {
+	if rec := c.get("/verify", roleGuard("canteen", "")); rec.Code != http.StatusOK {
 		t.Errorf("the member's role held another way = %d %q, want 200", rec.Code, rec.Header().Get("Location"))
 	}
 }

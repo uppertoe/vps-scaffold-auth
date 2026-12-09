@@ -108,33 +108,33 @@ func TestMLDSAAssertionFollowsTheHeaders(t *testing.T) {
 	withSigner(t, srv)
 	withMLDSASigner(t, srv)
 	mustDomainGroup(t, srv, "staff", "example.com")
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
 	mustAssign(t, srv, store.RoleAssignment{App: "nd", Role: "user", Kind: store.AssignNetwork, Ref: "rdh"})
 	fixedClock(srv)
 
 	p := newClient(t, srv.Handler())
 	loginAs(t, p, sender, "user@example.com", nil)
-	rec := p.get("/verify", roleGuard("caffeine", ""))
-	checkAssertion(t, "the Ed25519 assertion beside it", srv, rec, "caffeine")
-	first := checkMLDSAAssertion(t, "a person", srv, rec, "caffeine")
-	if again := checkMLDSAAssertion(t, "the same person again", srv, p.get("/verify", roleGuard("caffeine", "")), "caffeine"); again != first {
+	rec := p.get("/verify", roleGuard("canteen", ""))
+	checkAssertion(t, "the Ed25519 assertion beside it", srv, rec, "canteen")
+	first := checkMLDSAAssertion(t, "a person", srv, rec, "canteen")
+	if again := checkMLDSAAssertion(t, "the same person again", srv, p.get("/verify", roleGuard("canteen", "")), "canteen"); again != first {
 		t.Error("the same claims were signed again instead of reusing the note")
 	}
 
 	// A role given changes Remote-Roles, so the cached note is not sent.
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "admin", Kind: store.AssignPerson, Ref: "user@example.com", How: store.AssignedByAdmin})
-	rec = p.get("/verify", roleGuard("caffeine", ""))
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "admin", Kind: store.AssignPerson, Ref: "user@example.com", How: store.AssignedByAdmin})
+	rec = p.get("/verify", roleGuard("canteen", ""))
 	if !strings.Contains(rec.Result().Header.Get("Remote-Roles"), "admin") {
 		t.Fatalf("the role was not given: Remote-Roles %q", rec.Result().Header.Get("Remote-Roles"))
 	}
-	if after := checkMLDSAAssertion(t, "after a role was given", srv, rec, "caffeine"); after == first {
+	if after := checkMLDSAAssertion(t, "after a role was given", srv, rec, "canteen"); after == first {
 		t.Error("the note from before the role was given was sent")
 	}
 
 	anon := newClient(t, srv.Handler())
 	checkMLDSAAssertion(t, "a network reader", srv, anon.get("/verify", roleGuard("nd", "")), "nd")
 	for what, rec := range map[string]*httptest.ResponseRecorder{
-		"no session, no network role": anon.get("/verify", roleGuard("caffeine", "")),
+		"no session, no network role": anon.get("/verify", roleGuard("canteen", "")),
 		"a person refused by an app":  p.get("/verify", roleGuard("enquiries", "")),
 	} {
 		if v := rec.Result().Header.Values("Remote-Assertion-ML-DSA-87"); len(v) != 0 {
@@ -154,12 +154,12 @@ func TestNoMLDSAKeyNoMLDSAAssertion(t *testing.T) {
 	}
 	withSigner(t, srv)
 	mustDomainGroup(t, srv, "staff", "example.com")
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
 	fixedClock(srv)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
-	rec := c.get("/verify", roleGuard("caffeine", ""))
-	checkAssertion(t, "the Ed25519 assertion without an ML-DSA key", srv, rec, "caffeine")
+	rec := c.get("/verify", roleGuard("canteen", ""))
+	checkAssertion(t, "the Ed25519 assertion without an ML-DSA key", srv, rec, "canteen")
 	if v := rec.Result().Header.Values("Remote-Assertion-ML-DSA-87"); len(v) != 1 || v[0] != "" {
 		t.Errorf("without an ML-DSA key: Remote-Assertion-ML-DSA-87 %q, want one empty value", v)
 	}

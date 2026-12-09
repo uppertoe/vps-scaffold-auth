@@ -15,8 +15,8 @@ import (
 	"github.com/uppertoe/vps-scaffold-auth/internal/store"
 )
 
-const testAppRoles = "caffeine\tuser\tUser\tcaffeine.{$DOMAIN}\n" +
-	"caffeine\tadmin\tAdministrator\tcaffeine.{$DOMAIN}\n" +
+const testAppRoles = "canteen\tuser\tUser\tcanteen.{$DOMAIN}\n" +
+	"canteen\tadmin\tAdministrator\tcanteen.{$DOMAIN}\n" +
 	"enquiries\tuser\tUser\tenquiries.{$DOMAIN}\n" +
 	"enquiries\tadmin\tAdministrator\tenquiries.{$DOMAIN}\n" +
 	"nd\tuser\tUser\tnd.{$DOMAIN}\n" +
@@ -85,11 +85,11 @@ func wantDenied(t *testing.T, what string, rec interface {
 func TestRoleGuardDomainGroup(t *testing.T) {
 	srv, sender := rolesServer(t, "")
 	mustDomainGroup(t, srv, "staff", "example.com")
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
 
-	rec := c.get("/verify", roleGuard("caffeine", ""))
+	rec := c.get("/verify", roleGuard("canteen", ""))
 	if rec.Code != http.StatusOK {
 		t.Fatalf("user role by domain = %d, want 200", rec.Code)
 	}
@@ -103,23 +103,23 @@ func TestRoleGuardDomainGroup(t *testing.T) {
 	if got, sent := rec.Header()["Remote-Groups"]; sent {
 		t.Errorf("Remote-Groups = %q, want none", got)
 	}
-	wantDenied(t, "admin role not held", c.get("/verify", roleGuard("caffeine", "admin")))
+	wantDenied(t, "admin role not held", c.get("/verify", roleGuard("canteen", "admin")))
 	wantDenied(t, "another app", c.get("/verify", roleGuard("enquiries", "")))
 }
 
 func TestRoleGuardRefusesMisconfiguredGuards(t *testing.T) {
 	srv, sender := rolesServer(t, "")
 	mustDomainGroup(t, srv, "staff", "example.com")
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
 
 	wantDenied(t, "unknown app", c.get("/verify", roleGuard("nope", "")))
-	wantDenied(t, "undeclared role", c.get("/verify", roleGuard("caffeine", "editor")))
+	wantDenied(t, "undeclared role", c.get("/verify", roleGuard("canteen", "editor")))
 	wantDenied(t, "app without a user role", c.get("/verify", roleGuard("orphan", "admin")))
-	wantDenied(t, "a role with no app", c.get("/verify", map[string]string{"X-Auth-Role": "user", "X-Forwarded-Host": "caffeine.example.com"}))
+	wantDenied(t, "a role with no app", c.get("/verify", map[string]string{"X-Auth-Role": "user", "X-Forwarded-Host": "canteen.example.com"}))
 	// A guard that names no app, as the older guards did, is refused.
-	wantDenied(t, "no app", c.get("/verify", map[string]string{"X-Auth-Policy": "any", "X-Forwarded-Host": "caffeine.example.com"}))
+	wantDenied(t, "no app", c.get("/verify", map[string]string{"X-Auth-Policy": "any", "X-Forwarded-Host": "canteen.example.com"}))
 	wantDenied(t, "no headers", c.get("/verify", nil))
 }
 
@@ -131,13 +131,13 @@ func TestRoleGuardRefusesMisconfiguredGuards(t *testing.T) {
 func TestUndeclaredRoleGuardIsRefusedAsAGuard(t *testing.T) {
 	srv, sender := rolesServer(t, "")
 	mustDomainGroup(t, srv, "staff", "example.com")
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "editor", Kind: store.AssignPerson, Ref: "user@example.com", How: store.AssignedByAdmin})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: "staff"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "editor", Kind: store.AssignPerson, Ref: "user@example.com", How: store.AssignedByAdmin})
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
 	logs := proclogtest.Capture(t)
 
-	wantDenied(t, "undeclared role", c.get("/verify", roleGuard("caffeine", "editor")))
+	wantDenied(t, "undeclared role", c.get("/verify", roleGuard("canteen", "editor")))
 	lines := refusalLines(t, logs, refusedGuard)
 	if len(lines) != 1 || !strings.Contains(lines[0], "problem=not in the app roles manifest") || !strings.Contains(lines[0], "role=editor") {
 		t.Errorf("guard refusals = %q, want one for the undeclared role", lines)
@@ -151,7 +151,7 @@ func TestRoleGuardRefusedWhenModelOff(t *testing.T) {
 	srv, sender := testServer(t)
 	c := newClient(t, srv.Handler())
 	loginAs(t, c, sender, "user@example.com", nil)
-	wantDenied(t, "no manifest", c.get("/verify", roleGuard("caffeine", "")))
+	wantDenied(t, "no manifest", c.get("/verify", roleGuard("canteen", "")))
 }
 
 func TestAnyRoleAdmitsTheUserRole(t *testing.T) {
@@ -201,14 +201,14 @@ func TestRoleGuardNetworkWithoutSession(t *testing.T) {
 		t.Errorf("outside the network = %d to %q, want a redirect to sign in", rec.Code, rec.Header().Get("Location"))
 	}
 	// A role the network does not hold still needs a sign-in.
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignGuests})
-	if rec := c.get("/verify", roleGuard("caffeine", "")); rec.Code != http.StatusFound || !strings.Contains(rec.Header().Get("Location"), "/login?") {
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignGuests})
+	if rec := c.get("/verify", roleGuard("canteen", "")); rec.Code != http.StatusFound || !strings.Contains(rec.Header().Get("Location"), "/login?") {
 		t.Errorf("no network role = %d to %q, want sign in", rec.Code, rec.Header().Get("Location"))
 	}
 	// An undeclared app or role is answered as a declared one that nobody
 	// holds: a sign-in with the role guard's mark and no hint, so names
 	// cannot be tried out. Once signed in, it is refused.
-	for _, g := range []map[string]string{roleGuard("nope", ""), roleGuard("caffeine", "editor"), roleGuard("enquiries", "admin")} {
+	for _, g := range []map[string]string{roleGuard("nope", ""), roleGuard("canteen", "editor"), roleGuard("enquiries", "admin")} {
 		rec := c.get("/verify", g)
 		loc := rec.Header().Get("Location")
 		if rec.Code != http.StatusFound || !strings.HasSuffix(loc, "&rqr=1") || !strings.Contains(loc, "/login?") {
@@ -233,7 +233,7 @@ func TestRoleGuardBreakGlassCard(t *testing.T) {
 	standardOnly(t)
 	srv, _ := rolesServer(t, "")
 	mustDomainGroup(t, srv, "everyone", "example.com")
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignDomainGroup, Ref: "everyone"})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignDomainGroup, Ref: "everyone"})
 	token := mintCardFor(t, srv, "Lab 1", "bg_lab", "nd")
 	c := newClient(t, srv.Handler())
 	if rec := c.scan(token); rec.Code != http.StatusFound {
@@ -243,7 +243,7 @@ func TestRoleGuardBreakGlassCard(t *testing.T) {
 	if rec.Code != http.StatusOK || rec.Header().Get("Remote-Roles") != "user" {
 		t.Fatalf("card's own app = %d, roles %q; want 200, user", rec.Code, rec.Header().Get("Remote-Roles"))
 	}
-	wantDenied(t, "card on another app", c.get("/verify", roleGuard("caffeine", "")))
+	wantDenied(t, "card on another app", c.get("/verify", roleGuard("canteen", "")))
 
 	// A card that still targets a group opens no role.
 	legacy := mintCode(t, srv, "Lab 2", "bg_lab2")
@@ -266,7 +266,7 @@ func TestSignInByRole(t *testing.T) {
 		t.Fatal(err)
 	}
 	mustAssign(t, srv, store.RoleAssignment{App: "enquiries", Role: "user", Kind: store.AssignList, Ref: "exec"})
-	mustAssign(t, srv, store.RoleAssignment{App: "caffeine", Role: "user", Kind: store.AssignGuests})
+	mustAssign(t, srv, store.RoleAssignment{App: "canteen", Role: "user", Kind: store.AssignGuests})
 
 	cases := []struct {
 		email string
@@ -375,6 +375,6 @@ func TestRoleGuardBoundToTheAppsHosts(t *testing.T) {
 	if rec := c.get("/verify", roleGuard("enquiries", "")); rec.Code != http.StatusOK {
 		t.Fatalf("holder on the app's host = %d, want 200", rec.Code)
 	}
-	wantDenied(t, "holder on another app's host", c.get("/verify", withHost(roleGuard("enquiries", ""), "caffeine.example.com")))
+	wantDenied(t, "holder on another app's host", c.get("/verify", withHost(roleGuard("enquiries", ""), "canteen.example.com")))
 	wantDenied(t, "holder with no host", c.get("/verify", withHost(roleGuard("enquiries", ""), "")))
 }

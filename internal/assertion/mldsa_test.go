@@ -97,7 +97,7 @@ func TestMLDSAMint(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Unix(1_800_000_000, 0)
-	tok := mustMint(s.Mint("caffeine", "amy@example.com", "user,admin", "person", "", now))
+	tok := mustMint(s.Mint("canteen", "amy@example.com", "user,admin", "person", "", now))
 	p := strings.Split(tok, ".")
 	if len(p) != 3 {
 		t.Fatalf("%d parts", len(p))
@@ -111,7 +111,7 @@ func TestMLDSAMint(t *testing.T) {
 	if err := json.Unmarshal(raw, &c); err != nil {
 		t.Fatal(err)
 	}
-	want := Claims{Iss: "https://auth.example.com", Aud: "caffeine", Sub: "amy@example.com", Roles: "user,admin", Reader: "person",
+	want := Claims{Iss: "https://auth.example.com", Aud: "canteen", Sub: "amy@example.com", Roles: "user,admin", Reader: "person",
 		Iat: now.Unix(), Exp: now.Unix() + 60, Jti: c.Jti}
 	if c != want || len(c.Jti) != 16 {
 		t.Errorf("claims %+v, want %+v with a 96-bit jti", c, want)

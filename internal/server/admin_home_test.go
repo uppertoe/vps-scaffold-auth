@@ -178,7 +178,7 @@ func TestHomeWaitingRowsAndActions(t *testing.T) {
 	csrf := extractCSRF(t, body)
 	hidden := `<input type="hidden" name="csrf" value="` + csrf + `"><input type="hidden" name="back" value="home">`
 	for _, tc := range []struct{ title, want string }{
-		{fmt.Sprintf(msgWaitClosedTitle, "caffeine"), `<a class="hm-btn" href="/admin/apps/caffeine">Open the app</a>`},
+		{fmt.Sprintf(msgWaitClosedTitle, "canteen"), `<a class="hm-btn" href="/admin/apps/canteen">Open the app</a>`},
 		{fmt.Sprintf(msgWaitLeftoverTitle, "Fellowship enquiries"), `<a class="hm-btn" href="/admin/apps/enquiries">Open the app</a>`},
 		{fmt.Sprintf(msgWaitRemovedTitle, "cms"), `<a class="hm-btn" href="/admin/apps/cms">Open the app</a>`},
 		{fmt.Sprintf(msgWaitUndeliveredTtl, "bounced@metro.example"), `<form class="hm-act" method="post" action="/admin/invitations/1/resend">` + hidden + `<button type="submit" class="hm-btn ghost">Send again</button></form>`},
@@ -203,7 +203,7 @@ func TestHomeWaitingRowsAndActions(t *testing.T) {
 		t.Errorf("Waiting on you counts %d, want 7", n)
 	}
 	// Your apps links each app to its page.
-	for _, want := range []string{`<a href="/admin/apps/caffeine">`, `<a href="/admin/apps/enquiries">`, `All 2 apps`} {
+	for _, want := range []string{`<a href="/admin/apps/canteen">`, `<a href="/admin/apps/enquiries">`, `All 2 apps`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("Your apps lacks %q", want)
 		}
@@ -233,7 +233,7 @@ func TestHomeWaitingRowsAndActions(t *testing.T) {
 	// through to Invitations.
 	for _, form := range []url.Values{
 		{"back": {"Home"}}, {"back": {"https://evil.example/"}}, {"back": {"/admin/"}}, {"back": {"person"}},
-		{"from_app": {"../logout"}}, {"from_app": {"Caffeine"}}, {"from_app": {"a/b"}},
+		{"from_app": {"../logout"}}, {"from_app": {"Canteen"}}, {"from_app": {"a/b"}},
 	} {
 		form.Set("csrf", csrf)
 		rec := c.postForm("/admin/invitations/2/resend", form)

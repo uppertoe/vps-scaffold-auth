@@ -55,9 +55,9 @@ func TestNoTeamLeavesTheClaimOut(t *testing.T) {
 			sub = ""
 		}
 		notes := map[string]string{
-			"EdDSA":         mustMint(ed.Mint("caffeine", sub, "user", reader, "", now)),
-			"ML-DSA-87":     mustMint(ml.Mint("caffeine", sub, "user", reader, "", now)),
-			"ML-DSA cached": mustMint(c.Mint("caffeine", sub, "user", reader, "", now)),
+			"EdDSA":         mustMint(ed.Mint("canteen", sub, "user", reader, "", now)),
+			"ML-DSA-87":     mustMint(ml.Mint("canteen", sub, "user", reader, "", now)),
+			"ML-DSA cached": mustMint(c.Mint("canteen", sub, "user", reader, "", now)),
 		}
 		for name, tok := range notes {
 			if v, ok := rawClaims(t, tok)["team"]; ok {
@@ -73,14 +73,14 @@ func TestTeamIsInBothNotes(t *testing.T) {
 	ed, ml, c := teamSigners(t)
 	now := time.Unix(1_800_000_000, 0)
 	const team = "wk4q7zabcdefghijklmnopqrst"
-	edTok := mustMint(ed.Mint("caffeine", "alex.morgan.k4q7za@demo.example.invalid", "user", "person", team, now))
+	edTok := mustMint(ed.Mint("canteen", "alex.morgan.k4q7za@demo.example.invalid", "user", "person", team, now))
 	_, cl := verify(t, edTok, ed.PublicKey())
 	if cl["team"] != team {
 		t.Errorf("EdDSA team = %v, want %q", cl["team"], team)
 	}
 	for name, tok := range map[string]string{
-		"ML-DSA-87":     mustMint(ml.Mint("caffeine", "alex.morgan.k4q7za@demo.example.invalid", "user", "person", team, now)),
-		"ML-DSA cached": mustMint(c.Mint("caffeine", "alex.morgan.k4q7za@demo.example.invalid", "user", "person", team, now)),
+		"ML-DSA-87":     mustMint(ml.Mint("canteen", "alex.morgan.k4q7za@demo.example.invalid", "user", "person", team, now)),
+		"ML-DSA cached": mustMint(c.Mint("canteen", "alex.morgan.k4q7za@demo.example.invalid", "user", "person", team, now)),
 	} {
 		if got := noteClaims(t, c, tok).Team; got != team {
 			t.Errorf("%s team = %q, want %q", name, got, team)
@@ -112,13 +112,13 @@ func TestMintRefusesABadTeam(t *testing.T) {
 	ed, ml, c := teamSigners(t)
 	now := time.Unix(1_800_000_000, 0)
 	for _, bad := range badTeams {
-		if tok, err := ed.Mint("caffeine", "amy@example.com", "user", "person", bad, now); !errors.Is(err, ErrTeam) || tok != "" {
+		if tok, err := ed.Mint("canteen", "amy@example.com", "user", "person", bad, now); !errors.Is(err, ErrTeam) || tok != "" {
 			t.Errorf("EdDSA Mint(team %q) = %q, %v; want ErrTeam and no note", bad, tok, err)
 		}
-		if tok, err := ml.Mint("caffeine", "amy@example.com", "user", "person", bad, now); !errors.Is(err, ErrTeam) || tok != "" {
+		if tok, err := ml.Mint("canteen", "amy@example.com", "user", "person", bad, now); !errors.Is(err, ErrTeam) || tok != "" {
 			t.Errorf("ML-DSA Mint(team %q) = %q, %v; want ErrTeam and no note", bad, tok, err)
 		}
-		if tok, err := c.Mint("caffeine", "amy@example.com", "user", "person", bad, now); !errors.Is(err, ErrTeam) || tok != "" {
+		if tok, err := c.Mint("canteen", "amy@example.com", "user", "person", bad, now); !errors.Is(err, ErrTeam) || tok != "" {
 			t.Errorf("cache Mint(team %q) = %q, %v; want ErrTeam and no note", bad, tok, err)
 		}
 	}
@@ -126,7 +126,7 @@ func TestMintRefusesABadTeam(t *testing.T) {
 		t.Errorf("the cache holds %d notes after only refusals", c.Len())
 	}
 	for _, good := range []string{"a", "w", "wk4q7z", "a-b_c9", "a" + strings.Repeat("9", 63)} {
-		if _, err := ed.Mint("caffeine", "amy@example.com", "user", "person", good, now); err != nil {
+		if _, err := ed.Mint("canteen", "amy@example.com", "user", "person", good, now); err != nil {
 			t.Errorf("Mint(team %q): %v", good, err)
 		}
 	}
@@ -154,9 +154,9 @@ func TestNoteCacheKeysOnTheTeam(t *testing.T) {
 	c := testCache(t)
 	now := time.Unix(1_800_000_000, 0)
 	const sub = "amy@example.com"
-	a := mustMint(c.Mint("caffeine", sub, "user", "person", "wone", now))
-	b := mustMint(c.Mint("caffeine", sub, "user", "person", "wtwo", now))
-	none := mustMint(c.Mint("caffeine", sub, "user", "person", "", now))
+	a := mustMint(c.Mint("canteen", sub, "user", "person", "wone", now))
+	b := mustMint(c.Mint("canteen", sub, "user", "person", "wtwo", now))
+	none := mustMint(c.Mint("canteen", sub, "user", "person", "", now))
 	if a == b || a == none || b == none {
 		t.Fatal("two teams, or a team and none, shared a cached note")
 	}
@@ -182,7 +182,7 @@ func TestNoteCacheKeysOnTheTeam(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 16 {
 		for _, tn := range teams {
-			wg.Go(func() { out <- got{tn, mustMint(c.Mint("caffeine", sub, "user", "person", tn, now))} })
+			wg.Go(func() { out <- got{tn, mustMint(c.Mint("canteen", sub, "user", "person", tn, now))} })
 		}
 	}
 	time.Sleep(50 * time.Millisecond)
@@ -199,7 +199,7 @@ func TestNoteCacheKeysOnTheTeam(t *testing.T) {
 // The Ed25519 note with a team still verifies under the signer's key.
 func TestTeamNoteVerifies(t *testing.T) {
 	ed, _, _ := teamSigners(t)
-	tok := mustMint(ed.Mint("caffeine", "amy@example.com", "user", "person", "wabc", time.Unix(1_800_000_000, 0)))
+	tok := mustMint(ed.Mint("canteen", "amy@example.com", "user", "person", "wabc", time.Unix(1_800_000_000, 0)))
 	p := strings.Split(tok, ".")
 	sig, _ := b64.DecodeString(p[2])
 	if !ed25519.Verify(ed.PublicKey(), []byte(p[0]+"."+p[1]), sig) {
@@ -215,9 +215,9 @@ func TestTenantIsSignedBesideTeam(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
 	for _, team := range []string{"", "night-handover"} {
 		notes := map[string]string{
-			"EdDSA":         mustMint(ed.Mint("caffeine", "amy@example.com", "user", "person", team, now)),
-			"ML-DSA-87":     mustMint(ml.Mint("caffeine", "amy@example.com", "user", "person", team, now)),
-			"ML-DSA cached": mustMint(c.Mint("caffeine", "amy@example.com", "user", "person", team, now)),
+			"EdDSA":         mustMint(ed.Mint("canteen", "amy@example.com", "user", "person", team, now)),
+			"ML-DSA-87":     mustMint(ml.Mint("canteen", "amy@example.com", "user", "person", team, now)),
+			"ML-DSA cached": mustMint(c.Mint("canteen", "amy@example.com", "user", "person", team, now)),
 		}
 		for name, tok := range notes {
 			m := rawClaims(t, tok)
