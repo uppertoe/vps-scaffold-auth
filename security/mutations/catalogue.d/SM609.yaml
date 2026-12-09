@@ -1,0 +1,14 @@
+# A From address holds no white space (internal/email/address.go)
+
+- id: SM609
+  control: "A From whose address holds a space or tab, inside a quoted local part, is refused."
+  row: G100
+  asvs: V1.3.11
+  file: internal/email/address.go
+  package: ./internal/email
+  tests:
+    - TestNormalizeFromQuotesADisplayName
+  find: |
+    	if a, err := mail.ParseAddress(from); err != nil || len(a.Address) > maxAddress || strings.ContainsAny(a.Address, " \t") || sanitizeHeader(a.Name) != a.Name {
+  replace: |
+    	if a, err := mail.ParseAddress(from); err != nil || len(a.Address) > maxAddress || sanitizeHeader(a.Name) != a.Name {

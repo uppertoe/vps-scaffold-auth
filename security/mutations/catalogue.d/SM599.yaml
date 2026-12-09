@@ -9,6 +9,6 @@
   tests:
     - TestAddressesAreRefusedNotCleaned
   find: |
-    	if !cleanHeaderValue(from) {
+    	if !cleanHeaderValue(from) || len(from) > maxFrom {
   replace: |
-    	if from == "\x00never" {
+    	if from == "\x00never" || len(from) > maxFrom {

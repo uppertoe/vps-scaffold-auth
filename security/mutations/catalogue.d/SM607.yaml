@@ -1,0 +1,14 @@
+# A From's decoded display name is clean (internal/email/address.go)
+
+- id: SM607
+  control: "A From whose display name decodes to a control or bidirectional character, or to invalid UTF-8, is refused."
+  row: G100
+  asvs: V1.3.11
+  file: internal/email/address.go
+  package: ./internal/email
+  tests:
+    - TestNormalizeFromQuotesADisplayName
+  find: |
+    	if a, err := mail.ParseAddress(from); err != nil || len(a.Address) > maxAddress || strings.ContainsAny(a.Address, " \t") || sanitizeHeader(a.Name) != a.Name {
+  replace: |
+    	if a, err := mail.ParseAddress(from); err != nil || len(a.Address) > maxAddress || strings.ContainsAny(a.Address, " \t") {

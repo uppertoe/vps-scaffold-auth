@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -105,6 +106,8 @@ func TestNormalizeFromQuotesADisplayName(t *testing.T) {
 		"Name: x\u202E <auth@example.org>", "Name: x <auth@example.org>\r\nBcc: eve@example.org",
 		"Name: x <auth@example.org> trailing", "Name: x <not an address>", "<auth@example.org>:",
 		"Name: x <Other <auth@example.org>>", ": <auth@example.org",
+		"=?UTF-8?q?a=E2=80=AEb?= <auth@example.org>", "=?UTF-8?B?0000?= <auth@example.org>", "\"a b\"@example.org",
+		strings.Repeat("a", 250) + "@example.org", "x <" + strings.Repeat("a", 250) + "@example.org>",
 	} {
 		if got, err := NormalizeFrom(in); !errors.Is(err, ErrFromAddress) {
 			t.Errorf("NormalizeFrom(%q) = %q, %v; want ErrFromAddress", in, got, err)

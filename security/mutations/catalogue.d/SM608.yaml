@@ -1,0 +1,14 @@
+# A From address is within SMTP's limit (internal/email/address.go)
+
+- id: SM608
+  control: "A From whose address is longer than 254 octets is refused."
+  row: G100
+  asvs: V1.3.11
+  file: internal/email/address.go
+  package: ./internal/email
+  tests:
+    - TestNormalizeFromQuotesADisplayName
+  find: |
+    	if a, err := mail.ParseAddress(from); err != nil || len(a.Address) > maxAddress || strings.ContainsAny(a.Address, " \t") || sanitizeHeader(a.Name) != a.Name {
+  replace: |
+    	if a, err := mail.ParseAddress(from); err != nil || strings.ContainsAny(a.Address, " \t") || sanitizeHeader(a.Name) != a.Name {

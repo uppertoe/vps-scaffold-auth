@@ -9,6 +9,6 @@
   tests:
     - TestAddressesAreRefusedNotCleaned
   find: |
-    	if err != nil || a.Address != to {
+    	if err != nil || a.Address != to || len(to) > maxAddress {
   replace: |
-    	if err != nil || a == nil {
+    	if err != nil || a == nil || len(to) > maxAddress {

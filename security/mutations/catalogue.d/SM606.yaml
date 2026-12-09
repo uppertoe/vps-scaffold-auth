@@ -1,0 +1,15 @@
+# A non-ASCII display name in From is sent as encoded words (internal/email/smtp.go)
+
+- id: SM606
+  control: "The From header is written from its parsed name and address, with a display name outside ASCII as RFC 2047 encoded words, so a relay without SMTPUTF8 sees only ASCII."
+  row: G100
+  asvs: V1.3.11
+  file: internal/email/smtp.go
+  package: ./internal/email
+  tests:
+    - TestFromDisplayNameIsEncoded
+    - FuzzNormalizeFrom
+  find: |
+    	fmt.Fprintf(&b, "From: %s\r\n", fromHeader(sanitizeHeader(from)))
+  replace: |
+    	fmt.Fprintf(&b, "From: %s\r\n", sanitizeHeader(from))

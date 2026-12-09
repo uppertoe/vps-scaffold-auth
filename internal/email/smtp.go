@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"mime/quotedprintable"
 	"net"
+	"net/mail"
 	"net/smtp"
 	"strings"
 	"time"
@@ -145,7 +146,7 @@ func BuildMIME(from string, msg Message) ([]byte, error) {
 // reaches the DATA stream.
 func buildMIME(from string, msg Message) []byte {
 	var b strings.Builder
-	fmt.Fprintf(&b, "From: %s\r\n", sanitizeHeader(from))
+	fmt.Fprintf(&b, "From: %s\r\n", fromHeader(sanitizeHeader(from)))
 	fmt.Fprintf(&b, "To: %s\r\n", sanitizeHeader(msg.To))
 	fmt.Fprintf(&b, "Subject: %s\r\n", encodeHeaderText(sanitizeHeader(msg.Subject)))
 	if v := OTPTokenHeader(msg); v != "" {
@@ -274,6 +275,31 @@ func qWords(v string) []string {
 		words = append(words, prefix+cur.String()+suffix)
 	}
 	return words
+}
+
+// fromHeader is the From header's value, written again from the parsed name
+// and address so that a reader sees exactly those, and folded as a Subject
+// is. A display name with text outside printable ASCII, or that needs it for
+// another reason, is sent as RFC 2047 encoded words, as a Subject is, so a
+// relay without SMTPUTF8 neither refuses nor alters it (qWords writes only the
+// characters RFC 2047 allows in a display name). An address outside ASCII
+// cannot be encoded, so it is sent as it stands.
+func fromHeader(from string) string {
+	a, err := mail.ParseAddress(from)
+	if err != nil {
+		return from
+	}
+	// The parser returns a quoted local part unquoted; mail.Address quotes it
+	// again.
+	spec := (&mail.Address{Address: a.Address}).String()
+	switch {
+	case a.Name == "":
+		return strings.TrimSuffix(strings.TrimPrefix(spec, "<"), ">")
+	case needsEncodedWords(a.Name):
+		return foldHeader(append(qWords(a.Name), spec))
+	default:
+		return foldHeader(strings.Split((&mail.Address{Name: a.Name, Address: a.Address}).String(), " "))
+	}
 }
 
 // foldHeader joins words with spaces, breaking the line before a word with
