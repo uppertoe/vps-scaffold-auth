@@ -1,0 +1,14 @@
+# No bidirectional override reaches an email header (internal/email/smtp.go)
+
+- id: SM597
+  control: "No bidirectional embedding, override or isolate reaches an email header, so a reader cannot show a label reordered."
+  row: G100
+  asvs: V1.3.11
+  file: internal/email/smtp.go
+  package: ./internal/email
+  tests:
+    - TestSubjectCarriesNoControlOrBidiOverride
+  find: |
+    		case r >= 0x202a && r <= 0x202e || r >= 0x2066 && r <= 0x2069:
+  replace: |
+    		case r == -2:

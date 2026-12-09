@@ -1,0 +1,14 @@
+# No control character reaches an email header (internal/email/smtp.go)
+
+- id: SM596
+  control: "No control character (C0, DEL or C1) reaches an email header; a tab becomes a space."
+  row: G100
+  asvs: V1.3.11
+  file: internal/email/smtp.go
+  package: ./internal/email
+  tests:
+    - TestSubjectCarriesNoControlOrBidiOverride
+  find: |
+    		case r < 0x20 || r == 0x7f || r >= 0x80 && r <= 0x9f:
+  replace: |
+    		case r == -2:

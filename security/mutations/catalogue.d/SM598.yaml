@@ -1,0 +1,14 @@
+# The first line of a long Subject is short (internal/email/smtp.go)
+
+- id: SM598
+  control: "A Subject whose first word does not fit after \"Subject: \" starts on a continuation line, so the first line is within 78 characters too."
+  row: G100
+  asvs: V1.3.11
+  file: internal/email/smtp.go
+  package: ./internal/email
+  tests:
+    - TestFirstSubjectLineIsShort
+  find: |
+    		case i == 0 && n+len(w) > 78:
+  replace: |
+    		case i == 0 && n+len(w) > 1<<30:
