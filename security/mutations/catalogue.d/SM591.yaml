@@ -1,14 +1,15 @@
-# A Subject outside ASCII is sent as an RFC 2047 encoded word (internal/email/smtp.go)
+# A Subject outside ASCII is sent as RFC 2047 encoded words (internal/email/smtp.go)
 
 - id: SM591
-  control: "A Subject that holds text outside ASCII is sent encoded, and an ASCII Subject unchanged."
+  control: "A Subject that holds text outside ASCII is sent encoded, and an ordinary ASCII Subject unchanged."
   row: G100
   asvs: V1.3.11
   file: internal/email/smtp.go
   package: ./internal/email
   tests:
     - TestBuildMIMEEncodesOnlyNonASCIISubjects
+    - TestSubjectFoldsAndSurvives
   find: |
-    func encodeHeaderText(v string) string { return mime.QEncoding.Encode("UTF-8", v) }
+    		if c := v[i]; c < ' ' || c > '~' {
   replace: |
-    func encodeHeaderText(v string) string { _ = mime.QEncoding; return v }
+    		if c := v[i]; c < ' ' {

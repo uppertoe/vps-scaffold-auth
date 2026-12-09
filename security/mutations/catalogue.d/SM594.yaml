@@ -1,0 +1,14 @@
+# An ASCII Subject that looks like an encoded word is sent encoded (internal/email/smtp.go)
+
+- id: SM594
+  control: "A Subject holding \"=?\" is sent as encoded words, so a reader shows the text as it is, not what it would decode to."
+  row: G100
+  asvs: V1.3.11
+  file: internal/email/smtp.go
+  package: ./internal/email
+  tests:
+    - TestSubjectFoldsAndSurvives
+  find: |
+    	if strings.Contains(v, "=?") || strings.Contains(v, "  ") || strings.HasPrefix(v, " ") || strings.HasSuffix(v, " ") {
+  replace: |
+    	if strings.Contains(v, "  ") || strings.HasPrefix(v, " ") || strings.HasSuffix(v, " ") {
