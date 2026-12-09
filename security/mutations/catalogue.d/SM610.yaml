@@ -1,0 +1,15 @@
+# MAIL FROM is the address the From header names (internal/email/smtp.go)
+
+- id: SM610
+  control: "MAIL FROM is the address the From header names, read by the same parser, so the envelope and the header cannot differ."
+  row: G100
+  asvs: V1.3.11
+  file: internal/email/smtp.go
+  package: ./internal/email
+  tests:
+    - TestEnvelopeSenderIsTheHeaderAddress
+    - TestEnvelopeSender
+  find: |
+    	return a.Address, nil
+  replace: |
+    	return strings.TrimSpace(from) + a.Address[:0], nil

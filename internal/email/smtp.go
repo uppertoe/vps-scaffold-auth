@@ -99,7 +99,11 @@ func (s *SMTPSender) Send(ctx context.Context, msg Message) error {
 			return fmt.Errorf("smtp auth: %w", err)
 		}
 	}
-	if err := client.Mail(extractAddr(s.From)); err != nil {
+	sender, err := envelopeSender(s.From)
+	if err != nil {
+		return err
+	}
+	if err := client.Mail(sender); err != nil {
 		return fmt.Errorf("smtp mail: %w", err)
 	}
 	if err := client.Rcpt(msg.To); err != nil {
@@ -368,12 +372,15 @@ func randomBoundary() string {
 	return "vps-auth-" + hex.EncodeToString(raw[:])
 }
 
-// extractAddr returns the bare address from a "Name <addr>" header value.
-func extractAddr(from string) string {
-	if i := strings.LastIndex(from, "<"); i >= 0 {
-		if j := strings.LastIndex(from, ">"); j > i {
-			return from[i+1 : j]
-		}
+// envelopeSender is the MAIL FROM address: the address the From header names
+// (fromHeader), read by the same parser, so a comment, a group or white space
+// around the "@" cannot make the envelope differ from the header. BuildMIME
+// refuses a From that does not parse before Send reaches MAIL FROM, so the
+// error is never expected; it stops a send rather than use an empty sender.
+func envelopeSender(from string) (string, error) {
+	a, err := mail.ParseAddress(from)
+	if err != nil {
+		return "", ErrFromAddress
 	}
-	return strings.TrimSpace(from)
+	return a.Address, nil
 }

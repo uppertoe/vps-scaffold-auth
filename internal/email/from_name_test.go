@@ -101,6 +101,9 @@ func FuzzNormalizeFrom(f *testing.F) {
 		if sent := fromOf(t, out); sent.Name != got.Name || sent.Address != got.Address {
 			t.Fatalf("From %q is sent as %q <%s>, want %q <%s>", out, sent.Name, sent.Address, got.Name, got.Address)
 		}
+		if env, _ := envelopeSender(out); env != got.Address {
+			t.Fatalf("From %q gives MAIL FROM %q, but the header names %q", out, env, got.Address)
+		}
 	})
 }
 
@@ -116,4 +119,22 @@ func asciiAddress(from string) bool {
 		}
 	}
 	return true
+}
+
+// MAIL FROM and the From header name the same address, whatever form the
+// From takes: a comment, a group or a quoted display name holding brackets
+// does not make the envelope differ from the header.
+func TestEnvelopeSenderIsTheHeaderAddress(t *testing.T) {
+	for _, from := range []string{
+		"auth@example.org (Sign-in)", "Sign-in <auth@example.org> (Example)", "Sign-in: auth@example.org;",
+		"\"x <eve@example.org>\" <auth@example.org>", "Sign-in <auth@example.org>", "auth@example.org",
+	} {
+		if CheckFrom(from) != nil {
+			continue
+		}
+		env, _ := envelopeSender(from)
+		if sent := fromOf(t, from); env != sent.Address || env != "auth@example.org" {
+			t.Errorf("From %q gives MAIL FROM %q and a header naming %q, want auth@example.org for both", from, env, sent.Address)
+		}
+	}
 }
