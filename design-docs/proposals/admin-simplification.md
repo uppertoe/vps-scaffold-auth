@@ -133,7 +133,7 @@ keeps the guarantee after the change.
 | Activity: sign-ins, access and the admin audit | The records of who signed in, what they reached and what administrators changed. | Understand | Unchanged, with one year's retention. |
 | The access review (`ACCESS_REVIEW_UNUSED`, 180 days) | Removes a person grant that has gone unused, after a notice, and emails a weekly summary. | Oversee; the period is declared | G86 and SM100 to SM105 are unchanged for app-wide grants. For bays, see the answer to question (e). |
 | Reminders seven days before a role ends | Emails the person and the administrator who gave the role. | Oversee | Unchanged. Home lists access ending within 14 days. |
-| Home, "Waiting on you" | Lists what needs an administrator, each with one button. | Oversee | Its sources change: the unused domain group and the feed-group-with-includes items go with their concepts, and any active emergency brake and any person suspended for more than 30 days are added. |
+| Home, "Waiting on you" | Lists what needs an administrator, each with one button. | Oversee | Its sources change: the unused domain group and the feed-group-with-includes items go with their concepts, and any active group suspension and any person suspended for more than 30 days are added. |
 | Notices after an action | A short-lived cookie that shows a confirmation. | Keep | It is an implementation detail with no control. |
 
 ### Workspaces, to become bays
@@ -149,7 +149,7 @@ keeps the guarantee after the change.
 
 | Item | What it does | Class | Guarantee |
 |---|---|---|---|
-| Suspend and lift a suspension | Removes access from a person at once and until lifted. Removes access from a whole group, domain, network or one app's public access as an emergency brake that lapses after 24 hours. | Act | Question (a) below. |
+| Suspend and lift a suspension | Removes access from a person at once and until lifted. Removes access from a whole group, domain, network or one app's public access as a group suspension that lapses after 24 hours. | Act | Question (a) below. |
 | Rules | Shows the declared file in words, with the commit and date it came from. | Understand | It changes nothing. |
 | The summary of effective changes | Lists what a deploy changes in who can reach what. The deploy computes it before the release is switched, and Interlock emails it to the administrators. | Oversee | It replaces the email that each crowd grant sent the other administrators. |
 
@@ -157,10 +157,10 @@ keeps the guarantee after the change.
 
 ### (a) Suspending a person, a group or a domain without a deploy
 
-**Proposal.** An administrator can suspend one person at once, and can apply an
-emergency brake to a whole source of access. Each is a button: on a person's
+**Proposal.** An administrator can suspend one person at once, and can apply a
+group suspension to a whole source of access. Each is a button: on a person's
 page for a person, and on a group's page and on each trusted domain, network and
-public app on the Rules page for the brake. A suspension only ever removes
+public app on the Rules page for the group suspension. A suspension only ever removes
 authority. It is kept in Interlock's database with the administrator who made
 it, the reason they gave and the time, and it takes effect at the next request,
 because the role cache is dropped as it is for any change today.
@@ -170,26 +170,26 @@ administrator.
 
 - **Suspending one person** is immediate and lasts until an administrator lifts
   it. It needs the administrator's ordinary admin step.
-- **The emergency brake on a whole group, domain, network or one app's public
+- **Group suspension on a whole group, domain, network or one app's public
   access** may be applied only by an administrator who has just confirmed with
   their authenticator. It lapses after 24 hours unless the repository is
   changed to make it permanent, which means a signed commit that removes or
-  narrows the source in `access.yaml`. While a brake is active, the home page
+  narrows the source in `access.yaml`. While a group suspension is active, the home page
   shows it prominently, with the time at which it lapses.
 
 | Suspended | What stops |
 |---|---|
 | A person | Every role the person holds, from every source, in every app and bay. Their sessions end at once. The sign-in page treats the address as one that may not sign in, with the same page as any other address (G11). If the person is an administrator, they also lose the admin tier at their next request. |
-| A group (brake) | Everything the group confers. The members stay, so lifting the brake, or its lapse, restores the group exactly. |
-| A domain (brake) | Everything the domain confers. Addresses at the domain stop counting as staff (G33), unless they hold access some other way. |
-| A network (brake) | Everything the network confers. |
-| One app's public access (brake) | Guest sign-in to that app, and every guest session there. |
+| A group (group suspension) | Everything the group confers. The members stay, so lifting the group suspension, or its lapse, restores the group exactly. |
+| A domain (group suspension) | Everything the domain confers. Addresses at the domain stop counting as staff (G33), unless they hold access some other way. |
+| A network (group suspension) | Everything the network confers. |
+| One app's public access (group suspension) | Guest sign-in to that app, and every guest session there. |
 
 **How "never grants" is kept.** Suspension is the first stage of
 `policy.Decide`, ahead of every other stage. The order is suspended, may enter
 the app, may enter the bay, which roles, and, in Circuit, the record. A
 suspended person is therefore refused with the reason `suspended`, and no grant,
-membership, lead appointment, self-grant or invitation can admit them. A
+membership, lead appointment, temporary role or invitation can admit them. A
 property test runs the reference model's generated inputs with and without any
 set of suspensions and requires that what is admitted with them is always a
 subset of what is admitted without. A mutation entry moves the stage after role
@@ -198,22 +198,22 @@ administrator cannot suspend themselves, and cannot suspend the last
 administrator who is not suspended. A suspension is a removal, so it is recorded
 in the restore ledger before it is saved, and a restore of an older database
 makes it again (G87). Lifting a suspension is a grant, so a restore never
-replays it. A restore never makes a lapsed emergency brake active again, and it
-never drops a brake that was active: the restore ledger records each brake and
-its end time before the brake is saved, and a restore applies only the brakes
+replays it. A restore never makes a lapsed group suspension active again, and it
+never drops a group suspension that was active: the restore ledger records each group suspension and
+its end time before the group suspension is saved, and a restore applies only the group suspensions
 whose end time has not passed.
 
 **What a suspension cannot do.** A person who is suspended can still reach an
 app that admits the organisation's network, while they are on that network,
 because the network admits requests without naming anyone. A network admission
 carries no identity, so it cannot be refused by name. The person's page says so
-when it is relevant, and offers the emergency brake on the network.
+when it is relevant, and offers group suspension on the network.
 
-**Reconciling with the file.** The brake lapses by itself after 24 hours, so it
+**Reconciling with the file.** The group suspension lapses by itself after 24 hours, so it
 cannot become a second, hidden policy. If the repository changes the source
-within that time, the change takes over and the brake is recorded as settled in
+within that time, the change takes over and the group suspension is recorded as settled in
 the audit. The deploy's summary of effective changes says so when a deploy
-declares something that a brake is suspending, and the brake continues to apply
+declares something that a group suspension is suspending, and the group suspension continues to apply
 until it lapses. A person's suspension never settles by itself, because the
 person may hold access through a domain that stays declared. After 30 days,
 Home asks an administrator to lift it or to remove the person's access.
@@ -479,8 +479,8 @@ roles.
 
 **An administrator's access to a bay.** Administrators manage every bay and
 hold no standing access to its records. An administrator who has not joined a
-bay reaches its records only through a self-grant, or may join the bay as an
-ordinary member or lead with a reason, as the bay invariants describe. A self-grant is temporary, lasting 8 hours
+bay reaches its records only through a temporary role, or may join the bay as an
+ordinary member or lead with a reason, as the bay invariants describe. A temporary role lasts 8 hours
 by default and 12 at most, and needs a reason. The audit records it as its own
 kind of change, and Interlock always emails the other administrators and the
 bay's lead. No setting turns that email off.
@@ -539,7 +539,7 @@ by the migration comparison.
 
 | Page | What it is for |
 |---|---|
-| Home | Home lists what is waiting on an administrator, each item with one button, and shows any emergency brake prominently while it is active: access ending soon, held or failing feeds, cards used or opening nothing, people suspended for more than 30 days, leftovers, open invitations and administrators without an authenticator. |
+| Home | Home lists what is waiting on an administrator, each item with one button, and shows any group suspension prominently while it is active: access ending soon, held or failing feeds, cards used or opening nothing, people suspended for more than 30 days, leftovers, open invitations and administrators without an authenticator. |
 | People | People finds a person by address and lists the people seen lately. |
 | A person | A person's page shows what the person can open, why and until when, and is where their access is given, extended, removed or suspended and their sessions and passkeys are ended. |
 | Apps | Apps lists every app with how widely it is open, in one line each. |
@@ -552,7 +552,7 @@ by the migration comparison.
 | A card | A card's page is where a card is replaced or withdrawn and its PDF is downloaded. |
 | New card | New card issues a card for one app, role and page. |
 | Activity | Activity shows sign-ins, access and every administrator's change, and holds Sign out everyone. |
-| Rules | Rules shows the declared file in words, with the commit it came from, and is where the emergency brake is applied to a domain, network or public app. |
+| Rules | Rules shows the declared file in words, with the commit it came from, and is where group suspension is applied to a domain, network or public app. |
 | Administrators' authenticators | This page issues and resets the administrators' second factors. |
 
 The search results page stays as the form behind the search box.
@@ -599,7 +599,7 @@ already collapses into one rule. SM466 retires under the bays plan. SM446,
 SM447 and SM463 are replaced by entries for the per-bay clock. SM423 and
 SM436 keep their runtime check and gain a twin in the validator. About 19
 entries would be added: one for each validator refusal in (c), one for the
-suspension stage, three for the emergency brake (the fresh authenticator
+suspension stage, three for group suspension (the fresh authenticator
 confirmation, the lapse and the restore), one for the last-administrator refusal, one for a lead's
 scope and one for the agreement of the confirmation with `Decide`'s sources, one for the declared staff-only value and one for monotonic removal. Five kinds in the
 restore ledger retire: group, include, domain, reader and crowd grant.
@@ -620,13 +620,13 @@ the same day.
 7. Any include that an app reads is settled if the migration export finds one.
 8. Administrators manage every bay but hold no standing access to its records
    unless they join a bay as an ordinary member or lead, which needs a reason
-   and is audited and emailed. A self-grant is temporary, needs a reason, is
+   and is audited and emailed. A temporary role needs a reason, is
    recorded distinctly in the audit and is always emailed to the other
    administrators and the bay's lead.
 9. Suspending a person is immediate and lasts until lifted. Suspending a whole
-   group, domain, network or public app is an emergency brake with the limits
+   group, domain, network or public app is a group suspension with the limits
    in (a).
-10. A self-grant lasts 8 hours by default and 12 at most.
+10. A temporary role lasts 8 hours by default and 12 at most.
 11. Only an administrator may add someone the Theatre does not otherwise
     admit, as a direct grant with an end date. A lead may not.
 12. Staff only is a property declared on each list in `access.yaml`, and
