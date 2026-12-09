@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-// The workspace was renamed the team (design-docs/bays.md, step 1). A
+// The workspace was renamed the team (design-docs/teams.md, step 1). A // retired-term-ok
 // database an earlier release made holds the tables and columns under their
 // old names, so the schema renames them, once, before it makes the tables
 // under the new ones (renameWorkspaceToTeam). Nothing in the rows changes.
