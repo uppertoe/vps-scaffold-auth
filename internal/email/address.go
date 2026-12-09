@@ -3,6 +3,7 @@ package email
 import (
 	"errors"
 	"net/mail"
+	"strings"
 )
 
 // An address is refused rather than cleaned. sanitizeHeader cleans a Subject,
@@ -34,6 +35,34 @@ func CheckFrom(from string) error {
 		return ErrFromAddress
 	}
 	return nil
+}
+
+// NormalizeFrom returns EMAIL_FROM as the From to send. A From that CheckFrom
+// accepts is returned unchanged. A From of the form `Name <address>` whose
+// display name RFC 5322 would need quoted, such as one holding ":" or "@" or a
+// tab, is returned with the name quoted, so a From that earlier releases sent
+// malformed still starts the gateway. Anything else is refused.
+func NormalizeFrom(from string) (string, error) {
+	if CheckFrom(from) == nil {
+		return from, nil
+	}
+	v := strings.ReplaceAll(from, "\t", " ")
+	i := strings.LastIndex(v, "<")
+	if i < 0 || !strings.HasSuffix(v, ">") || !cleanHeaderValue(v) {
+		return "", ErrFromAddress
+	}
+	name, addr := strings.TrimSpace(v[:i]), v[i+1:len(v)-1]
+	if name == "" || strings.ContainsAny(addr, "<> ") {
+		return "", ErrFromAddress
+	}
+	if a, err := mail.ParseAddress(addr); err != nil || a.Address != addr {
+		return "", ErrFromAddress
+	}
+	quoted := `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(name) + `" <` + addr + `>`
+	if CheckFrom(quoted) != nil {
+		return "", ErrFromAddress
+	}
+	return quoted, nil
 }
 
 // checkTo accepts a To that is exactly one bare address, so that the To

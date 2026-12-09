@@ -71,3 +71,43 @@ func TestOrdinaryAddressesAreAccepted(t *testing.T) {
 		}
 	}
 }
+
+// A From whose display name needs quoting, as earlier releases sent it
+// malformed, is quoted rather than refused, so no operator has to change
+// EMAIL_FROM. Anything that is not one clean `Name <address>` is still
+// refused.
+func TestNormalizeFromQuotesADisplayName(t *testing.T) {
+	ok := map[string]string{
+		"auth@example.org":                       "auth@example.org",
+		"Sign-in <auth@example.org>":             "Sign-in <auth@example.org>",
+		"Sign-in: Example <auth@example.org>":    `"Sign-in: Example" <auth@example.org>`,
+		"Backbar @ Example <auth@example.org>":   `"Backbar @ Example" <auth@example.org>`,
+		"Sign-in\tExample: x <auth@example.org>": `"Sign-in Example: x" <auth@example.org>`,
+		`Say "hi": now <auth@example.org>`:       `"Say \"hi\": now" <auth@example.org>`,
+		`Back\slash: x <auth@example.org>`:       `"Back\\slash: x" <auth@example.org>`,
+	}
+	for in, want := range ok {
+		got, err := NormalizeFrom(in)
+		if err != nil || got != want {
+			t.Errorf("NormalizeFrom(%q) = %q, %v; want %q", in, got, err, want)
+			continue
+		}
+		if err := CheckFrom(got); err != nil {
+			t.Errorf("the normalised From %q fails CheckFrom: %v", got, err)
+		}
+		if _, err := BuildMIME(got, Message{To: "amy@example.org", Subject: "s", Text: "x"}); err != nil {
+			t.Errorf("BuildMIME with %q: %v", got, err)
+		}
+	}
+	for _, in := range []string{
+		"", "\x01\x1b", "auth", "auth@example.org, eve@example.org",
+		"Name: x <auth@example.org, eve@example.org>", "Name: x <auth\u202E@example.org>",
+		"Name: x\u202E <auth@example.org>", "Name: x <auth@example.org>\r\nBcc: eve@example.org",
+		"Name: x <auth@example.org> trailing", "Name: x <not an address>", "<auth@example.org>:",
+		"Name: x <Other <auth@example.org>>", ": <auth@example.org",
+	} {
+		if got, err := NormalizeFrom(in); !errors.Is(err, ErrFromAddress) {
+			t.Errorf("NormalizeFrom(%q) = %q, %v; want ErrFromAddress", in, got, err)
+		}
+	}
+}

@@ -9,6 +9,6 @@
   tests:
     - TestEmailFromIsOneCleanAddress
   find: |
-    	if c.EmailBackend != "log" && email.CheckFrom(c.EmailFrom) != nil {
+    			return fmt.Errorf(`EMAIL_FROM must be exactly one address, written as auth@example.org or "Example Sign-in" <auth@example.org>, with no control or bidirectional characters`)
   replace: |
-    	if c.EmailBackend != "log" && email.CheckFrom(c.EmailFrom) != nil && false {
+    			from = c.EmailFrom

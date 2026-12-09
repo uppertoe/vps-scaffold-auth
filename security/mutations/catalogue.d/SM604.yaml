@@ -1,0 +1,14 @@
+# A display name that needs quoting is quoted (internal/email/address.go)
+
+- id: SM604
+  control: "An EMAIL_FROM whose display name needs quoting is sent with the name quoted, so it is one well-formed address."
+  row: G100
+  asvs: V1.3.11
+  file: internal/email/address.go
+  package: ./internal/email
+  tests:
+    - TestNormalizeFromQuotesADisplayName
+  find: |
+    	quoted := `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(name) + `" <` + addr + `>`
+  replace: |
+    	quoted := name + ` <` + addr + `>`

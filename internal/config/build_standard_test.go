@@ -65,13 +65,25 @@ func TestEmailFromIsOneCleanAddress(t *testing.T) {
 	for _, backend := range []string{"smtp", "resend"} {
 		for _, from := range bad {
 			set(backend, from)
-			if _, err := Load(); err == nil || !strings.Contains(err.Error(), "EMAIL_FROM must be exactly one address") {
-				t.Errorf("%s: EMAIL_FROM %q: %v, want the EMAIL_FROM refusal", backend, from, err)
+			_, err := Load()
+			if err == nil || !strings.Contains(err.Error(), "EMAIL_FROM must be exactly one address") ||
+				!strings.Contains(err.Error(), `"Example Sign-in" <auth@example.org>`) {
+				t.Errorf("%s: EMAIL_FROM %q: %v, want the EMAIL_FROM refusal showing the quoted form", backend, from, err)
 			}
 		}
-		set(backend, "Sign-in <auth@example.org>")
-		if _, err := Load(); err != nil {
-			t.Errorf("%s: an ordinary EMAIL_FROM was refused: %v", backend, err)
+		for in, want := range map[string]string{
+			"Sign-in <auth@example.org>":           "Sign-in <auth@example.org>",
+			"Sign-in: Example <auth@example.org>":  `"Sign-in: Example" <auth@example.org>`,
+			"Backbar @ Example <auth@example.org>": `"Backbar @ Example" <auth@example.org>`,
+			"Sign-in\tExample <auth@example.org>":  `"Sign-in Example" <auth@example.org>`,
+		} {
+			set(backend, in)
+			c, err := Load()
+			if err != nil {
+				t.Errorf("%s: EMAIL_FROM %q was refused: %v", backend, in, err)
+			} else if c.EmailFrom != want {
+				t.Errorf("%s: EMAIL_FROM %q is sent as %q, want %q", backend, in, c.EmailFrom, want)
+			}
 		}
 	}
 }

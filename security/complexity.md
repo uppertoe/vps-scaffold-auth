@@ -14,7 +14,7 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/assertion` | 3 | 652 | 437 |
 | `internal/authz` | 1 | 290 | 197 |
 | `internal/breakglass` | 9 | 1947 | 1464 |
-| `internal/config` | 7 | 1664 | 1125 |
+| `internal/config` | 7 | 1669 | 1129 |
 | `internal/netsplit` | 1 | 130 | 91 |
 | `internal/otp` | 1 | 56 | 36 |
 | `internal/passkey` | 1 | 553 | 355 |
@@ -25,7 +25,7 @@ Non-test Go files only. A code line holds something other than a comment or a bl
 | `internal/session` | 5 | 892 | 513 |
 | `internal/totp` | 2 | 291 | 208 |
 | `internal/server` (39 of its 109 files, below) | 39 | 11609 | 7925 |
-| **Total** | **74** | **20173** | **13726** |
+| **Total** | **74** | **20178** | **13730** |
 
 The files of `internal/server` counted:
 

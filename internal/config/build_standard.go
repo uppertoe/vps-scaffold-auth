@@ -76,9 +76,14 @@ func (c *Config) checkBuild() error {
 		return fmt.Errorf("EMAIL_BACKEND must be one of: log, smtp, resend (got %q)", c.EmailBackend)
 	}
 	// Both transports send from EMAIL_FROM, which must be exactly one clean
-	// address: a From of only controls would be sent as an empty From.
-	if c.EmailBackend != "log" && email.CheckFrom(c.EmailFrom) != nil {
-		return fmt.Errorf("EMAIL_FROM must be exactly one address, with no control or bidirectional characters")
+	// address: a From of only controls would be sent as an empty From. A
+	// display name that needs quoting is quoted here (email.NormalizeFrom).
+	if c.EmailBackend != "log" {
+		from, err := email.NormalizeFrom(c.EmailFrom)
+		if err != nil {
+			return fmt.Errorf(`EMAIL_FROM must be exactly one address, written as auth@example.org or "Example Sign-in" <auth@example.org>, with no control or bidirectional characters`)
+		}
+		c.EmailFrom = from
 	}
 	return nil
 }
