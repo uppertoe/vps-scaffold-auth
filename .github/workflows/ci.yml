@@ -64,6 +64,33 @@ jobs:
           go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
           govulncheck ./...
 
+  retired-terms:
+    # A pull request may not add a retired name (scripts/retired-terms.json),
+    # such as workspace or tenant for team (retired-term-ok). Only added lines are read,
+    # so history and the compatibility aliases stay; a line that quotes an
+    # old name to map it carries the marker retired-term-ok. The script is
+    # Machine's, copied unchanged.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: The term list refuses each retired term
+        run: |
+          set -euo pipefail
+          for word in workspace tenant bay; do # retired-term-ok
+            if printf -- '--- a/x.md\n+++ b/x.md\n@@ -0,0 +1 @@\n+the %s\n' "$word" |
+              python3 scripts/check-retired-terms.py --data scripts/retired-terms.json --diff - 2>/dev/null; then
+              echo "scripts/retired-terms.json does not refuse \"$word\"" >&2
+              exit 1
+            fi
+          done
+      - name: No retired terms in added lines
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 scripts/check-retired-terms.py --data scripts/retired-terms.json --base "$BASE_SHA"
+
   fuzz:
     # The property tests' seeds run in `go test`; this explores beyond them
     # for a short while on every change. A failure is a real counter-example:

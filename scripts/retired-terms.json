@@ -1,0 +1,39 @@
+{
+  "comment": "Retired names for check-retired-terms.py, which is Machine's script copied unchanged from uppertoe/vps-base-template at 9e731697bf418586c58325119f32c64ee38121ff (update it by copying it again). The check reads only the lines a change adds, so history and the compatibility aliases stay as they are. A line that quotes a retired name in order to map it, such as the @tenant alias or the deprecated tenant claim, carries the marker retired-term-ok. The words the glossary records as still in the code (list, domain group, emergency brake, self-grant) are added here by the pull request that renames each one in the code.",
+  "marker": "retired-term-ok",
+  "exclude_paths": [
+    "CHANGELOG*",
+    "**/CHANGELOG*",
+    "**/vendor/**",
+    "**/testdata/**",
+    "go.sum",
+    "scripts/retired-terms.json",
+    "scripts/check-retired-terms.py"
+  ],
+  "terms": [
+    {
+      "id": "workspace",
+      "term": "workspace",
+      "replacement": "team",
+      "decided": "2026-12-08",
+      "paths": ["**"],
+      "note": "Interlock called a team a workspace. The demonstration personas API (/v1/demo/workspaces) and its tables keep the name until step 5."
+    },
+    {
+      "id": "tenant",
+      "term": "tenant",
+      "replacement": "team",
+      "decided": "2026-12-08",
+      "paths": ["**"],
+      "note": "The claim, header and marker were called tenant. The deprecated tenant claim is signed beside team until Circuit reads team."
+    },
+    {
+      "id": "bay",
+      "term": "bay",
+      "replacement": "team",
+      "decided": "2026-12-08",
+      "paths": ["**"],
+      "note": "A short-lived intermediate name for a team."
+    }
+  ]
+}
