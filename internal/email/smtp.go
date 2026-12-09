@@ -35,8 +35,11 @@ type SMTPSender struct {
 
 // Send delivers a single message over an authenticated, TLS-protected channel.
 func (s *SMTPSender) Send(ctx context.Context, msg Message) error {
+	body, err := BuildMIME(s.From, msg)
+	if err != nil {
+		return err
+	}
 	addr := fmt.Sprintf("%s:%d", s.Host, s.Port)
-	body := buildMIME(s.From, msg)
 	tlsCfg := &tls.Config{ServerName: s.Host, MinVersion: tls.VersionTLS12}
 
 	// Every step of the exchange is bounded by the context: the dial honours
@@ -116,8 +119,14 @@ func (s *SMTPSender) Send(ctx context.Context, msg Message) error {
 
 // BuildMIME is the message as SMTPSender writes it after DATA: headers,
 // sanitised, and the text and HTML parts. Another transport, such as a
-// demonstration build's capture transport, sends the same bytes.
-func BuildMIME(from string, msg Message) []byte { return buildMIME(from, msg) }
+// demonstration build's capture transport, sends the same bytes. A From or To
+// that is not exactly one clean address is refused, and nothing is built.
+func BuildMIME(from string, msg Message) ([]byte, error) {
+	if err := checkAddresses(from, msg.To); err != nil {
+		return nil, err
+	}
+	return buildMIME(from, msg), nil
+}
 
 // buildMIME assembles a minimal multipart/alternative message with text and
 // HTML parts. The boundary is random per message so a body that contains

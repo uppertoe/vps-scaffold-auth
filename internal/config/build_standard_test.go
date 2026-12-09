@@ -48,3 +48,30 @@ func TestStandardBuildHasNoCaptureTransport(t *testing.T) {
 		t.Fatalf("EMAIL_BACKEND=capture: %v", err)
 	}
 }
+
+// EMAIL_FROM is refused when the gateway starts unless it is exactly one
+// address with no control or bidirectional characters, for both mail
+// transports: a From of only controls would otherwise be sent as an empty
+// From, and a list would be sent as it stands.
+func TestEmailFromIsOneCleanAddress(t *testing.T) {
+	bad := []string{"\x01\x1b", "auth@example.org, eve@example.org", "auth\u202E@example.org", "auth", "auth@example.org\r\nBcc: eve@example.org"}
+	set := func(backend, from string) {
+		setValid(t)
+		t.Setenv("EMAIL_BACKEND", backend)
+		t.Setenv("SMTP_HOST", "smtp.example.org")
+		t.Setenv("RESEND_API_KEY", "k")
+		t.Setenv("EMAIL_FROM", from)
+	}
+	for _, backend := range []string{"smtp", "resend"} {
+		for _, from := range bad {
+			set(backend, from)
+			if _, err := Load(); err == nil || !strings.Contains(err.Error(), "EMAIL_FROM must be exactly one address") {
+				t.Errorf("%s: EMAIL_FROM %q: %v, want the EMAIL_FROM refusal", backend, from, err)
+			}
+		}
+		set(backend, "Sign-in <auth@example.org>")
+		if _, err := Load(); err != nil {
+			t.Errorf("%s: an ordinary EMAIL_FROM was refused: %v", backend, err)
+		}
+	}
+}

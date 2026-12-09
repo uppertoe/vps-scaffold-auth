@@ -92,7 +92,11 @@ func (c *Capture) Send(ctx context.Context, msg email.Message) error {
 	}
 	// The team header comes first and once; the message the gateway
 	// builds never carries one of its own.
-	body := append([]byte(TeamHeader+": "+team+"\r\n"), email.BuildMIME(CaptureFrom, msg)...)
+	mime, err := email.BuildMIME(CaptureFrom, msg)
+	if err != nil {
+		return err
+	}
+	body := append([]byte(TeamHeader+": "+team+"\r\n"), mime...)
 	if _, err := wc.Write(body); err != nil {
 		return errors.New("capture: the message could not be written")
 	}

@@ -1,0 +1,14 @@
+# Resend refuses an unclean From or To before sending (internal/email/resend.go)
+
+- id: SM602
+  control: "The Resend transport refuses a From or To that is not exactly one clean address before it sends anything."
+  row: G100
+  asvs: V1.3.11
+  file: internal/email/resend.go
+  package: ./internal/email
+  tests:
+    - TestAddressesAreRefusedNotCleaned
+  find: |
+    	if err := checkAddresses(s.From, msg.To); err != nil {
+  replace: |
+    	if err := checkAddresses(s.From, msg.To); err != nil && false {

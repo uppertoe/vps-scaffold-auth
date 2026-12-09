@@ -1,0 +1,73 @@
+package email
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"testing"
+)
+
+// A From or To that sanitizeHeader would change, or that is not exactly one
+// address, is refused: nothing is built and nothing is sent. Stripping would
+// let the header and the SMTP envelope name different addresses, or send an
+// empty From.
+func TestAddressesAreRefusedNotCleaned(t *testing.T) {
+	froms := map[string]string{
+		"only controls":     "\x00\x01\x1b",
+		"two addresses":     "auth@example.org, eve@example.org",
+		"bidi override":     "auth\u202E@example.org",
+		"CRLF":              "auth@example.org\r\nBcc: eve@example.org",
+		"empty":             "",
+		"invalid UTF-8":     "auth\xff@example.org",
+		"not an address":    "auth",
+		"C1 in the display": "Auth\u0085 <auth@example.org>",
+	}
+	for name, from := range froms {
+		t.Run("from/"+name, func(t *testing.T) {
+			if err := CheckFrom(from); !errors.Is(err, ErrFromAddress) {
+				t.Errorf("CheckFrom(%q) = %v, want ErrFromAddress", from, err)
+			}
+			if _, err := BuildMIME(from, Message{To: "amy@example.org", Subject: "s", Text: "x"}); !errors.Is(err, ErrFromAddress) {
+				t.Errorf("BuildMIME with From %q = %v, want ErrFromAddress", from, err)
+			}
+		})
+	}
+	tos := map[string]string{
+		"bidi override": "amy\u202E@example.org",
+		"two addresses": "amy@example.org, eve@example.org",
+		"display name":  "Amy <amy@example.org>",
+		"LF":            "amy@example.org\nBcc: eve@example.org",
+		"tab":           "amy@example.org\t",
+		"empty":         "",
+		"isolate":       "\u2066amy@example.org",
+	}
+	for name, to := range tos {
+		t.Run("to/"+name, func(t *testing.T) {
+			if _, err := BuildMIME("auth@example.org", Message{To: to, Subject: "s", Text: "x"}); !errors.Is(err, ErrToAddress) {
+				t.Errorf("BuildMIME with To %q = %v, want ErrToAddress", to, err)
+			}
+			// The SMTP host does not exist: a refusal comes before any dial,
+			// so the error is the refusal and not a dial error.
+			s := &SMTPSender{Host: "smtp.invalid", Port: 25, From: "auth@example.org"}
+			if err := s.Send(context.Background(), Message{To: to, Subject: "s", Text: "x"}); !errors.Is(err, ErrToAddress) {
+				t.Errorf("SMTP Send to %q = %v, want ErrToAddress", to, err)
+			}
+			r := &ResendSender{APIKey: "k", From: "auth@example.org", Client: &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) { return nil, errors.New("sent") })}}
+			if err := r.Send(context.Background(), Message{To: to, Subject: "s", Text: "x"}); !errors.Is(err, ErrToAddress) {
+				t.Errorf("Resend Send to %q = %v, want ErrToAddress", to, err)
+			}
+		})
+	}
+}
+
+// An ordinary From, bare or with a display name, and a bare To are accepted.
+func TestOrdinaryAddressesAreAccepted(t *testing.T) {
+	for _, from := range []string{"auth@example.org", "Sign-in <auth@example.org>", "\"Example Auth\" <auth@example.org>"} {
+		if err := CheckFrom(from); err != nil {
+			t.Errorf("CheckFrom(%q) = %v", from, err)
+		}
+		if _, err := BuildMIME(from, Message{To: "amy@example.org", Subject: "s", Text: "x"}); err != nil {
+			t.Errorf("BuildMIME with From %q = %v", from, err)
+		}
+	}
+}

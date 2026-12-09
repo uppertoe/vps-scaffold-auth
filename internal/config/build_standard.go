@@ -11,6 +11,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"github.com/uppertoe/vps-scaffold-auth/internal/email"
 )
 
 // Build names the build: "standard" here, "demo" in a demonstration build.
@@ -72,6 +74,11 @@ func (c *Config) checkBuild() error {
 		}
 	default:
 		return fmt.Errorf("EMAIL_BACKEND must be one of: log, smtp, resend (got %q)", c.EmailBackend)
+	}
+	// Both transports send from EMAIL_FROM, which must be exactly one clean
+	// address: a From of only controls would be sent as an empty From.
+	if c.EmailBackend != "log" && email.CheckFrom(c.EmailFrom) != nil {
+		return fmt.Errorf("EMAIL_FROM must be exactly one address, with no control or bidirectional characters")
 	}
 	return nil
 }

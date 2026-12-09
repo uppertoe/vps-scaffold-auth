@@ -1,0 +1,14 @@
+# EMAIL_FROM is one clean address at start (internal/config/build_standard.go)
+
+- id: SM603
+  control: "The gateway refuses to start with an EMAIL_FROM that is not exactly one address with no control or bidirectional characters."
+  row: G100
+  asvs: V1.3.11
+  file: internal/config/build_standard.go
+  package: ./internal/config
+  tests:
+    - TestEmailFromIsOneCleanAddress
+  find: |
+    	if c.EmailBackend != "log" && email.CheckFrom(c.EmailFrom) != nil {
+  replace: |
+    	if c.EmailBackend != "log" && email.CheckFrom(c.EmailFrom) != nil && false {
