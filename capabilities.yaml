@@ -1,0 +1,79 @@
+# A brief register of gateway capabilities, with statuses derived by Circuit.
+# App-side assertion verification and internal route enforcement belong to Circuit.
+schema: 1
+component: Interlock
+slug: interlock
+
+capabilities:
+  - id: interlock.email-sign-in
+    name: Sign in with an emailed code
+    kind: capability
+    summary: A person signs in to the gateway with a single-use emailed code and returns to the app they requested.
+    aka: [passwordless, one-time code]
+    code: [internal/server/signin_code.go]
+    tests: [internal/server/signin_code_test.go]
+    docs: [design-docs/signing-in.md]
+
+  - id: interlock.passkeys
+    name: Optional passkey sign-in
+    kind: feature
+    summary: When enabled, a person can register a passkey after signing in, use it for later sign-ins and remove it along with the sessions it started.
+    parent: interlock.email-sign-in
+    aka: [WebAuthn]
+    code: [internal/server/passkeys_register.go, internal/server/passkeys_signin.go, internal/server/passkeys.go]
+    tests: [internal/server/passkeys_test.go]
+    docs: [design-docs/passkeys.md]
+
+  - id: interlock.app-admission
+    name: Gateway admission by app and role
+    kind: capability
+    summary: The gateway checks the guard's declared app, role and host against the visitor's current grants before admitting a request to an app.
+    aka: [forward auth, app roles, access policy]
+    code: [internal/server/verify.go, internal/server/app_roles.go, internal/server/admission.go]
+    tests: [internal/server/app_roles_test.go, internal/server/admission_test.go]
+    docs: [design-docs/who-can-reach-what.md]
+
+  - id: interlock.signed-identity
+    name: Issue signed identity to apps
+    kind: capability
+    summary: With signing configured, the gateway issues an app-scoped signed identity assertion for an admitted request, for the app to verify.
+    aka: [Remote-Assertion, gateway identity]
+    code: [internal/server/signed_identity.go, internal/assertion]
+    tests: [internal/server/signed_identity_test.go, internal/server/signed_identity_mldsa_test.go]
+    docs: [security/app-identity-contract.md]
+
+  - id: interlock.access-grants
+    name: Give people and groups access to apps
+    kind: capability
+    summary: Gateway administrators can review and save app-role grants for named people, lists and domain groups.
+    aka: [permissions, give access]
+    code: [internal/server/admin_give.go, internal/server/admin_groups_roles.go]
+    tests: [internal/server/admin_give_test.go]
+    docs: [design-docs/who-can-reach-what.md, design-docs/administrators.md]
+
+  - id: interlock.session-revocation
+    name: View and end gateway sessions
+    kind: capability
+    summary: A person can view and end their own sessions, and an administrator can sign a person out everywhere.
+    aka: [sign out, devices]
+    code: [internal/server/own_sessions.go, internal/server/admin_sessions.go, internal/server/sessions_end.go]
+    tests: [internal/server/own_sessions_test.go, internal/server/session_cutoffs_test.go]
+    docs: [README.md]
+
+  - id: interlock.emergency-cards
+    name: Emergency access cards
+    kind: capability
+    summary: An administrator can issue a QR card that grants its bearer one app's User or card-only role after confirmation, and revoke the card and its sessions.
+    aka: [break-glass, QR code]
+    code: [internal/server/breakglass.go, internal/server/card_scan.go, internal/server/breakglass_targets.go]
+    tests: [internal/server/breakglass_confirm_test.go, internal/server/card_roles_test.go, internal/server/session_cutoffs_test.go]
+    docs: [design-docs/break-glass-cards.md]
+
+  - id: interlock.restore-recovery
+    name: Recover gateway access state after a database restore
+    kind: capability
+    summary: On a detected or explicitly marked database restore, the gateway ends existing sessions, invalidates pending sign-ins and replays recorded removals from its separate restore guard.
+    aka: [backup restore, revocation ledger]
+    code: [internal/server/restore.go, internal/restoreguard, restore_cmds.go]
+    tests: [internal/server/restore_test.go, internal/server/stateful_restore_test.go, restore_cmds_test.go]
+    docs: [README.md]
