@@ -33,7 +33,7 @@ and the cards' codes, are encrypted with AES-256-GCM. A stolen database file
 reveals neither without the key, which is held in the server's settings and
 not in the file.
 
-The encryption key, `DATA_ENCRYPTION_KEY`, is a separate setting from the key
+The encryption key is a separate setting from the key
 that signs the gateway's short-lived cookies, such as a sign-in in progress,
 and the gateway refuses to start without it. Changing the signing key
 therefore leaves the stored secrets readable.
